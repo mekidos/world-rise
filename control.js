@@ -1,0 +1,411 @@
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let cfg = {};
+const cfgReady = api.loadConfig().then(c => { cfg = c || {}; return cfg; });
+
+// ================= foldable, movable sections =================
+// "Musik und Ton" and "Aussehen des Spiels" always start folded; the order is remembered.
+const left = $('left');
+function saveOrder() { api.saveConfig({ panelOrder: [...left.querySelectorAll('.panel')].map(p => p.dataset.id) }); }
+left.querySelectorAll('.panel').forEach(p => {
+  p.querySelector('header').onclick = e => {
+    const mv = e.target.closest('button[data-mv]');
+    if (!mv) { p.classList.toggle('closed'); return; }
+    const dir = parseInt(mv.dataset.mv, 10);
+    if (dir < 0 && p.previousElementSibling && p.previousElementSibling.classList.contains('panel')) left.insertBefore(p, p.previousElementSibling);
+    else if (dir > 0 && p.nextElementSibling) left.insertBefore(p.nextElementSibling, p);
+    saveOrder();
+  };
+});
+cfgReady.then(c => {
+  if (Array.isArray(c.panelOrder)) for (const id of c.panelOrder) { const p = left.querySelector('.panel[data-id="' + id + '"]'); if (p) left.appendChild(p); }
+});
+
+// ================= chat log =================
+let tid = 0, cRecv = 0, cCmd = 0, cGifts = 0;
+const entries = new Map();
+function addEntry(id, user, text, source, delayMs) {
+  const el = document.createElement('div'); el.className = 'msg';
+  const t = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  el.innerHTML = '<span class="time"></span><span class="who"></span><span class="txt"></span><span class="chip idle">an Spiel gesendet...</span>';
+  el.children[0].textContent = t;
+  el.children[1].textContent = user;
+  el.children[2].textContent = text || '(leerer Text)';
+  if (delayMs != null) { const d = document.createElement('span'); d.className = 'tag'; d.textContent = 'TikTok-Verzögerung ' + (delayMs / 1000).toFixed(1) + ' s'; el.children[2].appendChild(d); }
+  if (source !== 'chat') { const g = document.createElement('span'); g.className = 'tag'; g.textContent = 'Test'; el.children[1].appendChild(g); }
+  const log = $('chatLog');
+  const stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
+  log.appendChild(el);
+  while (log.children.length > 300) log.removeChild(log.firstChild);
+  if (stick) log.scrollTop = log.scrollHeight;
+  if (id) entries.set(id, el.children[3]);
+  else if (!String(text).startsWith('\u{1F381}')) dropEntry(el, 8000);
+  if (entries.size > 400) entries.delete(entries.keys().next().value);
+  return el;
+}
+// a message leaves the list once the game has dealt with it; only gifts stay until the next round
+function dropEntry(el, ms) { setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 520); }, ms); }
+function setResult(id, status) {
+  if (testIds && testIds.has(id)) testIds.set(id, status);
+  const chip = entries.get(id);
+  const ok = status.startsWith('accepted:');
+  const other = { cooldown: ['zu schnell (5-Sekunden-Sperre)', 'warn'], roundover: ['Runde ist vorbei', 'idle'], paused: ['Spiel ist eingefroren', 'warn'] }[status] || (status.startsWith('next:') ? ['Geschenk: ' + status.slice(5) + ' kommt in der nächsten Runde', 'ok'] : ['kein Land erkannt', 'idle']);
+  if (chip) { chip.textContent = ok ? status.slice(9) : other[0]; chip.className = 'chip ' + (ok ? 'ok' : other[1]); }
+  if (ok) { cCmd++; $('cntCmd').textContent = cCmd; }
+  else if (chip && !status.startsWith('next:')) { dropEntry(chip.parentElement, status === 'roundover' ? 2500 : 6000); entries.delete(id); }      // not counted: nothing more will happen with it
+  if (ok && chip) { const row = chip.parentElement; setTimeout(() => { if (row.isConnected && !row.classList.contains('gone')) dropEntry(row, 0); }, 75000); }      // safety net
+}
+function clearLog() {
+  $('chatLog').textContent = ''; entries.clear(); cRecv = cCmd = cGifts = 0;
+  ['cntRecv', 'cntCmd', 'cntGifts'].forEach(i => $(i).textContent = '0');
+}
+$('clearLog').onclick = clearLog;
+function sendToGame(user, text, source) {
+  const id = 't' + (++tid);
+  addEntry(id, user, text, source);
+  // the manual test field gets a fresh viewer id each time, so the 5-second rule does not get in the way while testing
+  api.ctl({ type: 'command', user, uid: source === 'manual' ? 'manual-' + id : 'test-' + user, text, id, boost: source === 'manual' });
+}
+function sendTest() {
+  const i = $('testMsg');
+  if (i.value.trim()) sendToGame('Du', i.value, 'manual');
+  i.value = ''; i.focus();
+}
+$('sendBtn').onclick = sendTest;
+$('testMsg').addEventListener('keydown', e => { if (e.key === 'Enter') sendTest(); });
+api.onChat(m => { cRecv++; $('cntRecv').textContent = cRecv; addEntry(m.id, m.user, m.text, 'chat', m.delayMs); });
+api.onGift(g => {
+  cGifts += g.count; $('cntGifts').textContent = cGifts;
+  const el = addEntry(null, g.user, '\u{1F381} ' + g.gift + ' × ' + g.count, g.test ? 'test' : 'chat');
+  el.children[3].textContent = (g.diamonds * g.count) + ' Diamanten'; el.children[3].className = 'chip warn';
+  if ($('statsView').classList.contains('on')) refreshStats();
+});
+$('giftBtn').onclick = () => {
+  const gifts = [['Rose', 1], ['TikTok', 1], ['Finger Heart', 5], ['Doughnut', 30], ['Confetti', 100]];
+  const [gift, diamonds] = gifts[Math.floor(Math.random() * gifts.length)];
+  api.testGift({ user: 'Test-Zuschauer ' + (1 + Math.floor(Math.random() * 3)), gift, diamonds, count: 1 + Math.floor(Math.random() * 3) });
+};
+
+// ================= chat connection (automatic) =================
+let chatOn = false, autoChat = false, retryTimer = null, connecting = false;
+cfgReady.then(c => { $('user').value = c.user || ''; if ($('user').value.trim()) startAutoChat(); });
+function setChatUi(on) { chatOn = on; $('chatBtn').textContent = on ? 'Chat trennen' : 'Chat verbinden'; }
+async function tryConnect() {
+  if (connecting || chatOn || !autoChat) return;
+  const name = $('user').value.trim();
+  if (!name) { $('chatStatus').textContent = 'Trage deinen TikTok-Nutzernamen ein, dann verbindet sich der Chat automatisch'; return; }
+  connecting = true;
+  $('chatStatus').textContent = 'Verbinde...';
+  const r = await api.startChat(name);
+  connecting = false;
+  if (r.ok) { setChatUi(true); return; }
+  $('chatStatus').textContent = r.error + ' Neuer Versuch in 15 Sekunden.';
+  clearTimeout(retryTimer);
+  if (autoChat) retryTimer = setTimeout(tryConnect, 15000);
+}
+function startAutoChat() { autoChat = true; clearTimeout(retryTimer); tryConnect(); }
+$('chatBtn').onclick = async () => {
+  api.saveConfig({ user: $('user').value });
+  if (chatOn || autoChat) {
+    autoChat = false; clearTimeout(retryTimer);
+    await api.stopChat(); setChatUi(false);
+    $('chatStatus').textContent = 'Chat getrennt (automatisches Verbinden ist aus)';
+    return;
+  }
+  startAutoChat();
+};
+$('user').addEventListener('change', () => { api.saveConfig({ user: $('user').value }); if (!chatOn) startAutoChat(); });
+api.onChatStatus(t => {
+  $('chatStatus').textContent = t;
+  if (autoChat && chatOn && /getrennt|fehler/i.test(t)) { setChatUi(false); clearTimeout(retryTimer); retryTimer = setTimeout(tryConnect, 5000); }
+});
+api.onViewers(v => {
+  $('cntViewers').textContent = v ? v.count : '-';
+  $('visitors').textContent = v && v.visitors ? ' (' + v.visitors + ' Besuche gesamt)' : '';
+});
+
+// ================= options =================
+const roundSec = () => Math.max(10, (parseInt($('roundMin').value, 10) || 0) * 60 + (parseInt($('roundSecs').value, 10) || 0));
+const resultsSec = () => Math.max(5, parseInt($('resultsSec').value, 10) || 15);
+const flagBoxes = [...document.querySelectorAll('input.flag')];
+const flags = () => Object.fromEntries(flagBoxes.map(b => [b.dataset.flag, b.checked]));
+function setRoundFields(sec) { $('roundMin').value = Math.floor(sec / 60); $('roundSecs').value = sec % 60; }
+function sendOpts() { api.ctl({ type: 'opts', height: $('optHeight').value, cam: $('optCam').value, headerFx: $('optHeader').value, hitFx: $('optHit').value, clouds: $('optClouds').value, rankIcon: $('optIcon').value, labels: $('optLabels').checked, meteors: $('optMeteors').checked, flags: flags(), goOut: $('optGoOut').value, overOut: $('optOverOut').value, eyeStyle: $('optEye').value, roundSec: roundSec(), resultsSec: resultsSec() }); }
+function saveOpts() {
+  api.saveConfig({ optHeight: $('optHeight').value, optCam: $('optCam').value, optHeader: $('optHeader').value, optHit: $('optHit').value, optClouds: $('optClouds').value, optIcon: $('optIcon').value, optLabels: $('optLabels').checked, optMeteors: $('optMeteors').checked, optFlags: flags(), optGoOut: $('optGoOut').value, optOverOut: $('optOverOut').value, optEye: $('optEye').value, roundSec: roundSec(), resultsSec: resultsSec() });
+  sendOpts();
+}
+cfgReady.then(c => {
+  if (c.optHeight) $('optHeight').value = c.optHeight;
+  if (c.optCam) $('optCam').value = c.optCam;
+  if (c.optHeader) $('optHeader').value = c.optHeader;
+  if (c.optHit) { $('optHit').value = c.optHit; if (!$('optHit').value) $('optHit').value = 'mix'; }
+  if (c.optClouds) { $('optClouds').value = c.optClouds; if (!$('optClouds').value) $('optClouds').value = 'mix'; }
+  if (c.optFlags) for (const b of flagBoxes) if (c.optFlags[b.dataset.flag] != null) b.checked = !!c.optFlags[b.dataset.flag];
+  if (c.optIcon) { $('optIcon').value = c.optIcon; if (!$('optIcon').value) $('optIcon').value = 'crown'; }
+  if (c.optGoOut) $('optGoOut').value = c.optGoOut;
+  if (c.optEye != null) { $('optEye').value = c.optEye; if (!$('optEye').value) $('optEye').value = 'mix'; }
+  if (c.optOverOut) $('optOverOut').value = c.optOverOut;
+  if (c.optLabels != null) $('optLabels').checked = !!c.optLabels;
+  if (c.optMeteors != null) $('optMeteors').checked = !!c.optMeteors;
+  if (c.roundSec) setRoundFields(c.roundSec);
+  if (c.resultsSec) $('resultsSec').value = c.resultsSec;
+  sendOpts();
+});
+for (const id of ['optHeight', 'optCam', 'optHeader', 'optHit', 'optClouds', 'optIcon', 'optGoOut', 'optOverOut', 'optEye', 'optLabels', 'optMeteors', 'roundMin', 'roundSecs', 'resultsSec']) $(id).onchange = saveOpts;
+for (const b of flagBoxes) b.onchange = () => { saveOpts(); drawDropdowns(); };
+// pull-down lists with check boxes: open with a click on the bar, close with a click anywhere else
+function drawDropdowns() { document.querySelectorAll('.dd').forEach(d => { const all = [...d.querySelectorAll('input')]; d.querySelector('.ddBtn b').textContent = all.filter(b => b.checked).length + ' von ' + all.length + ' an'; }); }
+document.querySelectorAll('.dd .ddBtn').forEach(btn => { btn.onclick = () => { const d = btn.parentElement, open = !d.classList.contains('open'); document.querySelectorAll('.dd.open').forEach(o => o.classList.remove('open')); d.classList.toggle('open', open); }; });
+document.addEventListener('mousedown', e => { document.querySelectorAll('.dd.open').forEach(d => { if (!d.contains(e.target)) d.classList.remove('open'); }); });
+cfgReady.then(() => setTimeout(drawDropdowns, 0));
+// freeze: everything in the game window stands still until the button is pressed again
+$('eyeTest').onclick = () => { saveOpts(); api.ctl({ type: 'show', kind: 'eye' }); };
+$('monTest').onclick = () => api.ctl({ type: 'show', kind: $('monSel').value });
+$('monDoom').onclick = () => { if (confirm('Den Globus jetzt zerstören? Die laufende Runde zählt dann nicht mehr; zur nächsten Runde setzt er sich wieder zusammen.')) api.ctl({ type: 'doom', kind: $('monSel').value }); };
+let frozen = false;
+$('pauseBtn').onclick = () => { frozen = !frozen; api.ctl({ type: 'pause', on: frozen }); $('pauseBtn').textContent = frozen ? 'Spiel fortsetzen' : 'Spiel einfrieren'; };
+document.querySelectorAll('.preset').forEach(b => { b.onclick = () => { setRoundFields(parseInt(b.dataset.sec, 10)); saveOpts(); api.ctl({ type: 'newRound' }); }; });
+$('newRoundBtn').onclick = () => { saveOpts(); api.ctl({ type: 'newRound' }); };
+$('endRoundBtn').onclick = () => api.ctl({ type: 'endRound' });
+const mmss = s => { s = Math.max(0, Math.ceil(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+
+// ================= music list =================
+let music = { files: [], current: 0, mode: 'list' }, musicStarted = false;
+function drawPlaylist() {
+  const sel = $('trackSel'); sel.textContent = '';
+  $('trackCount').textContent = music.files.length;
+  sel.disabled = $('trackDel').disabled = !music.files.length;
+  if (!music.files.length) { sel.add(new Option('Noch keine Musik ausgewählt', '')); return; }
+  music.files.forEach((name, i) => sel.add(new Option((i + 1) + '. ' + name, i)));
+  sel.value = String(Math.min(music.current, music.files.length - 1));
+}
+$('trackSel').onchange = () => playTrack(parseInt($('trackSel').value, 10));
+$('trackDel').onclick = async () => {
+  const i = parseInt($('trackSel').value, 10), wasCurrent = i === music.current;
+  if (isNaN(i)) return;
+  music = { ...music, ...(await api.musicRemove(i)) };
+  if (music.current >= music.files.length) music.current = 0;
+  drawPlaylist();
+  if (wasCurrent && music.files.length) playTrack(music.current);
+};
+async function playTrack(i) {
+  if (!music.files.length) return;
+  // a single title is repeated; in list mode each title plays once and the next one follows
+  const loop = music.mode === 'one' || music.files.length === 1;
+  const r = await api.musicPlay(i, loop);
+  if (r !== false) { music.current = r; drawPlaylist(); }
+}
+api.musicList().then(m => { music = m; $('musicMode').value = m.mode; drawPlaylist(); });
+api.musicState().then(st => { $('musicVol').value = st.musicVol; $('sfxVol').value = st.sfxVol; });
+$('musicBtn').onclick = async () => {
+  const had = music.files.length;
+  music = { ...music, ...(await api.musicAdd()), mode: $('musicMode').value };
+  drawPlaylist();
+  if (!had && music.files.length) playTrack(0);
+};
+$('musicMode').onchange = () => { music.mode = $('musicMode').value; api.saveConfig({ musicMode: music.mode }); playTrack(music.current); };
+$('musicToggle').onclick = () => api.ctl({ type: 'musicToggle' });
+function sendVol() { api.setVolumes({ music: parseFloat($('musicVol').value), sfx: parseFloat($('sfxVol').value) }); }
+$('musicVol').oninput = sendVol; $('sfxVol').oninput = sendVol;
+
+// ================= messages from the game window =================
+let lastStatusAt = 0;
+function gameReady() {   // once per start: hand over the options and start the music
+  if (musicStarted) return;
+  musicStarted = true;
+  api.soundLoad().then(drawSounds);
+  cfgReady.then(() => { sendOpts(); api.ctl({ type: 'layout', layout: layCur }); api.musicList().then(l => { music = l; $('musicMode').value = l.mode; drawPlaylist(); playTrack(l.current); }); });
+}
+api.onCtl(m => {
+  if (m.type === 'musicState') $('musicToggle').textContent = m.on ? 'Musik pausieren' : 'Musik fortsetzen';
+  else if (m.type === 'musicEnded') { if (music.mode === 'list' && music.files.length) playTrack((music.current + 1) % music.files.length); }
+  else if (m.type === 'cmdResult') setResult(m.id, m.status);
+  else if (m.type === 'layoutChanged') { layCur = m.layout || {}; api.saveConfig({ layout: layCur }); $('layInfo').textContent = 'Änderung gespeichert (noch in keinem Preset).'; }
+  else if (m.type === 'ready') gameReady();
+  else if (m.type === 'roundStarted') clearLog();
+  else if (m.type === 'shown') { for (const id of m.ids || []) { const chip = entries.get(id); if (chip) { dropEntry(chip.parentElement, 1200); entries.delete(id); } } }
+  else if (m.type === 'roundEnded') { if ($('statsView').classList.contains('on')) setTimeout(refreshStats, 300); }
+  else if (m.type === 'status') {
+    lastStatusAt = Date.now(); lastStatus = m;
+    if (m.ready) gameReady();      // in case this window opened after the game had already reported "ready"
+    $('meterBar').style.width = Math.round(m.level * 100) + '%';
+    $('audioStatus').innerHTML = m.audio !== 'running' ? '<b style="color:var(--bad)">Ton-System: ' + esc(m.audio) + '</b>'
+      : m.level > 0.003 ?'<b class="live">&#9679;</b> Ton wird ausgegeben' : 'Still (Musik pausiert, keine Musik gewählt oder Lautstärke auf 0)';
+    if (!!m.paused !== frozen) { frozen = !!m.paused; $('pauseBtn').textContent = frozen ? 'Spiel fortsetzen' : 'Spiel einfrieren'; }
+    $('roundStatus').textContent = m.paused ? 'Eingefroren. Nachrichten aus dem Chat zählen solange nicht.' : m.round === 'play' ? 'Runde läuft: noch ' + mmss(m.left) + ', ' + m.players + ' Spieler, ' + m.countries + ' Länder'
+      : m.round === 'results' ? 'Endbild, nächste Runde in ' + Math.ceil(m.left) + ' Sekunden' : 'Lädt...';
+  }
+});
+setInterval(() => { if (Date.now() - lastStatusAt > 2000) $('audioStatus').textContent = 'Keine Daten vom Spielfenster'; }, 1000);
+
+// ================= demo =================
+// Demo: all countries of the game, shuffled; every country comes once before any comes a second time.
+let DEMO_COUNTRIES = ['Germany', 'Brazil', 'Japan', 'South Africa', 'Mexico', 'France', 'Kenya', 'India', 'Peru', 'Norway'];
+(() => { const x = new XMLHttpRequest(); x.open('GET', 'assets/countries.min.json'); x.responseType = 'json';
+  x.onload = () => { if (Array.isArray(x.response) && x.response.length) { DEMO_COUNTRIES = x.response.map(c => c.name); demoBag = []; } }; x.send(); })();
+let demoBag = [];
+function nextDemoCountry() {
+  if (!demoBag.length) { demoBag = DEMO_COUNTRIES.slice(); for (let i = demoBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [demoBag[i], demoBag[j]] = [demoBag[j], demoBag[i]]; } }
+  return demoBag.pop();
+}
+const DEMO_USERS = ['Mia', 'Leon', 'Sofia', 'Noah', 'Emma', 'Lukas', 'Aylin', 'Mateo', 'Yuki', 'Omar', 'Chloe', 'Ivan', 'Zara', 'Diego', 'Hana', 'Tom'];
+let demoTimer = null, demoLast = '';
+function demoTick() {
+  // now and then a second viewer names the country that just came, so rankings and combos have something to show
+  const name = demoLast && Math.random() < 0.22 ? demoLast : nextDemoCountry();
+  demoLast = name;
+  sendToGame(DEMO_USERS[Math.floor(Math.random() * DEMO_USERS.length)], name, 'test');
+  demoTimer = setTimeout(demoTick, parseFloat($('demoSpeed').value) * 1000 * (0.6 + Math.random() * 0.8));
+}
+$('demoBtn').onclick = () => {
+  if (demoTimer) { clearTimeout(demoTimer); demoTimer = null; $('demoBtn').textContent = 'Demo starten'; }
+  else { $('demoBtn').textContent = 'Demo stoppen'; demoTick(); }
+};
+$('demoSpeed').oninput = () => { $('demoLbl').textContent = parseFloat($('demoSpeed').value).toFixed(1); };
+
+// ================= own sounds =================
+function drawSounds(names) {
+  document.querySelectorAll('.snd').forEach(row => { const n = (names || {})[row.dataset.snd]; row.children[1].textContent = n || 'eingebaut'; row.children[1].style.color = n ? 'var(--ok)' : ''; });
+}
+document.querySelectorAll('.snd').forEach(row => {
+  row.children[2].onclick = async () => drawSounds(await api.soundPick(row.dataset.snd));
+  row.children[3].onclick = async () => drawSounds(await api.soundClear(row.dataset.snd));
+});
+
+// ================= self test before a stream =================
+// Sends 30 country names in 6 seconds and checks: are they recognised, does the picture stay smooth, is there sound, is the chat connected.
+let lastStatus = null, testIds = null;
+$('selfTestBtn').onclick = async () => {
+  const box = $('selfTest'); box.style.display = ''; box.textContent = 'Selbsttest läuft (8 Sekunden)...';
+  if (demoTimer) $('demoBtn').click();
+  api.ctl({ type: 'newRound' });
+  await new Promise(r => setTimeout(r, 700));
+  testIds = new Map(); let worst = 0, sum = 0, n = 0, level = 0;
+  const probe = setInterval(() => { if (lastStatus) { worst = Math.max(worst, lastStatus.ms || 0); sum += lastStatus.ms || 0; n++; level = Math.max(level, lastStatus.level || 0); } }, 250);
+  for (let i = 0; i < 30; i++) {
+    const id = 't' + (++tid), name = nextDemoCountry();
+    addEntry(id, 'Selbsttest ' + (i + 1), name, 'test'); testIds.set(id, null);
+    api.ctl({ type: 'command', user: 'Selbsttest ' + (i + 1), uid: 'selftest-' + id, text: name, id });
+    await new Promise(r => setTimeout(r, 200));
+  }
+  await new Promise(r => setTimeout(r, 1800));
+  clearInterval(probe);
+  const ok = [...testIds.values()].filter(v => v && v.startsWith('accepted:')).length, avg = n ? sum / n : 0;
+  const mark = (good, text) => '<div>' + (good ? '<b class="live">&#10004;</b> ' : '<b style="color:var(--bad)">&#10008;</b> ') + text + '</div>';
+  box.innerHTML = mark(ok === 30, 'Erkennung: ' + ok + ' von 30 Ländernamen erkannt')
+    + mark(avg > 0 && avg < 20 && worst < 34, 'Bild: im Schnitt ' + avg.toFixed(1) + ' ms pro Bild, langsamster Wert ' + worst.toFixed(1) + ' ms (' + (avg < 20 ? 'flüssig' : avg < 34 ? 'knapp' : 'zu langsam') + ')')
+    + mark(lastStatus && lastStatus.audio === 'running' && level > 0.003, 'Ton: ' + (lastStatus && lastStatus.audio === 'running' ? (level > 0.003 ? 'wird ausgegeben' : 'still (Lautstärke prüfen)') : 'Ton-System läuft nicht'))
+    + mark(chatOn, 'TikTok-Chat: ' + (chatOn ? 'verbunden' : 'nicht verbunden (erst möglich, wenn du live bist)'));
+  testIds = null;
+  api.ctl({ type: 'newRound' });
+};
+
+// ================= statistics =================
+const pad = n => String(n).padStart(2, '0');
+const keyOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+let calMonth = new Date(); calMonth.setDate(1);
+let selDay = keyOf(new Date()), days = {}, showSessions = false;
+const num = n => Math.round(n).toLocaleString('de-DE');
+const money = diamonds => (diamonds * (parseFloat($('rate').value) || 0)).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + $('currency').value;
+
+function showView(stats) {
+  $('tabChat').classList.toggle('on', !stats); $('tabStats').classList.toggle('on', stats);
+  $('chatView').classList.toggle('on', !stats); $('statsView').classList.toggle('on', stats);
+  $('clearLog').style.display = stats ? 'none' : '';
+  if (stats) refreshStats();
+}
+$('tabChat').onclick = () => showView(false);
+$('tabStats').onclick = () => showView(true);
+$('calPrev').onclick = () => { calMonth.setMonth(calMonth.getMonth() - 1); drawCalendar(); };
+$('calNext').onclick = () => { calMonth.setMonth(calMonth.getMonth() + 1); drawCalendar(); };
+$('openFolder').onclick = () => api.statsOpenFolder();
+$('toggleSessions').onclick = () => {
+  showSessions = !showSessions;
+  $('sessionTable').style.display = showSessions ? '' : 'none';
+  $('toggleSessions').textContent = showSessions ? 'Runden ausblenden' : 'Zuschauer pro Runde anzeigen';
+};
+for (const id of ['rate', 'currency']) $(id).onchange = () => { api.saveConfig({ diamondRate: parseFloat($('rate').value) || 0, currency: $('currency').value }); drawDay(); };
+cfgReady.then(c => { if (c.diamondRate != null) $('rate').value = c.diamondRate; if (c.currency) $('currency').value = c.currency; });
+
+async function refreshStats() { days = await api.statsDays(); drawCalendar(); drawDay(); }
+function drawCalendar() {
+  $('calTitle').textContent = calMonth.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+  const grid = $('calGrid'); grid.textContent = '';
+  for (const w of ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']) { const e = document.createElement('div'); e.className = 'wd'; e.textContent = w; grid.appendChild(e); }
+  const first = (calMonth.getDay() + 6) % 7, n = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 0).getDate(), today = keyOf(new Date());
+  for (let i = 0; i < first; i++) grid.appendChild(document.createElement('div'));
+  for (let d = 1; d <= n; d++) {
+    const key = calMonth.getFullYear() + '-' + pad(calMonth.getMonth() + 1) + '-' + pad(d), info = days[key];
+    const e = document.createElement('div');
+    e.className = 'd' + (info ? ' has' : '') + (key === selDay ? ' sel' : '') + (key === today ? ' today' : '');
+    e.innerHTML = d + '<small>' + (info && info.diamonds ? num(info.diamonds) : '') + '</small>';
+    if (info) e.onclick = () => { selDay = key; drawCalendar(); drawDay(); };
+    grid.appendChild(e);
+  }
+}
+let dayData = null;
+async function drawDay() {
+  dayData = await api.statsDay(selDay);
+  const [y, mo, d] = selDay.split('-').map(Number);
+  $('dayTitle').textContent = new Date(y, mo - 1, d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const sessions = (dayData && dayData.sessions) || [];
+  const byGift = new Map(), byUser = new Map();
+  let diamonds = 0, gifts = 0, testGifts = 0, peak = 0, players = 0;
+  for (const s of sessions) {
+    peak = Math.max(peak, s.viewersPeak || 0); players += s.players || 0;
+    for (const g of s.gifts) {
+      if (g.test) { testGifts += g.count; continue; }
+      const v = g.diamonds * g.count; diamonds += v; gifts += g.count;
+      const a = byGift.get(g.gift) || { count: 0, diamonds: 0 }; a.count += g.count; a.diamonds += v; byGift.set(g.gift, a);
+      const b = byUser.get(g.uid) || { name: g.user, count: 0, diamonds: 0 }; b.count += g.count; b.diamonds += v; b.name = g.user; byUser.set(g.uid, b);
+    }
+  }
+  const card = (n, t) => '<div class="stat"><div class="n">' + n + '</div><div class="t">' + t + '</div></div>';
+  $('daySum').innerHTML = card(num(gifts), 'Geschenke') + card(num(diamonds), 'Diamanten') + card(money(diamonds), 'Geschätzter Wert')
+    + card(num(sessions.length), 'Runden' + (sessions.some(s => s.unsaved) ? ' (davon ' + sessions.filter(s => s.unsaved).length + ' Test)' : '')) + card(num(peak), 'Höchste Zuschauerzahl') + card(num(players), 'Aktive Spieler (alle Runden)');
+  const table = (head, rows, empty) => rows.length ? '<table><tr>' + head.map(h => '<th' + (h[1] ? ' class="r"' : '') + '>' + h[0] + '</th>').join('') + '</tr>'
+    + rows.map(r => '<tr>' + r.map((c, i) => '<td' + (head[i][1] ? ' class="r"' : '') + '>' + c + '</td>').join('') + '</tr>').join('') + '</table>' : '<div class="empty">' + empty + '</div>';
+  $('giftTable').innerHTML = table([['Geschenk'], ['Anzahl', 1], ['Diamanten', 1], ['Wert', 1]],
+    [...byGift].sort((a, b) => b[1].diamonds - a[1].diamonds).map(([name, a]) => [esc(name), num(a.count), num(a.diamonds), money(a.diamonds)]),
+    'An diesem Tag gab es keine echten Geschenke.' + (testGifts ? ' (' + testGifts + ' Test-Geschenke werden nicht mitgerechnet und nicht gespeichert.)' : ''));
+  $('giverTable').innerHTML = table([['Zuschauer'], ['Geschenke', 1], ['Diamanten', 1], ['Wert', 1]],
+    [...byUser.values()].sort((a, b) => b.diamonds - a.diamonds).map(a => [esc(a.name), num(a.count), num(a.diamonds), money(a.diamonds)]),
+    'Niemand hat an diesem Tag geschenkt.');
+  const time = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  $('sessionTable').innerHTML = table([['Start'], ['Art'], ['Dauer', 1], ['Zuschauer Spitze', 1], ['Zuschauer Schnitt', 1], ['Aktive Spieler', 1], ['Nachrichten', 1], ['Siegerland'], ['Diamanten', 1]],
+    sessions.map(s => [time(s.start), s.unsaved ? '<span class="chip warn">Test, nicht gespeichert</span>' : s.live ? '<span class="chip ok">LIVE</span>' : '<span class="chip idle">ältere Aufzeichnung</span>', mmss(s.lengthSec), num(s.viewersPeak || 0), num(s.viewersAvg || 0), num(s.players || 0), num(s.messages || 0),
+      esc(s.winner || '-'), num(s.gifts.reduce((a, g) => a + (g.test ? 0 : g.diamonds * g.count), 0))]),
+    'Für diesen Tag sind keine Runden gespeichert.');
+}
+
+// ================= placement of the texts (presets) =================
+let layEditing = false, layCur = {}, layPresets = [];
+function layOn(on) {
+  layEditing = on; $('layBtn').textContent = on ? 'Fertig' : 'Verschieben starten';
+  api.ctl({ type: 'layoutEdit', on, scene: $('layScene').value });
+}
+$('layBtn').onclick = () => layOn(!layEditing);
+$('layScene').onchange = () => { if (layEditing) api.ctl({ type: 'layoutEdit', on: true, scene: $('layScene').value }); };
+function useLayout(l, info) { layCur = JSON.parse(JSON.stringify(l || {})); api.saveConfig({ layout: layCur }); api.ctl({ type: 'layout', layout: layCur }); $('layInfo').textContent = info; if (layEditing) api.ctl({ type: 'layoutEdit', on: true, scene: $('layScene').value }); }
+$('layReset').onclick = () => { if (confirm('Alle Einblendungen an ihre ursprüngliche Stelle und Größe zurücksetzen?')) useLayout({}, 'Alles zurückgesetzt.'); };
+function drawPresets() {
+  const box = $('layPresets'); box.textContent = '';
+  for (let i = 0; i < 5; i++) {
+    const p = layPresets[i];
+    const row = document.createElement('div'); row.className = 'row'; row.style.marginTop = '6px';
+    row.innerHTML = '<input type="text"><button class="sec" style="margin:0">Speichern</button><button class="sec" style="margin:0">Laden</button>';
+    const [name, save, load] = row.children;
+    name.value = p ? p.name : ''; name.placeholder = 'Preset ' + (i + 1) + (p ? '' : ' (leer)'); name.style.flex = '1';
+    load.disabled = !p;
+    save.onclick = () => {
+      if (p && !confirm('Preset „' + p.name + '“ mit der jetzigen Anordnung überschreiben?')) return;
+      layPresets[i] = { name: name.value.trim() || 'Preset ' + (i + 1), layout: JSON.parse(JSON.stringify(layCur)), saved: new Date().toISOString() };
+      api.saveConfig({ layoutPresets: layPresets }); drawPresets(); $('layInfo').textContent = 'Gespeichert als „' + layPresets[i].name + '“.';
+    };
+    load.onclick = () => useLayout(p.layout, '„' + p.name + '“ geladen.');
+    name.onchange = () => { if (layPresets[i]) { layPresets[i].name = name.value.trim() || layPresets[i].name; api.saveConfig({ layoutPresets: layPresets }); } };
+    box.appendChild(row);
+  }
+}
+cfgReady.then(c => { layCur = c.layout || {}; layPresets = Array.isArray(c.layoutPresets) ? c.layoutPresets : []; drawPresets(); });

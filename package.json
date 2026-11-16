@@ -1,0 +1,24 @@
+{
+  "name": "worldrise",
+  "productName": "WorldRise",
+  "version": "0.1.0",
+  "description": "World Rise - chat-driven country game for TikTok LIVE",
+  "main": "main.js",
+  "scripts": {
+    "bundle": "esbuild src/game.js --bundle --format=iife --outfile=game.bundle.js --log-level=warning",
+    "start": "npm run bundle && electron .",
+    "pack": "npm run bundle && electron-packager . WorldRise --platform=win32 --arch=x64 --out=dist --overwrite --prune=true --ignore=\"^/(data-src|tools|src|dist|preview)\""
+  },
+  "license": "MIT",
+  "dependencies": {
+    "flag-icons": "^7.6.0",
+    "three": "^0.187.0",
+    "three-conic-polygon-geometry": "^2.1.5",
+    "tiktok-live-connector": "^2.5.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.0",
+    "electron": "^45.3.2",
+    "esbuild": "^0.28.2"
+  }
+}

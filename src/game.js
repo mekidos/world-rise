@@ -1,0 +1,583 @@
+// World Rise - game window. A message with a country name gives that country points: the camera flies
+// there, the viewer's picture appears, small pictures drip into the country and the country pulses.
+// Rounds have a set length; at the end the result screen shows the winning country and the top 10 players.
+import { isPaused, setPaused } from './clock.js';      // must stay the first import
+import { createGlobe } from './globe.js';
+import { createFx } from './fx.js';
+import { createRoundHud, HEADER_EFFECTS, TROPHY_POS, FLAG_POS } from './round.js';
+import { createHitFx } from './hitfx.js';
+import { createLayout } from './layout.js';
+import { sfx, setMusic, toggleMusic, setVolumes, currentLevel, audioState, setCustomSound } from './audio.js';
+
+const api = window.api;
+const $ = id => document.getElementById(id);
+
+function load(url, type) { // XHR works with file:// pages
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('GET', url); x.responseType = type;
+    x.onload = () => x.response ? resolve(x.response) : reject(new Error('empty ' + url));
+    x.onerror = () => reject(new Error('cannot load ' + url));
+    x.send();
+  });
+}
+
+// ---- options (changed in the settings window) ----
+const opts = {
+  height: 'pulse',     // 'pulse' = rises only while points flow in, 'stay' = also keeps a lasting height
+  cam: 'country',      // 'country' = the whole country fills the picture, 'region' = wider view
+  roundSec: 600,       // length of a round
+  resultsSec: 15,      // how long the result screen stays
+  headerFx: 'glow',    // 'off', one of the 5 effects, 'round' (new one each round) or 'cycle' (changes every 15 s)
+  hitFx: 'mix',        // extra effect when a country scores: 'off', 'mix' or one of HIT_EFFECTS
+  clouds: 'veil',      // 'off', 'veil', 'heap', 'storm' or 'mix'
+  labels: true,        // country names on the globe
+  meteors: true,       // shooting stars
+  rankIcon: 'crown',   // icon of the leading country in the live ranking
+  // switches from the settings window ("Aussehen des Spiels")
+  flags: { newLeader: true, howTo: true, thanks: true, lastMinute: true, captain: true, combo: true, duel: false, podium: false,
+    night: false, moon: true, sats: false, ships: false,
+    ufo: true, comet: true, astronaut: true, station: true, eye: true, hero: true, santa: true, cat: true, invaders: true, cows: true,
+    kraken: true, golem: true, worm: true, maw: true, frost: true },
+  eyeStyle: 'mix',     // what surrounds the giant eye: '0'..'5' or 'mix'
+  goOut: 'mix',        // how "LET'S GO!" leaves the picture
+  overOut: 'mix'       // how "GAME OVER" leaves the picture
+};
+const CLOUD_KINDS = { off: 0, veil: 1, heap: 2, storm: 4, mix: 4 };
+const NAME_FIX = { CN: 'China' };     // the map data calls it "People's Republic of China"
+const TEST_BOOST = 5;    // a name typed into the test field of the settings window counts five times and is shown next
+function applyLook() {
+  if (!globe) return;
+  globe.setClouds(CLOUD_KINDS[opts.clouds] ?? 1); globe.setLabels(opts.labels); globe.setMeteors(opts.meteors);
+  const f = opts.flags;
+  globe.setEyeStyle(opts.eyeStyle === 'mix' ? -1 : parseInt(opts.eyeStyle, 10) || 0);
+  globe.setExtras({ night: f.night, moon: f.moon, sats: f.sats, ships: false, sun: false });
+  if (!f.duel) hud.setDuel();
+  hud.setRankIcon(opts.rankIcon);
+}
+const HOLD_MS = 5000;      // how long the "how to play" card stands at the start of a round
+const POINTS = 10, COOLDOWN_MS = 5000;   // a viewer can score once every 5 seconds
+
+// ---- round state ----
+const scores = new Map();   // country id -> { pts, at (time the current score was reached), c }
+const users = new Map();    // viewer id -> { name, avatar, pts, by: Map(country id -> pts), last }
+const round = { state: 'loading', endsAt: 0, resultsUntil: 0, lastTick: -1, startedAt: 0, msgs: 0, realMsgs: 0, no: 0, double: false, leader: null, holdUntil: 0, showAt: 0, doomed: false };
+const gifters = new Set();      // viewers who gave a gift in this round: their country also counts when typed during the result screen
+let carry = [];                 // such messages, kept for the start of the next round
+/** takes waiting events off the list; the settings window removes their messages */
+function flushQueue() { const ids = queue.flatMap(ev => ev.ids || []); queue.length = 0; if (ids.length) api.ctl({ type: 'shown', ids }); }
+let combo = { id: null, uids: new Set() };     // viewers who named the same country one after the other
+let stars = new Set();                          // the podium players of the last round carry a star
+const rndBetween = (a, b) => a + Math.random() * (b - a);
+// wins of each country today (kept in the program's own storage, starts new every day)
+function winsToday(addId) {
+  const day = new Date().toDateString();
+  let w = {}; try { w = JSON.parse(localStorage.getItem('wins') || '{}'); } catch { w = {}; }
+  if (w.day !== day) w = { day, wins: {} };
+  if (addId) { w.wins[addId] = (w.wins[addId] || 0) + 1; localStorage.setItem('wins', JSON.stringify(w)); }
+  return w.wins;
+}
+
+let layout = null, editing = false, editAt = 0, lastRes = null;
+let globe = null, fx = null, hud = null, hitFx = null, focusId = null, lastActive = 0, viewH = 1;
+let rankDirty = false, rankAt = 0;
+function drawRanking() {
+  rankDirty = false; rankAt = performance.now();
+  const list = [...scores.values()].sort((a, b) => b.pts - a.pts || a.at - b.at).slice(0, 10)
+    .map(s => ({ id: s.c.id, name: s.c.name, iso2: s.c.iso2, code: codeOf(s.c), pts: s.pts, players: s.pl.size }));
+  hud.setRanking(list);
+  if (opts.flags.duel && list.length >= 2) hud.setDuel(list[0], list[1]); else hud.setDuel();
+}
+/** three-letter code of a country, as it can be typed in the chat */
+const codeOf = c => (/^[A-Z]{3}$/.test(c.iso3 || '') ? c.iso3 : '');
+let fxIndex = 0, fxChangedAt = 0;
+function applyHeaderFx(step) {
+  if (!hud) return;
+  const mode = opts.headerFx;
+  if (mode === 'round' || mode === 'cycle') { if (step) fxIndex = (fxIndex + 1) % HEADER_EFFECTS.length; hud.setHeaderFx(HEADER_EFFECTS[fxIndex]); }
+  else hud.setHeaderFx(mode);
+  fxChangedAt = performance.now();
+}
+const byName = new Map(), byIso2 = new Map(), byCode3 = new Map(), cjkNames = [];
+// three-letter codes that are not the official ISO code but are common in sport
+const CODE3_EXTRA = { ger: 'DE', ned: 'NL', sui: 'CH', por: 'PT', gre: 'GR', den: 'DK', cro: 'HR', eng: 'GB', rsa: 'ZA', ksa: 'SA', uae: 'AE', phi: 'PH', ina: 'ID',
+  mas: 'MY', vie: 'VN', chi: 'CL', uru: 'UY', par: 'PY', alg: 'DZ', bul: 'BG', lat: 'LV', slo: 'SI', irn: 'IR', nep: 'NP' };
+const CODE3_BLOCK = new Set(['and', 'are']);     // normal English words that are also country codes
+const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
+const FLAG_EMOJI = /[\u{1F1E6}-\u{1F1FF}]{2}/u;
+const EXTRA_NAMES = { usa: 'US', america: 'US', 'united states': 'US', uk: 'GB', england: 'GB', 'great britain': 'GB', britain: 'GB',
+  deutschland: 'DE', holland: 'NL', russia: 'RU', 'south korea': 'KR', korea: 'KR', turkey: 'TR', 'türkiye': 'TR', turkiye: 'TR', uae: 'AE', czechia: 'CZ' };
+
+function norm(s) { return String(s || '').toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim(); }
+function findCountry(text) {
+  // 1. a flag emoji
+  const fl = FLAG_EMOJI.exec(String(text || ''));
+  if (fl) { const c = byIso2.get([...fl[0]].map(ch => String.fromCharCode(ch.codePointAt(0) - 0x1F1E6 + 65)).join('')); if (c) return c; }
+  // 2. the longest group of 1-4 words that is a country name in one of the languages
+  const w = norm(text).split(' ').filter(Boolean).slice(0, 12);
+  // 3. a three-letter code, but only if it is the whole message
+  if (w.length === 1 && w[0].length === 3 && !CODE3_BLOCK.has(w[0]) && byCode3.has(w[0]) && !byName.has(w[0])) return byCode3.get(w[0]);
+  for (let n = Math.min(4, w.length); n >= 1; n--)
+    for (let i = 0; i + n <= w.length; i++) {
+      const c = byName.get(w.slice(i, i + n).join(' '));
+      if (c) return c;
+    }
+  // 4. languages that write without spaces (Japanese, Chinese, Korean): the name may stand anywhere in the text
+  if (CJK.test(text)) { const t = norm(text).replace(/ /g, ''); for (const [n, c] of cjkNames) if (t.includes(n)) return c; }
+  return null;
+}
+
+function restHeight(p) {
+  if (opts.height !== 'stay' || p <= 0) return 0;
+  let max = 300; for (const s of scores.values()) max = Math.max(max, s.pts);
+  return 0.006 + 0.06 * Math.pow(p / max, 0.6);     // capped: about 6.6 % of the globe radius at most
+}
+function refreshRest() { for (const [id, s] of scores) globe.setRest(id, restHeight(s.pts)); }
+function report(id, status) { if (id) api.ctl({ type: 'cmdResult', id, status }); }
+
+// ---- profile pictures ----
+const avatarUrls = new Map();
+async function avatarFor(m) {
+  if (!m.avatar) return null;
+  if (avatarUrls.has(m.avatar)) return avatarUrls.get(m.avatar);
+  const r = await api.getAvatar(m.avatar).catch(() => null);
+  const url = r ? URL.createObjectURL(new Blob([r.data], { type: r.type })) : null;
+  avatarUrls.set(m.avatar, url);
+  if (avatarUrls.size > 400) { const k = avatarUrls.keys().next().value; const u = avatarUrls.get(k); u && URL.revokeObjectURL(u); avatarUrls.delete(k); }
+  return url;
+}
+
+// ---- director: shows the events one after the other (points are counted at once, only the show waits) ----
+const queue = [];
+let busy = false;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function pump() {
+  if (busy) return;
+  busy = true;
+  while (queue.length && round.state === 'play') {
+    // start of a round: the "how to play" card stands for five seconds; names typed meanwhile are counted and shown afterwards
+    while (performance.now() < round.holdUntil && round.state === 'play') await sleep(60);
+    if (!queue.length || round.state !== 'play') break;
+    // busy chat: the event with the most new points goes first (test inputs always stand at the front)
+    let pickAt = 0;
+    if (queue.length > 3 && !queue[0].boost && !queue[0].held) for (let i = 1; i < queue.length; i++) if (queue[i].gain > queue[pickAt].gain) pickAt = i;
+    const ev = queue.splice(pickAt, 1)[0];
+    try { await play(ev, queue.length); } catch (e) { console.error(e); }
+    api.ctl({ type: 'shown', ids: ev.ids });      // the settings window takes these messages off its list, whatever happened
+  }
+  busy = false;
+}
+async function play(ev, backlog) {
+  const c = ev.c, hurry = backlog > 2, rush = backlog > 6;
+  if (focusId !== c.id) {
+    focusId = c.id;
+    globe.focus(c.id);
+    viewH = globe.flyTo(c.id, opts.cam, rush ? 0.85 : hurry ? 1.1 : undefined) || 1;
+    sfx('whoosh');
+    while (globe.isFlying() && round.state === 'play') await sleep(40);
+    if (round.state !== 'play') return;
+    await sleep(rush ? 120 : hurry ? 250 : 650);       // the name on the country itself has grown big while the camera flew here
+  }
+  if (round.state !== 'play') return;
+  lastActive = performance.now();
+  fx.drop({
+    countryId: c.id, countryName: c.name, code: codeOf(c), user: (stars.has(ev.uid) ? '\u2B50 ' : '') + ev.user, avatar: ev.avatarUrl, captain: isCaptain(ev.uid, c.id),
+    gainText: '+' + ev.gain + ' m',
+    totalText: landed => (landed ? ev.total : ev.total - ev.gain).toLocaleString('en-US') + ' m',
+    onCoin: i => sfx('point', 0.9 + i * 0.07),
+    onFirst: () => {
+      refreshRest();
+      // rise in proportion to how close the camera is, so small countries do not shoot out of the picture
+      globe.pulse(c.id, Math.min(opts.cam === 'region' ? 0.06 : 0.04, viewH * 0.03), 0.11);
+      hitFx.play(opts.hitFx, c.id);
+      lastActive = performance.now();
+    }
+  });
+  await sleep(rush ? 1100 : hurry ? 1500 : 3300);
+}
+/** the player who gave a country the most points wears a crown (only when the country has several players) */
+function isCaptain(uid, id) {
+  const s = scores.get(id), u = users.get(uid);
+  if (!opts.flags.captain || !s || !u || s.pl.size < 2) return false;
+  const mine = u.by.get(id) || 0;
+  for (const o of users.values()) if (o !== u && (o.by.get(id) || 0) >= mine) return false;
+  return true;
+}
+function leaderId() { let best = null; for (const s of scores.values()) if (!best || s.pts > best.pts || (s.pts === best.pts && s.at < best.at)) best = s; return best ? best.c.id : null; }
+
+async function handleMessage(m, real = false) {
+  if (isPaused() || editing) { report(m.id, 'paused'); return; }
+  if (round.state !== 'play' || round.doomed) {
+    // result screen: plain names do not count, but a viewer who gave a gift gets the country shown at the start of the next round
+    const key = String(m.uid || m.user || '?'), c2 = (round.state === 'results' || round.state === 'over') && (gifters.has(key) || gifters.has('n:' + m.user)) && globe && findCountry(m.text);
+    if (c2) { carry = carry.filter(x => x.uid !== key); carry.push({ ...m, uid: key, id: null }); report(m.id, 'next:' + c2.name); }
+    else report(m.id, 'roundover');
+    return;
+  }
+  const c = globe && findCountry(m.text);
+  if (!c) { report(m.id, 'ignored'); return; }
+  const uid = String(m.uid || m.user || '?'), now = performance.now();
+  let u = users.get(uid);
+  if (!u) { u = { name: m.user || 'Viewer', avatar: null, pts: 0, by: new Map(), last: -1e9, real }; users.set(uid, u); }
+  if (now - u.last < COOLDOWN_MS) { report(m.id, 'cooldown'); return; }
+  u.last = now; u.name = m.user || u.name;
+  // count the points at once
+  let gain = POINTS * (m.boost ? TEST_BOOST : 1) * (round.double ? 2 : 1);
+  // combo: three different viewers name the same country one after the other -> this message counts double
+  if (combo.id !== c.id) combo = { id: c.id, uids: new Set() };
+  combo.uids.add(uid);
+  if (opts.flags.combo && combo.uids.size >= 3) {
+    gain *= 2; combo = { id: null, uids: new Set() };
+    hud.banner({ kind: 'combo', small: 'COMBO \u00D72', text: c.name + '  +' + gain + ' m', icon: { id: c.id, iso2: c.iso2 }, ms: 2400 });
+  }
+  u.pts += gain; u.by.set(c.id, (u.by.get(c.id) || 0) + gain);
+  const s = scores.get(c.id) || { pts: 0, at: 0, c, pl: new Set() };
+  s.pts += gain; s.at = now; s.pl.add(uid); scores.set(c.id, s); round.msgs++; if (real) round.realMsgs++;
+  rankDirty = true;
+  const lead = leaderId();
+  if (lead !== round.leader) {
+    if (round.leader && opts.flags.newLeader && lead === c.id) { hud.banner({ small: 'NEW LEADER', text: c.name, icon: { id: c.id, iso2: c.iso2 }, ms: 2600 }); sfx('lead'); }
+    round.leader = lead;
+  }
+  report(m.id, 'accepted:' + c.name + ' ' + s.pts + ' m');
+  const avatarUrl = await avatarFor(m);
+  if (avatarUrl) u.avatar = avatarUrl;
+  if (round.state !== 'play') return;
+  // several messages for the same waiting country are shown together ("+30 m")
+  const waiting = queue.find(ev => ev.c.id === c.id);
+  if (m.boost) {      // test input: jumps the queue and is shown next
+    if (waiting) queue.splice(queue.indexOf(waiting), 1);
+    queue.unshift({ c, uid, boost: true, user: u.name, avatarUrl: u.avatar, gain: gain + (waiting ? waiting.gain : 0), total: s.pts, ids: [...(waiting ? waiting.ids : []), m.id] });
+    pump(); return;
+  }
+  // (while the how-to card stands, the viewer who typed first keeps the place and the picture)
+  if (waiting) { waiting.gain += gain; waiting.total = s.pts; waiting.ids.push(m.id); if (!waiting.held) { waiting.user = u.name; waiting.uid = uid; waiting.avatarUrl = u.avatar; } return; }
+  if (queue.length >= 60) { api.ctl({ type: 'shown', ids: [m.id] }); return; }
+  queue.push({ c, uid, user: u.name, avatarUrl: u.avatar, gain, total: s.pts, ids: [m.id], held: now < round.holdUntil });
+  pump();
+}
+
+// ---- rounds ----
+function startRound() {
+  const fromResults = round.state === 'results';
+  scores.clear(); users.clear(); flushQueue();
+  // after a result screen: everything leaves with an animation and "LET'S GO!" starts the round
+  fx.clear(); hitFx.clear(); globe.resetHeights();
+  const rebuilt = globe.rebuild();      // after a destroyed globe: the pieces fly together again
+  if (rebuilt) sfx('rebuild'); else globe.restore(); globe.hideTrophy(fromResults); hud.hideResults(fromResults); hud.setRanking([]);
+  if (fromResults) { hud.letsGo(opts.goOut, (x, y, col) => (col === 'rainbow' ? hitFx.popRainbow(x, y) : hitFx.pop(x, y, col, 8))); sfx('lead'); }
+  focusId = null; globe.focus(null);
+  if (round.no++) globe.overview(1.8);      // back to the whole globe after a result screen
+  // the "how to play" card stands for five seconds; the clock of the round starts only after it
+  const hold = opts.flags.howTo ? HOLD_MS : 0;
+  round.state = 'play'; round.endsAt = performance.now() + hold + opts.roundSec * 1000; round.lastTick = -1;
+  round.startedAt = performance.now(); round.msgs = 0; round.realMsgs = 0;
+  round.double = false; round.leader = null; hud.setDouble(false); hud.setDuel(); combo = { id: null, uids: new Set() };
+  round.holdUntil = performance.now() + Math.max(hold, rebuilt ? 2900 : 0); round.showAt = performance.now() + (rebuilt ? 4200 : 1800); round.doomed = false;
+  if (hold) hud.howTo();
+  // countries typed by gift givers during the result screen come first
+  const kept = carry; carry = []; gifters.clear();
+  for (const m of kept) handleMessage(m, true);
+  api.statsRoundStart();
+  api.ctl({ type: 'roundStarted' });
+  applyHeaderFx(opts.headerFx === 'round');
+}
+function results() {
+  // winner: most points; on a tie the country that reached the score first
+  const ranked = [...scores.values()].sort((a, b) => b.pts - a.pts || a.at - b.at);
+  const w = ranked[0];
+  const top = [...users.values()].sort((a, b) => b.pts - a.pts).slice(0, 10).map(u => {
+    let fav = null, best = 0;
+    for (const [id, p] of u.by) if (p > best) { best = p; fav = id; }
+    return { name: u.name, avatar: u.avatar, pts: u.pts, fav: fav && scores.get(fav) ? scores.get(fav).c.name : '' };
+  });
+  // per country: the five players who gave it the most points
+  const countries = ranked.slice(0, 10).map(s => ({ id: s.c.id, name: s.c.name, iso2: s.c.iso2, pts: s.pts, players: s.pl.size,
+    top: [...users.values()].filter(u => u.by.get(s.c.id)).sort((a, b) => b.by.get(s.c.id) - a.by.get(s.c.id)).slice(0, 5).map(u => ({ name: u.name, avatar: u.avatar })) }));
+  // the three best players of the round: they stand on the podium and carry a star in the next round
+  const best = [...users.entries()].sort((a, b) => b[1].pts - a[1].pts).slice(0, 3);
+  stars = new Set(opts.flags.podium ? best.map(e => e[0]) : []);
+  const podium = opts.flags.podium ? best.map(([, u]) => ({ name: u.name, avatar: u.avatar, pts: u.pts })) : null;
+  return { winner: w ? { id: w.c.id, name: w.c.name, iso2: w.c.iso2, capital: String(w.c.capital || '').replace(/\s+/g, ' '), pts: w.pts, players: w.pl.size, winsToday: winsToday(w.c.id)[w.c.id] } : null, users: top, countries, podium };
+}
+/** the clock has run out: "GAME OVER" stands on the screen for a moment, then the result screen comes */
+function timeUp() {
+  if (round.state !== 'play') return;
+  round.state = 'over'; flushQueue();
+  hud.setTimer(0); hud.setDouble(false);
+  hud.gameOver((x, y, col) => hitFx.pop(x, y, col, 9), opts.overOut);      // some of the ways the letters leave throw sparks
+  globe.shake(0.035, 1.25); sfx('lead');                    // the world trembles
+  const no = round.no;
+  setTimeout(() => { if (round.state === 'over' && round.no === no) endRound(); }, 2150);
+}
+function endRound() {
+  if (round.state !== 'play' && round.state !== 'over') return;
+  round.lastTick = -1;
+  round.state = 'results'; round.resultsUntil = performance.now() + opts.resultsSec * 1000;
+  flushQueue(); fx.clear();
+  focusId = null; globe.focus(null);
+  const res = results(), no = round.no;
+  const still = () => round.state === 'results' && round.no === no;
+  sfx('win');
+  hud.showResults(res); lastRes = res;
+  if (!res.winner) globe.overview(1.2);
+  else {
+    // the camera flies to the winner; there the country leaves the globe and flies to its place on the result screen
+    globe.showcase(res.winner.id, 1.1);
+    const go = () => {
+      if (!still()) return;
+      if (globe.isFlying()) { setTimeout(go, 40); return; }
+      const tp = trophyAt(); globe.showTrophy(res.winner.id, tp.y, tp.size, tp.x); sfx('lead');
+      setTimeout(() => { if (still()) { const fp = flagAt(); globe.showFlag(res.winner.id, fp.x, fp.y, fp.w); sfx('cheer'); } }, 1500);
+    };
+    setTimeout(go, 900);
+  }
+  api.statsRoundEnd({ lengthSec: Math.round((performance.now() - round.startedAt) / 1000), players: users.size, messages: round.msgs, countries: scores.size,
+    realPlayers: [...users.values()].filter(u => u.real).length, realMessages: round.realMsgs,
+    winner: res.winner ? res.winner.name : '', winnerPts: res.winner ? res.winner.pts : 0 });
+  api.ctl({ type: 'roundEnded', winner: res.winner ? res.winner.name + ' ' + res.winner.pts + ' m' : 'nobody' });
+}
+
+const stats = { frames: 0, ms: 0, worst: 0 };
+async function start() {
+  const t0 = performance.now();
+  const [countries, index, f32, u32] = await Promise.all([
+    load('assets/countries.min.json', 'json'), load('assets/geo.json', 'json'),
+    load('assets/geo_f32.bin', 'arraybuffer'), load('assets/geo_u32.bin', 'arraybuffer')
+  ]);
+  const ids = new Map(countries.map(c => [c.id, c]));
+  for (const c of countries) for (const n of [c.name, c.admin, c.nameLong]) if (n) byName.set(norm(n), c);
+  for (const [n, id] of Object.entries(EXTRA_NAMES)) if (ids.has(id)) byName.set(norm(n), ids.get(id));
+  // names in the other languages (English keeps priority); very short names are left out, they would match normal words
+  for (const c of countries) for (const v of Object.values(c.names || {})) {
+    const k = norm(v), cjk = CJK.test(k);
+    if (k.length < (cjk ? 2 : /^[\u0000-\u024f]+$/.test(k) ? 4 : 3) || byName.has(k)) continue;      // Latin script: at least 4 letters
+    byName.set(k, c);
+    if (cjk) cjkNames.push([k.replace(/ /g, ''), c]);
+  }
+  cjkNames.sort((a, b) => b[0].length - a[0].length);
+  for (const c of countries) { if (c.iso2) byIso2.set(c.iso2.toUpperCase(), c); if (c.iso3 && /^[A-Z]{3}$/.test(c.iso3)) byCode3.set(c.iso3.toLowerCase(), c); }
+  for (const [n, id] of Object.entries(CODE3_EXTRA)) if (ids.has(id) && !byCode3.has(n)) byCode3.set(n, ids.get(id));
+  for (const [id, n] of Object.entries(NAME_FIX)) if (ids.has(id)) { ids.get(id).name = n; byName.set(norm(n), ids.get(id)); }
+  const cities = await load('assets/cities.json', 'json').catch(() => []);
+  globe = await createGlobe($('globe'), countries, { index, f32: new Float32Array(f32), u32: new Uint32Array(u32), cities }, $('front'));
+  hitFx = createHitFx($('hud'), globe);
+  fx = createFx($('hud'), globe);
+  hud = createRoundHud($('hud'));
+  layout = createLayout($('hud'), {
+    box3d(k) {      // rough frame around the 3D parts (fractions of the picture; the picture is 9:16)
+      if (k === 'trophy') { const t = trophyAt(), h = t.size * 1.3, w = h * 16 / 9; return { x: t.x - w / 2, y: t.y - h / 2, w, h }; }
+      const f = flagAt(), w = f.w * 16 / 9; return { x: f.x - 0.02, y: f.y - f.w * 0.42, w: w + 0.03, h: f.w * 0.84 };
+    },
+    move3d(k) { if (k === 'trophy') { const t = trophyAt(); globe.moveTrophy(t.x, t.y, t.size); } else { const f = flagAt(); globe.moveFlag(f.x, f.y, f.w); } },
+    changed: l => api.ctl({ type: 'layoutChanged', layout: l })
+  });
+  applyLook();
+  $('loading').remove();
+  const loadMs = Math.round(performance.now() - t0);
+  window.WR = {   // for tests
+    globe, fx, hud, hitFx, countries, scores, users, opts, round, handleMessage, stats, queue, loadMs, MONSTERS, startRound, endRound, findCountry, applyLook, runShow, doom, setPaused,
+    snap: (q = 0.9) => { globe.update(0); return $('globe').toDataURL('image/jpeg', q); }
+  };
+  startRound();
+
+  let prev = performance.now();
+  function frame() {
+    const now = performance.now();      // the game's own clock: it stands still while the game is frozen
+    if (isPaused()) { prev = now; requestAnimationFrame(frame); return; }
+    const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+    if (editing) { globe.update(dt); hitFx.update(dt); fx.update(now); requestAnimationFrame(frame); return; }      // texts are being moved: the round stands still
+    stats.frames++; stats.ms += dt * 1000; stats.worst = Math.max(stats.worst, dt * 1000);
+    if (round.state === 'play') {
+      const left = (round.endsAt - now) / 1000;
+      hud.setTimer(Math.min(left, opts.roundSec));
+      const sec = Math.ceil(left);
+      if (sec <= 10 && sec > 0 && sec !== round.lastTick) { round.lastTick = sec; sfx('tick'); }
+      if (opts.headerFx === 'cycle' && now - fxChangedAt > 15000) applyHeaderFx(true);
+      playExtras(now, left);
+      if (left <= 0) timeUp();
+      else if (focusId && !busy && now - lastActive > 6000) { focusId = null; globe.focus(null); globe.overview(); round.showAt = now + 3200; }
+    } else if (round.state === 'results') {
+      const left = (round.resultsUntil - now) / 1000;
+      hud.setNext(left);
+      const sec = Math.ceil(left);      // the last five seconds are counted down in huge numbers
+      if (sec <= 5 && sec >= 1 && sec !== round.lastTick) { round.lastTick = sec; hud.bigNumber(sec); sfx('tick'); }
+      if (left <= 0) startRound();
+    }
+    if (rankDirty && now - rankAt > 220 && round.state === 'play') drawRanking();
+    globe.update(dt);
+    hitFx.update(dt);
+    fx.update(now);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  api.ctl({ type: 'ready' });
+}
+
+api.onChat(m => handleMessage(m, true));
+// a gift arrives: say thank you in the picture
+api.onGift(async g => {
+  if (g.uid && g.uid !== 'test') gifters.add(String(g.uid)); if (g.user) gifters.add('n:' + g.user);
+  if (!hud || !opts.flags.thanks || round.state === 'results') return;
+  const avatar = g.avatar ? await avatarFor({ avatar: g.avatar }) : null;
+  hud.banner({ kind: 'thanks', small: 'THANK YOU', text: String(g.user).slice(0, 16) + '  \u{1F381} ' + g.gift + (g.count > 1 ? ' \u00D7' + g.count : ''), icon: { avatar, name: g.user }, ms: 3600 });
+});
+
+// ---- free placement of the texts (edit mode started from the settings window) ----
+function trophyAt() { const v = layout ? layout.item('trophy') : { x: 0, y: 0, s: 1 }; return { x: TROPHY_POS.x + v.x / 100, y: TROPHY_POS.y + v.y / 100, size: TROPHY_POS.size * v.s }; }
+function flagAt() { const v = layout ? layout.item('flag') : { x: 0, y: 0, s: 1 }; return { x: FLAG_POS.x + v.x / 100, y: FLAG_POS.y + v.y / 100, w: FLAG_POS.w * v.s }; }
+const SAMPLE = ['DE', 'BR', 'JP', 'US', 'FR', 'IN', 'MX', 'IT', 'NG', 'PH'];
+function sampleScene(scene) {
+  const cs = SAMPLE.map(k => byIso2.get(k)).filter(Boolean);
+  hud.editSamples(null); globe.hideTrophy(); hud.hideResults();
+  if (scene === 'results') {
+    hud.setDuel(); hud.setDouble(false);
+    const users = ['Mia', 'Leon', 'Sofia', 'Noah', 'Emma'].map((name, i) => ({ name, avatar: null, pts: 120 - i * 20 }));
+    const c0 = cs[0];
+    hud.showResults({ winner: { id: c0.id, name: c0.name, iso2: c0.iso2, capital: String(c0.capital || '').replace(/\s+/g, ' '), pts: 1250, players: 14, winsToday: 2 }, users,
+      countries: cs.map((c, i) => ({ id: c.id, name: c.name, iso2: c.iso2, pts: 1250 - i * 110, players: 14 - i, top: users.slice(0, 5 - (i % 3)) })), podium: users.slice(0, 3) });
+    hud.setNext(9);
+    const t = trophyAt(); globe.showTrophy(c0.id, t.y, t.size, t.x);
+    setTimeout(() => { if (editing && layout.scene() === 'results') { const f = flagAt(); globe.showFlag(c0.id, f.x, f.y, f.w); } }, 400);
+  } else {
+    const list = cs.map((c, i) => ({ id: c.id, name: c.name, iso2: c.iso2, code: codeOf(c), pts: 1250 - i * 110, players: 14 - i }));
+    hud.setRanking(list); hud.setTimer(599); hud.setDouble(true); hud.setDuel(list[0], list[1]);
+  }
+  hud.editSamples(scene);
+}
+function setEditing(on, scene) {
+  if (!globe) return;
+  if (on) {
+    if (!editing) { editing = true; editAt = performance.now(); fx.clear(); hitFx.clear(); }
+    sampleScene(scene); layout.start(scene);
+  } else if (editing) {
+    const d = performance.now() - editAt; editing = false;
+    round.endsAt += d; round.resultsUntil += d; round.holdUntil += d; round.showAt += d;
+    layout.stop(); hud.editSamples(null); globe.hideTrophy(); hud.hideResults();
+    if (round.state === 'results' && lastRes) {
+      hud.showResults(lastRes);
+      if (lastRes.winner) { const t = trophyAt(), f = flagAt(); globe.showTrophy(lastRes.winner.id, t.y, t.size, t.x); setTimeout(() => globe.showFlag(lastRes.winner.id, f.x, f.y, f.w), 400); }
+    } else { hud.setRanking([]); drawRanking(); hud.setDouble(round.double); if (!opts.flags.duel) hud.setDuel(); }
+  }
+}
+
+// ---- things that happen during a round, apart from the points ----
+const PLACES = {
+  ufo: [[-100, 40], [-60, -33], [10, 50], [25, -28], [78, 22], [135, -25], [-47, -15], [30, 50], [105, 35], [-3, 40], [20, 5], [45, 60]],
+  launch: [[-80.6, 28.5], [63.3, 45.9], [-52.8, 5.2], [131, 30.4], [100.3, 40.9], [80.2, 13.7], [-120.6, 34.7]]
+};
+// Entertainment for the wide view: whenever the whole globe is in the picture and nobody is typing, one of the
+// events switched on in the settings plays, then the next one. [name, how long it takes in ms]
+const SHOWS = { ufo: 4200, comet: 8600, astronaut: 11500, station: 8200, eye: 8200, hero: 7600, santa: 7000, cat: 4800, invaders: 8500, cows: 6500, kraken: 7400, golem: 6200, worm: 6000, maw: 6800, frost: 6400 };
+const MONSTERS = ['kraken', 'golem', 'worm', 'maw', 'frost'];
+const THREATS = ['station', 'eye', ...MONSTERS];      // they only come after somebody has played
+let showBag = [];
+function runShow(kind) {
+  if (kind === 'comet') globe.comet();
+  else if (kind === 'station' || kind === 'eye') { globe.station('charge', kind); const no = round.no; setTimeout(() => { if (round.no === no && round.state === 'play' && !focusId) sfx('charge', kind === 'eye' ? 0.7 : 1); }, 1600); }
+  else if (kind === 'hero') { globe.hero(false); heroSounds(7); }
+  else if (MONSTERS.includes(kind)) { if (!globe.monster(kind, 'charge', n => sfx(n, n === 'roar' ? 0.8 + Math.random() * 0.4 : 1))) return false; }
+  else if (kind === 'ufo') {
+    for (let i = 0; i < 12; i++) { const p = PLACES[kind][Math.floor(Math.random() * PLACES[kind].length)]; if (hitFx.ambient(kind, p[0], p[1])) return true; }
+    return false;      // none of the places is on the visible side right now
+  }
+  else {
+    hitFx.sky(kind);
+    if (kind === 'cat') setTimeout(() => { if (round.state === 'play') { globe.spin(3.2); globe.shake(0.02, 0.5); sfx('gong'); } }, 1500);
+  }
+  return true;
+}
+function nextShow(now) {
+  const f = opts.flags;
+  const ok = k => f[k] && (!THREATS.includes(k) || round.msgs > 0);      // battle station, giant eye and the monsters only show up after somebody has played
+  if (!showBag.some(ok)) { showBag = Object.keys(SHOWS).filter(k => f[k]); for (let i = showBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [showBag[i], showBag[j]] = [showBag[j], showBag[i]]; } }
+  const at = showBag.findIndex(ok);
+  if (at < 0) { round.showAt = now + 4000; return; }
+  const kind = showBag.splice(at, 1)[0];
+  round.showAt = runShow(kind) ? now + SHOWS[kind] + rndBetween(1800, 3800) : now + 400;
+}
+/** whooshes of the hero, quicker and quicker */
+function heroSounds(n) { const no = round.no; let t = 0; for (let i = 0; i < n; i++) { t += Math.max(260, 900 - i * 130); setTimeout(() => { if (round.no === no && round.state !== 'results') sfx('whoosh', 1 + i * 0.12); }, t); } }
+/** Nobody has typed a single country in the whole round: at the end the globe is destroyed.
+ *  kind: 'station' or 'eye' (a beam) or 'hero' (he makes the globe spin until it flies apart). */
+function doom(kind = 'station') {
+  round.doomed = true;
+  const no = round.no, still = () => round.no === no && (round.state === 'play' || round.state === 'over');
+  const pops = () => { for (let i = 0; i < 7; i++) setTimeout(() => hitFx.pop(0.5 + rndBetween(-0.22, 0.22), 0.5 + rndBetween(-0.13, 0.13), ['#ffffff', '#ffb347', '#ff5a1a', '#ffe066'][i % 4], 22), i * 70); };
+  if (MONSTERS.includes(kind)) {      // each monster destroys the globe in its own way and calls for its sounds itself
+    globe.monster(kind, 'fire', n => { if (!still()) return; sfx(n); if (n === 'boom') pops(); });
+    return;
+  }
+  const hero = kind === 'hero', rate = kind === 'eye' ? 0.7 : 1, at = hero ? 5000 : 3250;
+  if (hero) { globe.hero(true); heroSounds(11); }
+  else {
+    globe.station('fire', kind); sfx('whoosh');
+    setTimeout(() => { if (still()) sfx('charge', 2.4 * rate); }, 1350);                  // the weapon charges
+    setTimeout(() => { if (still()) sfx('laser', rate); }, 2600);                         // the beam
+  }
+  setTimeout(() => {                                                                        // the globe bursts
+    if (!still()) return;
+    sfx('boom'); globe.shake(0.07, 1.6);
+    for (let i = 0; i < 7; i++) setTimeout(() => hitFx.pop(0.5 + rndBetween(-0.22, 0.22), 0.5 + rndBetween(-0.13, 0.13), ['#ffffff', '#ffb347', '#ff5a1a', '#ffe066'][i % 4], 22), i * 70);
+  }, at);
+}
+function playExtras(now, left) {
+  const f = opts.flags;
+  // the last 30 seconds count double (short test rounds: the last 15 seconds)
+  const span = opts.roundSec >= 60 ? 30 : opts.roundSec >= 30 ? 15 : 0;
+  if (f.lastMinute && span && left <= span && left > 1 && !round.double) {
+    round.double = true; hud.setDouble(true); sfx('lead');
+    hud.banner({ kind: 'double', text: 'FINAL ' + span + ' SECONDS!', big: 'DOUBLE POINTS', ms: 4500 });
+  }
+  // in every round another destroyer has its turn (of those switched on)
+  const dk = ['station', 'eye', 'hero', ...MONSTERS].filter(k => f[k]), dkind = dk[round.no % (dk.length || 1)], dat = dkind === 'hero' ? 6.9 : MONSTERS.includes(dkind) ? 6.6 : 5.2;
+  if (dkind && !round.doomed && round.msgs === 0 && left <= dat && left > dat - 1.2 && opts.roundSec >= 20) { doom(dkind); return; }
+  // the whole globe is in view and nobody is typing: show something
+  if (!round.doomed && !focusId && !busy && !queue.length && now > round.showAt && now > round.holdUntil - 2500 && left > 12 && !globe.isFlying()) nextShow(now);
+}
+api.onCtl(m => {
+  if (m.type === 'command') handleMessage(m);
+  else if (m.type === 'music') setMusic(m.data, m.loop !== false, () => api.ctl({ type: 'musicEnded' }));
+  else if (m.type === 'musicToggle') api.ctl({ type: 'musicState', on: toggleMusic() });
+  else if (m.type === 'vol') setVolumes(m.music, m.sfx);
+  else if (m.type === 'opts') {
+    if (m.height) opts.height = m.height;
+    if (m.cam) opts.cam = m.cam;
+    if (m.roundSec) opts.roundSec = Math.max(10, Math.min(7200, m.roundSec));
+    if (m.resultsSec) opts.resultsSec = Math.max(5, Math.min(300, m.resultsSec));
+    if (m.hitFx) opts.hitFx = m.hitFx;
+    if (m.clouds) opts.clouds = m.clouds;
+    if (m.labels != null) opts.labels = !!m.labels;
+    if (m.meteors != null) opts.meteors = !!m.meteors;
+    if (m.rankIcon) opts.rankIcon = m.rankIcon;
+    if (m.flags) Object.assign(opts.flags, m.flags);
+    if (m.goOut) opts.goOut = m.goOut;
+    if (m.eyeStyle != null) opts.eyeStyle = String(m.eyeStyle);
+    if (m.overOut) opts.overOut = m.overOut;
+    applyLook();
+    if (m.headerFx && m.headerFx !== opts.headerFx) { opts.headerFx = m.headerFx; applyHeaderFx(false); }
+    if (globe) { refreshRest(); if (focusId) globe.flyTo(focusId, opts.cam); }
+  }
+  else if (m.type === 'sound') setCustomSound(m.name, m.data);
+  else if (m.type === 'pause') { setPaused(m.on); }      // the music plays on
+  else if (!globe) return;
+  else if (m.type === 'layout') layout.set(m.layout || {});
+  else if (m.type === 'layoutEdit') setEditing(m.on, m.scene === 'results' ? 'results' : 'play');
+  else if (editing) return;      // no new round etc. while the texts are being moved
+  else if (m.type === 'newRound') startRound();
+  else if (m.type === 'doom') { if (round.state === 'play' && !round.doomed) { focusId = null; globe.focus(null); globe.overview(0.8); setTimeout(() => { if (round.state === 'play' && !round.doomed) doom(m.kind); }, 900); } }      // test button in the settings window
+  else if (m.type === 'show') { if (round.state === 'play' && !focusId && !round.doomed) { round.showAt = performance.now() + 9000; runShow(m.kind); } }      // test button in the settings window
+  else if (m.type === 'endRound') endRound();
+});
+setInterval(() => {
+  const now = performance.now();
+  api.ctl({
+    type: 'status', paused: isPaused(), level: currentLevel(), audio: audioState(), queue: queue.length, ready: !!globe, round: round.state === 'over' ? 'play' : round.state,
+    left: round.state === 'play' ? (round.endsAt - now) / 1000 : round.state === 'results' ? (round.resultsUntil - now) / 1000 : 0,
+    players: users.size, countries: scores.size, ms: frameMs, parts: hitFx ? hitFx.count() : 0
+  });
+}, 120);
+let frameMs = 0, lastFrames = 0, lastMsSum = 0;
+setInterval(() => { const f = stats.frames - lastFrames; if (f > 0) frameMs = (stats.ms - lastMsSum) / f; lastFrames = stats.frames; lastMsSum = stats.ms; }, 1000);
+
+start().catch(e => { $('loading').textContent = 'Error: ' + e.message; console.error(e); });

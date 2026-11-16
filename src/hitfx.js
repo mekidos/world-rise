@@ -1,0 +1,351 @@
+// Extra effects when a country scores: particles and emojis on a 2D layer above the globe.
+
+export const HIT_EFFECTS = ['fireworks', 'confetti', 'hearts', 'coins', 'party', 'balloons'];
+// things that happen on the globe now and then, independent of the points (switched on in the settings)
+export const AMBIENT = ['ufo', 'whale', 'volcano', 'lightning'];
+const MAX_PARTS = 420;      // hard limit, so many effects at once never slow the picture down
+
+const TAU = Math.PI * 2;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+export function createHitFx(hud, globe) {
+  const cv = document.createElement('canvas');
+  cv.width = 720; cv.height = 1280;
+  cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;';
+  hud.insertBefore(cv, hud.firstChild);        // below profile pictures and texts
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const parts = [], timers = [];
+  let dirty = false, mixIndex = Math.floor(Math.random() * HIT_EFFECTS.length);
+
+  const emojiCache = new Map();
+  function emojiPic(ch) {
+    let c = emojiCache.get(ch);
+    if (!c) {
+      c = document.createElement('canvas'); c.width = c.height = 96;
+      const x = c.getContext('2d'); x.font = '76px "Segoe UI Emoji"'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ch, 48, 52);
+      emojiCache.set(ch, c);
+    }
+    return c;
+  }
+  function drawEmoji(ch, x, y, size, rot) {
+    const s = size * 1.26;
+    if (rot) { g.save(); g.translate(x, y); g.rotate(rot); g.drawImage(emojiPic(ch), -s / 2, -s / 2, s, s); g.restore(); }
+    else g.drawImage(emojiPic(ch), x - s / 2, y - s / 2, s, s);
+  }
+  const later = (ms, fn) => timers.push({ at: performance.now() + ms, fn });
+  function spark(x, y, vx, vy, o = {}) {
+    if (parts.length >= MAX_PARTS) return;
+    parts.push({ k: 'spark', x, y, vx, vy, g: o.g ?? 520, drag: o.drag ?? 1.6, life: o.life ?? rnd(0.7, 1.2), age: 0, size: o.size ?? rnd(2.2, 4.2), color: o.color || '#ffd84a', tail: o.tail ?? 0.012 });
+  }
+  function burst(x, y, n, speed, color, o = {}) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU, s = speed * (0.35 + 0.65 * Math.sqrt(Math.random()));
+      spark(x, y, Math.cos(a) * s, Math.sin(a) * s, { color: typeof color === 'function' ? color() : color, ...o });
+    }
+  }
+  /** an emoji that flies: o = {vx, vy, g, drag, life, size, vr, sway, grow, bounceY} */
+  function emoji(ch, x, y, o = {}) {
+    if (parts.length >= MAX_PARTS) return;
+    parts.push({ k: 'emoji', ch, x, y, vx: o.vx ?? 0, vy: o.vy ?? 0, g: o.g ?? 0, drag: o.drag ?? 0.4, life: o.life ?? 1.6, age: 0, size: o.size ?? 40,
+      rot: o.rot ?? 0, vr: o.vr ?? 0, sway: o.sway ?? 0, grow: o.grow ?? 0, bounceY: o.bounceY ?? null, ph: o.ph ?? Math.random() * TAU, wave: o.wave ?? 0, glitter: !!o.glitter, onEnd: o.onEnd });
+  }
+  const flash = (x, y, size, color, life = 0.4) => parts.push({ k: 'flash', x, y, life, age: 0, size, color });
+
+  const effects = {
+    fireworks(id, x, y) {      // rockets climb, then three big double bursts with glitter
+      for (let i = 0; i < 3; i++) later(i * 240, () => {
+        const bx = x + rnd(-0.3, 0.3) * W, by = y - rnd(0.08, 0.3) * H, hue = Math.floor(Math.random() * 360);
+        for (let k = 0; k < 6; k++) spark(x + (bx - x) * k / 6, y + (by - y) * k / 6, rnd(-20, 20), rnd(-20, 60), { g: 0, life: 0.3, color: '#fff3a8', size: 2 });
+        flash(bx, by, 170, `hsl(${hue} 100% 78%)`);
+        burst(bx, by, 44, 580, () => `hsl(${hue + rnd(-25, 25)} 100% ${rnd(58, 78)}%)`, { g: 250, drag: 1.8, life: rnd(1.0, 1.6), size: rnd(3, 5.5) });
+        burst(bx, by, 18, 300, () => `hsl(${(hue + 180) % 360} 100% 72%)`, { g: 200, drag: 2.0, life: rnd(0.9, 1.3) });
+        later(420, () => burst(bx, by, 16, 190, '#ffffff', { g: 320, life: rnd(0.5, 0.9), size: 1.8 }));     // crackling glitter
+      });
+    },
+    confetti(id, x, y) {
+      globe.flagColors(id).then(cols => {
+        if (!cols.length) cols = ['#ffd84a', '#ff5a8a', '#4ea8de', '#3ddc97'];
+        for (let i = 0; i < 45; i++) {
+          const a = -Math.PI / 2 + rnd(-0.75, 0.75), s = rnd(420, 1050);
+          parts.push({ k: 'rect', x: x + rnd(-18, 18), y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 950, drag: 1.7, life: rnd(1.5, 2.3), age: 0,
+            size: rnd(11, 19), rot: rnd(0, TAU), vr: rnd(-12, 12), color: cols[i % cols.length] });
+        }
+      });
+    },
+    hearts(id, x, y) {         // a swarm of hearts floats up
+      const set = ['\u2764\uFE0F', '\u{1F496}', '\u{1F495}', '\u{1F49B}', '\u{1F499}'];
+      for (let i = 0; i < 11; i++) later(i * 80, () => emoji(pick(set), x + rnd(-70, 70), y + rnd(-10, 20), { vy: rnd(-330, -170), vx: rnd(-40, 40), sway: rnd(30, 80), life: rnd(1.5, 2.3), size: rnd(32, 62), grow: 0.35 }));
+    },
+    coins(id, x, y) {          // it rains money, the coins bounce on the country
+      const set = ['\u{1FA99}', '\u{1FA99}', '\u{1F4B0}', '\u{1F4B5}', '\u{1F48E}'];
+      for (let i = 0; i < 13; i++) later(i * 75, () => emoji(pick(set), x + rnd(-150, 150), y - rnd(0.34, 0.5) * H, { vy: rnd(250, 420), g: 1700, drag: 0.2, vr: rnd(-7, 7), life: 2.0, size: rnd(32, 50), bounceY: y + rnd(-20, 30) }));
+    },
+    party(id, x, y) {          // a burst of party emojis
+      const set = ['\u{1F389}', '\u{1F973}', '\u{1F602}', '\u{1F60E}', '\u{1F929}', '\u{1F525}', '\u{1F38A}', '\u{1F483}', '\u{1F57A}', '\u{1F64C}'];
+      flash(x, y, 170, '#ffd84a');
+      for (let i = 0; i < 12; i++) { const a = rnd(0, TAU), s = rnd(260, 720); emoji(pick(set), x, y, { vx: Math.cos(a) * s, vy: Math.sin(a) * s - 180, g: 520, drag: 1.3, vr: rnd(-5, 5), life: rnd(1.4, 2.0), size: rnd(36, 62) }); }
+    },
+    balloons(id, x, y) {       // balloons rise; some carry a little gift
+      for (let i = 0; i < 6; i++) later(i * 150, () => emoji(Math.random() < 0.8 ? '\u{1F388}' : '\u{1F381}', x + rnd(-110, 110), y + rnd(0, 40), { vy: rnd(-300, -190), sway: rnd(40, 90), life: rnd(2.0, 2.8), size: rnd(46, 70), grow: 0.15 }));
+    },
+    // only for Atlantis: bubbles rise out of the sea
+    bubbles(id, x, y) {
+      for (let i = 0; i < 12; i++) later(i * 90, () => parts.push({ k: 'bubble', x: x + rnd(-90, 90), y: y + rnd(-10, 30), vx: rnd(-30, 30), vy: rnd(-260, -120), life: rnd(1.3, 2.4), age: 0, size: rnd(16, 46), ph: rnd(0, TAU), hue: rnd(0, 360) }));
+    }
+  };
+  // ---- things in the sky (no place on the globe needed) ----
+  // the astronaut is drawn once: a full space suit, and behind the visor a skull
+  let astroPic = null;
+  function astronautPic() {
+    if (astroPic) return astroPic;
+    const c = astroPic = document.createElement('canvas'); c.width = 360; c.height = 500;
+    const x = c.getContext('2d'), suit = '#f1f3f7', shade = '#bcc3cf', line = '#2c3342';
+    x.lineJoin = x.lineCap = 'round';
+    const limb = (pts, w) => { for (const [col, lw] of [[line, w + 9], [suit, w]]) { x.strokeStyle = col; x.lineWidth = lw; x.beginPath(); pts.forEach((q, i) => (i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]))); x.stroke(); } };
+    const blob = (cx, cy, rx, ry, fill, rot = 0) => { x.beginPath(); x.ellipse(cx, cy, rx, ry, rot, 0, TAU); x.fillStyle = fill; x.fill(); x.strokeStyle = line; x.lineWidth = 4.5; x.stroke(); };
+    const box = (bx, by, bw, bh, r, fill) => { x.beginPath(); x.roundRect(bx, by, bw, bh, r); x.fillStyle = fill; x.fill(); x.strokeStyle = line; x.lineWidth = 4.5; x.stroke(); };
+    box(92, 168, 176, 190, 26, shade);                                           // life support pack on the back
+    limb([[150, 340], [118, 402], [138, 452]], 46); limb([[210, 340], [248, 396], [228, 450]], 46);      // legs, floating
+    blob(146, 466, 30, 19, shade, 0.25); blob(222, 464, 30, 19, shade, -0.3);    // boots
+    limb([[122, 214], [62, 244], [36, 186]], 38); limb([[238, 214], [300, 250], [326, 304]], 38);        // arms
+    blob(32, 172, 21, 21, shade); blob(330, 318, 21, 21, shade);                 // gloves
+    box(108, 180, 144, 178, 34, suit);                                           // body
+    x.fillStyle = '#d9dee6'; x.fillRect(110, 312, 140, 10); x.fillStyle = '#e2443c'; x.fillRect(110, 326, 140, 7);
+    box(140, 226, 80, 56, 9, '#dfe4ec');                                         // chest panel with switches
+    [['#ff4d4d', 152], ['#ffd84a', 172], ['#4ade80', 192], ['#3fa9ff', 212]].forEach(([col, bx]) => { x.fillStyle = col; x.beginPath(); x.arc(bx - 2, 244, 6, 0, TAU); x.fill(); });
+    x.fillStyle = line; x.fillRect(150, 262, 60, 6);
+    blob(180, 112, 92, 92, suit);                                                // helmet
+    const vg = x.createRadialGradient(160, 92, 6, 180, 116, 78);
+    vg.addColorStop(0, '#2b4270'); vg.addColorStop(0.55, '#101a33'); vg.addColorStop(1, '#05080f');
+    blob(180, 116, 68, 64, vg);                                                  // visor
+    x.save(); x.beginPath(); x.ellipse(180, 116, 65, 61, 0, 0, TAU); x.clip();   // the skull behind the glass
+    x.fillStyle = '#efe8d2'; x.beginPath(); x.ellipse(180, 104, 40, 41, 0, 0, TAU); x.fill();
+    x.beginPath(); x.roundRect(156, 126, 48, 38, 12); x.fill();
+    x.fillStyle = '#cfc6ab'; x.beginPath(); x.ellipse(208, 106, 10, 30, 0.1, 0, TAU); x.fill();      // shadow on one side
+    x.fillStyle = '#0b0d14'; x.beginPath(); x.ellipse(163, 108, 12, 14, 0.15, 0, TAU); x.fill(); x.beginPath(); x.ellipse(197, 108, 12, 14, -0.15, 0, TAU); x.fill();
+    x.beginPath(); x.moveTo(180, 120); x.lineTo(173, 136); x.lineTo(187, 136); x.closePath(); x.fill();      // nose
+    x.strokeStyle = '#0b0d14'; x.lineWidth = 2.6; x.beginPath(); x.moveTo(160, 148); x.lineTo(200, 148); x.stroke();
+    for (let tx = 164; tx <= 196; tx += 8) { x.beginPath(); x.moveTo(tx, 141); x.lineTo(tx, 156); x.stroke(); }      // teeth
+    x.restore();
+    x.strokeStyle = 'rgba(255,255,255,0.55)'; x.lineWidth = 7; x.beginPath(); x.arc(180, 116, 54, Math.PI * 1.08, Math.PI * 1.42); x.stroke();      // light on the glass
+    x.strokeStyle = 'rgba(255,255,255,0.3)'; x.lineWidth = 4; x.beginPath(); x.arc(180, 116, 44, Math.PI * 1.1, Math.PI * 1.3); x.stroke();
+    return c;
+  }
+  let discoPic = null;
+  function discoBall() {
+    if (discoPic) return discoPic;
+    const c = discoPic = document.createElement('canvas'); c.width = c.height = 160;
+    const x = c.getContext('2d'), gr = x.createRadialGradient(58, 52, 6, 80, 80, 76);
+    gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, '#cfd6e6'); gr.addColorStop(1, '#4a526b');
+    x.beginPath(); x.arc(80, 80, 74, 0, TAU); x.fillStyle = gr; x.fill(); x.save(); x.clip();
+    x.strokeStyle = 'rgba(20,24,40,0.55)'; x.lineWidth = 2;
+    for (let i = -4; i <= 4; i++) { x.beginPath(); x.ellipse(80, 80, Math.abs(i) * 18.5 || 0.5, 74, 0, 0, TAU); x.stroke(); x.beginPath(); x.moveTo(0, 80 + i * 17); x.lineTo(160, 80 + i * 17); x.stroke(); }
+    for (let i = 0; i < 26; i++) { x.fillStyle = `hsla(${Math.floor(Math.random() * 360)},100%,75%,${rnd(0.35, 0.8)})`; x.fillRect(rnd(14, 132), rnd(14, 132), 13, 12); }
+    x.restore();
+    return c;
+  }
+  const sky = {
+    astronaut() {              // drifts slowly past, close to the viewer and always in front of the globe
+      const side = Math.random() < 0.5 ? 1 : -1;
+      parts.push({ k: 'pic', pic: astronautPic(), x: side > 0 ? -190 : W + 190, y: rnd(0.36, 0.52) * H, vx: side * 98, vy: rnd(-10, 10), rot: rnd(-0.5, 0.5), vr: side * rnd(0.16, 0.3), size: 400, life: 11.2, age: 0 });
+    },
+    santa() {                  // a sleigh with reindeer crosses the sky and leaves a trail of glitter
+      const y = rnd(0.27, 0.36) * H, o = { vx: -235, vy: 14, drag: 0, wave: 34, ph: 0, life: 5.3, glitter: true };
+      for (let i = 0; i < 3; i++) emoji('\u{1F98C}', W + 60 + i * 64, y, { ...o, size: 56, glitter: i === 2 });
+      emoji('\u{1F6F7}', W + 60 + 3 * 64 + 14, y + 8, { ...o, size: 62 });
+      emoji('\u{1F6F7}', W + 60 + 3 * 64 + 40, y + 14, { ...o, size: 1 });      // a second source of glitter at the back of the sleigh
+      emoji('\u{1F385}', W + 60 + 3 * 64 + 20, y - 22, { ...o, size: 46, glitter: false });
+    },
+    cat() { parts.push({ k: 'cat', y: rnd(0.42, 0.5) * H, life: 4.6, age: 0 }); },      // a giant cat gives the globe a push
+    invaders() { parts.push({ k: 'inv', y: 0.29 * H, life: 8.2, age: 0 }); },           // little invaders march across the sky
+    cows() {                   // the cows the UFO took come back on parachutes
+      for (let i = 0; i < 3; i++) later(i * 650, () => parts.push({ k: 'para', x: (0.28 + 0.22 * i + rnd(-0.05, 0.05)) * W, y: 0.17 * H, ty: rnd(0.4, 0.5) * H, ph: rnd(0, TAU), life: 4.6, age: 0 }));
+    },
+    disco() { parts.push({ k: 'disco', hue: rnd(0, 360), life: 6.6, age: 0 }); }        // disco time: a mirror ball and coloured lights
+  };
+  // ---- events on the globe that have nothing to do with the points ----
+  const ambient = {
+    ufo(x, y) { parts.push({ k: 'ufo', x: x - 0.75 * W, y: y - 0.3 * H, tx: x, ty: y - 0.075 * H, gy: y, life: 3.9, age: 0 }); },
+    whale(x, y) {              // a whale jumps out of the sea
+      emoji('\u{1F40B}', x, y + 10, { vy: -430, vx: rnd(-60, 60), g: 900, drag: 0.1, life: 1.05, size: 70, vr: rnd(-1.6, 1.6), rot: -0.3 });
+      burst(x, y, 14, 260, '#cfeeff', { g: 520, life: rnd(0.4, 0.8), size: 3 });
+      later(950, () => { burst(x, y, 18, 300, '#cfeeff', { g: 560, life: rnd(0.4, 0.8), size: 3 }); parts.push({ k: 'ring', x, y, life: 0.7, age: 0, size: 60, color: '#dff6ff' }); });
+    },
+    volcano(x, y) {            // a volcano spits fire
+      emoji('\u{1F30B}', x, y, { life: 2.4, size: 58 });
+      for (let i = 0; i < 16; i++) later(200 + i * 85, () => { spark(x + rnd(-6, 6), y - 22, rnd(-150, 150), rnd(-640, -330), { g: 900, drag: 0.4, life: rnd(0.8, 1.3), color: pick(['#ff5a1a', '#ffb347', '#ffe066']), size: rnd(3, 6) }); if (i % 3 === 0) flash(x, y - 26, 60, '#ff8a3a', 0.25); });
+    },
+    lightning(x, y) {          // a thunderstorm: two bolts
+      for (let i = 0; i < 2; i++) later(i * 260, () => {
+        const pts = [[x + rnd(-0.06, 0.06) * W, y - 0.16 * H]];
+        for (let k = 1; k <= 6; k++) pts.push([pts[0][0] + (x - pts[0][0]) * k / 6 + (k < 6 ? rnd(-16, 16) : 0), pts[0][1] + (y - pts[0][1]) * k / 6]);
+        parts.push({ k: 'bolt', pts, life: 0.3, age: 0, w: 0.5 }); flash(x, y, 70, '#cfe6ff', 0.25);
+      });
+    }
+  };
+
+  function drawParticle(p, dt, u) {
+    if (p.k === 'spark') {
+      const px = p.x, py = p.y, f = Math.exp(-p.drag * dt);
+      p.vx *= f; p.vy = p.vy * f + p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, (1 - u) * 1.6);
+      g.strokeStyle = p.color; g.lineWidth = p.size * (1 - 0.5 * u); g.lineCap = 'round';
+      g.beginPath(); g.moveTo(px - p.vx * p.tail, py - p.vy * p.tail); g.lineTo(p.x, p.y); g.stroke();
+    } else if (p.k === 'rect') {
+      const f = Math.exp(-p.drag * dt);
+      p.vx *= f; p.vy = p.vy * f + p.g * dt; p.x += p.vx * dt + Math.sin(p.age * 7 + p.rot) * 0.6; p.y += p.vy * dt; p.rot += p.vr * dt;
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, (1 - u) * 3);
+      g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.scale(1, Math.cos(p.age * 9 + p.rot));     // flutters
+      g.fillStyle = p.color; g.fillRect(-p.size / 2, -p.size * 0.32, p.size, p.size * 0.64);
+      g.restore();
+    } else if (p.k === 'emoji') {
+      const f = Math.exp(-p.drag * dt);
+      p.vx *= f; p.vy = p.vy * f + p.g * dt; p.x += (p.vx + Math.cos(p.age * 3 + p.ph) * p.sway) * dt; p.y += (p.vy + Math.cos(p.age * 2.2 + p.ph) * p.wave) * dt; p.rot += p.vr * dt;
+      if (p.glitter) {
+        for (let i = 0; i < 2; i++) spark(p.x + rnd(-14, 26), p.y + rnd(-6, 22), rnd(-20, 70), rnd(10, 100), { g: 70, drag: 1.2, life: rnd(0.5, 1.15), color: pick(['#fff6c8', '#ffffff', '#ffd84a', '#ffe9a0', '#bfe4ff']), size: rnd(1.6, 4.2), tail: 0.004 });
+        if (Math.random() < 0.09) emoji('\u2728', p.x + rnd(0, 30), p.y + rnd(-8, 20), { vy: rnd(15, 50), life: rnd(0.6, 1.0), size: rnd(16, 30), vr: rnd(-2, 2) });
+      }
+      if (p.bounceY != null && p.y > p.bounceY && p.vy > 0) { p.y = p.bounceY; p.vy *= -0.5; p.vr *= 0.6; if (Math.abs(p.vy) < 60) p.bounceY = null, p.g = 0, p.vy = 0, p.vx = 0; }
+      if (p.trail) for (let i = 0; i < 3; i++) spark(p.x + rnd(-8, 8), p.y + 30, rnd(-60, 60), rnd(150, 380), { g: 0, life: rnd(0.25, 0.5), color: pick(['#ffd84a', '#ff8a3a', '#ffffff']), size: rnd(3, 6) });
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, u * 8, (1 - u) * 3.5);
+      const s = p.size * (1 + p.grow * u);
+      drawEmoji(p.ch, p.x, p.y, s, p.rot);
+    } else if (p.k === 'flash') {
+      const r = p.size * (0.3 + 0.7 * u), gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+      gr.addColorStop(0, p.color); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 - u; g.fillStyle = gr;
+      g.beginPath(); g.arc(p.x, p.y, r, 0, TAU); g.fill();
+    } else if (p.k === 'screen') {
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = (1 - u) * 0.35; g.fillStyle = '#cfe0ff'; g.fillRect(0, 0, W, H);
+    } else if (p.k === 'bolt') {
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 - u * u; g.lineJoin = 'round'; g.lineCap = 'round';
+      for (const [w, col] of [[16, '#3d7bff'], [7, '#9fd0ff'], [2.5, '#ffffff']]) {
+        g.strokeStyle = col; g.lineWidth = w * (p.w || 1); g.beginPath(); p.pts.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.stroke();
+      }
+    } else if (p.k === 'bubble') {
+      p.x += (p.vx + Math.sin(p.age * 4 + p.ph) * 40) * dt; p.y += p.vy * dt;
+      const r = p.size * (0.6 + 0.4 * Math.min(1, u * 4));
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.85;
+      const gr = g.createRadialGradient(p.x - r * 0.3, p.y - r * 0.3, r * 0.1, p.x, p.y, r);
+      gr.addColorStop(0, 'rgba(255,255,255,0.75)'); gr.addColorStop(0.35, `hsla(${p.hue},90%,75%,0.10)`); gr.addColorStop(0.92, `hsla(${p.hue + 80},90%,70%,0.45)`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, r, 0, TAU); g.fill();
+      if (u > 0.93 && !p.popped) { p.popped = true; burst(p.x, p.y, 8, 170, '#dff4ff', { g: 200, life: 0.3, size: 1.8 }); }
+    } else if (p.k === 'ring') {
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 - u; g.strokeStyle = p.color; g.lineWidth = 6 * (1 - u) + 1;
+      g.beginPath(); g.ellipse(p.x, p.y, p.size * u, p.size * u * (p.round ? 1 : 0.5), 0, 0, TAU); g.stroke();
+    } else if (p.k === 'ufo') {
+      // comes in from far outside and flies deep down to the globe (it gets smaller), hovers low with a thin beam, pulls up a cow, leaves
+      const inn = Math.min(1, p.age / 1.15), out = Math.max(0, (p.age - 3.1) / 0.8), e = 1 - Math.pow(1 - inn, 3);
+      const sc = 1.6 - 0.85 * e + out * out * 1.1;       // far from the globe = near the viewer = bigger
+      const ux = p.x + (p.tx - p.x) * e + out * out * W * 0.9, uy = p.y + (p.ty - p.y) * e + Math.sin(p.age * 6) * 4 * sc - out * out * H * 0.3;
+      const beam = Math.max(0, Math.min(1, (p.age - 1.2) / 0.25)) * (1 - Math.min(1, out * 5));
+      if (beam > 0) {
+        const gr = g.createLinearGradient(0, uy, 0, p.gy);
+        gr.addColorStop(0, 'rgba(160,255,190,0.8)'); gr.addColorStop(1, 'rgba(160,255,190,0.1)');
+        g.globalCompositeOperation = 'lighter'; g.globalAlpha = beam * (0.8 + 0.2 * Math.sin(p.age * 30)); g.fillStyle = gr;
+        g.beginPath(); g.moveTo(ux - 9, uy + 6); g.lineTo(ux + 9, uy + 6); g.lineTo(ux + 30, p.gy + 6); g.lineTo(ux - 30, p.gy + 6); g.closePath(); g.fill();
+        const cu = Math.max(0, Math.min(1, (p.age - 1.45) / 1.45));      // the cow travels up the beam
+        g.globalCompositeOperation = 'source-over'; g.globalAlpha = beam * (1 - cu * cu * 0.9);
+        drawEmoji('\u{1F404}', ux, p.gy + (uy + 12 - p.gy) * cu, 24 - 10 * cu, p.age * 5);
+      }
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, p.age * 4);
+      drawEmoji('\u{1F6F8}', ux, uy, 66 * sc, Math.sin(p.age * 5) * 0.1 + out * 0.6);
+    } else if (p.k === 'pic') {
+      p.x += p.vx * dt; p.y += (p.vy + Math.sin(p.age * 0.9) * 12) * dt; p.rot += p.vr * dt;
+      const h = p.size, w = h * p.pic.width / p.pic.height;
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, u * 12, (1 - u) * 12);
+      g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.drawImage(p.pic, -w / 2, -h / 2, w, h); g.restore();
+    } else if (p.k === 'cat') {
+      // the head comes in from the right edge, a paw strikes at the globe, the head leaves again
+      const inn = Math.min(1, p.age / 0.9), out = Math.max(0, (p.age - 3.5) / 1.0), e = (1 - Math.pow(1 - inn, 3)) * (1 - out * out);
+      const cx = W + 170 - e * 250, hit = Math.max(0, Math.min(1, (p.age - 1.15) / 0.38)), back = Math.max(0, Math.min(1, (p.age - 1.75) / 0.5));
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+      drawEmoji('\u{1F431}', cx, p.y + Math.sin(p.age * 2.4) * 8, 300, -0.22 + Math.sin(p.age * 2) * 0.04);
+      if (p.age > 1.0 && back < 1) {
+        const k = hit * (1 - back), px = cx - 90 - k * 250, py = p.y + 150 - k * 130;
+        g.globalAlpha = Math.min(1, (p.age - 1.0) * 8) * (1 - back);
+        drawEmoji('\u{1F43E}', px, py, 150, -0.9 - k * 0.5);
+        if (hit > 0.9 && !p.done) { p.done = true; flash(px - 40, py, 200, '#ffffff', 0.3); burst(px - 40, py, 16, 520, '#fff6c8', { g: 300, life: rnd(0.4, 0.8), size: rnd(3, 5) }); }
+      }
+    } else if (p.k === 'inv') {
+      // two rows march sideways in steps, drop a little, march back; at the end they zip away
+      const step = Math.floor(p.age / 0.42), leg = Math.floor(step / 7), k = step % 7, dir = leg % 2 ? -1 : 1;
+      const away = Math.max(0, p.age - 7.1), ox = (dir > 0 ? k : 6 - k) * 30, oy = leg * 26 - away * away * 1900;
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, p.age * 3);
+      for (let r = 0; r < 2; r++) for (let c = 0; c < 5; c++)
+        drawEmoji(r ? '\u{1F47E}' : '\u{1F47D}', 0.14 * W + ox + c * 78, p.y + oy + r * 66, 52, (step % 2 ? 0.12 : -0.12));
+    } else if (p.k === 'para') {
+      const e = Math.min(1, u * 1.08), x = p.x + Math.sin(p.age * 1.7 + p.ph) * 34, y = p.y + (p.ty - p.y) * e, sc = 1 - 0.62 * e;      // sinks towards the globe: gets smaller
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, u * 10, (1 - u) * 7);
+      const tilt = Math.cos(p.age * 1.7 + p.ph) * 0.2;
+      g.save(); g.translate(x, y); g.rotate(tilt); g.drawImage(emojiPic('\u{1FA82}'), -52 * sc, -92 * sc, 104 * sc, 104 * sc); g.drawImage(emojiPic('\u{1F404}'), -34 * sc, -4 * sc, 68 * sc, 68 * sc); g.restore();
+    } else if (p.k === 'disco') {
+      const dn = Math.min(1, p.age / 0.9), up = Math.max(0, (p.age - 5.7) / 0.9), e = (1 - Math.pow(1 - dn, 3)) - up * up;
+      const bx = W / 2, by = -90 + e * (0.245 * H + 90), on = Math.max(0, Math.min(1, (p.age - 0.8) / 0.4)) * (1 - Math.min(1, up * 3));
+      if (on > 0) {
+        g.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 7; i++) {
+          const a = Math.PI / 2 + Math.sin(p.age * (1.1 + i * 0.17) + i * 2.1) * 0.75, len = 760, wd = 0.07;
+          const col = `hsl(${(p.hue + i * 51 + p.age * 40) % 360} 100% 60%)`;
+          const gr = g.createLinearGradient(bx, by, bx + Math.cos(a) * len, by + Math.sin(a) * len);
+          gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
+          g.globalAlpha = on * 0.34; g.fillStyle = gr;
+          g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + Math.cos(a - wd) * len, by + Math.sin(a - wd) * len); g.lineTo(bx + Math.cos(a + wd) * len, by + Math.sin(a + wd) * len); g.closePath(); g.fill();
+          // a spot of light wanders over the globe
+          g.globalAlpha = on * 0.4; g.fillStyle = col; g.beginPath(); g.ellipse(bx + Math.cos(a) * 430, by + Math.sin(a) * 430, 38, 26, a, 0, TAU); g.fill();
+        }
+      }
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+      g.strokeStyle = '#9aa3b8'; g.lineWidth = 3; g.beginPath(); g.moveTo(bx, -10); g.lineTo(bx, by - 50); g.stroke();
+      g.save(); g.translate(bx, by); g.rotate(Math.sin(p.age * 1.3) * 0.12); g.drawImage(discoBall(), -56, -56, 112, 112); g.restore();
+      if (on > 0 && Math.random() < 0.3) { const a = Math.random() * TAU; spark(bx + Math.cos(a) * 50, by + Math.sin(a) * 50, Math.cos(a) * 60, Math.sin(a) * 60, { g: 0, life: 0.35, color: '#ffffff', size: 2.5 }); }
+    }
+  }
+
+  return {
+    /** kind: one of HIT_EFFECTS, 'mix' (a different one each time) or 'off' */
+    play(kind, id) {
+      if (kind === 'off') return null;
+      if (id === 'XAT') kind = 'bubbles';      // Atlantis always bubbles, and only Atlantis
+      else if (kind === 'mix' || !HIT_EFFECTS.includes(kind)) { kind = HIT_EFFECTS[mixIndex]; mixIndex = (mixIndex + 1) % HIT_EFFECTS.length; }
+      const fn = effects[kind], p = globe.screenPos(id);
+      if (!fn || !p || !p.visible) return null;
+      fn(id, p.x * W, p.y * H);
+      return kind;
+    },
+    /** an event at a place on the globe (longitude, latitude); returns false when the place is not in the picture */
+    ambient(kind, lng, lat) {
+      const fn = ambient[kind], p = globe.project(lng, lat);
+      if (!fn || !p.visible) return false;
+      fn(p.x * W, p.y * H); return true;
+    },
+    /** kind: 'astronaut', 'santa', 'cat', 'invaders', 'cows' or 'disco' */
+    sky(kind) { if (sky[kind]) sky[kind](); },
+    /** a letter bursts into sparks of many colours */
+    popRainbow(xf, yf) {
+      const x = xf * W, y = yf * H;
+      flash(x, y, 150, '#ffffff', 0.3);
+      parts.push({ k: 'ring', x, y, life: 0.45, age: 0, size: 120, color: '#ffffff', round: true });
+      for (let i = 0; i < 26; i++) { const a = Math.random() * TAU, sp = 240 + Math.random() * 620; spark(x, y, Math.cos(a) * sp, Math.sin(a) * sp - 120, { color: `hsl(${Math.floor(Math.random() * 360)} 100% 62%)`, g: 620, drag: 1.5, life: rnd(0.6, 1.15), size: rnd(3.5, 7), tail: 0.02 }); }
+      for (let i = 0; i < 5; i++) { const a = Math.random() * TAU, sp = rnd(200, 520); parts.push({ k: 'rect', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 260, g: 900, drag: 1.4, life: rnd(0.9, 1.4), age: 0, size: rnd(10, 16), rot: rnd(0, TAU), vr: rnd(-12, 12), color: `hsl(${Math.floor(Math.random() * 360)} 100% 60%)` }); }
+    },
+    /** sparks at a place of the picture (0..1), e.g. for letters that burst */
+    pop(xf, yf, color, n = 14) { flash(xf * W, yf * H, 110, color, 0.35); burst(xf * W, yf * H, n, 520, color, { g: 500, life: rnd(0.5, 0.9), size: rnd(3, 6) }); },
+    count: () => parts.length,
+    update(dt) {
+      const now = performance.now();
+      for (let i = timers.length - 1; i >= 0; i--) if (timers[i].at <= now) { const t = timers[i]; timers.splice(i, 1); t.fn(); }
+      if (!parts.length) { if (dirty) { g.clearRect(0, 0, W, H); dirty = false; } return; }
+      g.clearRect(0, 0, W, H); dirty = true;
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const p = parts[i]; p.age += dt;
+        const u = p.age / p.life;
+        if (u >= 1) { parts.splice(i, 1); p.onEnd && p.onEnd(p); continue; }
+        drawParticle(p, dt, u);
+      }
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    },
+    clear() { parts.length = 0; timers.length = 0; }
+  };
+}

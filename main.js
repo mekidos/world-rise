@@ -1,0 +1,296 @@
+const { app, BrowserWindow, ipcMain, dialog, screen, net, shell } = require('electron');
+const fs = require('fs');
+const path = require('path');
+
+// Laptops with two graphics chips: use the fast one (NVIDIA), not the built-in Intel chip.
+app.commandLine.appendSwitch('force_high_performance_gpu');
+
+let win = null;      // game window (this is what TikTok LIVE Studio captures)
+let ctlWin = null;   // settings window
+let tiktok = null;
+let chatSeq = 0;
+
+const cfgFile = () => path.join(app.getPath('userData'), 'config.json');
+
+function send(ch, data) {
+  for (const w of [win, ctlWin]) if (w && !w.isDestroyed()) w.webContents.send(ch, data);
+}
+function toGame(ch, data) { if (win && !win.isDestroyed()) win.webContents.send(ch, data); }
+
+function readCfg() { try { return JSON.parse(fs.readFileSync(cfgFile(), 'utf8').replace(/^﻿/, '')); } catch { return {}; } }
+function writeCfg(patch) { fs.writeFileSync(cfgFile(), JSON.stringify({ ...readCfg(), ...patch }, null, 2)); }
+
+// First start: take over username and music from the ChatFlap test program, if present.
+function importOldConfig() {
+  if (fs.existsSync(cfgFile())) return;
+  try {
+    const old = JSON.parse(fs.readFileSync(path.join(app.getPath('appData'), 'chatflap', 'config.json'), 'utf8').replace(/^﻿/, ''));
+    writeCfg({ user: old.user || '', musicFile: old.musicFile, musicVol: old.musicVol, sfxVol: old.sfxVol });
+  } catch { /* nothing to import */ }
+}
+
+// Each window remembers where it was closed (also on a second monitor). If that monitor is off or gone,
+// the window opens at its normal place on the main monitor.
+function savedBounds(key) {
+  const b = readCfg()[key];
+  if (!b || ![b.x, b.y, b.width, b.height].every(Number.isFinite)) return null;
+  const ok = screen.getAllDisplays().some(d => { const a = d.workArea; return b.x + 120 < a.x + a.width && b.x + b.width - 120 > a.x && b.y >= a.y - 10 && b.y + 60 < a.y + a.height; });
+  return ok ? b : null;
+}
+function rememberBounds(w, key) {
+  let timer = null;
+  const store = () => { if (!w.isDestroyed() && !w.isMinimized() && !w.isMaximized() && !w.isFullScreen()) writeCfg({ [key]: w.getBounds() }); };
+  const soon = () => { clearTimeout(timer); timer = setTimeout(store, 500); };
+  w.on('move', soon); w.on('resize', soon);
+  w.on('close', () => { clearTimeout(timer); if (!w.isDestroyed()) writeCfg({ [key]: w.isMaximized() || w.isMinimized() ? { ...w.getNormalBounds(), maximized: w.isMaximized() } : w.getBounds() }); });
+}
+function createWindows() {
+  importOldConfig();
+  const prefs = { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' };
+  // Game window as tall as the screen allows: LIVE Studio captures the window's real pixels.
+  const wa = screen.getPrimaryDisplay().workArea;
+  const contentH = Math.max(640, wa.height - 50), contentW = Math.round(contentH * 9 / 16);
+  win = new BrowserWindow({
+    title: 'World Rise Game', useContentSize: true, width: contentW, height: contentH, x: wa.x + 10, y: wa.y + 5,
+    backgroundColor: '#05060f', webPreferences: prefs
+  });
+  const [fw, fh] = win.getSize(), [cw, ch] = win.getContentSize();
+  win.setAspectRatio(9 / 16, { width: fw - cw, height: fh - ch });
+  const gb = savedBounds('winGame'); if (gb) win.setBounds({ x: gb.x, y: gb.y, width: gb.width, height: gb.height });
+  rememberBounds(win, 'winGame');
+  win.on('page-title-updated', e => e.preventDefault()); // keep the title stable for LIVE Studio
+  win.setMenuBarVisibility(false);
+  win.loadFile('game.html');
+  win.webContents.once('did-finish-load', () => {
+    const c = readCfg();
+    toGame('ctl', { type: 'vol', music: c.musicVol ?? 0.5, sfx: c.sfxVol ?? 0.8 });   // the settings window starts the music once the game is ready
+  });
+  win.on('close', () => { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.close(); });      // so the settings window stores its place as well
+  win.on('closed', () => { win = null; app.quit(); });
+
+  ctlWin = new BrowserWindow({
+    title: 'World Rise Settings', useContentSize: true, width: 1060, height: 795, x: wa.x + contentW + 40, y: wa.y + 5,
+    backgroundColor: '#14141c', webPreferences: prefs
+  });
+  ctlWin.setMinimumSize(900, 620);     // free shape, so maximising fills the whole screen
+  const cb = savedBounds('winSettings'); if (cb) { ctlWin.setBounds({ x: cb.x, y: cb.y, width: cb.width, height: cb.height }); if (cb.maximized) ctlWin.maximize(); }
+  rememberBounds(ctlWin, 'winSettings');
+  ctlWin.setMenuBarVisibility(false);
+  ctlWin.on('page-title-updated', e => e.preventDefault());
+  ctlWin.loadFile('control.html');
+  ctlWin.on('closed', () => { ctlWin = null; });
+}
+
+// Only one World Rise at a time: a second start just brings the existing windows to the front.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    for (const w of [ctlWin, win]) if (w && !w.isDestroyed()) { if (w.isMinimized()) w.restore(); w.show(); }
+  });
+  app.whenReady().then(createWindows);
+}
+app.on('window-all-closed', () => { stopChat(); app.quit(); });
+
+// Messages between the two windows: game -> settings, settings -> game.
+ipcMain.on('ctl', (e, msg) => {
+  if (win && e.sender === win.webContents) { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('ctl', msg); }
+  else toGame('ctl', msg);
+});
+
+ipcMain.handle('config:load', () => readCfg());
+ipcMain.handle('config:save', (_e, cfg) => writeCfg(cfg));
+
+// ---------- Music (list of titles) ----------
+function musicFiles() {
+  const c = readCfg();
+  if (!Array.isArray(c.musicFiles)) { const list = c.musicFile ? [c.musicFile] : []; writeCfg({ musicFiles: list }); return list; }
+  return c.musicFiles;
+}
+const musicInfo = () => { const c = readCfg(); return { files: musicFiles().map(f => path.basename(f)), current: c.musicIndex ?? 0, mode: c.musicMode || 'list' }; };
+ipcMain.handle('music:add', async () => {
+  const r = await dialog.showOpenDialog(ctlWin, { filters: [{ name: 'Audio', extensions: ['mp3', 'wav', 'ogg', 'm4a'] }], properties: ['openFile', 'multiSelections'] });
+  if (!r.canceled && r.filePaths.length) writeCfg({ musicFiles: [...musicFiles(), ...r.filePaths.filter(f => !musicFiles().includes(f))] });
+  return musicInfo();
+});
+ipcMain.handle('music:list', () => musicInfo());
+ipcMain.handle('music:remove', (_e, i) => { const l = musicFiles().slice(); l.splice(i, 1); writeCfg({ musicFiles: l }); return musicInfo(); });
+ipcMain.handle('music:play', (_e, i, loop) => {
+  const l = musicFiles(); if (!l.length) return false;
+  i = ((i % l.length) + l.length) % l.length;
+  try { toGame('ctl', { type: 'music', name: path.basename(l[i]), data: fs.readFileSync(l[i]), loop: !!loop }); writeCfg({ musicIndex: i }); return i; }
+  catch { return false; }
+});
+// own sound files instead of the built-in sounds (name: 'cheer', 'win', 'point')
+const soundNames = () => { const s = readCfg().sounds || {}; const o = {}; for (const k of Object.keys(s)) o[k] = path.basename(s[k]); return o; };
+function sendSound(name) {
+  const f = (readCfg().sounds || {})[name];
+  try { toGame('ctl', { type: 'sound', name, data: f ? fs.readFileSync(f) : null }); } catch { toGame('ctl', { type: 'sound', name, data: null }); }
+}
+ipcMain.handle('sound:pick', async (_e, name) => {
+  const r = await dialog.showOpenDialog(ctlWin, { filters: [{ name: 'Audio', extensions: ['mp3', 'wav', 'ogg', 'm4a'] }], properties: ['openFile'] });
+  if (!r.canceled && r.filePaths[0]) { writeCfg({ sounds: { ...(readCfg().sounds || {}), [name]: r.filePaths[0] } }); sendSound(name); }
+  return soundNames();
+});
+ipcMain.handle('sound:clear', (_e, name) => { const s = { ...(readCfg().sounds || {}) }; delete s[name]; writeCfg({ sounds: s }); sendSound(name); return soundNames(); });
+ipcMain.handle('sound:load', () => { for (const k of Object.keys(readCfg().sounds || {})) sendSound(k); return soundNames(); });
+ipcMain.handle('music:state', () => { const c = readCfg(); return { musicVol: c.musicVol ?? 0.5, sfxVol: c.sfxVol ?? 0.8 }; });
+ipcMain.on('vol', (_e, v) => { writeCfg({ musicVol: v.music, sfxVol: v.sfx }); toGame('ctl', { type: 'vol', music: v.music, sfx: v.sfx }); });
+
+// ---------- Statistics: one file per calendar day in the folder "stats" ----------
+// Each round ("session") is stored with viewers, active players and all gifts.
+function statsDir() {
+  const dir = path.join(app.isPackaged ? path.resolve(path.dirname(process.execPath), '..', '..') : __dirname, 'stats');
+  try { fs.mkdirSync(dir, { recursive: true }); fs.accessSync(dir, fs.constants.W_OK); return dir; }
+  catch { const d = path.join(app.getPath('userData'), 'stats'); fs.mkdirSync(d, { recursive: true }); return d; }
+}
+const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const dayFile = key => path.join(statsDir(), key + '.json');
+function readDay(key) { try { return JSON.parse(fs.readFileSync(dayFile(key), 'utf8')); } catch { return { date: key, sessions: [] }; } }
+function writeDay(day) { fs.writeFileSync(dayFile(day.date), JSON.stringify(day, null, 1)); }
+let lastViewers = 0;
+let chatLive = false;  // connected to a real TikTok LIVE right now
+let cur = null;        // the round that is running: collects viewers and gifts
+let saved = null;      // the round that just ended: late gifts (result screen) are added to it
+// Only what happens in a real TikTok LIVE is written to disk (real players, real gifts).
+// Test rounds and test gifts are kept in memory: visible in the statistics until the program closes.
+const memDays = new Map();
+function memPush(s) { const k = dayKey(s.start); if (!memDays.has(k)) memDays.set(k, []); memDays.get(k).push(s); return s; }
+function newCollector() { return { start: Date.now(), gifts: [], peak: lastViewers, sum: 0, n: 0, live: chatLive }; }
+function sampleViewers() { if (cur) { cur.peak = Math.max(cur.peak, lastViewers); cur.sum += lastViewers; cur.n++; } }
+setInterval(sampleViewers, 5000);
+ipcMain.on('stats:roundStart', () => { cur = newCollector(); saved = null; });
+ipcMain.on('stats:roundEnd', (_e, d) => {
+  if (!cur) return;
+  sampleViewers();
+  const base = { start: cur.start, end: Date.now(), lengthSec: d.lengthSec, viewersPeak: cur.peak, viewersAvg: cur.n ? Math.round(cur.sum / cur.n) : cur.peak,
+    countries: d.countries, winner: d.winner, winnerPts: d.winnerPts };
+  const real = cur.gifts.filter(g => !g.test), tests = cur.gifts.filter(g => g.test);
+  const realPlayers = d.realPlayers || 0, realMessages = d.realMessages || 0, testPlayers = Math.max(0, (d.players || 0) - realPlayers);
+  const live = cur.live && (realPlayers > 0 || real.length > 0);
+  cur = null;
+  saved = { key: null, base, mem: null };
+  if (live) {
+    const day = readDay(dayKey(base.start));
+    day.sessions.push({ ...base, live: true, players: realPlayers, messages: realMessages, gifts: real }); writeDay(day);
+    saved.key = day.date;
+  }
+  if (testPlayers || tests.length)
+    saved.mem = memPush({ ...base, unsaved: true, players: testPlayers, messages: Math.max(0, (d.messages || 0) - realMessages), gifts: tests });
+});
+function recordGift(g) {
+  send('gift', g);
+  if (cur) { cur.gifts.push(g); if (!g.test && chatLive) cur.live = true; return; }
+  const b = saved ? saved.base : { start: g.t, end: g.t, lengthSec: 0, viewersPeak: lastViewers, viewersAvg: lastViewers, countries: 0, winner: '', winnerPts: 0 };
+  if (g.test) {       // never written to disk
+    if (saved && saved.mem) saved.mem.gifts.push(g);
+    else { const m = memPush({ ...b, unsaved: true, players: 0, messages: 0, gifts: [g] }); if (saved) saved.mem = m; }
+    return;
+  }
+  // real gift during the result screen (belongs to the round that just ended) or while no round runs
+  const key = (saved && saved.key) || dayKey(b.start), day = readDay(key);
+  let s = day.sessions.find(x => x.start === b.start);
+  if (!s) { s = { ...b, live: true, players: 0, messages: 0, gifts: [] }; day.sessions.push(s); if (saved) saved.key = key; }
+  s.gifts.push(g); writeDay(day);
+}
+/** what the statistics show: stored rounds plus the test rounds of this program run */
+function shownDay(key) {
+  const day = readDay(key), mem = memDays.get(key) || [];
+  return { date: key, sessions: [...day.sessions, ...mem].sort((a, b) => a.start - b.start) };
+}
+ipcMain.on('stats:testGift', (_e, g) => recordGift({ t: Date.now(), uid: 'test', user: g?.user || 'Test-Zuschauer', gift: g?.gift || 'Rose', giftId: '0', count: g?.count || 1, diamonds: g?.diamonds ?? 1, test: true }));
+ipcMain.handle('stats:days', () => {
+  const out = {};
+  const keys = new Set(memDays.keys());
+  for (const f of fs.readdirSync(statsDir())) { const mt = /^(\d{4}-\d{2}-\d{2})\.json$/.exec(f); if (mt) keys.add(mt[1]); }
+  for (const key of keys) {
+    const mt = [key, key];
+    const day = shownDay(key); let diamonds = 0, gifts = 0;
+    if (!day.sessions.length) continue;
+    for (const s of day.sessions) for (const g of s.gifts) if (!g.test) { diamonds += g.diamonds * g.count; gifts += g.count; }
+    out[mt[1]] = { sessions: day.sessions.length, diamonds, gifts };
+  }
+  return out;
+});
+ipcMain.handle('stats:day', (_e, key) => /^\d{4}-\d{2}-\d{2}$/.test(String(key)) ? shownDay(key) : null);
+ipcMain.handle('stats:openFolder', () => shell.openPath(statsDir()));
+
+// ---------- Chat ----------
+async function startChat(username) {
+  stopChat(true);
+  const { TikTokLiveConnection, WebcastEvent, ControlEvent } = require('tiktok-live-connector');
+  username = String(username || '').replace(/^@/, '').trim().toLowerCase(); // TikTok handles are lowercase
+  if (!username) throw new Error('Kein TikTok-Nutzername eingetragen.');
+  tiktok = new TikTokLiveConnection(username, {});
+  tiktok.on(WebcastEvent.CHAT, d => {
+    // tiktok-live-connector v2: the text is in `content` (older versions used `comment`)
+    const u = d.user || {};
+    send('chat', {
+      id: 'c' + (++chatSeq),
+      delayMs: (Number(d.common?.createTime) > 0) ? Math.max(0, Date.now() - Number(d.common.createTime)) : null,
+      uid: String(u.id || u.idStr || u.displayId || u.uniqueId || u.nickname || '?'),
+      user: u.nickname || u.displayId || u.uniqueId || '?',
+      avatar: u.avatarThumb?.urlList?.[0] || null,
+      text: String(d.content ?? d.comment ?? '')
+    });
+  });
+  tiktok.on(ControlEvent.DISCONNECTED, () => { chatLive = false; send('chat-status', 'Chat getrennt'); send('viewers', null); lastViewers = 0; });
+  tiktok.on(ControlEvent.ERROR, e => send('chat-status', 'Chat-Fehler: ' + (e?.info || e?.message || String(e))));
+  tiktok.on(WebcastEvent.ROOM_USER, d => {
+    lastViewers = Number(d.total ?? d.viewerCount ?? 0);
+    send('viewers', { count: lastViewers, visitors: Number(d.totalUser ?? 0) });
+  });
+  tiktok.on(WebcastEvent.GIFT, d => {
+    // gifts that can be sent in a row ("combo") report every step: count them once, when the row has ended
+    const gift = d.gift || {}, combo = gift.combo || gift.type === 1;
+    if (combo && !Number(d.repeatEnd)) return;
+    const u = d.user || {};
+    recordGift({ t: Date.now(), uid: String(u.id || u.displayId || u.nickname || '?'), user: u.nickname || u.displayId || '?', avatar: u.avatarThumb?.urlList?.[0] || null,
+      gift: gift.name || ('Gift ' + d.giftId), giftId: String(d.giftId || ''), count: Math.max(1, Number(d.repeatCount) || 1), diamonds: Number(gift.diamondCount) || 0 });
+  });
+  const state = await tiktok.connect();
+  const initial = Number(state?.roomInfo?.user_count);
+  if (initial > 0) { lastViewers = initial; send('viewers', { count: initial, visitors: 0 }); }
+  chatLive = true; if (cur) cur.live = true;
+  send('chat-status', 'Chat verbunden mit @' + username);
+}
+function stopChat(silent) {
+  chatLive = false;
+  if (tiktok) { try { tiktok.disconnect(); } catch {} tiktok = null; }
+  if (silent) return;
+  send('chat-status', 'Chat getrennt');
+  send('viewers', null);
+}
+ipcMain.handle('chat:start', async (_e, u) => {
+  try { await startChat(u); return { ok: true }; }
+  catch (e) {
+    tiktok = null;
+    let msg = String(e?.message || e);
+    if (/Room ID/i.test(msg)) msg = 'Kein Live-Raum für diesen Namen gefunden. Prüfe die Schreibweise und ob du live bist.';
+    else if (/online/i.test(msg)) msg = 'Dieses Konto ist gerade nicht live.';
+    return { ok: false, error: msg };
+  }
+});
+ipcMain.handle('chat:stop', () => stopChat());
+
+// ---------- Profile pictures ----------
+// The game window cannot load TikTok images into WebGL/canvas directly (no CORS), so the main
+// process downloads them and hands over the bytes. Only TikTok's image hosts are allowed.
+const avatarCache = new Map();
+const AVATAR_HOSTS = /(^|\.)(tiktokcdn\.com|tiktokcdn-eu\.com|tiktokcdn-us\.com|tiktokv\.com|ttwstatic\.com|byteimg\.com)$/i;
+ipcMain.handle('avatar:get', async (_e, url) => {
+  try {
+    const u = new URL(String(url));
+    if (u.protocol !== 'https:' || !AVATAR_HOSTS.test(u.hostname)) return null;
+    if (avatarCache.has(url)) return avatarCache.get(url);
+    const res = await net.fetch(url, { signal: AbortSignal.timeout(6000) });
+    if (!res.ok) return null;
+    const type = res.headers.get('content-type') || 'image/webp';
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (!/^image\//.test(type) || buf.length > 400 * 1024) return null;
+    const out = { type, data: buf };
+    avatarCache.set(url, out);
+    if (avatarCache.size > 500) avatarCache.delete(avatarCache.keys().next().value);
+    return out;
+  } catch { return null; }
+});

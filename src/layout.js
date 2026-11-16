@@ -1,0 +1,123 @@
+// Free placement of everything shown above the globe. Each item can be moved and resized; the values are
+// stored as an offset in percent of the picture (x, y) and a size factor (s). They are applied with the CSS
+// properties "translate" and "scale", which work on top of the animations (those use "transform").
+
+// [key, CSS selector (null = 3D part of the result screen), name shown while editing, scene]
+export const LAYOUT_ITEMS = [
+  ['head', '.rd-head', 'Text oben', 'play'],
+  ['timer', '.rd-timer:not(.next)', 'Timer', 'play'],
+  ['hurry', '.rd-hurry', 'HURRY UP', 'play'],
+  ['rank', '.rk', 'Top Countries', 'play'],
+  ['x2', '.rd-x2', 'Doppelte Punkte', 'play'],
+  ['duel', '.duel', 'Duell-Balken', 'play'],
+  ['howto', '.howto', 'How to Play', 'play'],
+  ['banner', '.bn', 'Einblendung (New Leader, Combo, Dank)', 'play'],
+  ['typenow', '.type-now', 'Type your country now', 'play'],
+  ['word', '.bg-word', "LET'S GO / GAME OVER", 'play'],
+  ['timerNext', '.rd-timer.next', 'Timer nächste Runde', 'results'],
+  ['num', '.bg-num', 'Große Countdown-Zahl', 'results'],
+  ['rsTitle', '.rs-title', 'ROUND OVER', 'results'],
+  ['rsWinner', '.rs-winner', 'Gewinner-Leiste', 'results'],
+  ['rsSub', '.rs-sub', 'Überschrift der Liste', 'results'],
+  ['rsList', '.rs-list', 'Länderliste', 'results'],
+  ['pod', '.pod', 'Podest', 'results'],
+  ['rsChamp', '.rs-champ', 'Sieger-Name unten', 'results'],
+  ['trophy', null, '3D-Land', 'results'],
+  ['flag', null, 'Flagge', 'results']
+];
+
+const CSS = `
+  .lay-edit { position:absolute; inset:0; z-index:999; pointer-events:auto; cursor:default; }
+  .lay-box { position:absolute; border:0.3vw dashed #38ff5e; background:#38ff5e14; border-radius:0.6vw; cursor:move; box-sizing:border-box; }
+  .lay-box:hover, .lay-box.drag { background:#38ff5e30; border-style:solid; }
+  .lay-box b { position:absolute; left:0; top:-3.2vw; font:700 2vw "Segoe UI",sans-serif; color:#04170a; background:#38ff5e; padding:0.2vw 0.9vw; border-radius:0.5vw; white-space:nowrap; pointer-events:none; }
+  .lay-box i { position:absolute; right:-1.3vw; bottom:-1.3vw; width:2.6vw; height:2.6vw; background:#38ff5e; border:0.3vw solid #04170a; border-radius:50%; cursor:nwse-resize; }
+  .lay-help { position:absolute; left:2%; right:2%; bottom:1.5%; font:700 2.2vw/1.35 "Segoe UI",sans-serif; color:#04170a; background:#38ff5ee6; padding:0.8vw 1.6vw; border-radius:1vw; text-align:center; pointer-events:none; }
+  .lay-on .lay-sample, .lay-on .rs, .lay-on .rs *, .lay-on .rd-timer, .lay-on .rk, .lay-on .rk * { animation:none !important; }
+  .lay-sample { opacity:1 !important; }
+`;
+
+/**
+ * hud: the element above the globe. o.box3d(key) returns {x, y, w, h} (0..1 of the picture) of a 3D part,
+ * o.move3d(key) is called when a 3D part was moved, o.changed(layout) when the user lets go of an item.
+ */
+export function createLayout(hud, o) {
+  const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+  const rules = document.createElement('style'); document.head.appendChild(rules);
+  let lay = {}, edit = null, scene = 'play';
+  const get = k => lay[k] || { x: 0, y: 0, s: 1 };
+  function apply() {
+    let css = '';
+    for (const [k, sel] of LAYOUT_ITEMS) {
+      const v = lay[k]; if (!sel || !v) continue;
+      css += `#hud ${sel} { translate:${v.x.toFixed(2)}vw ${v.y.toFixed(2)}vh; scale:${v.s.toFixed(3)}; }\n`;
+    }
+    rules.textContent = css;
+  }
+  function set(l) {
+    lay = {};
+    for (const [k] of LAYOUT_ITEMS) { const v = l && l[k]; if (v && [v.x, v.y, v.s].every(Number.isFinite)) lay[k] = { x: v.x, y: v.y, s: Math.max(0.2, Math.min(4, v.s)) }; }
+    apply(); for (const [k, sel] of LAYOUT_ITEMS) if (!sel) o.move3d(k);
+  }
+  function put(k, v) {
+    if (Math.abs(v.x) < 0.05 && Math.abs(v.y) < 0.05 && Math.abs(v.s - 1) < 0.005) delete lay[k]; else lay[k] = v;
+    apply(); if (!LAYOUT_ITEMS.find(i => i[0] === k)[1]) o.move3d(k);
+  }
+
+  // ---- edit mode: a green frame around every item, drag = move, wheel or corner = size, double click = back ----
+  function rectOf(k, sel) {
+    const H = hud.getBoundingClientRect();
+    if (!sel) { const b = o.box3d(k); return b && { left: b.x * H.width, top: b.y * H.height, width: b.w * H.width, height: b.h * H.height }; }
+    const e = hud.querySelector(sel); if (!e) return null;
+    const r = e.getBoundingClientRect(); if (!r.width || !r.height) return null;
+    return { left: r.left - H.left, top: r.top - H.top, width: r.width, height: r.height };
+  }
+  function frame() {
+    if (!edit) return;
+    for (const [k, sel, , sc] of LAYOUT_ITEMS) {
+      const box = edit.boxes[k], r = sc === scene ? rectOf(k, sel) : null;
+      box.style.display = r ? '' : 'none';
+      if (r) Object.assign(box.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    }
+    requestAnimationFrame(frame);
+  }
+  function start(sc) {
+    scene = sc || 'play';
+    if (edit) return;
+    hud.classList.add('lay-on');
+    const root = document.createElement('div'); root.className = 'lay-edit';
+    const help = document.createElement('div'); help.className = 'lay-help';
+    help.textContent = 'Verschieben: ziehen · Größe: Mausrad oder grünen Punkt ziehen · Doppelklick: zurück an den Anfang';
+    root.appendChild(help);
+    edit = { root, boxes: {} };
+    for (const [k, , name] of LAYOUT_ITEMS) {
+      const box = document.createElement('div'); box.className = 'lay-box';
+      box.innerHTML = '<b></b><i></i>'; box.firstChild.textContent = name;
+      box.addEventListener('pointerdown', ev => {
+        ev.preventDefault(); box.setPointerCapture(ev.pointerId); box.classList.add('drag');
+        const H = hud.getBoundingClientRect(), v0 = { ...get(k) }, x0 = ev.clientX, y0 = ev.clientY, sizing = ev.target.tagName === 'I';
+        const r = box.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, d0 = Math.hypot(x0 - cx, y0 - cy) || 1;
+        const move = e2 => {
+          if (sizing) put(k, { ...v0, s: Math.max(0.2, Math.min(4, v0.s * Math.hypot(e2.clientX - cx, e2.clientY - cy) / d0)) });
+          else put(k, { ...v0, x: v0.x + (e2.clientX - x0) / H.width * 100, y: v0.y + (e2.clientY - y0) / H.height * 100 });
+        };
+        const up = () => { box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', up); box.classList.remove('drag'); o.changed(lay); };
+        box.addEventListener('pointermove', move); box.addEventListener('pointerup', up);
+      });
+      box.addEventListener('wheel', ev => { ev.preventDefault(); const v = get(k); put(k, { ...v, s: Math.max(0.2, Math.min(4, v.s * (ev.deltaY < 0 ? 1.05 : 1 / 1.05))) }); clearTimeout(edit.wt); edit.wt = setTimeout(() => o.changed(lay), 300); }, { passive: false });
+      box.addEventListener('dblclick', () => { put(k, { x: 0, y: 0, s: 1 }); o.changed(lay); });
+      root.appendChild(box); edit.boxes[k] = box;
+    }
+    hud.appendChild(root);
+    requestAnimationFrame(frame);
+  }
+  function stop() {
+    if (!edit) return;
+    edit.root.remove(); edit = null; hud.classList.remove('lay-on');
+  }
+  return {
+    set, get: () => JSON.parse(JSON.stringify(lay)), start, stop, isEditing: () => !!edit, scene: () => scene,
+    /** position of a 3D part with the user's offset: base = {x, y} (0..1) plus size (factor) */
+    item: get
+  };
+}

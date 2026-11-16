@@ -1,0 +1,10 @@
+# installed packages (npm install brings them back)
+node_modules/
+# built program (npm run pack builds it again)
+dist/
+# generated from src/ by npm run bundle
+game.bundle.js
+# raw map downloads used by tools/build_data.py (free Natural Earth data, large)
+data-src/
+# statistics of the streams (private)
+stats/
