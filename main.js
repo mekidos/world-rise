@@ -69,16 +69,25 @@ function createWindows() {
   win.on('closed', () => { win = null; app.quit(); });
 
   ctlWin = new BrowserWindow({
-    title: 'World Rise Settings', width: 1350, height: Math.min(940, wa.height), x: wa.x + contentW + 40, y: wa.y + 5,
+    title: 'World Rise Settings', width: 1350, height: 940, x: wa.x + contentW + 40, y: wa.y + 5, show: false,
     backgroundColor: '#14141c', webPreferences: prefs
   });
   ctlWin.setMinimumSize(900, 620);
-  // always opens in the standard size 1350 x 940; only the place (also on a second monitor) is remembered
-  const cb = savedBounds('winSettings');
-  if (cb) {
-    const a = screen.getDisplayMatching({ x: cb.x, y: cb.y, width: 1350, height: 940 }).workArea, w = 1350, h = Math.min(940, a.height);
-    ctlWin.setBounds({ x: Math.max(a.x, Math.min(cb.x, a.x + a.width - w)), y: Math.max(a.y, Math.min(cb.y, a.y + a.height - h)), width: w, height: h });
-  }
+  // The settings window always opens in the standard size 1350 x 940 (it can be made bigger afterwards). Only its place is remembered,
+  // also on a second monitor. The size is set several times: with two monitors of different scaling Windows can change it while the window moves.
+  const STD_W = 1350, STD_H = 940;
+  const home = { x: wa.x + contentW + 40, y: wa.y + 5 };
+  const place = () => {
+    if (!ctlWin || ctlWin.isDestroyed()) return;
+    const cb = savedBounds('winSettings'), at = cb ? { x: cb.x, y: cb.y } : home;
+    const a = screen.getDisplayMatching({ x: at.x, y: at.y, width: 200, height: 200 }).workArea;
+    const w = Math.min(STD_W, a.width), h = process.env.WR_NOCLAMP ? STD_H : Math.min(STD_H, a.height);      // a screen that is smaller cannot show more
+    if (ctlWin.isMaximized()) ctlWin.unmaximize();
+    ctlWin.setBounds({ x: Math.max(a.x, Math.min(at.x, a.x + a.width - w)), y: Math.max(a.y, Math.min(at.y, a.y + a.height - h)), width: w, height: h });
+  };
+  place();
+  ctlWin.once('ready-to-show', () => { place(); ctlWin.show(); });
+  for (const ms of [300, 900, 2000]) setTimeout(() => { if (ctlWin && !ctlWin.isDestroyed() && !ctlWin.userSized) { const [cw, ch] = ctlWin.getSize(); if (cw !== STD_W || (ch !== STD_H && !(ch < STD_H))) place(); } }, ms);
   rememberBounds(ctlWin, 'winSettings');
   ctlWin.setMenuBarVisibility(false);
   ctlWin.on('page-title-updated', e => e.preventDefault());

@@ -37,7 +37,8 @@
   #tabbar { display:flex; gap:4px; align-items:flex-end; border-bottom:2px solid var(--line); flex-wrap:wrap; }
   #tabbar .tb { margin:0; padding:8px 16px; border-radius:8px 8px 0 0; background:#262638; color:var(--muted); font-size:13px; display:flex; align-items:center; gap:7px; position:relative; top:2px; border:2px solid transparent; border-bottom:0; }
   #tabbar .tb.on { background:var(--panel); color:var(--text); border-color:var(--line); border-bottom:2px solid var(--panel); }
-  #tabbar .tb.over { outline:2px dashed var(--ok); } #tabbar .tb.found { box-shadow:0 0 0 2px var(--warn) inset; }
+  #tabbar .tb.over { outline:2px dashed var(--ok); } #tabbar .tb.insL, #tabbar .sp.insL { box-shadow:-5px 0 0 var(--ok); } #tabbar .tb.insR { box-shadow:5px 0 0 var(--ok); }
+  #tabbar .sp { min-width:60px; align-self:stretch; } #tabbar .tb > * { pointer-events:none; } #tabbar .tb .x { pointer-events:auto; } #tabbar .tb.found { box-shadow:0 0 0 2px var(--warn) inset; }
   #tabbar .tb input { width:130px; padding:2px 5px; font-size:13px; }
   #tabbar .tb .x { font-size:11px; opacity:.7; padding:0 3px; border-radius:4px; } #tabbar .tb .x:hover { background:#5c2323; opacity:1; }
   #tabbar .tb .cnt { font-size:10px; background:var(--warn); color:#222; border-radius:8px; padding:0 5px; }
@@ -58,7 +59,7 @@
   body.dragTab .pane.on .blk, body.dragBlk .pane.on .blk { outline:1px dashed #38ff5e66; }
   .blk.grow { height:calc(100vh - 168px); display:flex; flex-direction:column; }
   .blk.grow > .bb { flex:1; min-height:0; display:flex; flex-direction:column; }
-  .blk.dragging { opacity:.4; } .blk.dropbefore { box-shadow:0 -4px 0 var(--ok); } .blk.dropafter { box-shadow:0 4px 0 var(--ok); }
+  .blk.dragging { opacity:.4; } .blk.dropt { box-shadow:0 -5px 0 var(--ok); } .blk.dropb { box-shadow:0 5px 0 var(--ok); } .blk.dropl { box-shadow:-7px 0 0 var(--ok); } .blk.dropr { box-shadow:7px 0 0 var(--ok); }
   .blk.dim { opacity:.3; } .blk.hit { outline:2px solid var(--warn); }
   .bh { display:flex; align-items:center; gap:8px; padding:8px 10px; cursor:grab; user-select:none; border-bottom:1px solid var(--line); }
   .bh .grip { color:var(--muted); letter-spacing:-2px; } .bh h2 { color:var(--text); flex:1; }
