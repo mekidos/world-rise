@@ -35,7 +35,32 @@ function normalize(saved) {
   }
   return t;
 }
-function saveTabs() { api.saveConfig({ tabsLayout: { tabs, active: activeTab } }); }
+let sizes = {};      // block id -> { w, h } in pixels (missing = standard)
+function saveTabs() { api.saveConfig({ tabsLayout: { tabs, active: activeTab, sizes } }); }
+function applySize(id) {
+  const el = blockEls.get(id), z = sizes[id] || {};
+  el.style.width = z.w ? z.w + 'px' : ''; el.style.height = z.h ? z.h + 'px' : '';
+  el.classList.toggle('sized', !!z.w); el.classList.toggle('hsized', !!z.h);
+}
+// resize handles: right edge = width, bottom edge = height, corner = both; double click on a handle = standard size
+for (const [id, el] of blockEls) {
+  for (const mode of ['r', 'b', 'c']) {
+    const h = document.createElement('div'); h.className = 'rz ' + mode; h.title = mode === 'r' ? 'Breite ändern (Doppelklick: Standard)' : mode === 'b' ? 'Höhe ändern (Doppelklick: Standard)' : 'Breite und Höhe ändern (Doppelklick: Standard)'; el.appendChild(h);
+    h.addEventListener('dblclick', () => { const z = { ...(sizes[id] || {}) }; if (mode !== 'b') delete z.w; if (mode !== 'r') delete z.h; if (z.w || z.h) sizes[id] = z; else delete sizes[id]; applySize(id); saveTabs(); });
+    h.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation(); h.setPointerCapture(e.pointerId);
+      const r = el.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, maxW = panes.clientWidth - 6;
+      const move = e2 => {
+        const z = { ...(sizes[id] || {}) };
+        if (mode !== 'b') z.w = Math.round(Math.max(260, Math.min(maxW, r.width + e2.clientX - x0)));
+        if (mode !== 'r') z.h = Math.round(Math.max(90, r.height + e2.clientY - y0));
+        sizes[id] = z; applySize(id);
+      };
+      const up = () => { h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); saveTabs(); };
+      h.addEventListener('pointermove', move); h.addEventListener('pointerup', up);
+    });
+  }
+}
 function draw() {
   tabbar.textContent = ''; panes.textContent = '';
   if (!tabs.find(t => t.id === activeTab)) activeTab = tabs[0].id;
@@ -50,8 +75,8 @@ function draw() {
       const done = ok => { if (ok && inp.value.trim()) t.name = inp.value.trim(); draw(); saveTabs(); };
       inp.onkeydown = e => { if (e.key === 'Enter') done(true); else if (e.key === 'Escape') done(false); }; inp.onblur = () => done(true); inp.onclick = e => e.stopPropagation();
     };
-    b.addEventListener('dragstart', e => { dragTab = t; e.dataTransfer.setData('text/plain', 'tab:' + t.id); e.dataTransfer.effectAllowed = 'move'; });
-    b.addEventListener('dragend', () => { dragTab = null; clearDrop(); });
+    b.addEventListener('dragstart', e => { dragTab = t; e.dataTransfer.setData('text/plain', 'tab:' + t.id); e.dataTransfer.effectAllowed = 'move'; document.body.classList.add('dragTab'); });
+    b.addEventListener('dragend', () => { dragTab = null; document.body.classList.remove('dragTab'); clearDrop(); });
     b.addEventListener('dragover', e => { e.preventDefault(); b.classList.add('over'); });
     b.addEventListener('dragleave', () => b.classList.remove('over'));
     b.addEventListener('drop', e => {
@@ -63,8 +88,8 @@ function draw() {
     tabbar.appendChild(b);
     const pane = document.createElement('div'); pane.className = 'pane' + (t.id === activeTab ? ' on' : ''); pane.dataset.tab = t.id;
     for (const id of t.blocks) pane.appendChild(blockEls.get(id));
-    pane.addEventListener('dragover', e => { if (document.body.classList.contains('dragBlk')) { e.preventDefault(); } });
-    pane.addEventListener('drop', e => { const v = e.dataTransfer.getData('text/plain'); if (v.startsWith('blk:') && !e.defaultPrevented) { e.preventDefault(); moveBlock(v.slice(4), t.id, null); } });
+    pane.addEventListener('dragover', e => { if (document.body.classList.contains('dragBlk') || document.body.classList.contains('dragTab')) { e.preventDefault(); } });
+    pane.addEventListener('drop', e => { const v = e.dataTransfer.getData('text/plain'); if (e.defaultPrevented) return; if (v.startsWith('blk:')) { e.preventDefault(); moveBlock(v.slice(4), t.id, null); } else if (v.startsWith('tab:')) { e.preventDefault(); mergeTab(v.slice(4), t.id, null); } });
     panes.appendChild(pane);
   }
   const plus = document.createElement('button'); plus.className = 'tb plus'; plus.textContent = '+ Neuer Tab'; plus.title = 'Klicken: leeren Tab anlegen. Einen Block hierher ziehen: neuer Tab mit diesem Block';
@@ -74,7 +99,7 @@ function draw() {
   tabbar.appendChild(plus);
   const sp = document.createElement('span'); sp.className = 'sp'; tabbar.appendChild(sp);
   const rs = document.createElement('button'); rs.className = 'tb mini'; rs.textContent = 'Standardaufbau'; rs.title = 'Alle Tabs und Blöcke wieder wie ursprünglich anordnen';
-  rs.onclick = () => { if (confirm('Alle Tabs und Blöcke wieder in den Standardaufbau zurücksetzen? Die Namen der Tabs gehen dabei verloren.')) { tabs = clone(DEFAULT_TABS); activeTab = tabs[0].id; draw(); saveTabs(); } };
+  rs.onclick = () => { if (confirm('Alle Tabs, Blöcke und Größen wieder in den Standardaufbau zurücksetzen? Die Namen der Tabs gehen dabei verloren.')) { tabs = clone(DEFAULT_TABS); sizes = {}; for (const id of blockEls.keys()) applySize(id); activeTab = tabs[0].id; draw(); saveTabs(); } };
   tabbar.appendChild(rs);
   applySearch(false);
 }
@@ -87,12 +112,26 @@ function moveBlock(id, tabId, beforeId) {
   draw(); saveTabs();
 }
 function blockOver(e) {
-  if (!document.body.classList.contains('dragBlk')) return;
+  if (!document.body.classList.contains('dragBlk') && !document.body.classList.contains('dragTab')) return;
   e.preventDefault(); const el = e.currentTarget, r = el.getBoundingClientRect(), before = e.clientY < r.top + r.height / 2;
   el.classList.toggle('dropbefore', before); el.classList.toggle('dropafter', !before);
 }
+// a whole tab is dropped into the content of another tab: its blocks move there (before or after the block it was dropped on), the empty tab disappears
+function mergeTab(srcId, dstId, beforeId) {
+  const src = tabs.find(q => q.id === srcId), dst = tabs.find(q => q.id === dstId);
+  if (!src || !dst || src === dst) return;
+  const at = beforeId ? dst.blocks.indexOf(beforeId) : -1;
+  if (at >= 0) dst.blocks.splice(at, 0, ...src.blocks); else dst.blocks.push(...src.blocks);
+  tabs = tabs.filter(q => q !== src); activeTab = dst.id; draw(); saveTabs();
+}
 function blockDrop(e) {
-  const v = e.dataTransfer.getData('text/plain'); if (!v.startsWith('blk:')) return;
+  const v = e.dataTransfer.getData('text/plain');
+  if (v.startsWith('tab:')) {
+    e.preventDefault(); const el = e.currentTarget, r = el.getBoundingClientRect(), before = e.clientY < r.top + r.height / 2;
+    const t = tabs.find(q => q.blocks.includes(el.dataset.blk)), i = t.blocks.indexOf(el.dataset.blk);
+    mergeTab(v.slice(4), t.id, before ? el.dataset.blk : t.blocks[i + 1] || null); return;
+  }
+  if (!v.startsWith('blk:')) return;
   e.preventDefault(); const el = e.currentTarget, r = el.getBoundingClientRect(), before = e.clientY < r.top + r.height / 2, id = v.slice(4);
   if (id === el.dataset.blk) { clearDrop(); return; }
   const t = tabs.find(q => q.blocks.includes(el.dataset.blk)), i = t.blocks.indexOf(el.dataset.blk);
@@ -116,7 +155,7 @@ function applySearch(jump = true) {
 }
 $('search').addEventListener('input', () => applySearch(true));
 tabs = normalize(null); activeTab = tabs[0].id; draw();
-cfgReady.then(c => { const sv = c.tabsLayout; if (sv) { tabs = normalize(sv); activeTab = sv.active || tabs[0].id; draw(); } });
+cfgReady.then(c => { const sv = c.tabsLayout; if (sv) { tabs = normalize(sv); sizes = (sv.sizes && typeof sv.sizes === 'object') ? sv.sizes : {}; for (const id of blockEls.keys()) applySize(id); activeTab = sv.active || tabs[0].id; draw(); } });
 
 // ================= chat log =================
 let tid = 0, cRecv = 0, cCmd = 0, cGifts = 0;

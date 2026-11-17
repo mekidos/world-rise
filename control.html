@@ -45,10 +45,17 @@
   #tabbar .sp { flex:1; }
   #tabbar .tb.mini { background:transparent; font-size:12px; }
   #panes { flex:1; min-height:0; overflow:auto; }
-  .pane { display:none; grid-template-columns:repeat(auto-fill, minmax(430px, 1fr)); gap:12px; align-items:start; padding:4px 2px 14px; min-height:100%; align-content:start; }
-  .pane.on { display:grid; }
-  .blk { background:var(--panel); border:1px solid var(--line); border-radius:8px; min-width:0; }
-  .blk.wide { grid-column:1 / -1; }
+  .pane { display:none; flex-wrap:wrap; gap:12px; align-items:flex-start; align-content:flex-start; padding:4px 2px 14px; min-height:100%; }
+  .pane.on { display:flex; }
+  .blk { background:var(--panel); border:1px solid var(--line); border-radius:8px; min-width:0; max-width:100%; flex:0 1 440px; position:relative; }
+  .blk.wide { flex:1 1 100%; }
+  .blk.sized { flex:0 0 auto; }
+  .blk.hsized { display:flex; flex-direction:column; } .blk.hsized > .bh { flex:none; } .blk.hsized > .bb { flex:1; min-height:0; overflow:auto; }
+  .rz { position:absolute; z-index:3; }
+  .rz.r { right:0; top:14px; bottom:22px; width:8px; cursor:ew-resize; } .rz.b { left:14px; right:22px; bottom:0; height:8px; cursor:ns-resize; }
+  .rz.c { right:0; bottom:0; width:18px; height:18px; cursor:nwse-resize; background:linear-gradient(135deg, transparent 55%, #6b6b92 56%, #6b6b92 64%, transparent 65%, transparent 76%, #6b6b92 77%, #6b6b92 85%, transparent 86%); border-radius:0 0 8px 0; }
+  .rz:hover { background-color:#38ff5e30; }
+  body.dragTab .pane.on .blk, body.dragBlk .pane.on .blk { outline:1px dashed #38ff5e66; }
   .blk.grow { height:calc(100vh - 168px); display:flex; flex-direction:column; }
   .blk.grow > .bb { flex:1; min-height:0; display:flex; flex-direction:column; }
   .blk.dragging { opacity:.4; } .blk.dropbefore { box-shadow:0 -4px 0 var(--ok); } .blk.dropafter { box-shadow:0 4px 0 var(--ok); }
