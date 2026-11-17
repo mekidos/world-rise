@@ -1,9 +1,9 @@
 // Extra effects when a country scores: particles and emojis on a 2D layer above the globe.
 
-export const HIT_EFFECTS = ['fireworks', 'confetti', 'hearts', 'coins', 'party', 'balloons'];
+export const HIT_EFFECTS = ['fireworks', 'confetti', 'hearts', 'coins', 'party', 'balloons', 'starfall', 'impact', 'fountain', 'spiral', 'giftbox'];
 // things that happen on the globe now and then, independent of the points (switched on in the settings)
 export const AMBIENT = ['ufo', 'whale', 'volcano', 'lightning'];
-const MAX_PARTS = 420;      // hard limit, so many effects at once never slow the picture down
+const MAX_PARTS = 520;      // hard limit, so many effects at once never slow the picture down
 
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -54,11 +54,11 @@ export function createHitFx(hud, globe) {
 
   const effects = {
     fireworks(id, x, y) {      // rockets climb, then three big double bursts with glitter
-      for (let i = 0; i < 3; i++) later(i * 240, () => {
-        const bx = x + rnd(-0.3, 0.3) * W, by = y - rnd(0.08, 0.3) * H, hue = Math.floor(Math.random() * 360);
+      for (let i = 0; i < 5; i++) later(i * 210, () => {
+        const bx = x + rnd(-0.34, 0.34) * W, by = y - rnd(0.08, 0.32) * H, hue = Math.floor(Math.random() * 360);
         for (let k = 0; k < 6; k++) spark(x + (bx - x) * k / 6, y + (by - y) * k / 6, rnd(-20, 20), rnd(-20, 60), { g: 0, life: 0.3, color: '#fff3a8', size: 2 });
         flash(bx, by, 170, `hsl(${hue} 100% 78%)`);
-        burst(bx, by, 44, 580, () => `hsl(${hue + rnd(-25, 25)} 100% ${rnd(58, 78)}%)`, { g: 250, drag: 1.8, life: rnd(1.0, 1.6), size: rnd(3, 5.5) });
+        burst(bx, by, 56, 600, () => `hsl(${hue + rnd(-25, 25)} 100% ${rnd(58, 78)}%)`, { g: 250, drag: 1.8, life: rnd(1.0, 1.6), size: rnd(3, 5.5) });
         burst(bx, by, 18, 300, () => `hsl(${(hue + 180) % 360} 100% 72%)`, { g: 200, drag: 2.0, life: rnd(0.9, 1.3) });
         later(420, () => burst(bx, by, 16, 190, '#ffffff', { g: 320, life: rnd(0.5, 0.9), size: 1.8 }));     // crackling glitter
       });
@@ -66,8 +66,8 @@ export function createHitFx(hud, globe) {
     confetti(id, x, y) {
       globe.flagColors(id).then(cols => {
         if (!cols.length) cols = ['#ffd84a', '#ff5a8a', '#4ea8de', '#3ddc97'];
-        for (let i = 0; i < 45; i++) {
-          const a = -Math.PI / 2 + rnd(-0.75, 0.75), s = rnd(420, 1050);
+        for (let i = 0; i < 62; i++) {
+          const a = -Math.PI / 2 + rnd(-0.8, 0.8), s = rnd(420, 1100);
           parts.push({ k: 'rect', x: x + rnd(-18, 18), y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 950, drag: 1.7, life: rnd(1.5, 2.3), age: 0,
             size: rnd(11, 19), rot: rnd(0, TAU), vr: rnd(-12, 12), color: cols[i % cols.length] });
         }
@@ -88,6 +88,37 @@ export function createHitFx(hud, globe) {
     },
     balloons(id, x, y) {       // balloons rise; some carry a little gift
       for (let i = 0; i < 6; i++) later(i * 150, () => emoji(Math.random() < 0.8 ? '\u{1F388}' : '\u{1F381}', x + rnd(-110, 110), y + rnd(0, 40), { vy: rnd(-300, -190), sway: rnd(40, 90), life: rnd(2.0, 2.8), size: rnd(46, 70), grow: 0.15 }));
+    },
+    starfall(id, x, y) {       // golden stars fall from the sky onto the country and burst there
+      for (let i = 0; i < 14; i++) later(i * 70, () => {
+        const ty = y + rnd(-30, 40);
+        emoji(i % 3 ? '\u2B50' : '\u{1F31F}', x + rnd(-140, 140), y - rnd(0.38, 0.55) * H, { vy: rnd(620, 900), vx: rnd(-50, 50), g: 500, drag: 0.1, vr: rnd(-6, 6), life: 1.6, size: rnd(30, 48), bounceY: ty,
+          onEnd: p => burst(p.x, p.y, 8, 300, '#ffe066', { g: 350, life: 0.5, size: 3 }) });
+      });
+    },
+    impact(id, x, y) {         // a small comet crashes into the country
+      const sx = x - 0.55 * W, sy = y - 0.55 * H, T = 0.42;
+      emoji('\u2604\uFE0F', sx, sy, { vx: (x - sx) / T, vy: (y - sy) / T, drag: 0, life: T, size: 70, rot: 0.8, onEnd: p => {
+        flash(x, y, 300, '#ffd9a0', 0.5); parts.push({ k: 'ring', x, y, life: 0.6, age: 0, size: 220, color: '#ffb060', round: true });
+        burst(x, y, 46, 760, () => pick(['#ff7a1a', '#ffb347', '#ffe066', '#ffffff']), { g: 500, life: rnd(0.6, 1.2), size: rnd(3, 6) });
+      } });
+      for (let i = 0; i < 18; i++) later(i * 20, () => { const f = i / 18; spark(sx + (x - sx) * f * 0.92, sy + (y - sy) * f * 0.92, rnd(-40, 40), rnd(-40, 40), { g: 0, life: 0.35, color: pick(['#ffb347', '#fff3a8', '#ff7a1a']), size: rnd(4, 8) }); });
+    },
+    fountain(id, x, y) {       // three golden fountains
+      for (let j = -1; j <= 1; j++) for (let i = 0; i < 26; i++) later(i * 38, () => spark(x + j * 70, y, rnd(-80, 80) + j * 70, rnd(-980, -680), { g: 1450, drag: 0.3, life: rnd(0.9, 1.3), color: pick(['#ffd84a', '#fff3a8', '#ffffff', '#ffb347']), size: rnd(3, 5.5) }));
+      flash(x, y, 140, '#ffd84a', 0.4);
+    },
+    spiral(id, x, y) {         // coloured stars wind out of the country in two spiral arms
+      for (let arm = 0; arm < 2; arm++) for (let i = 0; i < 30; i++) later(i * 26, () => { const a = i * 0.46 + arm * Math.PI, sp = 220 + i * 17;
+        spark(x, y, Math.cos(a) * sp, Math.sin(a) * sp - 60, { g: 0, drag: 0.55, life: rnd(1.0, 1.4), color: `hsl(${(i * 16 + arm * 150) % 360} 100% 65%)`, size: rnd(3.5, 6.5), tail: 0.03 }); });
+      flash(x, y, 120, '#ffffff', 0.3);
+    },
+    giftbox(id, x, y) {        // gift boxes fly up and burst open
+      for (let i = 0; i < 3; i++) later(i * 160, () => emoji('\u{1F381}', x + (i - 1) * 90, y, { vy: rnd(-980, -820), vx: (i - 1) * 40, g: 1900, drag: 0.1, vr: (i - 1) * 3, life: 0.46, size: 58, onEnd: p => {
+        flash(p.x, p.y, 120, '#fff3a8', 0.35);
+        for (let k = 0; k < 14; k++) { const a = rnd(0, TAU), sp = rnd(300, 800); parts.push({ k: 'rect', x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 150, g: 900, drag: 1.5, life: rnd(1.0, 1.7), age: 0, size: rnd(10, 17), rot: rnd(0, TAU), vr: rnd(-12, 12), color: `hsl(${Math.floor(Math.random() * 360)} 100% 60%)` }); }
+        for (let k = 0; k < 4; k++) emoji(pick(['\u2764\uFE0F', '\u{1F496}', '\u2728']), p.x, p.y, { vx: rnd(-200, 200), vy: rnd(-320, -120), g: 300, drag: 0.8, life: 1.3, size: rnd(30, 44) });
+      } }));
     },
     // only for Atlantis: bubbles rise out of the sea
     bubbles(id, x, y) {

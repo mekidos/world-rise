@@ -215,6 +215,12 @@
       <select id="optHeight">
         <option value="pulse">Kurz anheben, dann wieder absenken</option>
         <option value="stay">Kurz anheben und eine bleibende Höhe behalten</option>
+        <option value="bounce">Hochschnellen und zweimal nachfedern</option>
+        <option value="heartbeat">Herzschlag: zweimal hintereinander pochen</option>
+        <option value="tower">Hochfahren und lange oben bleiben</option>
+        <option value="slam">Blitzschnell hoch, dann langsam sinken</option>
+        <option value="rocket">Raketenstart: sehr hoch und sanft zurück</option>
+        <option value="mix">Abwechselnd (jedes Mal eine andere Bewegung)</option>
       </select>
       <label>Zusatzeffekt, wenn ein Land Punkte bekommt</label>
       <select id="optHit">
@@ -225,6 +231,11 @@
         <option value="coins">4 Geldregen</option>
         <option value="party">5 Party-Emojis</option>
         <option value="balloons">6 Luftballons</option>
+        <option value="starfall">7 Sternenregen aus dem Himmel</option>
+        <option value="impact">8 Komet schlägt ein</option>
+        <option value="fountain">9 Goldene Fontänen</option>
+        <option value="spiral">10 Bunte Sternspirale</option>
+        <option value="giftbox">11 Geschenkboxen platzen auf</option>
         <option value="off">Kein Zusatzeffekt</option>
       </select>
       <p class="hint">Atlantis bekommt immer Seifenblasen, kein anderes Land.</p>
@@ -236,13 +247,13 @@
           <button type="button" class="sec ddBtn"><span>Spielideen</span><b></b></button>
           <div class="ddList">
             <label class="chk"><input type="checkbox" class="flag" data-flag="lastMinute" checked> Letzte 30 Sekunden: doppelte Punkte mit großer Einblendung</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="combo" checked> Combo: 3 Zuschauer nacheinander für dasselbe Land = doppelt</label>
+            <label class="chk"><input type="checkbox" class="flag" data-flag="combo" checked> Combo Breaker: 3 verschiedene Zuschauer nacheinander für dasselbe Land = doppelte Punkte, mit ihren Profilbildern</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="captain" checked> Kapitän: bester Spieler eines Landes trägt eine Krone</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="newLeader" checked> „NEW LEADER“, wenn Platz 1 wechselt</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="howTo" checked> Spielanleitung 5 Sekunden vor jeder Runde (die Uhr startet danach)</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="thanks" checked> Dank für Geschenke einblenden</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="duel"> Test: Duell-Balken Platz 1 gegen Platz 2</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="podium"> Test: Podest der 3 besten Spieler im Endbild, Stern in der nächsten Runde</label>
+            <label class="chk"><input type="checkbox" class="flag" data-flag="duel"> Duell-Balken: Platz 1 gegen Platz 2</label>
+            <label class="chk"><input type="checkbox" class="flag" data-flag="podium"> Podest der 3 besten Spieler im Endbild, Stern vor ihrem Namen in der nächsten Runde</label>
           </div>
         </div>
       
@@ -253,6 +264,8 @@
         <select id="optClouds">
           <option value="veil">Schleierwolken</option>
           <option value="heap">Haufenwolken (kleine Wolkenfelder)</option>
+          <option value="shapes">Formwolken (Tiere und Symbole) mit wenigen Schleiern</option>
+          <option value="all">Alles zusammen (Schleier, Haufen und Formwolken)</option>
           <option value="mix">Gemischt (Schleier und Haufenwolken)</option>
           <option value="off">Keine Wolken</option>
         </select>
@@ -263,13 +276,11 @@
         <label>Symbol für Platz 1 in der Länder-Rangliste</label>
         <select id="optIcon">
           <option value="crown">&#128081; Krone</option>
-          <option value="goat">&#128016; Ziege (G.O.A.T.)</option>
           <option value="unicorn">&#129412; Einhorn</option>
           <option value="rocket">&#128640; Rakete</option>
-          <option value="fire">&#128293; Feuer</option>
           <option value="diamond">&#128142; Diamant</option>
-          <option value="muscle">&#128170; Bizeps</option>
           <option value="one">Nur die Zahl 1</option>
+          <option value="random">Zufällig (jede Runde ein anderes)</option>
         </select>
       
 </div></section>
@@ -283,7 +294,6 @@
             <label class="chk"><input type="checkbox" class="flag" data-flag="comet" checked> Komet mit Feuerkopf, Schweif und Funken</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="astronaut" checked> Astronaut mit Skelett im Helm schwebt nah vorbei</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="station" checked> Kampfstation (von links oben) lädt ihre Waffe auf</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="eye" checked> Riesiges böses Auge (von rechts oben) konzentriert sich</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="kraken" checked> Monster: Auge im Eisenkäfig mit Riesententakeln (zerdrückt den Globus)</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="golem" checked> Monster: Steingolem mit Riesenfaust (drei Schläge)</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="worm" checked> Monster: Riesenwurm mit Bohrer (bohrt sich hinein, Globus bricht von innen)</label>
@@ -296,18 +306,10 @@
             <label class="chk"><input type="checkbox" class="flag" data-flag="cows" checked> Die entführten Kühe kommen am Fallschirm zurück</label>
           </div>
         </div>
-        <p class="hint">Tippt eine ganze Runde lang niemand, zerstört am Ende abwechselnd die Kampfstation, das Auge, der Superheld oder eines der Monster den Globus (nur die, die oben angehakt sind). Zur nächsten Runde setzt er sich aus den Trümmern neu zusammen.</p>
+        <p class="hint">Tippt eine ganze Runde lang niemand, zerstört am Ende abwechselnd die Kampfstation, der Superheld oder eines der Monster den Globus (nur die, die oben angehakt sind). Zur nächsten Runde setzt er sich aus den Trümmern neu zusammen.</p>
 
 </div></section>
-<section class="blk " data-blk="monsters" data-title="Riesenauge und Monster"><div class="bb">
-      <label>Kopfteil des Riesenauges</label>
-      <div class="row"><select id="optEye">
-        <option value="mix">Abwechselnd (jedes Mal ein anderes)</option>
-        <option value="3">Fleischring mit Tentakeln</option>
-        <option value="4">Dornenkranz aus Knochen</option>
-        <option value="5">Schwarzer Rauch mit Glutrand</option>
-        <option value="0">Wie bisher (nur das Lid)</option>
-      </select><button class="sec" id="eyeTest" style="margin:0" title="Zeigt das Auge sofort, wenn der ganze Globus im Bild ist">Auge jetzt zeigen</button></div>
+<section class="blk " data-blk="monsters" data-title="Monster"><div class="bb">
       <label>Monster zum Ansehen</label>
       <div class="row"><select id="monSel"><option value="kraken">Auge mit Tentakeln</option><option value="golem">Steingolem</option><option value="worm">Riesenwurm</option><option value="maw">Schlund</option><option value="frost">Frost-Kristallwesen</option></select><button class="sec" id="monTest" style="margin:0">Auftritt zeigen</button><button class="sec" id="monDoom" style="margin:0" title="Zerstört den Globus sofort; zur nächsten Runde setzt er sich wieder zusammen">Zerstörung zeigen</button></div>
 
@@ -379,6 +381,7 @@
             <input type="number" id="rate" min="0" step="0.0005" value="0.005" style="width:90px">
             <select id="currency" style="width:70px"><option>$</option><option>€</option></select>
             <button class="sec" id="openFolder" style="margin:0">Ordner öffnen</button>
+            <button class="sec" id="delDay" style="margin:0;background:#6b2a2a">Diesen Tag löschen</button>
           </div>
           <p class="hint">Der Geldwert ist eine Schätzung aus Diamanten mal diesem Kurs. Was TikTok dir wirklich auszahlt, kann abweichen.</p>
         </div>

@@ -207,11 +207,11 @@ const FRAG_CLOUD = /* glsl */`
   ${GLSL_COMMON}
   ${GLSL_NOISE}
   float veil(vec3 p) {
-    vec3 q = p * vec3(2.1, 5.2, 2.1) + seed;                             // stretched east-west: long veils
+    vec3 q = p * vec3(3.0, 7.2, 3.0) + seed;                             // stretched east-west, smaller veils
     float w1 = fbm(q * 0.8 + vec3(0.0, time * 0.012, 0.0)), w2 = fbm(q * 0.8 + vec3(5.2, 1.3 - time * 0.009, 2.8));
     float d = fbm(q + vec3(w1, w2 * 0.35, w2) * 1.9 + time * 0.004);
     float big = vnoise(p * 1.25 + seed * 0.37 + time * 0.003);           // wide areas stay free of clouds
-    float cov = smoothstep(0.49, 0.72, d + (big - 0.5) * 0.6);
+    float cov = smoothstep(0.58, 0.78, d + (big - 0.5) * 0.9);
     float streak = vnoise(q * vec3(3.0, 10.0, 3.0) + vec3(w1, w2, w1) * 3.0);
     return cov * (0.5 + 0.5 * streak);
   }
@@ -271,11 +271,20 @@ function loadTexture(url, opts = {}) {
 const easeInOut = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 // pulse shape: quick rise, short hold, soft fall back to rest
 const RISE = 0.4, HOLD = 1.3, PULSE_LEN = 2.9;
+let pulseMode = 'pulse';      // how a country rises when it scores
 function pulseEnv(t) {
   if (t < 0 || t >= PULSE_LEN) return 0;
-  if (t < RISE) { const u = t / RISE; return 1 - (1 - u) * (1 - u); }
-  if (t < HOLD) return 1;
-  return 0.5 + 0.5 * Math.cos(Math.PI * (t - HOLD) / (PULSE_LEN - HOLD));
+  const rise = Math.min(1, t / RISE), up = 1 - (1 - rise) * (1 - rise);
+  if (pulseMode === 'slam') return t < 0.14 ? 1 - (1 - t / 0.14) * (1 - t / 0.14) : Math.exp(-1.7 * (t - 0.14));      // shoots up at once, sinks slowly
+  if (t < RISE) return up;
+  const u = (t - RISE) / (PULSE_LEN - RISE);
+  switch (pulseMode) {
+    case 'bounce': return Math.exp(-2.4 * u) * (0.5 + 0.5 * Math.cos(Math.PI * 4 * u)) + 0.0;      // two bounces
+    case 'heartbeat': return Math.max(0, (0.62 + 0.38 * Math.cos(Math.PI * 2 * u)) * (1 - u * u));   // twice
+    case 'tower': return t < 2.15 ? 1 : 0.5 + 0.5 * Math.cos(Math.PI * (t - 2.15) / (PULSE_LEN - 2.15));      // stays up for a long time, then drops
+    case 'rocket': return 0.5 + 0.5 * Math.cos(Math.PI * u);      // long, gentle fall (the game raises the height as well)
+    default: if (t < HOLD) return 1; return 0.5 + 0.5 * Math.cos(Math.PI * (t - HOLD) / (PULSE_LEN - HOLD));
+  }
 }
 // restart a pulse from its current height, so a new hit never makes it jump
 const retrigger = t => RISE * (1 - Math.sqrt(1 - Math.min(1, pulseEnv(t))));
@@ -378,7 +387,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     meteorMat.uniforms.power.value = Math.sin(Math.PI * Math.min(1, u * 1.15)) * 0.95;
   }
   // ocean
-  scene.add(new THREE.Mesh(new THREE.SphereGeometry(OCEAN_R, 128, 96), new THREE.ShaderMaterial({
+  const globeRoot = new THREE.Group(); scene.add(globeRoot);      // everything that belongs to the planet itself (it can wobble alone)
+  globeRoot.add(new THREE.Mesh(new THREE.SphereGeometry(OCEAN_R, 128, 96), new THREE.ShaderMaterial({
     uniforms: { coast: { value: coastTex }, seafloor: { value: floorTex }, time: timeU, lightDir, nightSun, nightAmt, sparkle: sparkleU }, vertexShader: VERT, fragmentShader: FRAG_OCEAN
   })));
   // lights of the cities for the night side: one glow per big city, with a sprinkle of smaller lights around it
@@ -406,7 +416,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.013, 96, 64), new THREE.ShaderMaterial({
     uniforms: cloudU, vertexShader: VERT, fragmentShader: FRAG_CLOUD, transparent: true, depthWrite: false }));
   clouds.renderOrder = 1;
-  scene.add(clouds);
+  globeRoot.add(clouds);
 
   // ---------- countries ----------
   const res = new THREE.Vector2(RENDER_W, RENDER_H);
@@ -539,7 +549,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     const halo = new LineSegments2(lg, lineMatGlow); halo.visible = false; halo.renderOrder = 3;
     line.scale.setScalar(0.99885); halo.scale.setScalar(0.99885);   // the border lies exactly on the land, so it never floats above small countries
     group.add(side, top, line, halo);
-    scene.add(group);
+    globeRoot.add(group);
     byId.set(c.id, {
       c, group, line, halo, top, side, uTop, uSide,
       base: fun ? fun.base : 0,       // fun countries: slightly raised, or hidden under the sea (negative)
@@ -567,9 +577,9 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         const east = new THREE.Vector3(0, 1, 0).cross(e.dir).normalize(), nrt = e.dir.clone().cross(east).normalize();
         e.mark.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(east, nrt, e.dir));
         e.mark.position.copy(e.dir).multiplyScalar(OCEAN_R + 0.0015); e.mark.renderOrder = 2;
-        scene.add(e.mark);
+        globeRoot.add(e.mark);
       }
-      scene.add(e.city, e.foam);
+      globeRoot.add(e.city, e.foam);
     }
   }
 
@@ -927,7 +937,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   // ---------- country names on the globe: flag + English name in the middle of each country ----------
   // A name is shown as soon as the country is big enough in the picture to hold it.
   const LBL_H = 0.0105;     // height of a label as a fraction of the picture (about 1.8 %)
-  let labelsOn = true;
+  let labelsOn = true, labelHide = false;      // labelHide: the names stay away while the globe is sucked in
   function makeLabel(e) {
     const c = e.c, cv = document.createElement('canvas'), g = cv.getContext('2d'), FONT = '800 44px "Segoe UI"';
     g.font = FONT;
@@ -956,7 +966,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     const k = 1 - Math.exp(-dt * 7), camLen = camera.position.length();
     for (const e of byId.values()) {
       let want = 0, size = 1;
-      if (!trophy && (labelsOn || e.focus)) {
+      if (!trophy && !labelHide && (labelsOn || e.focus)) {
         const lp = e.c.label && !e.c.fun ? e.c.label : e.c.center;
         const d = e.labelDir || (e.labelDir = unit(lp[0], lp[1]));
         const facing = (camera.position.x * d.x + camera.position.y * d.y + camera.position.z * d.z) / camLen;
@@ -986,6 +996,59 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     }
   }
 
+  // ---------- clouds in the shape of animals and symbols ----------
+  let shapeCloudsOn = false;
+  const shapeTex = (() => {
+    const draw = {
+      heart: g => { g.moveTo(128, 214); g.bezierCurveTo(20, 130, 36, 40, 100, 52); g.bezierCurveTo(116, 56, 124, 66, 128, 78); g.bezierCurveTo(132, 66, 140, 56, 156, 52); g.bezierCurveTo(220, 40, 236, 130, 128, 214); },
+      star: g => { for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 52 : 112; g.lineTo(128 + Math.cos(a) * r, 132 + Math.sin(a) * r); } g.closePath(); },
+      cat: g => { g.arc(128, 150, 72, 0, 6.3); g.moveTo(64, 120); g.lineTo(60, 44); g.lineTo(112, 88); g.moveTo(192, 120); g.lineTo(196, 44); g.lineTo(144, 88); },
+      rabbit: g => { g.ellipse(128, 168, 66, 58, 0, 0, 6.3); g.moveTo(92, 130); g.ellipse(96, 66, 20, 62, -0.12, 0, 6.3); g.moveTo(160, 130); g.ellipse(160, 66, 20, 62, 0.12, 0, 6.3); },
+      fish: g => { g.ellipse(112, 128, 84, 50, 0, 0, 6.3); g.moveTo(180, 128); g.lineTo(240, 78); g.lineTo(240, 178); g.closePath(); },
+      smiley: g => { g.arc(128, 128, 98, 0, 6.3); },
+      moon: g => { g.arc(128, 128, 98, 0.6, 5.7); g.arc(168, 118, 78, 5.2, 1.0, true); g.closePath(); },
+      paw: g => { g.ellipse(128, 168, 56, 46, 0, 0, 6.3); for (const [x, y] of [[62, 108], [102, 70], [154, 70], [194, 108]]) { g.moveTo(x + 24, y); g.ellipse(x, y, 24, 32, 0, 0, 6.3); } }
+    };
+    const out = [];
+    for (const [name, fn] of Object.entries(draw)) {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d');
+      const path = new Path2D(); fn(path);
+      // puffs inside the shape, so that the edge gets bumpy like a cloud
+      for (let i = 0; i < 260; i++) {
+        const x = 20 + Math.random() * 216, y = 20 + Math.random() * 216;
+        if (!g.isPointInPath(path, x, y)) continue;
+        const r = 12 + Math.random() * 16, gr = g.createRadialGradient(x, y, 0, x, y, r);
+        gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill();
+      }
+      g.globalCompositeOperation = 'destination-out';      // faces: eyes and mouth are holes
+      if (name === 'smiley') { for (const x of [92, 164]) { g.beginPath(); g.ellipse(x, 100, 13, 20, 0, 0, 6.3); g.fill(); } g.lineWidth = 14; g.lineCap = 'round'; g.beginPath(); g.arc(128, 128, 56, 0.35, Math.PI - 0.35); g.stroke(); }
+      if (name === 'cat') { for (const x of [104, 152]) { g.beginPath(); g.ellipse(x, 142, 8, 13, 0, 0, 6.3); g.fill(); } }
+      g.globalCompositeOperation = 'source-over';
+      const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.NoColorSpace; out.push(tx);
+    }
+    return out;
+  })();
+  const shapeClouds = [];
+  for (let i = 0; i < 4; i++) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shapeTex[i % shapeTex.length], transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, color: 0xf2f7ff }));
+    m.renderOrder = 4; m.visible = false; globeRoot.add(m); shapeClouds.push({ m, lng: Math.random() * 360, lat: -50 + Math.random() * 100, size: 0.5 + Math.random() * 0.2, tex: i % shapeTex.length, rot: (Math.random() - 0.5) * 0.7, t: Math.random() * 20 });
+  }
+  const upN = new THREE.Vector3(0, 1, 0);
+  function updateShapeClouds(dt) {
+    const zoom = Math.max(0, Math.min(1, (cam.h - 2.0) / 2.5));
+    for (const c of shapeClouds) {
+      c.t += dt; c.lng += dt * 1.6;      // slow drift to the east
+      const dir = unit(c.lng, c.lat), facing = dir.dot(tmp.copy(camera.position).normalize());
+      const vis = shapeCloudsOn && zoom > 0.02 && facing > 0.25;
+      c.m.visible = vis; if (!vis) { if (!shapeCloudsOn || facing < -0.1) { /* the cloud is on the other side: it may come back somewhere else */ } continue; }
+      c.m.position.copy(dir).multiplyScalar(1.028);
+      tmp2.copy(upN).addScaledVector(dir, -dir.y).normalize();
+      c.m.up.copy(tmp2); c.m.lookAt(tmp.copy(dir).multiplyScalar(2)); c.m.rotateZ(c.rot);
+      c.m.scale.setScalar(c.size);
+      c.m.material.opacity = 0.82 * Math.min(1, (facing - 0.25) * 4) * zoom * (0.9 + 0.1 * Math.sin(c.t));
+    }
+  }
   // ---------- things that make the world livelier (switched on in the settings) ----------
   // moon
   const moon = new THREE.Mesh(new THREE.SphereGeometry(0.15, 40, 28), new THREE.ShaderMaterial({ uniforms: { lightDir }, vertexShader: VERT,
@@ -1387,6 +1450,14 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     if (d && t >= 5 && !HERO.done) { HERO.done = true; const sp = spinOver; spinOver = null; spinBoost = sp; explode(); hero.visible = heroTrail.visible = false; }
     if ((!d && t > 7.2) || (d && t > 5.1)) { if (!d || HERO.done) { const keep = spinBoost; endHero(); spinBoost = keep; } }
   }
+  // ---------- the planet alone wobbles (not the stars, the moon or the monster) ----------
+  let wobAmp = 0; const suckOff = new THREE.Vector3(); let suckScale = 1;
+  const wob = a => { wobAmp = Math.max(wobAmp, a); };
+  function updateWobble(dt) {
+    globeRoot.position.copy(suckOff); globeRoot.scale.setScalar(suckScale);
+    if (wobAmp > 0.0004) { const a = wobAmp; globeRoot.position.x += (Math.random() - 0.5) * a * 2; globeRoot.position.y += (Math.random() - 0.5) * a * 2; globeRoot.position.z += (Math.random() - 0.5) * a; globeRoot.rotation.set((Math.random() - 0.5) * a * 1.4, (Math.random() - 0.5) * a * 1.4, (Math.random() - 0.5) * a * 1.4); wobAmp *= Math.exp(-dt * 7); }
+    else { wobAmp = 0; globeRoot.rotation.set(0, 0, 0); }
+  }
   // ---------- five big monsters: each comes, shows off, and (when nobody played) destroys the globe in its own way ----------
   // Everything is laid out in camera space (x right, y up, z towards the viewer); the globe's centre there is gL.
   const gL = new THREE.Vector3(), mA = new THREE.Vector3(), mB = new THREE.Vector3(), mC = new THREE.Vector3(), mD = new THREE.Vector3();
@@ -1411,24 +1482,25 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         float flick = 0.7 + 0.3 * sin(time * 23.0 + f * 40.0);
         gl_FragColor = vec4(mix(col, vec3(1.0, 0.97, 0.85), min(1.0, c * amt)) * min(c, 1.0) * flick * (0.7 + 1.6 * amt), 1.0);
       }` }));
-  crackShell.visible = false; crackShell.renderOrder = 3; scene.add(crackShell);
+  crackShell.visible = false; crackShell.renderOrder = 3; globeRoot.add(crackShell);
   const setCracks = (a, col) => { crackU.amt.value = a; crackShell.visible = a > 0.001; if (col) crackU.col.value.set(col); };
   // a burning hole in the globe (the worm drills in there)
-  const hole = (() => {
+  const holes = [0, 1, 2].map(() => {
     const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g2 = cv.getContext('2d');
     radial(g2, 128, 128, 128, [[0, 'rgba(0,0,0,1)'], [0.45, 'rgba(10,2,0,1)'], [0.6, 'rgba(255,120,20,1)'], [0.72, 'rgba(255,200,80,0.9)'], [0.86, 'rgba(120,40,10,0.6)'], [1, 'rgba(60,20,0,0)']]);
     const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.NoColorSpace;
-    const m = new THREE.Mesh(new THREE.CircleGeometry(0.2, 40), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
-    m.visible = false; m.renderOrder = 4; scene.add(m); return m;
-  })();
+    const m = new THREE.Mesh(new THREE.CircleGeometry(0.17, 40), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+    m.visible = false; m.renderOrder = 4; globeRoot.add(m); return m;
+  });
   // a shell of ice that grows over the globe (frost monster)
-  const iceU = { amt: { value: 0 }, dir: { value: new THREE.Vector3(0, 0, 1) }, crack: { value: 0 }, time: timeU };
+  const iceU = { amt: { value: 0 }, dirs: { value: Array.from({ length: 6 }, () => new THREE.Vector3(0, 0, 1)) }, nd: { value: 1 }, crack: { value: 0 }, time: timeU };
   const iceShell = new THREE.Mesh(new THREE.SphereGeometry(1.012, 128, 96), new THREE.ShaderMaterial({ uniforms: iceU, transparent: true, depthWrite: false,
     vertexShader: 'varying vec3 vN; varying vec3 vW; void main() { vN = normalize(position); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `${GLSL_NOISE} uniform float amt; uniform vec3 dir; uniform float crack; uniform float time; varying vec3 vN; varying vec3 vW;
+    fragmentShader: `${GLSL_NOISE} uniform float amt; uniform vec3 dirs[6]; uniform int nd; uniform float crack; uniform float time; varying vec3 vN; varying vec3 vW;
       void main() {
-        float ang = acos(clamp(dot(vN, normalize(dir)), -1.0, 1.0));
-        float edge = amt * 3.3 + (fbm(vN * 6.0) - 0.5) * 0.5;
+        float ang = 9.0;
+        for (int i = 0; i < 6; i++) { if (i < nd) ang = min(ang, acos(clamp(dot(vN, normalize(dirs[i])), -1.0, 1.0))); }
+        float edge = amt * 2.3 + (fbm(vN * 6.0) - 0.5) * 0.5;
         float cover = smoothstep(edge, edge - 0.12, ang);
         if (cover < 0.01) discard;
         float crys = fbm(vN * 14.0), fine = fbm(vN * 40.0);
@@ -1440,7 +1512,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         float front = smoothstep(edge - 0.02, edge - 0.12, ang) * (1.0 - smoothstep(edge - 0.3, edge - 0.12, ang));
         gl_FragColor = vec4(c + vec3(0.8, 0.95, 1.0) * front * 0.7, cover * (0.78 + 0.2 * crys));
       }` }));
-  iceShell.visible = false; iceShell.renderOrder = 4; scene.add(iceShell);
+  iceShell.visible = false; iceShell.renderOrder = 4; globeRoot.add(iceShell);
   const impact = glowSprite(g2 => radial(g2, 64, 64, 64, [[0, '#ffffff'], [0.2, 'rgba(255,230,170,0.95)'], [0.5, 'rgba(255,120,30,0.5)'], [1, 'rgba(255,40,0,0)']]), 128, 128);
   impact.renderOrder = 9; scene.add(impact);
   let impactT = 9;
@@ -1512,7 +1584,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         if (t > 1.0 && !MON.c1) { MON.c1 = 1; cue('roar'); }
         if (t > 2.6 && !MON.c2) { MON.c2 = 1; cue('squeeze'); }
         if (t > 3.3 && !MON.c3) { MON.c3 = 1; cue('crack'); }
-        if (!MON.done) { setCracks(squeeze); shakeAmp = 0.006 + 0.03 * squeeze; shakeLeft = 0.2; }
+        if (!MON.done) { setCracks(squeeze); wob(0.006 + 0.03 * squeeze); }
         if (t > 4.5 && !MON.done) { MON.done = true; setCracks(0); explode(); cue('boom'); }
         if (MON.done) reach = 1 - 0.6 * ease3((t - 4.6) / 1.2);
         eyeMat.uniforms.charge.value = squeeze;
@@ -1542,197 +1614,324 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     } };
   })();
 
-  // ----- 2. GOLEM: a giant of stone with glowing eyes; its fist smashes the globe with three blows -----
+  // ----- helpers for the new monsters: limbs with two joints, pieces that fly apart -----
+  const tV1 = new THREE.Vector3(), tV2 = new THREE.Vector3(), tV3 = new THREE.Vector3(), tM1 = new THREE.Matrix4(), tM2 = new THREE.Matrix4();
+  /** puts a stretched stone between two points (in the space of its parent) */
+  function limb(m, A, B, thick) { tV1.copy(B).sub(A); const len = tV1.length() || 1e-4; m.position.copy(A).addScaledVector(tV1, 0.5); m.quaternion.setFromUnitVectors(YAX, tV1.divideScalar(len)); m.scale.set(thick, len, thick); }
+  /** the middle joint of a two-part limb from S to T; pole = the direction in which the joint bends out */
+  function ik2(S, T, l1, l2, pole, out) {
+    tV1.copy(T).sub(S); const d = Math.max(1e-4, Math.min(tV1.length(), l1 + l2 - 1e-3)); tV1.normalize();
+    const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+    tV2.copy(pole).addScaledVector(tV1, -pole.dot(tV1)); if (tV2.lengthSq() < 1e-6) tV2.set(0, 0, 1); tV2.normalize();
+    return out.copy(S).addScaledVector(tV1, a).addScaledVector(tV2, h);
+  }
+  const debris = new THREE.Group(); camera.add(debris); const debrisList = []; let debrisT = -1;
+  const visibleDeep = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+  /** the monster bursts: every piece of it becomes a loose stone / crystal that floats away */
+  function breakApart(root, power = 1) {
+    camera.updateMatrixWorld(); root.updateWorldMatrix(true, true); tM1.copy(camera.matrixWorld).invert();
+    root.traverse(o => {
+      if (!o.isMesh || !visibleDeep(o)) return;
+      const m = new THREE.Mesh(o.geometry, o.material); o.updateWorldMatrix(true, false);
+      tM2.multiplyMatrices(tM1, o.matrixWorld).decompose(m.position, m.quaternion, m.scale);
+      m.layers.enable(1); m.renderOrder = 8; debris.add(m);
+      const dir = tV3.copy(m.position).sub(gL); if (dir.lengthSq() < 1e-4) dir.randomDirection(); dir.normalize().add(new THREE.Vector3().randomDirection().multiplyScalar(0.7)).normalize();
+      debrisList.push({ m, v: dir.multiplyScalar((0.25 + Math.random() * 0.8) * power), ax: new THREE.Vector3().randomDirection(), sp: 1 + Math.random() * 4, s0: m.scale.clone() });
+    });
+    debrisT = 0;
+  }
+  function updateDebris(dt) {
+    if (debrisT < 0) return;
+    debrisT += dt; const k = Math.exp(-0.45 * dt), fade = debrisT > 7 ? Math.max(0, 1 - (debrisT - 7) / 1.5) : 1;
+    for (const d of debrisList) { d.m.position.addScaledVector(d.v, dt); d.v.multiplyScalar(k); d.m.rotateOnAxis(d.ax, d.sp * dt); d.m.scale.copy(d.s0).multiplyScalar(fade); }
+    if (debrisT > 8.6) clearDebris();
+  }
+  function clearDebris() { for (const d of debrisList) debris.remove(d.m); debrisList.length = 0; debrisT = -1; }
+  const poleOut = [new THREE.Vector3(-1, -0.3, 0), new THREE.Vector3(1, -0.3, 0)], poleFwd = new THREE.Vector3(0, 0, 1);
+
+  // ----- 2. STONE GOLEM: lands on top of the globe with both feet, then lifts its arms and smashes the globe three times -----
   monsters.golem = (() => {
-    const g = new THREE.Group(), stone = phong(0x5a5048, { flatShading: true, specular: 0x222222 }), dark = phong(0x2c2622, { flatShading: true });
-    const lava = new THREE.MeshBasicMaterial({ color: 0xff7a1a });
-    const head = put3(rockGeo(0.2, 2, 0.16, 5), stone, g); head.scale.set(1.15, 1, 0.95);
-    put3(new THREE.BoxGeometry(0.3, 0.05, 0.1), dark, g, 0, 0.075, 0.15).rotation.x = 0.3;          // brow
-    const eyes = [-1, 1].map(s => put3(new THREE.SphereGeometry(0.034, 14, 10), lava, g, s * 0.075, 0.03, 0.175));
-    put3(new THREE.BoxGeometry(0.15, 0.03, 0.04), lava, g, 0, -0.08, 0.17);                          // glowing mouth
-    for (let i = 0; i < 5; i++) put3(new THREE.ConeGeometry(0.03, 0.07, 5), dark, g, -0.12 + i * 0.06, 0.2, -0.02).rotation.z = (i - 2) * 0.25;      // crown of rocks
-    const shoulders = [-1, 1].map(s => put3(rockGeo(0.12, 1, 0.2, 7 + s), stone, g, s * 0.27, -0.13, -0.03));
-    const fist = new THREE.Group(); g.add(fist);
-    put3(rockGeo(0.12, 1, 0.12, 11), stone, fist).scale.set(1.1, 0.95, 1);
-    for (let i = 0; i < 4; i++) put3(rockGeo(0.045, 1, 0.15, 20 + i), dark, fist, -0.075 + i * 0.05, 0.035, 0.1);
-    put3(rockGeo(0.04, 1, 0.15, 30), dark, fist, 0.11, -0.03, 0.06);
-    for (let i = 0; i < 3; i++) put3(new THREE.BoxGeometry(0.06, 0.008, 0.01), lava, fist, -0.04 + i * 0.04, 0.0, 0.122).rotation.z = 0.4 * (i - 1);      // cracks that glow
-    const arm = []; for (let i = 0; i < 4; i++) arm.push(put3(rockGeo(0.075 - i * 0.006, 1, 0.2, 40 + i), stone, g));
-    const left = put3(rockGeo(0.085, 1, 0.15, 50), stone, g, -0.33, -0.33, 0.02);
-    const rest = new THREE.Vector3(), wind = new THREE.Vector3(), strike = new THREE.Vector3();
-    return { g, update(t, dt, fire) {
-      const P = hover(t, 1.2, 0.36, 0.48); g.position.copy(P);
-      const s = MON.side, sh = shoulders[s > 0 ? 0 : 1].position;     // the arm on the side of the globe's middle
-      rest.set(-s * 0.36, -0.3, 0.06); wind.set(-s * 0.22, 0.05, 0.26);
-      toGlobe(mD.copy(P).add(rest), 1.0, mB); mC.copy(mB).sub(gL).normalize(); strike.copy(mB).addScaledVector(mC, 0.11).sub(P);      // the place where the fist lands, in the monster's frame
-      let f = 0, k = -1, u = 0;
-      for (let i = 0; i < 3; i++) { const t0 = 1.5 + i * 1.15; if (t >= t0 && t < t0 + 1.15) { k = i; u = t - t0; } }
-      if (!fire && k === 2) k = -1;
-      fist.position.copy(rest);
-      if (k >= 0) {
-        if (u < 0.5) fist.position.lerpVectors(rest, wind, ease3(u / 0.5));
-        else if (u < 0.65) { f = (u - 0.5) / 0.15; fist.position.lerpVectors(wind, mD.copy(strike).lerp(rest, fire ? 0 : 0.45), f * f); }
-        else if (u < 0.77) fist.position.copy(mD.copy(strike).lerp(rest, fire ? 0 : 0.45));
-        else fist.position.lerpVectors(mD.copy(strike).lerp(rest, fire ? 0 : 0.45), rest, ease3((u - 0.77) / 0.38));
-        if (u >= 0.65 && MON.hit !== k) {
-          MON.hit = k;
-          if (fire && !MON.done) {
-            cue('punch'); flashAt(mD.copy(fist.position).add(P), 0.9);
-            if (k < 2) { setCracks(0.35 + 0.33 * k); shakeAmp = 0.05 + 0.02 * k; shakeLeft = 0.55; }
-            else { MON.done = true; setCracks(0); explode(); cue('boom'); }
-          } else if (!fire) cue('whoosh');
-        }
+    const g = new THREE.Group(), rig = new THREE.Group(); g.add(rig); rig.scale.setScalar(1.0);
+    const stone = phong(0x6d6258, { flatShading: true, specular: 0x222222 }), dark = phong(0x3a332d, { flatShading: true }), lava = new THREE.MeshBasicMaterial({ color: 0xff7a1a });
+    const body = new THREE.Group(); body.position.y = 0.17; rig.add(body);      // turns around the hip
+    const torso = put3(rockGeo(0.5, 2, 0.18, 5), stone, body, 0, 0.1, 0); torso.scale.set(0.23, 0.2, 0.15);
+    put3(rockGeo(0.5, 1, 0.16, 6), dark, rig, 0, 0.175, 0).scale.set(0.17, 0.08, 0.11);
+    const head = new THREE.Group(); head.position.set(0, 0.245, 0.012); body.add(head);
+    put3(rockGeo(0.5, 2, 0.14, 8), stone, head).scale.set(0.12, 0.105, 0.11);
+    put3(new THREE.BoxGeometry(0.1, 0.02, 0.05), dark, head, 0, 0.024, 0.05).rotation.x = 0.35;
+    const eyes = [-1, 1].map(s => put3(new THREE.SphereGeometry(0.014, 10, 8), lava, head, s * 0.03, 0.008, 0.053));
+    put3(new THREE.BoxGeometry(0.05, 0.01, 0.02), lava, head, 0, -0.03, 0.052);
+    for (let i = 0; i < 5; i++) put3(new THREE.ConeGeometry(0.012, 0.035, 5), dark, head, -0.04 + i * 0.02, 0.056, -0.01).rotation.z = (i - 2) * 0.22;
+    put3(new THREE.BoxGeometry(0.07, 0.012, 0.01), lava, body, 0, 0.12, 0.074).rotation.z = 0.5;      // glowing crack in the chest
+    const mk = (mat, seed, p) => { const m = new THREE.Mesh(rockGeo(0.5, 1, 0.18, seed), mat); (p || rig).add(m); return m; };
+    const arms = [-1, 1].map(s => {
+      const sh = put3(rockGeo(0.5, 1, 0.16, 50 + s), stone, body, s * 0.13, 0.175, 0); sh.scale.set(0.09, 0.075, 0.09);
+      const fist = put3(rockGeo(0.5, 1, 0.14, 40 + s), stone, rig); fist.scale.set(0.09, 0.08, 0.09);
+      return { s, sh, up: mk(stone, 20 + s), low: mk(dark, 30 + s), fist, S: new THREE.Vector3(), E: new THREE.Vector3(), H: new THREE.Vector3() };
+    });
+    const legs = [-1, 1].map(s => { const foot = put3(rockGeo(0.5, 1, 0.12, 80 + s), dark, rig); foot.scale.set(0.095, 0.04, 0.14); return { s, up: mk(stone, 60 + s), low: mk(dark, 70 + s), foot, K: new THREE.Vector3(), Hp: new THREE.Vector3(), Fp: new THREE.Vector3() }; });
+    const idle = (s, t) => new THREE.Vector3(s * 0.185, 0.2 + Math.sin(t * 1.7 + s) * 0.006, 0.05);
+    const raised = s => new THREE.Vector3(s * 0.085, 0.64, 0.0), strike = s => new THREE.Vector3(s * 0.055, 0.0, 0.1), chestPt = s => new THREE.Vector3(s * 0.04, 0.33, 0.1);
+    const lerp3 = (a, b, k, out) => out.copy(a).lerp(b, k);
+    const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
+    /** hands: [left, right] points in the rig's space; lean: the body bends forward (+) or back (-) */
+    function pose(hands, lean, crouch) {
+      body.rotation.x = lean; body.position.y = 0.17 - crouch * 0.045; body.updateMatrix();
+      for (let i = 0; i < 2; i++) {
+        const a = arms[i]; a.S.copy(a.sh.position).applyMatrix4(body.matrix);
+        const H = tmpA.copy(hands[i]), reach = 0.31, d = H.distanceTo(a.S);
+        if (d > reach) H.copy(a.S).lerp(hands[i], reach / d);
+        ik2(a.S, H, 0.155, 0.155, poleOut[i], a.E); limb(a.up, a.S, a.E, 0.085); limb(a.low, a.E, H, 0.072); a.fist.position.copy(H);
       }
-      fist.rotation.set(Math.sin(t * 2) * 0.1, 0, s * 0.3);
-      for (let i = 0; i < arm.length; i++) arm[i].position.lerpVectors(sh, fist.position, (i + 1) / (arm.length + 1));
-      const glow = fire ? 1 : 0.6 + 0.4 * Math.sin(t * 4);
-      for (const e of eyes) e.scale.setScalar(0.8 + 0.4 * glow);
-      left.position.y = -0.33 + Math.sin(t * 1.5) * 0.02;
-      if (t > 1.1 && !MON.c1) { MON.c1 = 1; cue('roar'); }
-      if (!fire && t > 4.4) return beamAway(g, (t - 4.4) / 1.25);
+      for (const l of legs) {
+        l.Hp.set(l.s * 0.065, 0.17 - crouch * 0.045, 0); l.Fp.set(l.s * 0.065, 0.02, 0.012);
+        ik2(l.Hp, l.Fp, 0.085, 0.085, poleFwd, l.K); limb(l.up, l.Hp, l.K, 0.095); limb(l.low, l.K, l.Fp, 0.08); l.foot.position.set(l.Fp.x, 0.02, 0.03);
+      }
+    }
+    const F = new THREE.Vector3(), hit = new THREE.Vector3();
+    return { g, reset() { rig.scale.set(1.0, 1.0, 1.0); }, update(t, dt, fire) {
+      F.copy(gL).add(tV3.set(0, 1.0, 0));                                  // the top of the globe, seen from the camera
+      const u = Math.max(0, Math.min(1, (t - 0.2) / 0.7));                 // lands: falls from above, faster and faster
+      g.position.copy(F); g.position.y += 0.95 * (1 - u * u);
+      if (u >= 1 && !MON.land) { MON.land = true; wob(0.05); cue('punch'); hit.copy(F); flashAt(hit.set(F.x, F.y - 0.02, F.z + 0.05), 0.5); }
+      const sq = MON.land ? Math.exp(-(t - 0.9) * 8) : 0;                  // squashes a little when the feet touch
+      rig.scale.set(1.0 * (1 + 0.1 * sq), 1.0 * (1 - 0.16 * sq), 1.0 * (1 + 0.1 * sq));
+      let lean = 0, crouch = 0.5 * sq, H = [idle(-1, t), idle(1, t)];
+      if (t > 1.3 && !MON.c1) { MON.c1 = 1; cue('roar'); }
+      if (fire) {
+        const T0 = 2.0, SP = 1.05;
+        for (let k = 0; k < 3; k++) {
+          const uu = t - (T0 + k * SP);
+          if (uu > -0.5 && uu < 0.95) {
+            // before the first blow the arms go up; between the blows they are raised again
+            const up = uu < 0 ? (k === 0 ? ease3((uu + 0.5) / 0.5) : 1) : 1;
+            let f = 0, back = 0;
+            if (uu >= 0 && uu < 0.18) f = Math.pow(uu / 0.18, 2); else if (uu >= 0.18 && uu < 0.5) f = 1; else if (uu >= 0.5) f = 1 - ease3((uu - 0.5) / 0.45);
+            for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; H[i] = lerp3(k === 0 ? idle(s, t) : raised(s), raised(s), up, new THREE.Vector3()); lerp3(H[i], strike(s), f, H[i]); }
+            lean = -0.22 * up * (1 - f) + 0.55 * f; crouch = 0.35 * f;
+            if (uu >= 0.18 && MON.hit !== k) {
+              MON.hit = k; cue('punch'); wob(0.06 + 0.02 * k); flashAt(hit.set(F.x, F.y - 0.01, F.z + 0.13), 0.9);
+              if (k < 2) setCracks(0.35 + 0.33 * k); else { MON.done = true; setCracks(0); explode(); cue('boom'); MON.breakAt = t + 0.12; }
+            }
+            if (uu >= 0.18 && uu < 0.4 && k < 2) wob(0.03);
+          }
+        }
+        if (MON.done && MON.breakAt && t >= MON.breakAt) { MON.breakAt = 0; pose(H, lean, crouch); breakApart(g, 1.2); g.visible = false; return false; }
+        if (!MON.done && t > 1.9 && t < 2.5 && !MON.c2) { MON.c2 = 1; }
+      } else {
+        // harmless visit: beats its chest twice, then beams itself away
+        const pound = t > 1.6 && t < 3.2 ? Math.abs(Math.sin((t - 1.6) * 5.2)) : 0;
+        for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; H[i] = lerp3(idle(s, t), chestPt(s), pound * (((Math.floor((t - 1.6) * 5.2 / Math.PI) + i) % 2) ? 1 : 0.15), new THREE.Vector3()); }
+        if (pound > 0.95 && !MON.hit) { MON.hit = 1; cue('punch'); wob(0.02); } else if (pound < 0.3) MON.hit = 0;
+        if (t > 3.8) { pose(H, lean, crouch); return beamAway(g, (t - 3.8) / 1.0); }
+      }
+      pose(H, lean, crouch);
+      for (const e of eyes) e.scale.setScalar(0.85 + 0.35 * (fire ? 1 : 0.5 + 0.5 * Math.sin(t * 4)));
       return false;
     } };
   })();
 
-  // ----- 3. WORM: a giant drilling worm curls through the sky and bores into the globe, which breaks from inside -----
+  // ----- 3. DRILL WORM: spiky giant worm; it bores through the globe, comes out, dives in again and the globe bursts, the worm with it -----
   monsters.worm = (() => {
-    const g = new THREE.Group(), skin = phong(0x7a5a3a, { specular: 0x332211 }), ring = phong(0x3b2614, { flatShading: true }), N = 18;
-    const segs = []; for (let i = 0; i < N; i++) { const sg = new THREE.Group(), r = 0.085 * (1 - i / N * 0.55); put3(new THREE.SphereGeometry(r, 18, 12), skin, sg).scale.set(1, 1, 0.8); put3(new THREE.TorusGeometry(r * 0.98, r * 0.18, 8, 22), ring, sg); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; put3(new THREE.ConeGeometry(r * 0.12, r * 0.4, 5), ring, sg, Math.cos(a) * r, Math.sin(a) * r, 0).rotation.z = a - Math.PI / 2; } g.add(sg); segs.push(sg); }
-    const head = new THREE.Group(); g.add(head);
-    const drillTex = (() => { const cv = document.createElement('canvas'); cv.width = 64; cv.height = 256; const g2 = cv.getContext('2d'); for (let y = 0; y < 256; y += 32) { g2.fillStyle = '#9aa0ad'; g2.fillRect(0, y, 64, 16); g2.fillStyle = '#4a4f5a'; g2.fillRect(0, y + 16, 64, 16); } const tx = new THREE.CanvasTexture(cv); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; return tx; })();
-    const drill = put3(new THREE.ConeGeometry(0.08, 0.24, 24, 1), new THREE.MeshPhongMaterial({ map: drillTex, specular: 0xffffff, shininess: 80 }), head, 0, 0, 0.12); drill.rotation.x = Math.PI / 2;
-    put3(new THREE.TorusGeometry(0.095, 0.022, 10, 26), ring, head);
-    const mouthGlow = put3(new THREE.CircleGeometry(0.085, 24), new THREE.MeshBasicMaterial({ color: 0xff5a1a }), head, 0, 0, -0.005);
-    for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; const tth = put3(new THREE.ConeGeometry(0.014, 0.07, 5), phong(0xf2ead2), head, Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0.03); tth.rotation.x = Math.PI / 2; }
-    let path = null, len = 1, entry = new THREE.Vector3(), entryN = new THREE.Vector3();
-    function makePath(fire) {
-      const s = MON.side, hw = MON.hw, hh = MON.hh, z = -MON.D;
-      if (fire) {
-        // the place where it bores in: the front of the globe, a little towards its side
-        entryN.set(s * 0.3, 0.25, 1).normalize(); entry.copy(gL).addScaledVector(entryN, 1);
-        path = new THREE.CatmullRomCurve3([new THREE.Vector3(s * (hw + 1.2), hh * 0.9, z), new THREE.Vector3(s * hw * 0.2, hh * 1.0, z + 0.3), new THREE.Vector3(-s * hw * 0.55, hh * 0.55, z + 0.6),
-          new THREE.Vector3(-s * hw * 0.2, hh * 0.15, z + 0.9), mA.copy(entry).addScaledVector(entryN, 0.6).clone(), entry.clone(), mA.copy(gL).addScaledVector(entryN, 0.15).clone()]);
-      } else path = new THREE.CatmullRomCurve3([new THREE.Vector3(s * (hw + 1.2), hh * 0.85, z), new THREE.Vector3(s * hw * 0.35, hh * 0.98, z + 0.35), new THREE.Vector3(-s * hw * 0.1, hh * 0.5, z + 0.7),
-          new THREE.Vector3(-s * hw * 0.55, hh * 0.85, z + 0.4), new THREE.Vector3(-s * (hw + 1.6), hh * 0.7, z)]);
-      len = path.getLength();
+    const g = new THREE.Group(), skin = phong(0x7c5a38, { specular: 0x332211 }), ring = phong(0x3b2614, { flatShading: true }), bone = phong(0xe8dfc8, { shininess: 60 }), N = 20, SP = 0.105;
+    const segs = [];
+    for (let i = 0; i < N; i++) {
+      const sg = new THREE.Group(), f = i / (N - 1), r = 0.09 * (1 - f * 0.5);
+      put3(new THREE.SphereGeometry(r, 18, 12), skin, sg).scale.set(1, 1, 0.85); put3(new THREE.TorusGeometry(r * 0.98, r * 0.18, 8, 22), ring, sg);
+      const L = 0.04 + f * 0.1, rad = r * 0.2 + f * 0.01;
+      for (const [dx, dy, rot] of [[1, 0, -Math.PI / 2], [-1, 0, Math.PI / 2], [0, 1, 0]].concat(i > N - 9 ? [[0, -1, Math.PI]] : [])) put3(new THREE.ConeGeometry(rad, L, 6), bone, sg, dx * r * 0.95, dy * r * 0.95, 0).rotation.z = rot;
+      g.add(sg); segs.push(sg);
     }
-    const SP = 0.11;     // distance between the segments
-    return { g, reset() { path = null; }, update(t, dt, fire) {
+    { const tail = segs[N - 1]; put3(new THREE.ConeGeometry(0.05, 0.26, 6), bone, tail, 0, 0, -0.17).rotation.x = -Math.PI / 2;      // blade at the end of the tail
+      for (const s of [-1, 1]) { const p = put3(new THREE.ConeGeometry(0.028, 0.18, 6), bone, tail, s * 0.05, 0, -0.1); p.rotation.set(-Math.PI / 2, 0, 0); p.rotateOnWorldAxis(YAX, -s * 0.5); } }
+    const head = new THREE.Group(); g.add(head);
+    const stripe = (() => { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const g2 = cv.getContext('2d'); g2.fillStyle = '#4a4f5a'; g2.fillRect(0, 0, 128, 128); g2.fillStyle = '#c9cfdb'; for (let k = -2; k < 6; k++) { g2.beginPath(); g2.moveTo(k * 32, 0); g2.lineTo(k * 32 + 22, 0); g2.lineTo(k * 32 + 86, 128); g2.lineTo(k * 32 + 64, 128); g2.fill(); } const tx = new THREE.CanvasTexture(cv); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; return tx; })();
+    const drill = new THREE.Group(); head.add(drill); drill.position.z = 0.13;
+    const cone = put3(new THREE.ConeGeometry(0.085, 0.26, 24, 1), new THREE.MeshPhongMaterial({ map: stripe, specular: 0xffffff, shininess: 90 }), drill); cone.rotation.x = Math.PI / 2;
+    for (let k = 0; k < 3; k++) {      // three metal ridges wind around the cone: they show the turning
+      const pts = []; for (let i = 0; i <= 28; i++) { const u = i / 28, rr = 0.088 * (1 - u) + 0.006, a = u * Math.PI * 2 * 2.5 + k * Math.PI * 2 / 3; pts.push(new THREE.Vector3(Math.cos(a) * rr, Math.sin(a) * rr, -0.13 + u * 0.26)); }
+      put3(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 56, 0.011, 6), phong(0xdfe5f0, { specular: 0xffffff, shininess: 100 }), drill);
+    }
+    put3(new THREE.TorusGeometry(0.095, 0.024, 10, 26), ring, head);
+    const mouthGlow = put3(new THREE.CircleGeometry(0.088, 24), new THREE.MeshBasicMaterial({ color: 0xff5a1a }), head, 0, 0, -0.006);
+    for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; put3(new THREE.ConeGeometry(0.014, 0.075, 5), phong(0xf2ead2), head, Math.cos(a) * 0.105, Math.sin(a) * 0.105, 0.03).rotation.x = Math.PI / 2; }
+    let path = null, pts = null, L = 1, dA = 0, dB = 0, dC = 0, tEnd = 5, holesMade = [false, false, false];
+    const holeAtPoint = (p, n, i) => { const h = holes[i]; h.visible = true; h.position.copy(p).addScaledVector(n, 0.003).applyMatrix4(camera.matrixWorld); h.lookAt(tV3.copy(n).transformDirection(camera.matrixWorld).add(h.position)); h.scale.setScalar(0.01); h.userData.born = MON.t; };
+    const distTo = p => { let best = 0, bd = 1e9; for (let i = 0; i < pts.length; i++) { const d = pts[i].distanceToSquared(p); if (d < bd) { bd = d; best = i; } } return best / (pts.length - 1) * L; };
+    const nrm = (x, y, z, r) => new THREE.Vector3(x, y, z).normalize().multiplyScalar(r).add(gL);
+    const normals = [];
+    function makePath(fire) {
+      const s = MON.side, hw = MON.hw, hh = MON.hh, z0 = gL.z, P = (x, y, z) => new THREE.Vector3(x, y, z);
+      if (fire) {
+        const nA = P(-s * 0.15, 0.40, 0.9).normalize(), nB = P(s * 0.98, 0.35, 0.15).normalize(), nC = P(-s * 0.45, 0.15, 0.95).normalize();
+        normals.length = 0; normals.push(nA, nB, nC);
+        const w = [P(s * (hw + 1.0), hh * 0.95, z0 + 0.9), P(s * hw * 0.35, hh * 0.98, z0 + 0.8), nrm(-s * 0.15, 0.55, 0.82, 1.4), nrm(nA.x, nA.y, nA.z, 1.0), nrm(s * 0.35, 0.05, 0.45, 0.55), nrm(nB.x, nB.y, nB.z, 1.0),
+          nrm(s * 1.25, 0.7, 0.2, 1.5), P(s * hw * 0.25, hh * 0.9, z0 + 0.9), nrm(-s * 0.5, 0.5, 1.0, 1.45), nrm(nC.x, nC.y, nC.z, 1.0), nrm(-s * 0.1, -0.05, 0.4, 0.5), gL.clone()];
+        path = new THREE.CatmullRomCurve3(w, false, 'centripetal'); L = path.getLength(); pts = path.getSpacedPoints(900);
+        dA = distTo(w[3]); dB = distTo(w[5]); dC = distTo(w[9]);
+        const speedAt = t => 2.3 * t + 0.1 * t * t; let tt = 0; while (speedAt(tt) < L + N * SP * 0.55) tt += 0.02; tEnd = tt;
+      } else {
+        path = new THREE.CatmullRomCurve3([P(s * (hw + 1.2), hh * 0.85, z0 + 0.8), P(s * hw * 0.35, hh * 0.98, z0 + 0.9), P(-s * hw * 0.1, hh * 0.5, z0 + 1.0), P(-s * hw * 0.55, hh * 0.85, z0 + 0.8), P(-s * (hw + 1.6), hh * 0.7, z0 + 0.5)], false, 'centripetal');
+        L = path.getLength();
+      }
+    }
+    return { g, reset() { path = null; for (const h of holes) h.visible = false; holesMade = [false, false, false]; g.visible = true; drill.rotation.z = 0; }, update(t, dt, fire) {
       if (!path) makePath(fire);
-      const travel = fire ? 3.4 : 5.6, u = Math.min(1, t / travel), ue = fire ? u * u * (1.6 - 0.6 * u) : u;
-      const sHead = ue * (len + (fire ? N * SP : 0));      // in the end the whole body slides into the hole
-      const at = (sv, out) => { const q = Math.max(0, Math.min(1, sv / len)); return path.getPointAt(q, out); };
-      at(sHead, head.position); at(sHead + 0.02, mC); head.lookAt(mD.copy(mC).applyMatrix4(camera.matrixWorld));
-      drill.rotation.y += dt * 18; drillTex.offset.y -= dt * 3;
-      for (let i = 0; i < N; i++) { const sv = sHead - (i + 1) * SP; at(sv, segs[i].position); at(sv + 0.02, mC); segs[i].lookAt(mD.copy(mC).applyMatrix4(camera.matrixWorld)); segs[i].visible = sv > -0.05; segs[i].rotation.z += Math.sin(t * 6 + i) * 0.1; }
-      g.visible = !MON.done;
+      const travel = fire ? tEnd : 5.8, d = fire ? 2.3 * t + 0.1 * t * t : L * Math.min(1, t / travel) * 1.0 + (fire ? 0 : N * SP * 0 );
+      const sHead = fire ? d : (L + N * SP) * Math.min(1, t / travel);
+      const at = (sv, out) => path.getPointAt(Math.max(0, Math.min(1, sv / L)), out);
+      at(sHead, head.position); at(sHead + 0.03, tV1); head.lookAt(tV2.copy(tV1).applyMatrix4(camera.matrixWorld));
+      drill.rotation.z += dt * 17; stripe.offset.x -= dt * 2.2;
+      for (let i = 0; i < N; i++) { const sv = sHead - (i + 1) * SP; at(sv, segs[i].position); at(sv + 0.03, tV1); segs[i].lookAt(tV2.copy(tV1).applyMatrix4(camera.matrixWorld)); segs[i].rotateZ(Math.sin(t * 5 + i * 0.7) * 0.15); segs[i].visible = sv > -0.03; }
       if (t > 0.6 && !MON.c1) { MON.c1 = 1; cue('roar'); }
       if (fire) {
-        if (sHead > len * 0.86 && !MON.c2) { MON.c2 = 1; cue('drill'); hole.visible = true; hole.position.copy(entry).applyMatrix4(camera.matrixWorld); hole.lookAt(mD.copy(hole.position).multiplyScalar(2)); }
-        if (hole.visible) { const k = Math.min(1, (sHead - len * 0.86) / 0.4); hole.scale.setScalar(0.3 + 0.9 * k); hole.position.copy(entry).applyMatrix4(camera.matrixWorld).multiplyScalar(1.004); }
-        const inside = ease3((t - travel) / 1.6);
-        if (!MON.done && t > travel) { setCracks(inside); shakeAmp = 0.012 + 0.04 * inside; shakeLeft = 0.2; if (!MON.c3) { MON.c3 = 1; cue('crack'); } }
-        if (!MON.done && t > travel + 1.7) { MON.done = true; setCracks(0); hole.visible = false; g.visible = false; explode(); cue('boom'); }
+        // the holes stay where the worm bored: they belong to the globe, not to the picture
+        [[dA, 0], [dB, 1], [dC, 2]].forEach(([dd, i]) => { if (!holesMade[i] && sHead >= dd - 0.05) { holesMade[i] = true; holeAtPoint(tV1.copy(normals[i]).add(gL), normals[i], i); cue(i === 0 ? 'drill' : 'crack'); wob(0.025); } });
+        for (const h of holes) if (h.visible) h.scale.setScalar(Math.min(1, 0.05 + (MON.t - h.userData.born) * 3.5));
+        if (sHead > dA && sHead < dC + 0.3) wob(0.012);
+        const inside = ease3((t - (tEnd - 0.2)) / 0.9);
+        if (!MON.done && t > tEnd - 0.2) { setCracks(inside); wob(0.012 + 0.05 * inside); if (!MON.c3) { MON.c3 = 1; cue('crack'); } }
+        if (!MON.done && t > tEnd + 0.75) { MON.done = true; setCracks(0); for (const h of holes) h.visible = false; explode(); cue('boom'); breakApart(g, 1.1); g.visible = false; }
         mouthGlow.material.color.setHSL(0.05, 1, 0.5 + 0.2 * Math.sin(t * 20));
         return false;
       }
-      return u >= 1;
+      return t >= travel;
     } };
   })();
 
-  // ----- 4. MAW: a creature that is nearly all mouth; it tears the globe apart with a whirl and swallows the pieces -----
+  // ----- 4. MAW: a creature of many eyes and one big red kiss-mouth. It kisses, a shock wave shakes the globe, then it sucks the whole globe in, swells, shakes and bursts -----
   monsters.maw = (() => {
-    const g = new THREE.Group(), body = phong(0x2b0d33, { specular: 0x553366, shininess: 25 });
-    put3(rockGeo(0.25, 3, 0.06, 9), body, g).scale.set(1.1, 1, 0.9);
-    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; put3(new THREE.ConeGeometry(0.03, 0.12, 6), phong(0x170718), g, Math.cos(a) * 0.25, Math.sin(a) * 0.25 + 0.05, -0.08).rotation.z = a - Math.PI / 2; }      // spikes on the back
-    const eyes = []; for (let i = 0; i < 7; i++) { const a = 0.6 + i / 6 * 1.9, e = put3(new THREE.SphereGeometry(0.026, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffe14a }), g, Math.cos(a) * 0.2, Math.sin(a) * 0.17 + 0.03, 0.15); put3(new THREE.SphereGeometry(0.012, 8, 6), new THREE.MeshBasicMaterial({ color: 0x000000 }), e, 0, -0.004, 0.018); eyes.push(e); }
-    const mouth = new THREE.Group(); g.add(mouth);       // looks at the globe
-    const lips = put3(new THREE.TorusGeometry(0.16, 0.045, 14, 40), phong(0x8a1426, { specular: 0xff99aa, shininess: 60 }), mouth, 0, 0, 0.04);
+    const g = new THREE.Group(), rig = new THREE.Group(); g.add(rig);
+    const bodyM = phong(0x2d0e36, { specular: 0x664477, shininess: 30 });
+    put3(rockGeo(0.5, 3, 0.05, 9), bodyM, rig).scale.set(0.58, 0.52, 0.46);
+    for (let i = 0; i < 11; i++) { const a = i / 10 * 3.3 - 0.08; put3(new THREE.ConeGeometry(0.03, 0.14, 6), phong(0x170718), rig, Math.cos(a) * 0.28, Math.sin(a) * 0.26 + 0.04, -0.13).rotation.z = a - Math.PI / 2; }
+    const eyeM = new THREE.MeshBasicMaterial({ color: 0xffe14a }), pupM = new THREE.MeshBasicMaterial({ color: 0x000000 }), eyes = [];
+    for (let i = 0; i < 11; i++) { const a = 0.32 + i / 10 * 2.5, r = 0.215, e = put3(new THREE.SphereGeometry(0.03 + (i % 3) * 0.004, 14, 10), eyeM, rig, Math.cos(a) * r * 1.08, Math.sin(a) * r * 0.95 + 0.04, 0.17); put3(new THREE.SphereGeometry(0.013, 8, 6), pupM, e, 0, -0.003, 0.024); eyes.push(e); }
+    const mouth = new THREE.Group(); rig.add(mouth);
+    const lipMat = phong(0xc4102e, { specular: 0xffb0b8, shininess: 90 });
+    const lipGeo = sh => new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.01, bevelSegments: 3, curveSegments: 16 });
+    const upShape = new THREE.Shape(); upShape.moveTo(-0.15, 0); upShape.quadraticCurveTo(-0.1, 0.06, -0.035, 0.055); upShape.quadraticCurveTo(0, 0.033, 0.035, 0.055); upShape.quadraticCurveTo(0.1, 0.06, 0.15, 0); upShape.quadraticCurveTo(0, -0.012, -0.15, 0);
+    const loShape = new THREE.Shape(); loShape.moveTo(-0.15, 0); loShape.quadraticCurveTo(0, -0.012, 0.15, 0); loShape.quadraticCurveTo(0.11, -0.095, 0, -0.1); loShape.quadraticCurveTo(-0.11, -0.095, -0.15, 0);
+    const lipG = new THREE.Group(); mouth.add(lipG);
+    const upper = new THREE.Mesh(lipGeo(upShape), lipMat), lower = new THREE.Mesh(lipGeo(loShape), lipMat); lipG.add(upper, lower);
+    const inner = put3(new THREE.CircleGeometry(0.13, 32), new THREE.MeshBasicMaterial({ color: 0x1a0006 }), mouth, 0, 0, -0.005);
     const vortexU = { time: timeU, spin: { value: 1 } };
-    const vortex = put3(new THREE.CircleGeometry(0.16, 48), new THREE.ShaderMaterial({ uniforms: vortexU, transparent: true,
+    const vortex = put3(new THREE.CircleGeometry(0.13, 40), new THREE.ShaderMaterial({ uniforms: vortexU, transparent: true,
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `uniform float time; uniform float spin; varying vec2 vUv;
         void main() { vec2 d = vUv - 0.5; float r = length(d) * 2.0, a = atan(d.y, d.x);
           float sw = sin(a * 5.0 + log(r + 0.02) * 9.0 - time * spin * 6.0) * 0.5 + 0.5;
-          vec3 c = mix(vec3(0.0), vec3(0.6, 0.1, 0.9), sw * smoothstep(0.0, 0.9, r)) + vec3(1.0, 0.4, 1.0) * pow(sw, 8.0) * r * spin * 0.25;
-          gl_FragColor = vec4(c * (1.0 - smoothstep(0.92, 1.0, r)), 1.0); }` }), mouth, 0, 0, 0.03);
-    const teeth = new THREE.Group(); mouth.add(teeth);
-    for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283, r = i % 2 ? 0.13 : 0.145, t = put3(new THREE.ConeGeometry(0.017, i % 2 ? 0.06 : 0.085, 6), phong(0xf4ecd6, { shininess: 80 }), teeth, Math.cos(a) * r, Math.sin(a) * r, 0.06); t.rotation.z = a + Math.PI / 2; t.rotation.x = 0.4; }
-    return { g, vortex, update(t, dt, fire) {
-      const P = hover(t, 1.2, 0.3, 0.5); g.position.copy(P);
-      mF.copy(gL).sub(P).normalize().multiplyScalar(0.45); mF.z += 0.75; mF.normalize();      // between the globe and the viewer
-      mouth.position.copy(mF).multiplyScalar(0.17); mouth.lookAt(mD.copy(mF).add(P).applyMatrix4(camera.matrixWorld));
-      let open = 1;
+          vec3 c = mix(vec3(0.0), vec3(0.7, 0.1, 0.4), sw * smoothstep(0.0, 0.9, r)) + vec3(1.0, 0.4, 0.8) * pow(sw, 8.0) * r * spin * 0.25;
+          gl_FragColor = vec4(c * (1.0 - smoothstep(0.92, 1.0, r)), 1.0); }` }), mouth, 0, 0, -0.002);
+    mouth.scale.setScalar(1.25);
+    const wave = glowSprite(g2 => radial(g2, 64, 64, 64, [[0, 'rgba(255,160,220,0)'], [0.7, 'rgba(255,170,230,0)'], [0.86, 'rgba(255,215,245,0.95)'], [1, 'rgba(255,100,200,0)']]), 128, 128);
+    wave.renderOrder = 9; camera.add(wave);
+    const mw = new THREE.Vector3(), P0 = new THREE.Vector3(), Pc = new THREE.Vector3(), hearts = [];
+    function mouthWorld(out) { return mouth.getWorldPosition(out); }      // world space = the globe's space (the camera never moves while a monster is there)
+    /** kiss: 0 = relaxed, 1 = puckered. open: 0 = closed, 1 = wide open */
+    function lips(kiss, open) {
+      const w = 1 - 0.5 * kiss; lipG.scale.set(w, 1 + 0.25 * kiss, 1 + 0.9 * kiss); lipG.position.z = 0.03 * kiss;
+      upper.position.y = 0.004 + 0.04 * open; lower.position.y = -0.004 - 0.1 * open; lower.position.z = upper.position.z = 0;
+      inner.scale.set(w * 1.05, 0.12 + open * 1.05, 1); vortex.scale.set(w * 1.05, 0.12 + open * 1.05, 1); vortex.visible = open > 0.3;
+    }
+    return { g, reset() { g.visible = true; rig.scale.setScalar(1); wave.visible = false; suckOff.set(0, 0, 0); suckScale = 1; labelHide = false; }, update(t, dt, fire) {
+      const arrive = 1 - Math.pow(1 - Math.min(1, t / 1.2), 3);
+      P0.copy(hover(t, 1.2, 0.32, 0.5));
+      let kiss = 0, open = 0;
+      const kisses = [[1.5, 0.55], [2.15, 0.55]];
+      for (const [k0, dur] of kisses) { const u = (t - k0) / dur; if (u > 0 && u < 1) kiss = Math.max(kiss, Math.sin(Math.PI * Math.min(1, u * 1.2))); if (t >= k0 && t - dt < k0) cue('kiss'); }
       if (fire) {
-        const pull = ease3((t - 1.2) / 1.7);
-        vortexU.spin.value = 1 + pull * 6;
-        if (t > 1.2 && !MON.c1) { MON.c1 = 1; cue('roar'); }
-        if (t > 1.6 && !MON.c2) { MON.c2 = 1; cue('suck'); }
-        if (!MON.done) { setCracks(pull * 0.8, 0xc04aff); shakeAmp = 0.01 + 0.04 * pull; shakeLeft = 0.2; }
-        if (t > 3.0 && !MON.done) { MON.done = true; setCracks(0); explode({ pull: vortex }); cue('boom'); }
-        if (MON.done) { open = 1 - ease3((t - 5.2) / 0.4) * 0.65; if (t > 5.2 && !MON.c3) { MON.c3 = 1; cue('chomp'); } }
+        const pc = ease3((t - 3.6) / 1.8);                                       // the monster moves to where the globe is (to burst there)
+        Pc.copy(P0).lerp(gL, pc); g.position.copy(Pc);
+        rig.scale.setScalar(1 + 0.9 * pc);
+        mouth.lookAt(mw.copy(gL).add(tV3.set(0, 0, 3)).applyMatrix4(camera.matrixWorld));
+        mouth.position.set(0, -0.06, 0.19);
+        open = ease3((t - 3.0) / 0.5);
+        if (t > 2.55 && t < 3.3) {                                              // shock wave from the mouth to the globe
+          const u = (t - 2.55) / 0.55; wave.visible = true; mouthWorld(mw); mw.applyMatrix4(tM1.copy(camera.matrixWorld).invert());
+          wave.position.copy(mw).lerp(gL, Math.min(1, u)); wave.scale.setScalar(0.15 + u * 1.9); wave.material.opacity = u < 1 ? 1 - u * 0.6 : 0;
+          if (u >= 1 && !MON.c2) { MON.c2 = 1; cue('wave'); } if (u >= 0.9) wob(0.08);
+        } else wave.visible = false;
+        if (t > 2.9 && t < 3.6) wob(0.06);
+        if (t > 3.0 && !MON.c3) { MON.c3 = 1; cue('suck'); }
+        if (t > 3.4 && !MON.done) {                                             // the globe is pulled into the mouth and gets smaller
+          const s = ease3((t - 3.4) / 2.0); labelHide = true; mouthWorld(mw);
+          suckOff.copy(mw).multiplyScalar(s); suckScale = Math.max(0.03, 1 - 0.97 * s * s); wob(0.02 * (1 - s));
+        }
+        if (t > 5.4 && !MON.done) { const v = (t - 5.4) / 1.0; g.position.x += (Math.random() - 0.5) * 0.03 * v; g.position.y += (Math.random() - 0.5) * 0.03 * v; rig.scale.multiplyScalar(1 + 0.05 * Math.sin(t * 60) * v); open = 1; if (!MON.c1b) { MON.c1b = 1; cue('squeeze'); } }
+        if (t > 6.4 && !MON.done) { MON.done = true; suckOff.set(0, 0, 0); suckScale = 1; labelHide = false; explode(); cue('boom'); breakApart(g, 1.3); g.visible = false; }
+        lips(kiss * (1 - open), open);
       } else {
-        open = 0.55 + 0.45 * Math.abs(Math.sin(t * 2.6));
+        g.position.copy(P0);
+        mouth.lookAt(mw.copy(gL).add(tV3.set(0, 0, 3)).applyMatrix4(camera.matrixWorld)); mouth.position.set(0, -0.06, 0.19);
+        lips(kiss, 0);
         if (t > 1.3 && !MON.c1) { MON.c1 = 1; cue('roar'); }
-        if (Math.sin(t * 2.6) * Math.sin((t - dt) * 2.6) < 0 && t > 1.5 && t < 4.8) cue('chomp');
       }
-      teeth.scale.setScalar(open); lips.scale.set(1, open * 0.8 + 0.2, 1); vortex.scale.set(open, open * 0.8 + 0.2, 1);
-      for (let i = 0; i < eyes.length; i++) eyes[i].scale.set(1, (t * 0.9 + i * 0.37) % 2.4 < 0.12 ? 0.15 : 1, 1);
-      if (!fire && t > 5.0) return beamAway(g, (t - 5.0) / 1.25);
+      for (let i = 0; i < eyes.length; i++) eyes[i].scale.set(1, (t * 0.9 + i * 0.37) % 2.4 < 0.12 ? 0.12 : 1, 1);
+      if (!fire && t > 4.6) return beamAway(g, (t - 4.6) / 1.25);
       return false;
     } };
   })();
 
-  // ----- 5. FROST TITAN: a being of crystals breathes ice over the globe until it is frozen solid and shatters -----
+  // ----- 5. FROST TITAN: lands on top of the globe, splits into crystal shards that spread over it and freeze it; globe and creature burst together -----
   monsters.frost = (() => {
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-    const crys = new THREE.MeshPhongMaterial({ color: 0xbfeaff, emissive: 0x1d5c7a, specular: 0xffffff, shininess: 110, flatShading: true, transparent: true, opacity: 0.88 });
+    const crys = new THREE.MeshPhongMaterial({ color: 0xbfeaff, emissive: 0x1d5c7a, specular: 0xffffff, shininess: 110, flatShading: true, transparent: true, opacity: 0.9 });
     const core = put3(new THREE.IcosahedronGeometry(0.075, 1), new THREE.MeshBasicMaterial({ color: 0xdff8ff }), body);
     const coreGlow = glowSprite(g2 => radial(g2, 64, 64, 64, [[0, '#ffffff'], [0.25, 'rgba(160,230,255,0.9)'], [0.6, 'rgba(60,160,255,0.35)'], [1, 'rgba(0,80,255,0)']]), 128, 128);
     coreGlow.visible = true; coreGlow.scale.setScalar(0.42); body.add(coreGlow);
-    const spikes = [];
-    for (let i = 0; i < 22; i++) {      // crystals growing out of the core in all directions, long ones above and to the sides
+    for (let i = 0; i < 22; i++) {
       const d = new THREE.Vector3().randomDirection(); if (i < 6) d.set(Math.cos(i / 6 * 6.283) * 0.6, 0.8, Math.sin(i / 6 * 6.283) * 0.6).normalize();
       const L = (i < 6 ? 0.28 : 0.13 + Math.random() * 0.15), m = put3(new THREE.OctahedronGeometry(1, 0), crys, body);
       m.scale.set(0.035 + L * 0.08, L, 0.035 + L * 0.08); m.quaternion.setFromUnitVectors(YAX, d); m.position.copy(d).multiplyScalar(0.06 + L * 0.8);
-      spikes.push(m);
     }
     const arms = [-1, 1].map(s => { const a = new THREE.Group(); body.add(a); a.position.set(s * 0.2, -0.05, 0); for (let k = 0; k < 4; k++) { const m = put3(new THREE.OctahedronGeometry(1, 0), crys, a, s * k * 0.07, -k * 0.06, 0); m.scale.set(0.045, 0.09, 0.045); m.rotation.z = s * 0.8; } return a; });
-    // the icy breath
+    const SH_N = [new THREE.Vector3(-0.6, 0.5, 0.62), new THREE.Vector3(0.6, 0.5, 0.62), new THREE.Vector3(0, 0.05, 1), new THREE.Vector3(-0.75, -0.35, 0.55), new THREE.Vector3(0.75, -0.35, 0.55), new THREE.Vector3(0, -0.7, 0.7)].map(v => v.normalize());
+    const shards = SH_N.map(() => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), crys); m.scale.set(0.05, 0.22, 0.05); m.visible = false; g.add(m); return m; });
     const NB = 260, bPos = new Float32Array(NB * 3), bCol = new Float32Array(NB * 3), bp = Array.from({ length: NB }, () => ({ age: 9, life: 1, o: new THREE.Vector3(), v: new THREE.Vector3() }));
     const bGeo = new THREE.BufferGeometry(); bGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3)); bGeo.setAttribute('color', new THREE.BufferAttribute(bCol, 3));
     const breath = new THREE.Points(bGeo, new THREE.PointsMaterial({ size: 0.06, map: sparkDot, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     breath.frustumCulled = false; g.add(breath);
-    let emit = 0, next = 0;
-    return { g, update(t, dt, fire) {
-      const P = hover(t, 1.2, 0.34, 0.5); g.position.copy(P);
-      body.rotation.y = t * 0.6; body.rotation.z = Math.sin(t * 0.8) * 0.1;
-      for (const [i, a] of arms.entries()) a.rotation.z = Math.sin(t * 1.4 + i * 2) * 0.25;
-      let blow = 0;
-      const tgt = toGlobe(P, 1.0, mB).sub(P);      // where the breath hits, in the monster's frame
+    let emit = 0, next = 0; const F = new THREE.Vector3(), start = new THREE.Vector3(), tgt = new THREE.Vector3();
+    return { g, reset() { body.visible = true; body.scale.setScalar(1); for (const s of shards) s.visible = false; g.visible = true; }, update(t, dt, fire) {
+      let blow = 0, P;
       if (fire) {
-        blow = t > 1.3 && t < 3.9 ? 1 : 0;
-        if (t > 1.1 && !MON.c1) { MON.c1 = 1; cue('roar'); }
-        if (t > 1.3 && !MON.c2) { MON.c2 = 1; cue('freeze'); iceU.dir.value.copy(mD.copy(tgt).add(P).sub(gL).normalize()).transformDirection(camera.matrixWorld); iceShell.visible = true; }
-        if (!MON.done) { iceU.amt.value = ease3((t - 1.4) / 2.4); iceU.crack.value = ease3((t - 3.8) / 0.7); }
-        if (t > 3.8 && !MON.c3) { MON.c3 = 1; cue('crack'); }
-        if (!MON.done && t > 3.8) { shakeAmp = 0.02 + 0.03 * iceU.crack.value; shakeLeft = 0.2; }
-        if (t > 4.55 && !MON.done) { MON.done = true; iceShell.visible = false; explode({ ice: true }); cue('boom'); cue('freeze'); }
+        F.copy(gL).add(tV3.set(0, 1.0, 0)); const u = Math.max(0, Math.min(1, (t - 0.2) / 0.7));      // lands on the top of the globe
+        g.position.copy(F); g.position.y += 0.95 * (1 - u * u); body.position.y = 0.2;
+        if (u >= 1 && !MON.land) { MON.land = true; wob(0.03); cue('crack'); flashAt(tV3.set(F.x, F.y, F.z + 0.05), 0.5); }
+        if (t > 1.2 && !MON.c1) { MON.c1 = 1; cue('roar'); }
+        const T_SPLIT = 1.8;
+        if (t >= T_SPLIT && !MON.split) {                                                   // the body bursts into six shards, they spread over the globe
+          MON.split = true; cue('freeze'); start.copy(body.position);
+          shards.forEach((s, i) => { s.visible = true; s.position.copy(start); });
+          iceU.nd.value = SH_N.length; SH_N.forEach((n, i) => iceU.dirs.value[i].copy(n).transformDirection(camera.matrixWorld)); iceShell.visible = true;
+        }
+        if (MON.split) {
+          body.visible = false;
+          const f = Math.max(0, Math.min(1, (t - T_SPLIT) / 0.6));
+          shards.forEach((s, i) => {
+            tgt.copy(SH_N[i]).multiplyScalar(1.07).add(gL).sub(g.position);               // where it sticks in the globe (in the monster's space)
+            s.position.lerpVectors(start, tgt, ease3(f)); s.position.y += 0.3 * Math.sin(Math.PI * f);
+            s.quaternion.setFromUnitVectors(YAX, SH_N[i]); s.scale.set(0.05, 0.22 * (0.4 + 0.6 * ease3(f)), 0.05);
+          });
+          if (!MON.done) { iceU.amt.value = ease3((t - 2.3) / 2.3); iceU.crack.value = ease3((t - 4.5) / 0.7); }
+          if (t > 4.5 && !MON.c3) { MON.c3 = 1; cue('crack'); }
+          if (!MON.done && t > 4.5) wob(0.015 + 0.05 * iceU.crack.value);
+          if (!MON.done && t > 5.2) { MON.done = true; iceShell.visible = false; explode({ ice: true }); cue('boom'); cue('freeze'); breakApart(g, 1.0); g.visible = false; return false; }
+        } else { body.rotation.y = t * 0.6; }
+        blow = 0;
       } else {
+        P = hover(t, 1.2, 0.34, 0.5); g.position.copy(P); body.position.y = 0; body.rotation.y = t * 0.6; body.rotation.z = Math.sin(t * 0.8) * 0.1;
         blow = t > 2.0 && t < 3.6 ? 0.5 : 0;
         if (t > 1.2 && !MON.c1) { MON.c1 = 1; cue('roar'); }
         if (t > 2.0 && !MON.c2) { MON.c2 = 1; cue('freeze'); }
-        tgt.set(-MON.side * 0.9, 0.5, 0.4);      // only a puff into space
       }
+      for (const [i, a] of arms.entries()) a.rotation.z = Math.sin(t * 1.4 + i * 2) * 0.25;
       const pulse = 0.8 + 0.2 * Math.sin(t * 7) + blow * 0.4;
       core.scale.setScalar(pulse); coreGlow.scale.setScalar(0.42 * pulse); crys.emissive.setRGB(0.11 + blow * 0.15, 0.36 + blow * 0.2, 0.48 + blow * 0.3);
-      emit += dt * blow * 260;
-      while (emit >= 1) { emit -= 1; const q = bp[next]; next = (next + 1) % NB; q.age = 0; q.life = 0.55 + Math.random() * 0.35; q.o.set(0, 0, 0.05); q.v.copy(tgt).multiplyScalar(1 / 0.55).add(mC.randomDirection().multiplyScalar(0.18)); }
-      for (let i = 0; i < NB; i++) {
-        const q = bp[i]; q.age += dt; const w = q.age < q.life ? 1 - q.age / q.life : 0;
-        bPos[i * 3] = q.o.x + q.v.x * q.age; bPos[i * 3 + 1] = q.o.y + q.v.y * q.age; bPos[i * 3 + 2] = q.o.z + q.v.z * q.age;
-        bCol[i * 3] = 0.7 * w; bCol[i * 3 + 1] = 0.9 * w; bCol[i * 3 + 2] = w;
-      }
+      emit += dt * blow * 260; const tg = tV1.set(-MON.side * 0.9, 0.5, 0.4);
+      while (emit >= 1) { emit -= 1; const q = bp[next]; next = (next + 1) % NB; q.age = 0; q.life = 0.55 + Math.random() * 0.35; q.o.set(0, 0, 0.05); q.v.copy(tg).multiplyScalar(1 / 0.55).add(tV2.randomDirection().multiplyScalar(0.18)); }
+      for (let i = 0; i < NB; i++) { const q = bp[i]; q.age += dt; const w = q.age < q.life ? 1 - q.age / q.life : 0; bPos[i * 3] = q.o.x + q.v.x * q.age; bPos[i * 3 + 1] = q.o.y + q.v.y * q.age; bPos[i * 3 + 2] = q.o.z + q.v.z * q.age; bCol[i * 3] = 0.7 * w; bCol[i * 3 + 1] = 0.9 * w; bCol[i * 3 + 2] = w; }
       bGeo.attributes.position.needsUpdate = bGeo.attributes.color.needsUpdate = true;
       if (!fire && t > 4.6) return beamAway(g, (t - 4.6) / 1.25);
       return false;
@@ -1742,7 +1941,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   function startMonster(kind, mode, cueFn) {
     if (!monsters[kind] || MON.kind || boom.t >= 0) return false;
     camera.updateMatrixWorld();
-    Object.assign(MON, { kind, mode, t: 0, done: false, cue: cueFn || null, side: Math.random() < 0.5 ? -1 : 1, hit: -1, c1: 0, c2: 0, c3: 0 });
+    Object.assign(MON, { kind, mode, t: 0, done: false, cue: cueFn || null, side: Math.random() < 0.5 ? -1 : 1, hit: -1, c1: 0, c1b: 0, c2: 0, c3: 0, land: false, split: false, breakAt: 0 });
+    clearDebris();
     MON.D = camera.position.length() - 0.95; MON.hh = Math.tan(FOV / 2 * DEG) * MON.D; MON.hw = MON.hh * RENDER_W / RENDER_H;
     const m = monsters[kind]; m.g.visible = true; m.g.scale.set(1, 1, 1); m.g.userData.beamed = false; if (m.reset) m.reset();
     return true;
@@ -1750,7 +1950,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   function endMonster() {
     if (MON.kind) { const m = monsters[MON.kind]; m.g.visible = false; m.g.scale.set(1, 1, 1); if (m.reset) m.reset(); }
     MON.kind = ''; teleCol.visible = teleRing.visible = false;
-    setCracks(0); hole.visible = false; iceShell.visible = false; iceU.amt.value = iceU.crack.value = 0;
+    setCracks(0); for (const h of holes) h.visible = false; iceShell.visible = false; iceU.amt.value = iceU.crack.value = 0;
+    suckOff.set(0, 0, 0); suckScale = 1; labelHide = false;
   }
   function updateMonster(dt) {
     if (impactT < 0.5) { impactT += dt; impact.scale.setScalar(impact.userData.size * (0.3 + impactT * 3)); impact.material.opacity = 1 - impactT / 0.5; } else impact.visible = false;
@@ -1860,7 +2061,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       o.g.visible = vis;
       if (vis) o.g.quaternion.copy(o.q0).multiply(qy.setFromAxisAngle(YAX, o.a));
     }
-    updateComet(dt); updateStation(dt); updateHero(dt); updateMonster(dt); updateBoom(dt);
+    updateComet(dt); updateStation(dt); updateHero(dt); updateMonster(dt); updateBoom(dt); updateShapeClouds(dt); updateWobble(dt); updateDebris(dt);
   }
   let meteorsOn = true;
   const tiltFor = hh => { const u = Math.max(0, Math.min(1, (hh - 1.2) / 1.4)); return 0.5 - 0.38 * u * u * (3 - 2 * u); };
@@ -1868,7 +2069,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   const api = {
     renderer, scene, camera, byId,
     /** 0 = no clouds, 1 = veils, 2 = heap clouds, 3 = storm spirals, 4 = mixed */
-    setClouds(kind) { cloudU.kind.value = kind; },
+    setClouds(kind, shapes = false) { cloudU.kind.value = kind; shapeCloudsOn = !!shapes; },
+    setPulseMode(m) { pulseMode = m; },
     setLabels(on) { labelsOn = !!on; },
     setMeteors(on) { meteorsOn = !!on; },
     /** o: { night, moon, planes, sats, aurora, sparkle, comet } */
@@ -1898,12 +2100,12 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     /** after the globe was destroyed: the pieces fly back together (about 2.4 s). Returns false when there is nothing to rebuild. */
     rebuild() {
       if (boom.t < 0 || boom.re >= 0) return boom.re >= 0;
-      ST.mode = ''; station.visible = eye.visible = teleCol.visible = teleRing.visible = false; beam.visible = hit.visible = false; endHero(); endMonster(); boom.pull = null;
+      ST.mode = ''; station.visible = eye.visible = teleCol.visible = teleRing.visible = false; beam.visible = hit.visible = false; endHero(); endMonster(); boom.pull = null; clearDebris();
       for (const q of fr) { q.p1.copy(q.p); q.k = 1; }
       boom.re = 0; return true;
     },
     /** puts the globe back at once */
-    restore() { ST.mode = ''; station.visible = eye.visible = teleCol.visible = teleRing.visible = false; beam.visible = hit.visible = false; endHero(); endMonster(); boom.pull = null; boom.t = boom.re = -1; frag.visible = false; for (const b of boomSprites) b.visible = false; camera.layers.set(0); },
+    restore() { ST.mode = ''; station.visible = eye.visible = teleCol.visible = teleRing.visible = false; beam.visible = hit.visible = false; endHero(); endMonster(); boom.pull = null; clearDebris(); boom.t = boom.re = -1; frag.visible = false; for (const b of boomSprites) b.visible = false; camera.layers.set(0); },
     /** a push: the globe spins fast for a moment (only in the wide view) */
     spin(v = 2.5) { spinBoost = v; },
     /** earthquake: the camera jolts for dur seconds */
@@ -1991,7 +2193,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         cam.h = fly.h0 + (fly.h1 - fly.h0) * e + fly.hop * Math.sin(Math.PI * e);
         cam.tilt = fly.tilt0 + (fly.tilt1 - fly.tilt0) * e;
         if (fly.t >= 1) { const then = fly.then; fly = null; then && then(); }
-      } else if (idleSpin) {
+      } else if (idleSpin && !MON.kind) {      // the globe stands still while a monster is there
         cam.T.applyAxisAngle(tmp.set(0, 1, 0), dt * (spinOver ?? (0.07 + spinBoost))); spinBoost *= Math.exp(-dt * 1.1);
       }
       applyCamera();

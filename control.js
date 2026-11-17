@@ -333,9 +333,9 @@ const resultsSec = () => Math.max(5, parseInt($('resultsSec').value, 10) || 15);
 const flagBoxes = [...document.querySelectorAll('input.flag')];
 const flags = () => Object.fromEntries(flagBoxes.map(b => [b.dataset.flag, b.checked]));
 function setRoundFields(sec) { $('roundMin').value = Math.floor(sec / 60); $('roundSecs').value = sec % 60; }
-function sendOpts() { api.ctl({ type: 'opts', height: $('optHeight').value, cam: $('optCam').value, headerFx: $('optHeader').value, hitFx: $('optHit').value, clouds: $('optClouds').value, rankIcon: $('optIcon').value, labels: $('optLabels').checked, meteors: $('optMeteors').checked, flags: flags(), goOut: $('optGoOut').value, overOut: $('optOverOut').value, eyeStyle: $('optEye').value, roundSec: roundSec(), resultsSec: resultsSec() }); }
+function sendOpts() { api.ctl({ type: 'opts', height: $('optHeight').value, cam: $('optCam').value, headerFx: $('optHeader').value, hitFx: $('optHit').value, clouds: $('optClouds').value, rankIcon: $('optIcon').value, labels: $('optLabels').checked, meteors: $('optMeteors').checked, flags: flags(), goOut: $('optGoOut').value, overOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() }); }
 function saveOpts() {
-  api.saveConfig({ optHeight: $('optHeight').value, optCam: $('optCam').value, optHeader: $('optHeader').value, optHit: $('optHit').value, optClouds: $('optClouds').value, optIcon: $('optIcon').value, optLabels: $('optLabels').checked, optMeteors: $('optMeteors').checked, optFlags: flags(), optGoOut: $('optGoOut').value, optOverOut: $('optOverOut').value, optEye: $('optEye').value, roundSec: roundSec(), resultsSec: resultsSec() });
+  api.saveConfig({ optHeight: $('optHeight').value, optCam: $('optCam').value, optHeader: $('optHeader').value, optHit: $('optHit').value, optClouds: $('optClouds').value, optIcon: $('optIcon').value, optLabels: $('optLabels').checked, optMeteors: $('optMeteors').checked, optFlags: flags(), optGoOut: $('optGoOut').value, optOverOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() });
   sendOpts();
 }
 cfgReady.then(c => {
@@ -344,10 +344,10 @@ cfgReady.then(c => {
   if (c.optHeader) $('optHeader').value = c.optHeader;
   if (c.optHit) { $('optHit').value = c.optHit; if (!$('optHit').value) $('optHit').value = 'mix'; }
   if (c.optClouds) { $('optClouds').value = c.optClouds; if (!$('optClouds').value) $('optClouds').value = 'mix'; }
+  if (c.optFlags && !c.flagsV2) { c.optFlags.duel = true; c.optFlags.podium = true; c.optFlags.eye = false; api.saveConfig({ flagsV2: true, optFlags: c.optFlags }); }
   if (c.optFlags) for (const b of flagBoxes) if (c.optFlags[b.dataset.flag] != null) b.checked = !!c.optFlags[b.dataset.flag];
   if (c.optIcon) { $('optIcon').value = c.optIcon; if (!$('optIcon').value) $('optIcon').value = 'crown'; }
   if (c.optGoOut) $('optGoOut').value = c.optGoOut;
-  if (c.optEye != null) { $('optEye').value = c.optEye; if (!$('optEye').value) $('optEye').value = 'mix'; }
   if (c.optOverOut) $('optOverOut').value = c.optOverOut;
   if (c.optLabels != null) $('optLabels').checked = !!c.optLabels;
   if (c.optMeteors != null) $('optMeteors').checked = !!c.optMeteors;
@@ -355,7 +355,7 @@ cfgReady.then(c => {
   if (c.resultsSec) $('resultsSec').value = c.resultsSec;
   sendOpts();
 });
-for (const id of ['optHeight', 'optCam', 'optHeader', 'optHit', 'optClouds', 'optIcon', 'optGoOut', 'optOverOut', 'optEye', 'optLabels', 'optMeteors', 'roundMin', 'roundSecs', 'resultsSec']) $(id).onchange = saveOpts;
+for (const id of ['optHeight', 'optCam', 'optHeader', 'optHit', 'optClouds', 'optIcon', 'optGoOut', 'optOverOut', 'optLabels', 'optMeteors', 'roundMin', 'roundSecs', 'resultsSec']) $(id).onchange = saveOpts;
 for (const b of flagBoxes) b.onchange = () => { saveOpts(); drawDropdowns(); };
 // pull-down lists with check boxes: open with a click on the bar, close with a click anywhere else
 function drawDropdowns() { document.querySelectorAll('.dd').forEach(d => { const all = [...d.querySelectorAll('input')]; d.querySelector('.ddBtn b').textContent = all.filter(b => b.checked).length + ' von ' + all.length + ' an'; }); }
@@ -363,7 +363,6 @@ document.querySelectorAll('.dd .ddBtn').forEach(btn => { btn.onclick = () => { c
 document.addEventListener('mousedown', e => { document.querySelectorAll('.dd.open').forEach(d => { if (!d.contains(e.target)) d.classList.remove('open'); }); });
 cfgReady.then(() => setTimeout(drawDropdowns, 0));
 // freeze: everything in the game window stands still until the button is pressed again
-$('eyeTest').onclick = () => { saveOpts(); api.ctl({ type: 'show', kind: 'eye' }); };
 $('monTest').onclick = () => api.ctl({ type: 'show', kind: $('monSel').value });
 $('monDoom').onclick = () => { if (confirm('Den Globus jetzt zerstören? Die laufende Runde zählt dann nicht mehr; zur nächsten Runde setzt er sich wieder zusammen.')) api.ctl({ type: 'doom', kind: $('monSel').value }); };
 let frozen = false;
@@ -523,6 +522,13 @@ $('tabStats').onclick = () => showView(true);
 $('calPrev').onclick = () => { calMonth.setMonth(calMonth.getMonth() - 1); drawCalendar(); };
 $('calNext').onclick = () => { calMonth.setMonth(calMonth.getMonth() + 1); drawCalendar(); };
 $('openFolder').onclick = () => api.statsOpenFolder();
+$('delDay').onclick = async () => {
+  const info = days[selDay];
+  if (!info) { alert('Für diesen Tag ist nichts gespeichert.'); return; }
+  if (!confirm('Alle Aufzeichnungen vom ' + selDay.split('-').reverse().join('.') + ' wirklich löschen?\n\n' + info.sessions + ' Runde(n) und ' + info.gifts + ' Geschenk(e) gehen dabei verloren. Das lässt sich nicht rückgängig machen.')) return;
+  await api.statsDeleteDay(selDay); await refreshStats();
+};
+api.statsFolder().then(p => { const e = document.createElement('p'); e.className = 'hint'; e.textContent = 'Gespeichert wird pro Tag eine Datei im Ordner: ' + p; $('openFolder').closest('div').parentElement.appendChild(e); });
 $('toggleSessions').onclick = () => {
   showSessions = !showSessions;
   $('sessionTable').style.display = showSessions ? '' : 'none';

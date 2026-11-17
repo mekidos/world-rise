@@ -35,27 +35,27 @@ const opts = {
   meteors: true,       // shooting stars
   rankIcon: 'crown',   // icon of the leading country in the live ranking
   // switches from the settings window ("Aussehen des Spiels")
-  flags: { newLeader: true, howTo: true, thanks: true, lastMinute: true, captain: true, combo: true, duel: false, podium: false,
+  flags: { newLeader: true, howTo: true, thanks: true, lastMinute: true, captain: true, combo: true, duel: true, podium: true,
     night: false, moon: true, sats: false, ships: false,
-    ufo: true, comet: true, astronaut: true, station: true, eye: true, hero: true, santa: true, cat: true, invaders: true, cows: true,
+    ufo: true, comet: true, astronaut: true, station: true, hero: true, santa: true, cat: true, invaders: true, cows: true,
     kraken: true, golem: true, worm: true, maw: true, frost: true },
-  eyeStyle: 'mix',     // what surrounds the giant eye: '0'..'5' or 'mix'
   goOut: 'mix',        // how "LET'S GO!" leaves the picture
   overOut: 'mix'       // how "GAME OVER" leaves the picture
 };
-const CLOUD_KINDS = { off: 0, veil: 1, heap: 2, storm: 4, mix: 4 };
+const CLOUD_KINDS = { off: 0, veil: 1, heap: 2, storm: 4, mix: 4, shapes: 1, all: 4 };
 const NAME_FIX = { CN: 'China' };     // the map data calls it "People's Republic of China"
 const TEST_BOOST = 5;    // a name typed into the test field of the settings window counts five times and is shown next
 function applyLook() {
   if (!globe) return;
-  globe.setClouds(CLOUD_KINDS[opts.clouds] ?? 1); globe.setLabels(opts.labels); globe.setMeteors(opts.meteors);
+  globe.setClouds(CLOUD_KINDS[opts.clouds] ?? 1, opts.clouds === 'shapes' || opts.clouds === 'all'); globe.setLabels(opts.labels); globe.setMeteors(opts.meteors);
   const f = opts.flags;
-  globe.setEyeStyle(opts.eyeStyle === 'mix' ? -1 : parseInt(opts.eyeStyle, 10) || 0);
   globe.setExtras({ night: f.night, moon: f.moon, sats: f.sats, ships: false, sun: false });
   if (!f.duel) hud.setDuel();
-  hud.setRankIcon(opts.rankIcon);
+  hud.setRankIcon(opts.rankIcon === 'random' ? randIcon : opts.rankIcon);
 }
 const HOLD_MS = 5000;      // how long the "how to play" card stands at the start of a round
+const HEIGHT_MODES = ['pulse', 'bounce', 'heartbeat', 'tower', 'slam', 'rocket'];
+let heightIx = 0;
 const POINTS = 10, COOLDOWN_MS = 5000;   // a viewer can score once every 5 seconds
 
 // ---- round state ----
@@ -78,6 +78,8 @@ function winsToday(addId) {
   return w.wins;
 }
 
+let randIcon = 'crown';      // icon of the leader when the setting is "at random": a new one in every round
+const RAND_ICONS = ['crown', 'unicorn', 'rocket', 'diamond'];
 let layout = null, editing = false, editAt = 0, lastRes = null;
 let globe = null, fx = null, hud = null, hitFx = null, focusId = null, lastActive = 0, viewH = 1;
 let rankDirty = false, rankAt = 0;
@@ -188,7 +190,9 @@ async function play(ev, backlog) {
     onFirst: () => {
       refreshRest();
       // rise in proportion to how close the camera is, so small countries do not shoot out of the picture
-      globe.pulse(c.id, Math.min(opts.cam === 'region' ? 0.06 : 0.04, viewH * 0.03), 0.11);
+      const hm = opts.height === 'mix' ? HEIGHT_MODES[heightIx++ % HEIGHT_MODES.length] : opts.height === 'stay' ? 'pulse' : opts.height;
+      globe.setPulseMode(hm);
+      globe.pulse(c.id, Math.min(opts.cam === 'region' ? 0.06 : 0.04, viewH * 0.03) * (hm === 'rocket' ? 1.8 : 1), 0.11);
       hitFx.play(opts.hitFx, c.id);
       lastActive = performance.now();
     }
@@ -227,8 +231,8 @@ async function handleMessage(m, real = false) {
   if (combo.id !== c.id) combo = { id: c.id, uids: new Set() };
   combo.uids.add(uid);
   if (opts.flags.combo && combo.uids.size >= 3) {
-    gain *= 2; combo = { id: null, uids: new Set() };
-    hud.banner({ kind: 'combo', small: 'COMBO \u00D72', text: c.name + '  +' + gain + ' m', icon: { id: c.id, iso2: c.iso2 }, ms: 2400 });
+    gain *= 2; const comboUids = [...combo.uids]; combo = { id: null, uids: new Set() };
+    hud.banner({ kind: 'combo', small: 'COMBO BREAKER', text: c.name + '  +' + gain + ' m', people: [...comboUids].map(k => users.get(k)).filter(Boolean).slice(-3).map(q => ({ name: q.name, avatar: q.avatar })), ms: 3000 });
   }
   u.pts += gain; u.by.set(c.id, (u.by.get(c.id) || 0) + gain);
   const s = scores.get(c.id) || { pts: 0, at: 0, c, pl: new Set() };
@@ -266,6 +270,7 @@ function startRound() {
   const rebuilt = globe.rebuild();      // after a destroyed globe: the pieces fly together again
   if (rebuilt) sfx('rebuild'); else globe.restore(); globe.hideTrophy(fromResults); hud.hideResults(fromResults); hud.setRanking([]);
   if (fromResults) { hud.letsGo(opts.goOut, (x, y, col) => (col === 'rainbow' ? hitFx.popRainbow(x, y) : hitFx.pop(x, y, col, 8))); sfx('lead'); }
+  randIcon = RAND_ICONS[Math.floor(Math.random() * RAND_ICONS.length)]; hud.setRankIcon(opts.rankIcon === 'random' ? randIcon : opts.rankIcon);
   focusId = null; globe.focus(null);
   if (round.no++) globe.overview(1.8);      // back to the whole globe after a result screen
   // the "how to play" card stands for five seconds; the clock of the round starts only after it
@@ -468,13 +473,13 @@ const PLACES = {
 };
 // Entertainment for the wide view: whenever the whole globe is in the picture and nobody is typing, one of the
 // events switched on in the settings plays, then the next one. [name, how long it takes in ms]
-const SHOWS = { ufo: 4200, comet: 8600, astronaut: 11500, station: 8200, eye: 8200, hero: 7600, santa: 7000, cat: 4800, invaders: 8500, cows: 6500, kraken: 7400, golem: 6200, worm: 6000, maw: 6800, frost: 6400 };
+const SHOWS = { ufo: 4200, comet: 8600, astronaut: 11500, station: 8200, hero: 7600, santa: 7000, cat: 4800, invaders: 8500, cows: 6500, kraken: 7400, golem: 6200, worm: 6000, maw: 6800, frost: 6400 };
 const MONSTERS = ['kraken', 'golem', 'worm', 'maw', 'frost'];
-const THREATS = ['station', 'eye', ...MONSTERS];      // they only come after somebody has played
+const THREATS = ['station', ...MONSTERS];      // they only come after somebody has played
 let showBag = [];
 function runShow(kind) {
   if (kind === 'comet') globe.comet();
-  else if (kind === 'station' || kind === 'eye') { globe.station('charge', kind); const no = round.no; setTimeout(() => { if (round.no === no && round.state === 'play' && !focusId) sfx('charge', kind === 'eye' ? 0.7 : 1); }, 1600); }
+  else if (kind === 'station') { globe.station('charge', kind); const no = round.no; setTimeout(() => { if (round.no === no && round.state === 'play' && !focusId) sfx('charge', 1); }, 1600); }
   else if (kind === 'hero') { globe.hero(false); heroSounds(7); }
   else if (MONSTERS.includes(kind)) { if (!globe.monster(kind, 'charge', n => sfx(n, n === 'roar' ? 0.8 + Math.random() * 0.4 : 1))) return false; }
   else if (kind === 'ufo') {
@@ -530,7 +535,7 @@ function playExtras(now, left) {
     hud.banner({ kind: 'double', text: 'FINAL ' + span + ' SECONDS!', big: 'DOUBLE POINTS', ms: 4500 });
   }
   // in every round another destroyer has its turn (of those switched on)
-  const dk = ['station', 'eye', 'hero', ...MONSTERS].filter(k => f[k]), dkind = dk[round.no % (dk.length || 1)], dat = dkind === 'hero' ? 6.9 : MONSTERS.includes(dkind) ? 6.6 : 5.2;
+  const dk = ['station', 'hero', ...MONSTERS].filter(k => f[k]), dkind = dk[round.no % (dk.length || 1)], dat = dkind === 'hero' ? 6.9 : dkind === 'maw' ? 8.2 : dkind === 'worm' ? 7.6 : MONSTERS.includes(dkind) ? 6.8 : 5.2;
   if (dkind && !round.doomed && round.msgs === 0 && left <= dat && left > dat - 1.2 && opts.roundSec >= 20) { doom(dkind); return; }
   // the whole globe is in view and nobody is typing: show something
   if (!round.doomed && !focusId && !busy && !queue.length && now > round.showAt && now > round.holdUntil - 2500 && left > 12 && !globe.isFlying()) nextShow(now);
@@ -552,7 +557,6 @@ api.onCtl(m => {
     if (m.rankIcon) opts.rankIcon = m.rankIcon;
     if (m.flags) Object.assign(opts.flags, m.flags);
     if (m.goOut) opts.goOut = m.goOut;
-    if (m.eyeStyle != null) opts.eyeStyle = String(m.eyeStyle);
     if (m.overOut) opts.overOut = m.overOut;
     applyLook();
     if (m.headerFx && m.headerFx !== opts.headerFx) { opts.headerFx = m.headerFx; applyHeaderFx(false); }

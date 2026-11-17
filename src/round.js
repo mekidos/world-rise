@@ -99,7 +99,13 @@ const CSS = `
   .bn small { display:block; font:800 2.1vw "Segoe UI",sans-serif; letter-spacing:.2em; opacity:.75; text-align:left; }
   .bn .ic { width:7.5vw; height:5.6vw; border-radius:0.7vw; background:center/cover no-repeat; flex:none; box-shadow:0 0 0 0.25vw #0004; display:flex; align-items:center; justify-content:center; font-size:4.4vw; }
   .bn .ic.round { width:7vw; height:7vw; border-radius:50%; border:0.4vw solid #fff; }
-  .bn.combo { background:linear-gradient(90deg,#00c2ff,#b4f5ff 50%,#28e0c8); box-shadow:0 0 4vw #00c2ff, 0 0.8vw 1.6vw #000a; }
+  .bn.combo { background:linear-gradient(90deg,#00c2ff,#b4f5ff 50%,#28e0c8); box-shadow:0 0 4vw #00c2ff, 0 0.8vw 1.6vw #000a; top:64%; padding:1.4vw 4vw 1.6vw 2.4vw; gap:2.2vw; }
+  .bn.combo .cbp { display:flex; flex:none; } .bn.combo .cbp i { width:10vw; height:10vw; border-radius:50%; border:0.5vw solid #fff; background:#223 center/cover no-repeat; margin-left:-3vw; box-shadow:0 0 1.6vw #0008; }
+  .bn.combo .cbp i:first-child { margin-left:0; }
+  .bn.combo .cbt { text-align:center; } .bn.combo .cbt b { display:block; font:900 5.2vw/1 "Segoe UI",sans-serif; color:#fff; -webkit-text-stroke:0.3vw #003b4d; paint-order:stroke fill; letter-spacing:.03em;
+    text-shadow:0 0 2.5vw #00e5ff, 0 0.5vw 0 #003b4d; animation:cb-pump .36s ease-in-out infinite alternate; transform-origin:50% 60%; }
+  .bn.combo .cbt span { display:block; margin-top:0.4vw; font:800 3.6vw "Segoe UI",sans-serif; color:#04323f; }
+  @keyframes cb-pump { from { transform:scale(1) rotate(-2deg); } to { transform:scale(1.2) rotate(2deg); } }
   .bn.event { background:linear-gradient(90deg,#7a2cff,#e3c8ff 50%,#ff5ad0); box-shadow:0 0 4vw #b04dff, 0 0.8vw 1.6vw #000a; }
   .bn.thanks { background:linear-gradient(90deg,#ff5a8a,#ffe0ea 50%,#ff9d5a); box-shadow:0 0 4vw #ff5a8a, 0 0.8vw 1.6vw #000a; top:72%; }
   .bn.double { top:66%; font-size:5.2vw; color:#fff; background:linear-gradient(90deg,#c8001e,#ff5a1a 50%,#c8001e); border-color:#ffd84a; text-shadow:0 0.3vw 0 #5a0000;
@@ -113,15 +119,18 @@ const CSS = `
   .rd-x2.on { display:block; }
   @keyframes rd-x2 { from { transform:translateX(-50%) scale(1); } to { transform:translateX(-50%) scale(1.12); box-shadow:0 0 3vw #ff2a00; } }
   /* duel of the two leading countries */
-  .duel { position:absolute; left:6%; right:6%; top:10.6%; height:3.9vw; border-radius:2vw; overflow:hidden; display:none; background:#0b1026; border:0.3vw solid #ffffff55; box-shadow:0 0.4vw 1vw #000a; font:800 2.3vw "Segoe UI",sans-serif; color:#fff; }
+  .duel { position:absolute; left:5%; right:5%; top:10.2%; height:5.2vw; border-radius:2.6vw; overflow:hidden; display:none; background:#070b1e; border:0.4vw solid #ffe9a8; box-shadow:0 0 2.4vw #ffb30088, 0 0.6vw 1.4vw #000c, inset 0 0 1.2vw #000a; font:900 2.5vw "Segoe UI",sans-serif; color:#fff; }
+  .duel::after { content:""; position:absolute; inset:0 0 50% 0; background:linear-gradient(#ffffff55,#ffffff00); pointer-events:none; border-radius:2.6vw 2.6vw 0 0; }
   .duel.on { display:block; }
-  .duel .a { position:absolute; left:0; top:0; bottom:0; width:50%; background:linear-gradient(90deg,#ffb300,#ff7a1a); transition:width .6s cubic-bezier(.2,.9,.3,1); }
-  .duel .b { position:absolute; inset:0; background:linear-gradient(90deg,#1a8cff,#5a4dff); }
-  .duel .mid { position:absolute; top:-0.6vw; bottom:-0.6vw; width:0.9vw; margin-left:-0.45vw; left:50%; background:#fff; box-shadow:0 0 2vw #fff; transition:left .6s cubic-bezier(.2,.9,.3,1); }
-  .duel .t { position:absolute; top:0; bottom:0; display:flex; align-items:center; gap:1vw; white-space:nowrap; text-shadow:0 0.2vw 0.4vw #000; }
-  .duel .t.l { left:1vw; } .duel .t.r { right:1vw; }
-  .duel .t em { font-style:normal; font-weight:900; letter-spacing:.08em; background:#0006; border-radius:0.6vw; padding:0 0.8vw; }
-  .duel .t span { width:4.2vw; height:3vw; border-radius:0.4vw; background:center/cover no-repeat; box-shadow:0 0 0 0.12vw #fff8; display:inline-flex; align-items:center; justify-content:center; font-size:2vw; }
+  .duel .a { position:absolute; left:0; top:0; bottom:0; width:50%; background:repeating-linear-gradient(115deg,#ffffff22 0 1.2vw,#ffffff00 1.2vw 2.4vw) 0 0/200% 100%, linear-gradient(90deg,#ff7a00,#ffc21a); animation:duel-run 1.4s linear infinite; transition:width .6s cubic-bezier(.2,.9,.3,1); box-shadow:0.8vw 0 1.6vw #ffb300aa; }
+  .duel .b { position:absolute; inset:0; background:repeating-linear-gradient(115deg,#ffffff1c 0 1.2vw,#ffffff00 1.2vw 2.4vw) 0 0/200% 100%, linear-gradient(90deg,#1a6bff,#6a5cff); animation:duel-run 1.4s linear infinite reverse; }
+  @keyframes duel-run { to { background-position:-2.4vw 0, 0 0; } }
+  .duel .mid { position:absolute; top:-0.3vw; bottom:-0.3vw; width:0.8vw; margin-left:-0.4vw; left:50%; background:#fff; box-shadow:0 0 1.6vw #fff, 0 0 3.6vw #ffe9a8; transition:left .6s cubic-bezier(.2,.9,.3,1); }
+  .duel .mid::before { content:"VS"; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:5.6vw; height:5.6vw; line-height:5.6vw; text-align:center; border-radius:50%; font:900 2.5vw "Segoe UI",sans-serif; color:#3a1f00; background:radial-gradient(circle at 35% 30%,#fffbe0,#ffc21a 60%,#c77a00); border:0.35vw solid #fff; box-shadow:0 0 1.6vw #ffb300, 0 0.3vw 0.8vw #000a; letter-spacing:0; }
+  .duel .t { position:absolute; top:0; bottom:0; display:flex; align-items:center; gap:1vw; white-space:nowrap; text-shadow:0 0.2vw 0.5vw #000, 0 0 0.8vw #0008; z-index:2; }
+  .duel .t.l { left:1.4vw; } .duel .t.r { right:1.4vw; }
+  .duel .t em { font-style:normal; font-weight:900; letter-spacing:.08em; background:#0008; border-radius:0.7vw; padding:0 0.9vw; font-size:2.2vw; }
+  .duel .t span { width:5.6vw; height:4vw; border-radius:0.6vw; background:center/cover no-repeat; box-shadow:0 0 0 0.12vw #fff8; display:inline-flex; align-items:center; justify-content:center; font-size:2vw; }
   /* how to play */
   .howto { position:absolute; left:8%; right:8%; top:63%; padding:2vw 3vw 2.4vw; border-radius:2.4vw; background:#0b1026ee; border:0.4vw solid #7dff6b; box-shadow:0 0 3vw #38ff5e66, 0 0.8vw 1.6vw #000a;
     font:700 3.2vw/1.45 "Segoe UI",sans-serif; color:#fff; text-align:left; z-index:4; animation:howto 5.15s ease both; }
@@ -251,8 +260,7 @@ export const HEADER_EFFECTS = ['glow', 'rainbow', 'shine', 'wave', 'neon'];
 export const GO_OUT = ['fly', 'zoom', 'drop', 'spin', 'rocket', 'slide', 'flip', 'pop'];
 export const OVER_OUT = ['burst', 'crumble', 'melt', 'shatter', 'sink', 'hole', 'tv', 'burn'];
 // icon of the leading country in the live ranking (chosen in the settings window)
-export const RANK_ICONS = { crown: '\u{1F451}', goat: '\u{1F410}', unicorn: '\u{1F984}', rocket: '\u{1F680}', fire: '\u{1F525}',
-  diamond: '\u{1F48E}', muscle: '\u{1F4AA}', one: '1' };
+export const RANK_ICONS = { crown: '\u{1F451}', unicorn: '\u{1F984}', rocket: '\u{1F680}', diamond: '\u{1F48E}', one: '1' };
 // where the 3D model of the winner sits on the result screen (used by the game for globe.showTrophy)
 export const TROPHY_POS = { x: 0.69, y: 0.674, size: 0.146 };
 // the player list waits until the winning country has left the globe and flown to its place
@@ -395,16 +403,23 @@ export function createRoundHud(hud) {
     banner(o) {
       if (bannerEl) bannerEl.remove();
       const b = bannerEl = document.createElement('div'); b.className = 'bn ' + (o.kind || ''); b.style.setProperty('--ms', (o.ms || 2600) + 'ms');
-      if (o.icon) {
+      if (o.icon && !(o.kind === 'combo' && o.people)) {
         const ic = document.createElement('span'); ic.className = 'ic';
         if (typeof o.icon === 'string') ic.textContent = o.icon;
         else if (o.icon.avatar !== undefined) { ic.className = 'ic round'; ic.style.backgroundImage = `url("${o.icon.avatar || placeholderAvatar(o.icon.name)}")`; }
         else setFlag(ic, o.icon);
         b.appendChild(ic);
       }
+      if (o.kind === 'combo' && o.people) {
+        const pe = document.createElement('div'); pe.className = 'cbp';
+        for (const p of o.people.slice(0, 3)) { const i = document.createElement('i'); i.style.backgroundImage = `url("${p.avatar || placeholderAvatar(p.name)}")`; pe.appendChild(i); }
+        b.insertBefore(pe, b.firstChild);
+      }
       const t = document.createElement('div');
-      if (o.small) { const sm = document.createElement('small'); sm.textContent = o.small; t.appendChild(sm); }
-      if (o.kind === 'double') { t.appendChild(document.createTextNode(o.text)); const big = document.createElement('b'); big.textContent = o.big || ''; t.appendChild(document.createElement('br')); t.appendChild(big); t.style.textAlign = 'center'; }
+      if (o.kind === 'combo' && o.people) t.className = 'cbt';
+      if (o.small && !(o.kind === 'combo' && o.people)) { const sm = document.createElement('small'); sm.textContent = o.small; t.appendChild(sm); }
+      if (o.kind === 'combo' && o.people) { const big = document.createElement('b'); big.textContent = o.small; t.appendChild(big); const sp = document.createElement('span'); sp.textContent = o.text; t.appendChild(sp); }
+      else if (o.kind === 'double') { t.appendChild(document.createTextNode(o.text)); const big = document.createElement('b'); big.textContent = o.big || ''; t.appendChild(document.createElement('br')); t.appendChild(big); t.style.textAlign = 'center'; }
       else t.appendChild(document.createTextNode(o.text));
       b.appendChild(t); hud.appendChild(b);
       setTimeout(() => { b.remove(); if (bannerEl === b) bannerEl = null; }, (o.ms || 2600) + 50);

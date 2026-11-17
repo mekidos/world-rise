@@ -148,6 +148,10 @@ const buffers = {
   freeze: (() => { const P = Array.from({ length: 14 }, () => [2200 + Math.random() * 4800, Math.random() * 1.6, 0.04 + Math.random() * 0.05]); let lp = 0; return render(2.2, t => { lp += ((Math.random() * 2 - 1) - lp) * 0.6;
     let v = lp * 0.12 * Math.min(1, t * 3) * Math.min(1, (2.2 - t) * 2); for (const [f, s, a] of P) { const u = t - s; if (u > 0) v += Math.sin(TAU * f * u) * a * Math.exp(-u * 4); } return v; }); })(),
   beam: (() => { let ph = 0; return render(1.1, t => { ph += TAU * (300 + 1800 * t) / SR; return Math.sin(ph) * 0.22 * Math.sin(Math.PI * t / 1.1) * (0.6 + 0.4 * Math.sin(TAU * 26 * t)); }); })(),
+  // a big wet kiss: a soft smack with a short rising squeak
+  kiss: (() => { let lp = 0; return render(0.5, t => { lp += ((Math.random() * 2 - 1) - lp) * 0.2; return (lp * 1.6 * Math.exp(-t * 55) + Math.sin(TAU * (520 + 900 * t * 3) * t) * 0.3 * Math.exp(-t * 14) * Math.min(1, t * 90)) * 0.9; }); })(),
+  // a shock wave: a deep sweep downwards with a rumble
+  wave: (() => { let ph = 0, lp = 0; return render(1.4, t => { ph += TAU * (160 * Math.exp(-t * 2.4) + 28) / SR; lp += ((Math.random() * 2 - 1) - lp) * 0.04; return Math.tanh((Math.sin(ph) * 1.2 + lp * 3) * Math.exp(-t * 1.9) * 1.5) * 0.9; }); })(),
   // last ten seconds
   tick: render(0.06, t => Math.sin(TAU * 1400 * t) * Math.exp(-t * 70) * 0.4)
 };
@@ -164,7 +168,7 @@ export async function setCustomSound(name, bytes) {
 let activeVoices = 0; const lastPlayed = {};
 const MAX_VOICES = 12;
 const MIN_GAP = { chomp: 0.15, point: 0.05, whoosh: 0.25, lead: 0.8, tick: 0.2 };
-const DUCK = { roar: 0.5, punch: 0.65, squeeze: 0.4, crack: 0.3, drill: 0.45, suck: 0.45, chomp: 0.3, freeze: 0.35, beam: 0.3, gong: 0.65, charge: 0.45, laser: 0.5, boom: 0.6, rebuild: 0.5, cheer: 0.5, win: 0.55, lead: 0.4, point: 0.2, whoosh: 0.1, tick: 0.1 };
+const DUCK = { kiss: 0.2, wave: 0.55, roar: 0.5, punch: 0.65, squeeze: 0.4, crack: 0.3, drill: 0.45, suck: 0.45, chomp: 0.3, freeze: 0.35, beam: 0.3, gong: 0.65, charge: 0.45, laser: 0.5, boom: 0.6, rebuild: 0.5, cheer: 0.5, win: 0.55, lead: 0.4, point: 0.2, whoosh: 0.1, tick: 0.1 };
 export function sfx(name, rate = 1) {
   const now = actx.currentTime;
   if (!buffers[name] || activeVoices >= MAX_VOICES || now - (lastPlayed[name] ?? -9) < (MIN_GAP[name] ?? 0.02)) return;

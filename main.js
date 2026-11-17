@@ -228,6 +228,14 @@ ipcMain.handle('stats:days', () => {
 });
 ipcMain.handle('stats:day', (_e, key) => /^\d{4}-\d{2}-\d{2}$/.test(String(key)) ? shownDay(key) : null);
 ipcMain.handle('stats:openFolder', () => shell.openPath(statsDir()));
+ipcMain.handle('stats:folder', () => statsDir());
+/** deletes a whole day: its file and the test rounds of this program run */
+ipcMain.handle('stats:deleteDay', (_e, key) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(key))) return false;
+  memDays.delete(key);
+  try { fs.unlinkSync(dayFile(key)); } catch { /* there was no file */ }
+  return true;
+});
 
 // ---------- Chat ----------
 async function startChat(username) {
