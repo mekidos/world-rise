@@ -122,10 +122,21 @@ function dropSide(e, el) {
   const d = { l: (e.clientX - r.left) * k, r: (r.right - e.clientX) * k, t: e.clientY - r.top, b: r.bottom - e.clientY };
   return Object.keys(d).reduce((m, x) => (d[x] < d[m] ? x : m), 't');
 }
-// a block dropped at the side of a full-width block: that one gets half the width, so that both fit next to each other
-function makeRoom(id) {
-  const el = blockEls.get(id); if (!el || !el.classList.contains('wide') || (sizes[id] && sizes[id].w)) return;
-  sizes[id] = { ...(sizes[id] || {}), w: Math.floor((panes.clientWidth - 12) / 2) }; applySize(id);
+// Two blocks that are placed side by side must really fit into one row. If their widths together are too big for the window, the
+// widths are reduced (the smaller one keeps its width, the other one gets the rest; if both are big, each gets half).
+function widthOf(id) { const z = sizes[id] && sizes[id].w; return z || (blockEls.get(id).classList.contains('wide') ? panes.clientWidth - 8 : 440); }
+function makeRoom(a, b) {
+  const W = panes.clientWidth - 8, GAP = 12, MIN = 260;
+  const wa = widthOf(a), wb = widthOf(b);
+  if (wa + wb + GAP <= W) {      // they fit; a full-width block still needs an explicit width, otherwise it would take the whole row
+    for (const id of [a, b]) if (blockEls.get(id).classList.contains('wide') && !(sizes[id] && sizes[id].w)) { sizes[id] = { ...(sizes[id] || {}), w: widthOf(id) }; applySize(id); }
+    return;
+  }
+  const half = Math.floor((W - GAP) / 2);
+  let na = Math.min(wa, half), nb = Math.min(wb, half);
+  if (wa < half) nb = Math.max(MIN, W - GAP - wa); else if (wb < half) na = Math.max(MIN, W - GAP - wb);
+  na = Math.min(na, W - GAP - MIN); nb = Math.min(nb, W - GAP - MIN);
+  for (const [id, w] of [[a, na], [b, nb]]) { sizes[id] = { ...(sizes[id] || {}), w }; applySize(id); }
 }
 function moveBlock(id, tabId, beforeId) {
   for (const t of tabs) t.blocks = t.blocks.filter(b => b !== id);
@@ -151,14 +162,14 @@ function blockDrop(e) {
   if (v.startsWith('tab:')) {
     e.preventDefault(); const el = e.currentTarget, side = dropSide(e, el), before = side === 't' || side === 'l'; clearDrop();
     const t = tabs.find(q => q.blocks.includes(el.dataset.blk)), i = t.blocks.indexOf(el.dataset.blk);
-    if (side === 'l' || side === 'r') makeRoom(el.dataset.blk);
+    if (side === 'l' || side === 'r') { const src = tabs.find(q => q.id === v.slice(4)); if (src && src.blocks.length) makeRoom(el.dataset.blk, src.blocks[0]); }
     mergeTab(v.slice(4), t.id, before ? el.dataset.blk : t.blocks[i + 1] || null); return;
   }
   if (!v.startsWith('blk:')) return;
   e.preventDefault(); const el = e.currentTarget, side = dropSide(e, el), before = side === 't' || side === 'l', id = v.slice(4);
   clearDrop();
   if (id === el.dataset.blk) return;
-  if (side === 'l' || side === 'r') { makeRoom(el.dataset.blk); makeRoom(id); }
+  if (side === 'l' || side === 'r') makeRoom(el.dataset.blk, id);
   const t = tabs.find(q => q.blocks.includes(el.dataset.blk)), i = t.blocks.indexOf(el.dataset.blk);
   const next = before ? el.dataset.blk : t.blocks[i + 1] || null;
   moveBlock(id, t.id, next === id ? null : next);
