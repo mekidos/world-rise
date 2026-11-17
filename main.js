@@ -69,11 +69,16 @@ function createWindows() {
   win.on('closed', () => { win = null; app.quit(); });
 
   ctlWin = new BrowserWindow({
-    title: 'World Rise Settings', useContentSize: true, width: 1060, height: 795, x: wa.x + contentW + 40, y: wa.y + 5,
+    title: 'World Rise Settings', width: 1350, height: Math.min(940, wa.height), x: wa.x + contentW + 40, y: wa.y + 5,
     backgroundColor: '#14141c', webPreferences: prefs
   });
-  ctlWin.setMinimumSize(900, 620);     // free shape, so maximising fills the whole screen
-  const cb = savedBounds('winSettings'); if (cb) { ctlWin.setBounds({ x: cb.x, y: cb.y, width: cb.width, height: cb.height }); if (cb.maximized) ctlWin.maximize(); }
+  ctlWin.setMinimumSize(900, 620);
+  // always opens in the standard size 1350 x 940; only the place (also on a second monitor) is remembered
+  const cb = savedBounds('winSettings');
+  if (cb) {
+    const a = screen.getDisplayMatching({ x: cb.x, y: cb.y, width: 1350, height: 940 }).workArea, w = 1350, h = Math.min(940, a.height);
+    ctlWin.setBounds({ x: Math.max(a.x, Math.min(cb.x, a.x + a.width - w)), y: Math.max(a.y, Math.min(cb.y, a.y + a.height - h)), width: w, height: h });
+  }
   rememberBounds(ctlWin, 'winSettings');
   ctlWin.setMenuBarVisibility(false);
   ctlWin.on('page-title-updated', e => e.preventDefault());

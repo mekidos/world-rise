@@ -3,23 +3,120 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 let cfg = {};
 const cfgReady = api.loadConfig().then(c => { cfg = c || {}; return cfg; });
 
-// ================= foldable, movable sections =================
-// "Musik und Ton" and "Aussehen des Spiels" always start folded; the order is remembered.
-const left = $('left');
-function saveOrder() { api.saveConfig({ panelOrder: [...left.querySelectorAll('.panel')].map(p => p.dataset.id) }); }
-left.querySelectorAll('.panel').forEach(p => {
-  p.querySelector('header').onclick = e => {
-    const mv = e.target.closest('button[data-mv]');
-    if (!mv) { p.classList.toggle('closed'); return; }
-    const dir = parseInt(mv.dataset.mv, 10);
-    if (dir < 0 && p.previousElementSibling && p.previousElementSibling.classList.contains('panel')) left.insertBefore(p, p.previousElementSibling);
-    else if (dir > 0 && p.nextElementSibling) left.insertBefore(p.nextElementSibling, p);
-    saveOrder();
-  };
-});
-cfgReady.then(c => {
-  if (Array.isArray(c.panelOrder)) for (const id of c.panelOrder) { const p = left.querySelector('.panel[data-id="' + id + '"]'); if (p) left.appendChild(p); }
-});
+// ================= tabs and movable blocks =================
+// Every part of the settings is a "block". Blocks sit in tabs; a block can be dragged to another tab (drop it on the tab),
+// to a new tab (drop it on "+") or to another place in the same tab. Tabs can be renamed (double click) and moved.
+const DEFAULT_TABS = [
+  { id: 'layout', name: 'Einblendungen', blocks: ['layout'] },
+  { id: 'chat', name: 'TikTok-Chat', blocks: ['chat'] },
+  { id: 'round', name: 'Runde', blocks: ['round'] },
+  { id: 'test', name: 'Test', blocks: ['test'] },
+  { id: 'audio', name: 'Musik und Ton', blocks: ['music', 'sounds', 'audioout'] },
+  { id: 'look', name: 'Aussehen', blocks: ['hit', 'ideas', 'details', 'globeev', 'monsters', 'texts'] },
+  { id: 'log', name: 'Chat-Protokoll', blocks: ['chatlog'] }
+];
+const blockEls = new Map([...document.querySelectorAll('#store .blk')].map(e => [e.dataset.blk, e]));
+for (const [id, el] of blockEls) {      // header with a grip: the block is dragged by it
+  const h = document.createElement('div'); h.className = 'bh'; h.draggable = true;
+  h.innerHTML = '<span class="grip">\u283F</span><h2></h2>'; h.children[1].textContent = el.dataset.title; el.prepend(h);
+  h.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', 'blk:' + id); e.dataTransfer.effectAllowed = 'move'; setTimeout(() => el.classList.add('dragging'), 0); document.body.classList.add('dragBlk'); });
+  h.addEventListener('dragend', () => { el.classList.remove('dragging'); document.body.classList.remove('dragBlk'); clearDrop(); });
+}
+let tabs = [], activeTab = '', dragTab = null;
+for (const el of blockEls.values()) { el.addEventListener('dragover', blockOver); el.addEventListener('drop', blockDrop); el.addEventListener('dragleave', () => { el.classList.remove('dropbefore', 'dropafter'); }); }      // once, not on every redraw
+const tabbar = $('tabbar'), panes = $('panes');
+const clone = o => JSON.parse(JSON.stringify(o));
+function normalize(saved) {
+  let t = Array.isArray(saved && saved.tabs) && saved.tabs.length ? clone(saved.tabs) : clone(DEFAULT_TABS);
+  const seen = new Set();
+  for (const x of t) { x.blocks = (x.blocks || []).filter(b => blockEls.has(b) && !seen.has(b) && seen.add(b)); }
+  for (const d of DEFAULT_TABS) for (const b of d.blocks) if (!seen.has(b)) {      // new blocks go to the tab where they belong by default, or the first tab
+    const x = t.find(q => q.id === d.id) || t[0]; x.blocks.push(b); seen.add(b);
+  }
+  return t;
+}
+function saveTabs() { api.saveConfig({ tabsLayout: { tabs, active: activeTab } }); }
+function draw() {
+  tabbar.textContent = ''; panes.textContent = '';
+  if (!tabs.find(t => t.id === activeTab)) activeTab = tabs[0].id;
+  for (const t of tabs) {
+    const b = document.createElement('button'); b.className = 'tb' + (t.id === activeTab ? ' on' : ''); b.draggable = true; b.dataset.tab = t.id;
+    const nm = document.createElement('span'); nm.textContent = t.name; b.appendChild(nm);
+    if (!t.blocks.length && tabs.length > 1) { const x = document.createElement('span'); x.className = 'x'; x.textContent = '\u2715'; x.title = 'Leeren Tab löschen'; x.onclick = e => { e.stopPropagation(); tabs = tabs.filter(q => q !== t); draw(); saveTabs(); }; b.appendChild(x); }
+    b.onclick = () => { activeTab = t.id; draw(); saveTabs(); };
+    b.title = 'Doppelklick zum Umbenennen, ziehen zum Verschieben';
+    b.ondblclick = () => {
+      const inp = document.createElement('input'); inp.type = 'text'; inp.value = t.name; nm.replaceWith(inp); inp.focus(); inp.select();
+      const done = ok => { if (ok && inp.value.trim()) t.name = inp.value.trim(); draw(); saveTabs(); };
+      inp.onkeydown = e => { if (e.key === 'Enter') done(true); else if (e.key === 'Escape') done(false); }; inp.onblur = () => done(true); inp.onclick = e => e.stopPropagation();
+    };
+    b.addEventListener('dragstart', e => { dragTab = t; e.dataTransfer.setData('text/plain', 'tab:' + t.id); e.dataTransfer.effectAllowed = 'move'; });
+    b.addEventListener('dragend', () => { dragTab = null; clearDrop(); });
+    b.addEventListener('dragover', e => { e.preventDefault(); b.classList.add('over'); });
+    b.addEventListener('dragleave', () => b.classList.remove('over'));
+    b.addEventListener('drop', e => {
+      e.preventDefault(); b.classList.remove('over');
+      const v = e.dataTransfer.getData('text/plain');
+      if (v.startsWith('blk:')) moveBlock(v.slice(4), t.id, null);
+      else if (v.startsWith('tab:') && dragTab && dragTab !== t) { tabs.splice(tabs.indexOf(dragTab), 1); tabs.splice(tabs.indexOf(t), 0, dragTab); draw(); saveTabs(); }
+    });
+    tabbar.appendChild(b);
+    const pane = document.createElement('div'); pane.className = 'pane' + (t.id === activeTab ? ' on' : ''); pane.dataset.tab = t.id;
+    for (const id of t.blocks) pane.appendChild(blockEls.get(id));
+    pane.addEventListener('dragover', e => { if (document.body.classList.contains('dragBlk')) { e.preventDefault(); } });
+    pane.addEventListener('drop', e => { const v = e.dataTransfer.getData('text/plain'); if (v.startsWith('blk:') && !e.defaultPrevented) { e.preventDefault(); moveBlock(v.slice(4), t.id, null); } });
+    panes.appendChild(pane);
+  }
+  const plus = document.createElement('button'); plus.className = 'tb plus'; plus.textContent = '+ Neuer Tab'; plus.title = 'Klicken: leeren Tab anlegen. Einen Block hierher ziehen: neuer Tab mit diesem Block';
+  plus.onclick = () => { const n = newTab(); activeTab = n.id; draw(); saveTabs(); };
+  plus.addEventListener('dragover', e => { e.preventDefault(); plus.classList.add('over'); }); plus.addEventListener('dragleave', () => plus.classList.remove('over'));
+  plus.addEventListener('drop', e => { e.preventDefault(); plus.classList.remove('over'); const v = e.dataTransfer.getData('text/plain'); if (v.startsWith('blk:')) { const n = newTab(); moveBlock(v.slice(4), n.id, null); } });
+  tabbar.appendChild(plus);
+  const sp = document.createElement('span'); sp.className = 'sp'; tabbar.appendChild(sp);
+  const rs = document.createElement('button'); rs.className = 'tb mini'; rs.textContent = 'Standardaufbau'; rs.title = 'Alle Tabs und Blöcke wieder wie ursprünglich anordnen';
+  rs.onclick = () => { if (confirm('Alle Tabs und Blöcke wieder in den Standardaufbau zurücksetzen? Die Namen der Tabs gehen dabei verloren.')) { tabs = clone(DEFAULT_TABS); activeTab = tabs[0].id; draw(); saveTabs(); } };
+  tabbar.appendChild(rs);
+  applySearch(false);
+}
+function newTab() { let n = 1; while (tabs.find(t => t.id === 'n' + n)) n++; const t = { id: 'n' + n, name: 'Neu ' + n, blocks: [] }; tabs.push(t); return t; }
+function clearDrop() { document.querySelectorAll('.dropbefore,.dropafter,.over').forEach(e => e.classList.remove('dropbefore', 'dropafter', 'over')); }
+function moveBlock(id, tabId, beforeId) {
+  for (const t of tabs) t.blocks = t.blocks.filter(b => b !== id);
+  const t = tabs.find(q => q.id === tabId); const at = beforeId ? t.blocks.indexOf(beforeId) : -1;
+  if (at >= 0) t.blocks.splice(at, 0, id); else t.blocks.push(id);
+  draw(); saveTabs();
+}
+function blockOver(e) {
+  if (!document.body.classList.contains('dragBlk')) return;
+  e.preventDefault(); const el = e.currentTarget, r = el.getBoundingClientRect(), before = e.clientY < r.top + r.height / 2;
+  el.classList.toggle('dropbefore', before); el.classList.toggle('dropafter', !before);
+}
+function blockDrop(e) {
+  const v = e.dataTransfer.getData('text/plain'); if (!v.startsWith('blk:')) return;
+  e.preventDefault(); const el = e.currentTarget, r = el.getBoundingClientRect(), before = e.clientY < r.top + r.height / 2, id = v.slice(4);
+  if (id === el.dataset.blk) { clearDrop(); return; }
+  const t = tabs.find(q => q.blocks.includes(el.dataset.blk)), i = t.blocks.indexOf(el.dataset.blk);
+  const next = before ? el.dataset.blk : t.blocks[i + 1] || null;
+  moveBlock(id, t.id, next === id ? null : next);
+}
+// search: shows in which tab a setting is, highlights the blocks and jumps to the first tab with a hit
+function applySearch(jump = true) {
+  const q = $('search').value.trim().toLowerCase();
+  let first = null;
+  for (const [id, el] of blockEls) {
+    const hit = !!q && el.textContent.toLowerCase().includes(q) || (!!q && [...el.querySelectorAll('input[placeholder]')].some(i => i.placeholder.toLowerCase().includes(q)));
+    el.classList.toggle('hit', hit); el.classList.toggle('dim', !!q && !hit);
+  }
+  tabbar.querySelectorAll('.tb[data-tab]').forEach(b => {
+    const t = tabs.find(x => x.id === b.dataset.tab), n = q ? t.blocks.filter(id => blockEls.get(id).classList.contains('hit')).length : 0;
+    b.classList.toggle('found', n > 0); b.querySelector('.cnt')?.remove();
+    if (n) { const c = document.createElement('span'); c.className = 'cnt'; c.textContent = n; b.appendChild(c); if (!first) first = t; }
+  });
+  if (jump && first && !(tabs.find(x => x.id === activeTab).blocks.some(id => blockEls.get(id).classList.contains('hit')))) { activeTab = first.id; draw(); }
+}
+$('search').addEventListener('input', () => applySearch(true));
+tabs = normalize(null); activeTab = tabs[0].id; draw();
+cfgReady.then(c => { const sv = c.tabsLayout; if (sv) { tabs = normalize(sv); activeTab = sv.active || tabs[0].id; draw(); } });
 
 // ================= chat log =================
 let tid = 0, cRecv = 0, cCmd = 0, cGifts = 0;
@@ -233,7 +330,7 @@ api.onCtl(m => {
     $('audioStatus').innerHTML = m.audio !== 'running' ? '<b style="color:var(--bad)">Ton-System: ' + esc(m.audio) + '</b>'
       : m.level > 0.003 ?'<b class="live">&#9679;</b> Ton wird ausgegeben' : 'Still (Musik pausiert, keine Musik gewählt oder Lautstärke auf 0)';
     if (!!m.paused !== frozen) { frozen = !!m.paused; $('pauseBtn').textContent = frozen ? 'Spiel fortsetzen' : 'Spiel einfrieren'; }
-    $('roundStatus').textContent = m.paused ? 'Eingefroren. Nachrichten aus dem Chat zählen solange nicht.' : m.round === 'play' ? 'Runde läuft: noch ' + mmss(m.left) + ', ' + m.players + ' Spieler, ' + m.countries + ' Länder'
+    $('roundStatus').textContent = $('topStatus').textContent = m.paused ? 'Eingefroren. Nachrichten aus dem Chat zählen solange nicht.' : m.round === 'play' ? 'Runde läuft: noch ' + mmss(m.left) + ', ' + m.players + ' Spieler, ' + m.countries + ' Länder'
       : m.round === 'results' ? 'Endbild, nächste Runde in ' + Math.ceil(m.left) + ' Sekunden' : 'Lädt...';
   }
 });
