@@ -24,7 +24,7 @@ for (const [id, el] of blockEls) {      // header with a grip: the block is drag
   h.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', 'blk:' + id); e.dataTransfer.effectAllowed = 'move'; setTimeout(() => el.classList.add('dragging'), 0); document.body.classList.add('dragBlk'); });
   h.addEventListener('dragend', () => { el.classList.remove('dragging'); document.body.classList.remove('dragBlk'); clearDrop(); setTimeout(() => el.classList.remove('dragging'), 80); });
 }
-let tabs = [], activeTab = '', dragTab = null, heights = {};
+let tabs = [], activeTab = '', dragTab = null, heights = {}, widths = {};      // size of single blocks in pixels (missing = standard)
 const tabbar = $('tabbar'), panes = $('panes');
 const clone = o => JSON.parse(JSON.stringify(o));
 const blocksOf = t => t.cols.flatMap(c => c.b);
@@ -51,25 +51,28 @@ function normalize(saved) {
   }
   return t;
 }
-function saveTabs() { api.saveConfig({ tabsLayout: { tabs, active: activeTab, heights } }); }
+function saveTabs() { api.saveConfig({ tabsLayout: { tabs, active: activeTab, heights, widths } }); }
 function applySize(id) {
   const el = blockEls.get(id), h = heights[id];
   el.style.height = h ? h + 'px' : ''; el.classList.toggle('hsized', !!h);
 }
+// every block has its own width (missing = the standard width of its column); the column is as wide as its widest block
 function colStyle(c, colEl) {
-  const wide = c.b.some(id => blockEls.get(id).classList.contains('wide'));
-  colEl.style.flex = c.w ? '0 1 ' + c.w + 'px' : wide ? '1 1 440px' : '0 1 440px';
+  const base = c.w || 440, full = c.b.some(id => blockEls.get(id).classList.contains('wide') && !widths[id]);
+  let max = base;
+  for (const id of c.b) { const w = widths[id], el = blockEls.get(id); if (w) max = Math.max(max, w); el.style.width = w ? w + 'px' : (el.classList.contains('wide') ? '100%' : base + 'px'); el.style.maxWidth = '100%'; }
+  colEl.style.flex = (full ? '1 1 ' : '0 1 ') + max + 'px';
 }
 // resize handles: right edge = width of the column, bottom edge = height of the block, corner = both; double click = standard
 for (const [id, el] of blockEls) {
   for (const mode of ['r', 'b', 'c']) {
-    const h = document.createElement('div'); h.className = 'rz ' + mode; h.title = mode === 'r' ? 'Breite der Spalte ändern (Doppelklick: Standard)' : mode === 'b' ? 'Höhe ändern (Doppelklick: Standard)' : 'Breite und Höhe ändern (Doppelklick: Standard)'; el.appendChild(h);
-    h.addEventListener('dblclick', () => { const c = colOf(id); if (mode !== 'b' && c) { c.w = null; colStyle(c, el.parentElement); } if (mode !== 'r') { delete heights[id]; applySize(id); } saveTabs(); });
+    const h = document.createElement('div'); h.className = 'rz ' + mode; h.title = mode === 'r' ? 'Breite ändern (Doppelklick: Standard)' : mode === 'b' ? 'Höhe ändern (Doppelklick: Standard)' : 'Breite und Höhe ändern (Doppelklick: Standard)'; el.appendChild(h);
+    h.addEventListener('dblclick', () => { const c = colOf(id); if (mode !== 'b' && c) { delete widths[id]; colStyle(c, el.parentElement); } if (mode !== 'r') { delete heights[id]; applySize(id); } saveTabs(); });
     h.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation(); h.setPointerCapture(e.pointerId);
-      const c = colOf(id), colEl = el.parentElement, rw = colEl.getBoundingClientRect().width, rh = el.getBoundingClientRect().height, x0 = e.clientX, y0 = e.clientY;
+      const c = colOf(id), colEl = el.parentElement, rw = el.getBoundingClientRect().width, rh = el.getBoundingClientRect().height, x0 = e.clientX, y0 = e.clientY;
       const move = e2 => {
-        if (mode !== 'b' && c) { c.w = Math.round(Math.max(240, Math.min(panes.clientWidth - 8, rw + e2.clientX - x0))); colStyle(c, colEl); }
+        if (mode !== 'b' && c) { widths[id] = Math.round(Math.max(240, Math.min(panes.clientWidth - 8, rw + e2.clientX - x0))); colStyle(c, colEl); }
         if (mode !== 'r') { heights[id] = Math.round(Math.max(90, rh + e2.clientY - y0)); applySize(id); }
       };
       const up = () => { h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); saveTabs(); };
@@ -141,7 +144,7 @@ function draw() {
   tabbar.appendChild(plus);
   const sp = document.createElement('span'); sp.className = 'sp'; tabbar.appendChild(sp); toEnd(sp);
   const rs = document.createElement('button'); rs.className = 'tb mini'; rs.textContent = 'Standardaufbau'; rs.title = 'Alle Tabs und Blöcke wieder wie ursprünglich anordnen';
-  rs.onclick = () => { if (confirm('Alle Tabs, Blöcke und Größen wieder in den Standardaufbau zurücksetzen? Die Namen der Tabs gehen dabei verloren.')) { tabs = normalize(null); heights = {}; for (const id of blockEls.keys()) applySize(id); activeTab = tabs[0].id; draw(); saveTabs(); } };
+  rs.onclick = () => { if (confirm('Alle Tabs, Blöcke und Größen wieder in den Standardaufbau zurücksetzen? Die Namen der Tabs gehen dabei verloren.')) { tabs = normalize(null); heights = {}; widths = {}; for (const id of blockEls.keys()) applySize(id); activeTab = tabs[0].id; draw(); saveTabs(); } };
   tabbar.appendChild(rs);
   applySearch(false);
 }
@@ -215,6 +218,7 @@ cfgReady.then(c => {
   if (!sv) return;
   tabs = normalize(sv);
   heights = (sv.heights && typeof sv.heights === 'object') ? sv.heights : {};
+  widths = (sv.widths && typeof sv.widths === 'object') ? sv.widths : {};
   if (!sv.heights && sv.sizes) for (const [id, z] of Object.entries(sv.sizes)) if (z && z.h) heights[id] = z.h;      // sizes of the earlier version: only the heights are kept
   for (const id of blockEls.keys()) applySize(id);
   activeTab = sv.active || tabs[0].id; draw();
