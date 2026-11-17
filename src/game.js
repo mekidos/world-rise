@@ -7,6 +7,7 @@ import { createFx } from './fx.js';
 import { createRoundHud, HEADER_EFFECTS, TROPHY_POS, FLAG_POS } from './round.js';
 import { createHitFx } from './hitfx.js';
 import { createLayout } from './layout.js';
+import { createWheel, WHEEL_ITEMS } from './wheel.js';
 import { sfx, setMusic, toggleMusic, setVolumes, currentLevel, audioState, setCustomSound } from './audio.js';
 
 const api = window.api;
@@ -37,17 +38,17 @@ const opts = {
   // switches from the settings window ("Aussehen des Spiels")
   flags: { newLeader: true, howTo: true, thanks: true, lastMinute: true, captain: true, combo: true, duel: true, podium: true,
     night: false, moon: true, sats: false, ships: false,
-    ufo: true, comet: true, astronaut: true, station: true, hero: true, santa: true, cat: true, invaders: true, cows: true,
+    ufo: true, meteor: true, astronaut: true, station: true, hero: true, santa: true, cat: true, invaders: true, cows: true,
     kraken: true, golem: true, worm: true, maw: true, frost: true },
   goOut: 'mix',        // how "LET'S GO!" leaves the picture
   overOut: 'mix'       // how "GAME OVER" leaves the picture
 };
-const CLOUD_KINDS = { off: 0, veil: 1, heap: 2, storm: 4, mix: 4, shapes: 1, all: 4 };
+const CLOUD_KINDS = { off: 0, shapes: 0 };      // the veil and heap clouds are gone, only the shape clouds are left
 const NAME_FIX = { CN: 'China' };     // the map data calls it "People's Republic of China"
 const TEST_BOOST = 5;    // a name typed into the test field of the settings window counts five times and is shown next
 function applyLook() {
   if (!globe) return;
-  globe.setClouds(CLOUD_KINDS[opts.clouds] ?? 1, opts.clouds === 'shapes' || opts.clouds === 'all'); globe.setLabels(opts.labels); globe.setMeteors(opts.meteors);
+  globe.setClouds(CLOUD_KINDS[opts.clouds] ?? 1, opts.clouds === 'shapes'); globe.setLabels(opts.labels); globe.setMeteors(opts.meteors);
   const f = opts.flags;
   globe.setExtras({ night: f.night, moon: f.moon, sats: f.sats, ships: false, sun: false });
   if (!f.duel) hud.setDuel();
@@ -183,7 +184,7 @@ async function play(ev, backlog) {
   if (round.state !== 'play') return;
   lastActive = performance.now();
   fx.drop({
-    countryId: c.id, countryName: c.name, code: codeOf(c), user: (stars.has(ev.uid) ? '\u2B50 ' : '') + ev.user, avatar: ev.avatarUrl, captain: isCaptain(ev.uid, c.id),
+    streak: (n => (n >= 10 ? n : 0))(streakOf(ev.uid)), countryId: c.id, countryName: c.name, code: codeOf(c), user: (stars.has(ev.uid) ? '\u2B50 ' : '') + ev.user, avatar: ev.avatarUrl, captain: isCaptain(ev.uid, c.id),
     gainText: '+' + ev.gain + ' m',
     totalText: landed => (landed ? ev.total : ev.total - ev.gain).toLocaleString('en-US') + ' m',
     onCoin: i => sfx('point', 0.9 + i * 0.07),
@@ -234,6 +235,7 @@ async function handleMessage(m, real = false) {
     gain *= 2; const comboUids = [...combo.uids]; combo = { id: null, uids: new Set() };
     hud.banner({ kind: 'combo', small: 'COMBO BREAKER', text: c.name + '  +' + gain + ' m', people: [...comboUids].map(k => users.get(k)).filter(Boolean).slice(-3).map(q => ({ name: q.name, avatar: q.avatar })), ms: 3000 });
   }
+  touchStreak(uid);
   u.pts += gain; u.by.set(c.id, (u.by.get(c.id) || 0) + gain);
   const s = scores.get(c.id) || { pts: 0, at: 0, c, pl: new Set() };
   s.pts += gain; s.at = now; s.pl.add(uid); scores.set(c.id, s); round.msgs++; if (real) round.realMsgs++;
@@ -264,6 +266,7 @@ async function handleMessage(m, real = false) {
 // ---- rounds ----
 function startRound() {
   const fromResults = round.state === 'results';
+  roundSeq++; try { localStorage.setItem('roundSeq', String(roundSeq)); } catch { /* storage not available */ }
   scores.clear(); users.clear(); flushQueue();
   // after a result screen: everything leaves with an animation and "LET'S GO!" starts the round
   fx.clear(); hitFx.clear(); globe.resetHeights();
@@ -339,7 +342,9 @@ function endRound() {
   }
   api.statsRoundEnd({ lengthSec: Math.round((performance.now() - round.startedAt) / 1000), players: users.size, messages: round.msgs, countries: scores.size,
     realPlayers: [...users.values()].filter(u => u.real).length, realMessages: round.realMsgs,
-    winner: res.winner ? res.winner.name : '', winnerPts: res.winner ? res.winner.pts : 0 });
+    winner: res.winner ? res.winner.name : '', winnerPts: res.winner ? res.winner.pts : 0,
+    playerIds: [...users.entries()].filter(([, u]) => u.real).map(([id]) => String(id)).slice(0, 3000),
+    popular: Object.fromEntries([...scores.values()].sort((a, b) => b.pts - a.pts).slice(0, 25).map(q => [q.c.name, q.pts])) });
   api.ctl({ type: 'roundEnded', winner: res.winner ? res.winner.name + ' ' + res.winner.pts + ' m' : 'nobody' });
 }
 
@@ -369,6 +374,7 @@ async function start() {
   hitFx = createHitFx($('hud'), globe);
   fx = createFx($('hud'), globe);
   hud = createRoundHud($('hud'));
+  wheel = createWheel($('hud'));
   layout = createLayout($('hud'), {
     box3d(k) {      // rough frame around the 3D parts (fractions of the picture; the picture is 9:16)
       if (k === 'trophy') { const t = trophyAt(), h = t.size * 1.3, w = h * 16 / 9; return { x: t.x - w / 2, y: t.y - h / 2, w, h }; }
@@ -466,6 +472,34 @@ function setEditing(on, scene) {
   }
 }
 
+// ---- wheel of fortune: it picks the monster that destroys the globe ----
+let wheel = null;
+function startWheel() {
+  if (!wheel || wheel.isBusy() || round.state !== 'play' || round.doomed) return;
+  const kinds = [...MONSTERS, 'station', 'hero'].filter(k => opts.flags[k] !== false && WHEEL_ITEMS[k]);
+  if (kinds.length < 2) return;
+  round.doomed = true; focusId = null; globe.focus(null); globe.overview(0.8); queue.length = 0;
+  const no = round.no, win = Math.floor(Math.random() * kinds.length);
+  setTimeout(() => {
+    if (round.no !== no) { round.doomed = false; return; }
+    sfx('whoosh');
+    wheel.spin(kinds, win, { onTick: sp => sfx('tick', sp), onStop: () => sfx('lead'), onGone: kind => { sfx('whoosh'); if (round.no === no && round.state === 'play') { round.doomed = false; doom(kind); } } });
+  }, 900);
+}
+// ---- players who take part round after round get a flame with the number of rounds ----
+function streakOf(uid) {
+  try { const s = JSON.parse(localStorage.getItem('streaks') || '{}')[uid]; return s && s.last >= roundSeq - 1 ? s.n : 0; } catch { return 0; }
+}
+let roundSeq = 0;
+try { roundSeq = parseInt(localStorage.getItem('roundSeq') || '0', 10) || 0; } catch { roundSeq = 0; }
+function touchStreak(uid) {
+  try {
+    const all = JSON.parse(localStorage.getItem('streaks') || '{}'), s = all[uid];
+    if (!s) all[uid] = { n: 1, last: roundSeq }; else if (s.last === roundSeq) return; else if (s.last === roundSeq - 1) { s.n++; s.last = roundSeq; } else all[uid] = { n: 1, last: roundSeq };
+    const keys = Object.keys(all); if (keys.length > 4000) for (const k of keys) if (all[k].last < roundSeq - 40) delete all[k];
+    localStorage.setItem('streaks', JSON.stringify(all));
+  } catch { /* storage not available */ }
+}
 // ---- things that happen during a round, apart from the points ----
 const PLACES = {
   ufo: [[-100, 40], [-60, -33], [10, 50], [25, -28], [78, 22], [135, -25], [-47, -15], [30, 50], [105, 35], [-3, 40], [20, 5], [45, 60]],
@@ -473,13 +507,12 @@ const PLACES = {
 };
 // Entertainment for the wide view: whenever the whole globe is in the picture and nobody is typing, one of the
 // events switched on in the settings plays, then the next one. [name, how long it takes in ms]
-const SHOWS = { ufo: 4200, comet: 8600, astronaut: 11500, station: 8200, hero: 7600, santa: 7000, cat: 4800, invaders: 8500, cows: 6500, kraken: 7400, golem: 6200, worm: 6000, maw: 6800, frost: 6400 };
-const MONSTERS = ['kraken', 'golem', 'worm', 'maw', 'frost'];
-const THREATS = ['station', ...MONSTERS];      // they only come after somebody has played
+const SHOWS = { ufo: 4200, astronaut: 11500, station: 8200, hero: 7600, santa: 7000, cat: 4800, invaders: 8500, cows: 6500, kraken: 7600, golem: 6200, worm: 6400, maw: 6600, frost: 6600, meteor: 8800 };
+const MONSTERS = ['kraken', 'golem', 'worm', 'maw', 'frost', 'meteor'];
+const THREATS = ['station', ...MONSTERS];      // they come when the whole globe is in view, but not in the first 15 seconds of a round
 let showBag = [];
 function runShow(kind) {
-  if (kind === 'comet') globe.comet();
-  else if (kind === 'station') { globe.station('charge', kind); const no = round.no; setTimeout(() => { if (round.no === no && round.state === 'play' && !focusId) sfx('charge', 1); }, 1600); }
+  if (kind === 'station') { globe.station('charge', kind); const no = round.no; setTimeout(() => { if (round.no === no && round.state === 'play' && !focusId) sfx('charge', 1); }, 1600); }
   else if (kind === 'hero') { globe.hero(false); heroSounds(7); }
   else if (MONSTERS.includes(kind)) { if (!globe.monster(kind, 'charge', n => sfx(n, n === 'roar' ? 0.8 + Math.random() * 0.4 : 1))) return false; }
   else if (kind === 'ufo') {
@@ -494,7 +527,7 @@ function runShow(kind) {
 }
 function nextShow(now) {
   const f = opts.flags;
-  const ok = k => f[k] && (!THREATS.includes(k) || round.msgs > 0);      // battle station, giant eye and the monsters only show up after somebody has played
+  const ok = k => f[k] && (!THREATS.includes(k) || performance.now() - round.startedAt > 15000);      // the monsters and the battle station: not in the first 15 seconds
   if (!showBag.some(ok)) { showBag = Object.keys(SHOWS).filter(k => f[k]); for (let i = showBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [showBag[i], showBag[j]] = [showBag[j], showBag[i]]; } }
   const at = showBag.findIndex(ok);
   if (at < 0) { round.showAt = now + 4000; return; }
@@ -508,9 +541,10 @@ function heroSounds(n) { const no = round.no; let t = 0; for (let i = 0; i < n; 
 function doom(kind = 'station') {
   round.doomed = true;
   const no = round.no, still = () => round.no === no && (round.state === 'play' || round.state === 'over');
+  const afterBoom = () => { setTimeout(() => { if (round.no === no && round.state === 'play') timeUp(); }, 5000); };      // the planet is gone: the game ends 5 seconds later
   const pops = () => { for (let i = 0; i < 7; i++) setTimeout(() => hitFx.pop(0.5 + rndBetween(-0.22, 0.22), 0.5 + rndBetween(-0.13, 0.13), ['#ffffff', '#ffb347', '#ff5a1a', '#ffe066'][i % 4], 22), i * 70); };
   if (MONSTERS.includes(kind)) {      // each monster destroys the globe in its own way and calls for its sounds itself
-    globe.monster(kind, 'fire', n => { if (!still()) return; sfx(n); if (n === 'boom') pops(); });
+    globe.monster(kind, 'fire', n => { if (!still()) return; sfx(n); if (n === 'boom') { pops(); afterBoom(); } });
     return;
   }
   const hero = kind === 'hero', rate = kind === 'eye' ? 0.7 : 1, at = hero ? 5000 : 3250;
@@ -522,7 +556,7 @@ function doom(kind = 'station') {
   }
   setTimeout(() => {                                                                        // the globe bursts
     if (!still()) return;
-    sfx('boom'); globe.shake(0.07, 1.6);
+    sfx('boom'); globe.shake(0.07, 1.6); afterBoom();
     for (let i = 0; i < 7; i++) setTimeout(() => hitFx.pop(0.5 + rndBetween(-0.22, 0.22), 0.5 + rndBetween(-0.13, 0.13), ['#ffffff', '#ffb347', '#ff5a1a', '#ffe066'][i % 4], 22), i * 70);
   }, at);
 }
@@ -569,6 +603,7 @@ api.onCtl(m => {
   else if (m.type === 'layoutEdit') setEditing(m.on, m.scene === 'results' ? 'results' : 'play');
   else if (editing) return;      // no new round etc. while the texts are being moved
   else if (m.type === 'newRound') startRound();
+  else if (m.type === 'wheel') startWheel();
   else if (m.type === 'doom') { if (round.state === 'play' && !round.doomed) { focusId = null; globe.focus(null); globe.overview(0.8); setTimeout(() => { if (round.state === 'play' && !round.doomed) doom(m.kind); }, 900); } }      // test button in the settings window
   else if (m.type === 'show') { if (round.state === 'play' && !focusId && !round.doomed) { round.showAt = performance.now() + 9000; runShow(m.kind); } }      // test button in the settings window
   else if (m.type === 'endRound') endRound();

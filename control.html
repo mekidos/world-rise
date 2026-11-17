@@ -29,6 +29,7 @@
   /* top strip, tabs and movable blocks */
   #top { display:flex; align-items:center; gap:12px; }
   #top h1 { white-space:nowrap; font-size:17px; }
+  #sizeBtn { margin:0; background:#ff8a1a; color:#2a1400; white-space:nowrap; flex:none; } #sizeBtn:hover { filter:brightness(1.15); }
   #top #pipe { display:flex; gap:8px; flex:1; }
   #top .stat { display:flex; align-items:baseline; gap:7px; padding:4px 10px; white-space:nowrap; }
   #top .stat .n { font-size:17px; } #top .stat .t { font-size:11px; }
@@ -129,12 +130,15 @@
   td.r, th.r { text-align:right; }
   .box { background:var(--bg); border-radius:6px; padding:8px; }
   .box h3 { margin:0 0 6px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+  .bars .b { display:grid; grid-template-columns:150px 1fr 90px; align-items:center; gap:8px; margin:3px 0; } .bars .b span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .bars .b i { display:block; height:12px; border-radius:4px; background:linear-gradient(90deg,var(--accent),#ff9d5a); min-width:2px; } .bars .b em { font-style:normal; text-align:right; color:var(--warn); }
+  .ovGrid { display:grid; grid-template-columns:1fr 1fr; gap:14px; } .ovGrid h4 { margin:6px 0 4px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
   .two { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
 </style>
 </head>
 <body>
 <div id="app">
-  <header id="top"><h1>World Rise Einstellungen</h1><div id="pipe">
+  <header id="top"><button id="sizeBtn" title="Setzt dieses Fenster auf die Standardgröße 1350 x 940 Pixel">1350 × 940</button><h1>World Rise Einstellungen</h1><div id="pipe">
       <div class="stat"><div class="n" id="cntViewers">-</div><div class="t">Zuschauer jetzt<span id="visitors"></span></div></div>
       <div class="stat"><div class="n" id="cntRecv">0</div><div class="t">Chat-Nachrichten in dieser Runde</div></div>
       <div class="stat"><div class="n" id="cntCmd">0</div><div class="t">davon als Land erkannt</div></div>
@@ -262,11 +266,7 @@
 
         <label>Wolken</label>
         <select id="optClouds">
-          <option value="veil">Schleierwolken</option>
-          <option value="heap">Haufenwolken (kleine Wolkenfelder)</option>
-          <option value="shapes">Formwolken (Tiere und Symbole) mit wenigen Schleiern</option>
-          <option value="all">Alles zusammen (Schleier, Haufen und Formwolken)</option>
-          <option value="mix">Gemischt (Schleier und Haufenwolken)</option>
+          <option value="shapes">Formwolken (Tiere und Symbole)</option>
           <option value="off">Keine Wolken</option>
         </select>
         <label class="chk"><input type="checkbox" id="optLabels" checked> Ländernamen mit Flagge auf dem Globus</label>
@@ -291,14 +291,7 @@
             <label class="chk"><input type="checkbox" class="flag" data-flag="moon" checked> Mond kreist um die Erde</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="sats"> Satelliten in der Umlaufbahn</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="ufo" checked> UFO entführt eine Kuh</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="comet" checked> Komet mit Feuerkopf, Schweif und Funken</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="astronaut" checked> Astronaut mit Skelett im Helm schwebt nah vorbei</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="station" checked> Kampfstation (von links oben) lädt ihre Waffe auf</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="kraken" checked> Monster: Auge im Eisenkäfig mit Riesententakeln (zerdrückt den Globus)</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="golem" checked> Monster: Steingolem mit Riesenfaust (drei Schläge)</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="worm" checked> Monster: Riesenwurm mit Bohrer (bohrt sich hinein, Globus bricht von innen)</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="maw" checked> Monster: Schlund mit Wirbel (verschlingt die Trümmer)</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="frost" checked> Monster: Frost-Kristallwesen (vereist den Globus, er zerspringt)</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="hero" checked> Superheld umkreist den Globus immer schneller, der Globus dreht sich mit</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="santa" checked> Rentierschlitten zieht mit Glitzerspur vorbei</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="cat" checked> Riesenkatze gibt dem Globus einen Schubs (er dreht sich schnell)</label>
@@ -306,13 +299,29 @@
             <label class="chk"><input type="checkbox" class="flag" data-flag="cows" checked> Die entführten Kühe kommen am Fallschirm zurück</label>
           </div>
         </div>
-        <p class="hint">Tippt eine ganze Runde lang niemand, zerstört am Ende abwechselnd die Kampfstation, der Superheld oder eines der Monster den Globus (nur die, die oben angehakt sind). Zur nächsten Runde setzt er sich aus den Trümmern neu zusammen.</p>
+        <p class="hint">Tippt eine ganze Runde lang niemand, zerstört am Ende der Superheld oder eines der Monster den Globus (siehe Block „Monster“).</p>
 
 </div></section>
 <section class="blk " data-blk="monsters" data-title="Monster"><div class="bb">
       <label>Monster zum Ansehen</label>
-      <div class="row"><select id="monSel"><option value="kraken">Auge mit Tentakeln</option><option value="golem">Steingolem</option><option value="worm">Riesenwurm</option><option value="maw">Schlund</option><option value="frost">Frost-Kristallwesen</option></select><button class="sec" id="monTest" style="margin:0">Auftritt zeigen</button><button class="sec" id="monDoom" style="margin:0" title="Zerstört den Globus sofort; zur nächsten Runde setzt er sich wieder zusammen">Zerstörung zeigen</button></div>
-
+      <div class="row"><select id="monSel">
+        <option value="kraken">Auge mit Tentakeln</option><option value="golem">Steingolem</option><option value="worm">Riesenwurm</option><option value="maw">Schlund</option>
+        <option value="frost">Frost-Kristallwesen</option><option value="meteor">Meteor</option><option value="station">Kampfstation</option><option value="hero">Superheld</option>
+      </select><button class="sec" id="monTest" style="margin:0">Auftritt zeigen</button><button class="sec" id="monDoom" style="margin:0" title="Zerstört den Globus sofort. 5 Sekunden danach erscheint GAME OVER; zur nächsten Runde setzt sich der Globus wieder zusammen.">Zerstörung zeigen</button></div>
+      <div class="row" style="margin-top:8px"><button id="wheelBtn" style="margin:0;background:#ff8a1a;color:#2a1400">Glücksrad drehen</button><span class="hint" style="margin:0 0 0 8px">Das Rad wählt zufällig, wer den Globus zerstört.</span></div>
+      <div class="dd">
+        <button type="button" class="sec ddBtn"><span>Monster, die auftauchen dürfen</span><b></b></button>
+        <div class="ddList">
+          <label class="chk"><input type="checkbox" class="flag" data-flag="kraken" checked> Auge mit Tentakeln (greift um den Globus und zerdrückt ihn)</label>
+          <label class="chk"><input type="checkbox" class="flag" data-flag="golem" checked> Steingolem (landet auf dem Globus, drei Faustschläge)</label>
+          <label class="chk"><input type="checkbox" class="flag" data-flag="worm" checked> Riesenwurm (bohrt sich durch den Globus und wieder hinein)</label>
+          <label class="chk"><input type="checkbox" class="flag" data-flag="maw" checked> Schlund (Kuss, Schallwelle, saugt die Trümmer ein)</label>
+          <label class="chk"><input type="checkbox" class="flag" data-flag="frost" checked> Frost-Kristallwesen (fünf Kristalle vereisen den Globus)</label>
+          <label class="chk"><input type="checkbox" class="flag" data-flag="meteor" checked> Meteor (schlägt mit riesigem Krater ein)</label>
+          <label class="chk"><input type="checkbox" class="flag" data-flag="station" checked> Kampfstation (lädt ihre Waffe auf, beamt sich weg)</label>
+        </div>
+      </div>
+      <p class="hint">Die Monster tauchen auf, wenn der ganze Globus zu sehen ist, aber nicht in den ersten 15 Sekunden einer Runde. Jedes verschwindet auf seine eigene Art (nur die Kampfstation beamt sich weg). Tippt eine ganze Runde lang niemand, zerstört am Ende eines von ihnen oder der Superheld den Globus. Danach folgt nach 5 Sekunden GAME OVER, und zur nächsten Runde setzt sich der Globus wieder zusammen.</p>
 </div></section>
 <section class="blk " data-blk="texts" data-title="Texte und Kamera"><div class="bb">
       <label>Effekt des Textes am oberen Rand</label>
@@ -390,6 +399,7 @@
         <div class="box"><h3>Geschenke nach Art</h3><div id="giftTable"></div></div>
         <div class="box"><h3>Wer hat geschenkt</h3><div id="giverTable"></div></div>
       </div>
+      <div class="box" id="overviewBox"><h3>Auswertung über alle Tage <button class="sec" id="ovRefresh" style="margin:0 0 0 8px;padding:2px 8px">Aktualisieren</button></h3><div id="overview"></div></div>
       <div class="box">
         <h3>Runden des Tages <button class="sec" id="toggleSessions" style="margin:0 0 0 8px;padding:2px 8px">Zuschauer pro Runde anzeigen</button></h3>
         <div id="sessionTable" style="display:none"></div>

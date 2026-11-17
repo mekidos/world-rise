@@ -343,7 +343,7 @@ cfgReady.then(c => {
   if (c.optCam) $('optCam').value = c.optCam;
   if (c.optHeader) $('optHeader').value = c.optHeader;
   if (c.optHit) { $('optHit').value = c.optHit; if (!$('optHit').value) $('optHit').value = 'mix'; }
-  if (c.optClouds) { $('optClouds').value = c.optClouds; if (!$('optClouds').value) $('optClouds').value = 'mix'; }
+  if (c.optClouds) { $('optClouds').value = c.optClouds; if (!$('optClouds').value) $('optClouds').value = 'shapes'; }      // the veils and heap clouds are gone
   if (c.optFlags && !c.flagsV2) { c.optFlags.duel = true; c.optFlags.podium = true; c.optFlags.eye = false; api.saveConfig({ flagsV2: true, optFlags: c.optFlags }); }
   if (c.optFlags) for (const b of flagBoxes) if (c.optFlags[b.dataset.flag] != null) b.checked = !!c.optFlags[b.dataset.flag];
   if (c.optIcon) { $('optIcon').value = c.optIcon; if (!$('optIcon').value) $('optIcon').value = 'crown'; }
@@ -364,7 +364,9 @@ document.addEventListener('mousedown', e => { document.querySelectorAll('.dd.ope
 cfgReady.then(() => setTimeout(drawDropdowns, 0));
 // freeze: everything in the game window stands still until the button is pressed again
 $('monTest').onclick = () => api.ctl({ type: 'show', kind: $('monSel').value });
-$('monDoom').onclick = () => { if (confirm('Den Globus jetzt zerstören? Die laufende Runde zählt dann nicht mehr; zur nächsten Runde setzt er sich wieder zusammen.')) api.ctl({ type: 'doom', kind: $('monSel').value }); };
+$('monDoom').onclick = () => api.ctl({ type: 'doom', kind: $('monSel').value });
+$('wheelBtn').onclick = () => api.ctl({ type: 'wheel' });
+$('sizeBtn').onclick = () => api.windowStdSize();
 let frozen = false;
 $('pauseBtn').onclick = () => { frozen = !frozen; api.ctl({ type: 'pause', on: frozen }); $('pauseBtn').textContent = frozen ? 'Spiel fortsetzen' : 'Spiel einfrieren'; };
 document.querySelectorAll('.preset').forEach(b => { b.onclick = () => { setRoundFields(parseInt(b.dataset.sec, 10)); saveOpts(); api.ctl({ type: 'newRound' }); }; });
@@ -537,7 +539,25 @@ $('toggleSessions').onclick = () => {
 for (const id of ['rate', 'currency']) $(id).onchange = () => { api.saveConfig({ diamondRate: parseFloat($('rate').value) || 0, currency: $('currency').value }); drawDay(); };
 cfgReady.then(c => { if (c.diamondRate != null) $('rate').value = c.diamondRate; if (c.currency) $('currency').value = c.currency; });
 
-async function refreshStats() { days = await api.statsDays(); drawCalendar(); drawDay(); }
+async function refreshStats() { days = await api.statsDays(); drawCalendar(); drawDay(); drawOverview(); }
+$('ovRefresh').onclick = () => drawOverview();
+async function drawOverview() {
+  const o = await api.statsOverview(), box = $('overview');
+  if (!o || !o.rounds) { box.innerHTML = '<div class="empty">Noch keine gespeicherten LIVE-Runden. Die Auswertung füllt sich, sobald du live warst.</div>'; return; }
+  const bars = (rows, fmt) => { const max = Math.max(1, ...rows.map(r => r[1])); return '<div class="bars">' + rows.map(r => '<div class="b"><span title="' + esc(r[0]) + '">' + esc(r[0]) + '</span><i style="width:' + Math.round(r[1] / max * 100) + '%"></i><em>' + fmt(r[1]) + '</em></div>').join('') + '</div>'; };
+  const empty = t => '<div class="empty">' + t + '</div>';
+  const hours = o.hours.filter(h => h.rounds).map(h => [String(h.hour).padStart(2, '0') + ':00 Uhr', h.players]);
+  const weekLabel = k => { const [y, m, d] = k.split('-'); return 'Woche ab ' + d + '.' + m + '.'; };
+  box.innerHTML = '<p class="hint" style="margin:0 0 8px">' + num(o.rounds) + ' Runden an ' + num(o.days) + ' Tagen (nur echte LIVE-Runden).</p><div class="ovGrid"><div>'
+    + '<h4>Siegerländer (Siege)</h4>' + (o.winners.length ? bars(o.winners, v => num(v) + '×') : empty('Noch keine Sieger.'))
+    + '<h4>Beliebteste Länder (Punkte)</h4>' + (o.popular.length ? bars(o.popular, v => num(v) + ' m') : empty('Wird ab jetzt mitgeschrieben.'))
+    + '<h4>Neue Spieler pro Tag</h4>' + (o.tracked ? bars(o.newPlayers.filter(x => x.fresh != null).slice(-14).map(x => [x.day.split('-').reverse().join('.'), x.fresh]), v => num(v)) : empty('Wird ab jetzt mitgeschrieben.'))
+    + '</div><div>'
+    + '<h4>Stoßzeiten (Spieler nach Uhrzeit)</h4>' + (hours.length ? bars(hours, v => num(v)) : empty('Noch keine Daten.'))
+    + '<h4>Diamanten pro Woche</h4>' + (o.weeks.length ? bars(o.weeks.map(w => [weekLabel(w[0]), w[1]]), v => num(v) + ' \u{1F48E}') : empty('Noch keine Geschenke.'))
+    + '<h4>Geschenkgeber über alle Tage</h4>' + (o.givers.length ? bars(o.givers.map(g => [g.name, g.diamonds]), v => num(v) + ' \u{1F48E}') : empty('Noch keine Geschenke.'))
+    + '</div></div>';
+}
 function drawCalendar() {
   $('calTitle').textContent = calMonth.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
   const grid = $('calGrid'); grid.textContent = '';

@@ -88,12 +88,23 @@ function createWindows() {
   place();
   ctlWin.once('ready-to-show', () => { place(); ctlWin.show(); });
   for (const ms of [300, 900, 2000]) setTimeout(() => { if (ctlWin && !ctlWin.isDestroyed() && !ctlWin.userSized) { const [cw, ch] = ctlWin.getSize(); if (cw !== STD_W || (ch !== STD_H && !(ch < STD_H))) place(); } }, ms);
+  ctlWin.userSized = false;
   rememberBounds(ctlWin, 'winSettings');
   ctlWin.setMenuBarVisibility(false);
   ctlWin.on('page-title-updated', e => e.preventDefault());
   ctlWin.loadFile('control.html');
   ctlWin.on('closed', () => { ctlWin = null; });
 }
+
+// the orange button in the settings window: back to the standard size, keeping the place
+ipcMain.handle('window:stdSize', () => {
+  if (!ctlWin || ctlWin.isDestroyed()) return false;
+  if (ctlWin.isMaximized()) ctlWin.unmaximize();
+  const b = ctlWin.getBounds(), a = screen.getDisplayMatching(b).workArea, w = Math.min(1350, a.width), h = process.env.WR_NOCLAMP ? 940 : Math.min(940, a.height);
+  ctlWin.setBounds({ x: Math.max(a.x, Math.min(b.x, a.x + a.width - w)), y: Math.max(a.y, Math.min(b.y, a.y + a.height - h)), width: w, height: h });
+  setTimeout(() => { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.setSize(w, h); }, 250);
+  return true;
+});
 
 // Only one World Rise at a time: a second start just brings the existing windows to the front.
 if (!app.requestSingleInstanceLock()) {
@@ -178,7 +189,7 @@ ipcMain.on('stats:roundEnd', (_e, d) => {
   if (!cur) return;
   sampleViewers();
   const base = { start: cur.start, end: Date.now(), lengthSec: d.lengthSec, viewersPeak: cur.peak, viewersAvg: cur.n ? Math.round(cur.sum / cur.n) : cur.peak,
-    countries: d.countries, winner: d.winner, winnerPts: d.winnerPts };
+    countries: d.countries, winner: d.winner, winnerPts: d.winnerPts, playerIds: Array.isArray(d.playerIds) ? d.playerIds : [], popular: d.popular && typeof d.popular === 'object' ? d.popular : {} };
   const real = cur.gifts.filter(g => !g.test), tests = cur.gifts.filter(g => g.test);
   const realPlayers = d.realPlayers || 0, realMessages = d.realMessages || 0, testPlayers = Math.max(0, (d.players || 0) - realPlayers);
   const live = cur.live && (realPlayers > 0 || real.length > 0);
@@ -227,6 +238,35 @@ ipcMain.handle('stats:days', () => {
   return out;
 });
 ipcMain.handle('stats:day', (_e, key) => /^\d{4}-\d{2}-\d{2}$/.test(String(key)) ? shownDay(key) : null);
+/** overview over all stored days: winners, busy hours, gift givers, diamonds per week, new players, popular countries */
+ipcMain.handle('stats:overview', () => {
+  const days = [];
+  for (const f of fs.readdirSync(statsDir())) { const m = /^(\d{4}-\d{2}-\d{2})\.json$/.exec(f); if (m) days.push(m[1]); }
+  days.sort();
+  const winners = {}, hours = Array.from({ length: 24 }, () => ({ rounds: 0, players: 0, viewers: 0 })), givers = {}, weeks = {}, newPer = [], pop = {}, seen = new Set();
+  let rounds = 0, tracked = false;
+  const weekOf = key => { const d = new Date(key + 'T12:00:00'), t = new Date(d); t.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dayKey(t.getTime()); };
+  for (const key of days) {
+    const day = readDay(key); let fresh = 0, any = false;
+    for (const s of day.sessions || []) {
+      if (s.unsaved) continue; rounds++;
+      if (s.winner) winners[s.winner] = (winners[s.winner] || 0) + 1;
+      const h = new Date(s.start).getHours(); hours[h].rounds++; hours[h].players += s.players || 0; hours[h].viewers += s.viewersAvg || 0;
+      for (const g of s.gifts || []) if (!g.test) {
+        const dia = g.diamonds * g.count, q = givers[g.uid] || (givers[g.uid] = { name: g.user, count: 0, diamonds: 0 }); q.name = g.user; q.count += g.count; q.diamonds += dia;
+        const w = weekOf(key); weeks[w] = (weeks[w] || 0) + dia;
+      }
+      if (Array.isArray(s.playerIds) && s.playerIds.length) { tracked = true; any = true; for (const id of s.playerIds) if (!seen.has(id)) { seen.add(id); fresh++; } }
+      for (const [n, p] of Object.entries(s.popular || {})) pop[n] = (pop[n] || 0) + p;
+    }
+    newPer.push({ day: key, fresh: any ? fresh : null });
+  }
+  const top = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n);
+  return { rounds, days: days.length, tracked,
+    winners: top(winners, 15), hours: hours.map((h, i) => ({ hour: i, rounds: h.rounds, players: h.players, viewers: h.rounds ? Math.round(h.viewers / h.rounds) : 0 })),
+    givers: Object.values(givers).sort((a, b) => b.diamonds - a.diamonds).slice(0, 15),
+    weeks: Object.entries(weeks).sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-10), newPlayers: newPer.slice(-30), popular: top(pop, 15) };
+});
 ipcMain.handle('stats:openFolder', () => shell.openPath(statsDir()));
 ipcMain.handle('stats:folder', () => statsDir());
 /** deletes a whole day: its file and the test rounds of this program run */
