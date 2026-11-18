@@ -416,7 +416,7 @@ async function start() {
       if (k === 'trophy') { const t = trophyAt(), h = t.size * 1.3, w = h * 16 / 9; return { x: t.x - w / 2, y: t.y - h / 2, w, h }; }
       const f = flagAt(), w = f.w * 16 / 9; return { x: f.x - 0.02, y: f.y - f.w * 0.42, w: w + 0.03, h: f.w * 0.84 };
     },
-    has3d: () => round.state === 'results',
+    has3d: k => round.state === 'results' || (previewing && pvKeys.includes(k)),
     extraBoxes: () => hitFx.extraBoxes(),
     getExtraScale: n => hitFx.getScale(n),
     onExtraScale: (n, s, done) => { hitFx.setScale(n, s); if (isPaused()) hitFx.update(0); if (done) api.ctl({ type: 'extraScaleChanged', name: n, scale: Math.round(s * 100) }); },
@@ -536,7 +536,7 @@ function sampleScene(scene) {
       countries: cs.map((c, i) => ({ id: c.id, name: c.name, iso2: c.iso2, pts: 1250 - i * 110, players: 14 - i, top: users.slice(0, 5 - (i % 3)) })), podium: users.slice(0, 3) });
     hud.setNext(9);
     const t = trophyAt(); globe.showTrophy(c0.id, t.y, t.size, t.x);
-    setTimeout(() => { if (editing && layout.scene() === 'results') { const f = flagAt(); globe.showFlag(c0.id, f.x, f.y, f.w); } }, 400);
+    setTimeout(() => { if (editing && (layout.scene() === 'results' || (previewing && pvKeys.includes('flag')))) { const f = flagAt(); globe.showFlag(c0.id, f.x, f.y, f.w); } }, 400);
   }
   if (scene !== 'results') {      // 'play' and 'events' both show the playing screen behind the samples
     const list = cs.map((c, i) => ({ id: c.id, name: c.name, iso2: c.iso2, code: codeOf(c), pts: 1250 - i * 110, players: 14 - i }));
@@ -546,7 +546,7 @@ function sampleScene(scene) {
 }
 /** test tab: only the chosen overlays are shown (all of them at once, wherever they would normally come up); the game stands still.
  *  clean = only the globe, no background effects, no satellites, no country names. The shown items can be moved (green frames) */
-let previewing = false, lastHidden = {}, cleanMode = false, pvWantRes = false, pvSaved = null;
+let pvKeys = [], previewing = false, lastHidden = {}, cleanMode = false, pvWantRes = false, pvSaved = null;
 function previewItems(keys, clean) {
   let st = document.getElementById('pvStyle');
   if (!keys.length && !clean) {
@@ -560,9 +560,11 @@ function previewItems(keys, clean) {
   if (!editing) { editing = true; editAt = performance.now(); fx.clear(); hitFx.clear(); }
   if (clean && !cleanMode) { cleanMode = true; if (!pvSaved) pvSaved = { ex: { moon: !!opts.flags.moon, sats: !!opts.flags.sats, planes: opts.flags.planes !== false, ships: false, sun: false } }; globe.setExtras({ night: false, moon: false, sats: false, planes: false, ships: false, sun: false, comet: false, aurora: false, sparkle: false }); globe.setLabels(false); globe.setMeteors(false); globe.setClouds(0, false, 0.05, 0); queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8); fx.clear(); hitFx.clear(); }
   if (!clean && cleanMode) { cleanMode = false; pvSaved = null; applyLook(); }
+  pvKeys = keys;
   pvWantRes = LAYOUT_ITEMS.some(([k, , , sc]) => sc === 'results' && keys.includes(k));
   sampleScene('all');
   if (!keys.includes('trophy')) globe.hideTrophy();
+  if (keys.includes('timerNext')) hud.setNext(9);      // (the timer and the "next round" timer are one box: the next-round one wins when both are ticked)
   const rk = $('hud').querySelector('.rk'); if (rk) rk.style.display = '';
   const SEL = { banner: '.bn:not(.combo):not(.thanks):not(.double):not(.event)', whAlarm: '.wh-alarm' };
   st.textContent = LAYOUT_ITEMS.filter(([k, sel]) => sel && !keys.includes(k)).map(([k, sel]) => `#hud ${SEL[k] || sel} { display:none !important; }`).join('\n')

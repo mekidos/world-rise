@@ -859,7 +859,8 @@ if ($('optQuality') && api.getQuality) {
 {
   const SA = [["head", "Hinweis-Text: Ländername im Chat eintippen", "play"], ["timer", "Timer", "play"], ["hurry", "HURRY UP", "play"], ["rank", "Top Countries", "play"], ["x2", "Doppelte Punkte", "play"], ["duel", "Duell-Balken", "play"], ["howto", "How to Play", "play"], ["banner", "Einblendung (New Leader, Combo, Dank)", "play"], ["typenow", "Type your country now", "play"], ["fxName", "Ländername beim Anflug", "play"], ["fxPill", "Land-Schild mit Punkten", "play"], ["bnCombo", "Combo Breaker", "events"], ["bnThanks", "Dank für Geschenke", "events"], ["bnDouble", "Letzte 30 Sekunden", "events"], ["monbar", "MON-Balken", "events"], ["whAlarm", "WHEEL OF DOOM (Alarm)", "events"], ["whIntro", "Monster stellt sich vor", "events"], ["wheel", "Glücksrad", "events"], ["timerNext", "Timer nächste Runde", "results"], ["num", "Große Countdown-Zahl", "results"], ["rsTitle", "ROUND OVER", "results"], ["rsWinner", "Gewinner-Leiste", "results"], ["rsSub", "Überschrift der Liste", "results"], ["rsList", "Länderliste", "results"], ["pod", "Podest", "results"], ["rsChamp", "Sieger-Name unten", "results"], ["trophy", "3D-Land", "results"], ["flag", "Flagge", "results"]], SC = {"play": "Spielansicht", "events": "Einblendungen", "results": "Endbild"}, box = $('saList'), sel = new Set();
   if (box) {
-    const send = () => api.ctl({ type: 'previewItems', keys: [...sel], clean: $('saClean').checked && (sel.size > 0 || on) });
+    let sendT = null;
+    const send = () => { clearTimeout(sendT); sendT = setTimeout(() => api.ctl({ type: 'previewItems', keys: [...sel], clean: $('saClean').checked && (sel.size > 0 || on) }), 180); };      // several clicks in a row = one update
     let on = false;
     for (const sc of ['play', 'events', 'results']) {
       const h = document.createElement('h4'); h.textContent = SC[sc]; h.style.margin = '10px 0 4px'; box.appendChild(h);
