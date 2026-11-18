@@ -14,6 +14,12 @@ export const LAYOUT_ITEMS = [
   ['banner', '.bn', 'Einblendung (New Leader, Combo, Dank)', 'play'],
   ['typenow', '.type-now', 'Type your country now', 'play'],
   ['word', '.bg-word', "LET'S GO / GAME OVER", 'play'],
+  ['bnCombo', '.bn.combo', 'Combo Breaker', 'events'],
+  ['bnThanks', '.bn.thanks', 'Dank für Geschenke', 'events'],
+  ['bnDouble', '.bn.double', 'Letzte 30 Sekunden', 'events'],
+  ['bnEvent', '.bn.event', 'Sonder-Einblendung', 'events'],
+  ['monbar', '.monbar', 'MON-Balken', 'events'],
+  ['wheel', '.wheel', 'Glücksrad', 'events'],
   ['timerNext', '.rd-timer.next', 'Timer nächste Runde', 'results'],
   ['num', '.bg-num', 'Große Countdown-Zahl', 'results'],
   ['rsTitle', '.rs-title', 'ROUND OVER', 'results'],
@@ -44,7 +50,7 @@ const CSS = `
 export function createLayout(hud, o) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const rules = document.createElement('style'); document.head.appendChild(rules);
-  let lay = {}, edit = null, scene = 'play';
+  let lay = {}, edit = null, scene = 'play', hid = {};
   const get = k => lay[k] || { x: 0, y: 0, s: 1 };
   function apply() {
     let css = '';
@@ -52,8 +58,11 @@ export function createLayout(hud, o) {
       const v = lay[k]; if (!sel || !v) continue;
       css += `#hud ${sel} { translate:${v.x.toFixed(2)}vw ${v.y.toFixed(2)}vh; scale:${v.s.toFixed(3)}; }\n`;
     }
+    for (const [k, sel] of LAYOUT_ITEMS) if (sel && hid[k]) css += `#hud ${sel} { display:none !important; }\n`;
     rules.textContent = css;
   }
+  /** items the user switched off: { key: true } */
+  function setHidden(h) { hid = {}; for (const [k] of LAYOUT_ITEMS) if (h && h[k]) hid[k] = true; apply(); }
   function set(l) {
     lay = {};
     for (const [k] of LAYOUT_ITEMS) { const v = l && l[k]; if (v && [v.x, v.y, v.s].every(Number.isFinite)) lay[k] = { x: v.x, y: v.y, s: Math.max(0.2, Math.min(4, v.s)) }; }
@@ -116,7 +125,7 @@ export function createLayout(hud, o) {
     edit.root.remove(); edit = null; hud.classList.remove('lay-on');
   }
   return {
-    set, get: () => JSON.parse(JSON.stringify(lay)), start, stop, isEditing: () => !!edit, scene: () => scene,
+    set, setHidden, visible: k => !hid[k], get: () => JSON.parse(JSON.stringify(lay)), start, stop, isEditing: () => !!edit, scene: () => scene,
     /** position of a 3D part with the user's offset: base = {x, y} (0..1) plus size (factor) */
     item: get
   };

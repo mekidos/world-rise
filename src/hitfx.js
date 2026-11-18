@@ -38,7 +38,17 @@ export function createHitFx(hud, globe) {
     const h = size * 1.26, w = h * c.width / c.height; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.drawImage(c, -w / 2, -h / 2, w, h); g.restore(); return true;
   }
-  loadExtras();
+  // pictures the user put into extras/eigene: they float through the picture now and then
+  let custom = [];
+  async function loadCustom() {
+    if (!window.api || !window.api.extraCustom) return;
+    try {
+      const list = await window.api.extraCustom(), out = [];
+      for (const it of list) { const img = new Image(); img.src = it.url; await img.decode().catch(() => {}); if (img.naturalWidth) { const H = 512, c = document.createElement('canvas'); c.height = H; c.width = Math.max(64, Math.round(H * img.naturalWidth / img.naturalHeight)); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); out.push(c); } }
+      custom = out;
+    } catch (e) { /* keep the old list */ }
+  }
+  loadExtras(); loadCustom();
   const emojiCache = new Map();
   function emojiPic(ch) {
     let c = emojiCache.get(ch);
@@ -230,6 +240,11 @@ export function createHitFx(hud, globe) {
       emoji('\u{1F6F7}', W + 60 + 3 * 64 + 40, y + 14, { ...o, size: 1 });      // a second source of glitter at the back of the sleigh
       emoji('\u{1F385}', W + 60 + 3 * 64 + 20, y - 22, { ...o, size: 46, glitter: false });
     },
+    mypic() {                  // one of the user's own pictures drifts past
+      if (!custom.length) return;
+      const side = Math.random() < 0.5 ? 1 : -1;
+      parts.push({ k: 'pic', pic: custom[Math.floor(Math.random() * custom.length)], x: side > 0 ? -190 : W + 190, y: rnd(0.3, 0.55) * H, vx: side * 120, vy: rnd(-12, 12), rot: rnd(-0.4, 0.4), vr: side * rnd(0.1, 0.3), size: 320, life: 9.2, age: 0 });
+    },
     cat() { parts.push({ k: 'cat', y: rnd(0.42, 0.5) * H, life: 4.6, age: 0 }); },      // a giant cat gives the globe a push
     invaders() { parts.push({ k: 'inv', y: 0.29 * H, life: 8.2, age: 0 }); },           // little invaders march across the sky
     cows() {                   // the cows the UFO took come back on parachutes
@@ -394,8 +409,9 @@ export function createHitFx(hud, globe) {
       fn(p.x * W, p.y * H); return true;
     },
     /** kind: 'astronaut', 'santa', 'cat', 'invaders', 'cows' or 'disco' */
-    sky(kind) { loadExtras(); if (sky[kind]) sky[kind](); },      // (changed pictures are picked up in the background)
-    reloadExtras: loadExtras,
+    sky(kind) { loadExtras(); loadCustom(); if (sky[kind]) sky[kind](); },      // (changed pictures are picked up in the background)
+    reloadExtras() { loadExtras(); loadCustom(); },
+    hasCustom: () => custom.length > 0,
     /** a letter bursts into sparks of many colours */
     popRainbow(xf, yf) {
       const x = xf * W, y = yf * H;

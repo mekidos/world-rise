@@ -114,6 +114,17 @@ const CSS = `
   @keyframes bn-in { 0% { transform:translate(-50%,-50%) scale(.2) rotate(-6deg); opacity:0; } 10% { transform:translate(-50%,-50%) scale(1.08); opacity:1; } 15%,88% { transform:translate(-50%,-50%) scale(1); opacity:1; }
     100% { transform:translate(-50%,-180%) scale(.8); opacity:0; } }
   @keyframes bn-pulse { from { filter:brightness(1); box-shadow:0 0 4vw #ff2a00, 0 0.8vw 1.6vw #000a; } to { filter:brightness(1.35); box-shadow:0 0 10vw #ffb300, 0 0.8vw 1.6vw #000a; } }
+  .monbar { position:absolute; left:50%; bottom:6.5%; width:64vw; transform:translateX(-50%); display:none; z-index:3; padding:1vw 2.2vw 1.4vw; border-radius:2.2vw; background:#0b1026ea; border:0.35vw solid #ffffff2e; box-shadow:0 0.8vw 1.6vw #000a; }
+  .monbar.on { display:block; }
+  .monbar .mb-top { display:flex; justify-content:space-between; align-items:baseline; font:900 3vw "Segoe UI",sans-serif; color:#fff; letter-spacing:.04em; }
+  .monbar .mb-top b { color:#ffd84a; } .monbar .mb-top span { font-size:2.1vw; color:#ff6a6a; letter-spacing:.18em; }
+  .monbar .mb-track { position:relative; height:4.4vw; margin-top:0.8vw; border-radius:2.2vw; background:#1a1f38; overflow:hidden; border:0.25vw solid #ffffff22; }
+  .monbar .mb-fill { height:100%; width:0; border-radius:2.2vw; background:linear-gradient(90deg,#7b2cbf,#ff8a1a 60%,#ff2d3d); transition:width .35s cubic-bezier(.2,.9,.3,1); box-shadow:0 0 2vw #ff8a1a99; }
+  .monbar .mb-track em { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font:900 2.8vw "Segoe UI",sans-serif; font-style:normal; color:#fff; text-shadow:0 0.2vw 0.5vw #000; }
+  .monbar.hot .mb-fill { animation:mbHot .5s ease-in-out infinite alternate; }
+  .monbar.pulse { animation:mbPulse .42s ease-out; }
+  @keyframes mbHot { from { filter:brightness(1); } to { filter:brightness(1.6); } }
+  @keyframes mbPulse { 0% { transform:translateX(-50%) scale(1); } 35% { transform:translateX(-50%) scale(1.06); } 100% { transform:translateX(-50%) scale(1); } }
   .rd-x2 { position:absolute; left:50%; top:22.6%; transform:translateX(-50%); padding:0.3vw 2vw 0.5vw; border-radius:1.6vw; font:900 2.6vw "Segoe UI",sans-serif; white-space:nowrap; display:none;
     color:#ffe14a; background:#c8001eee; border:0.3vw solid #ffd84a; animation:rd-x2 .6s ease-in-out infinite alternate; z-index:3; }
   .rd-x2.on { display:block; }
@@ -295,7 +306,10 @@ export function createRoundHud(hud) {
   const duel = document.createElement('div'); duel.className = 'duel';
   duel.innerHTML = '<div class="b"></div><div class="a"></div><div class="mid"></div><div class="t l"><span></span><em></em><i></i></div><div class="t r"><i></i><em></em><span></span></div>';
   duel.querySelectorAll('i').forEach(e => { e.style.fontStyle = 'normal'; });
-  hud.append(head, duel, timerBox, hurry, x2);
+  const monEl = document.createElement('div'); monEl.className = 'monbar';
+  const MON_HTML = '<div class="mb-top"><b>TYPE "MON"</b><span>WHEEL OF DOOM</span></div><div class="mb-track"><div class="mb-fill"></div><em>0 / 100</em></div>';
+  monEl.innerHTML = MON_HTML;
+  hud.append(head, duel, timerBox, hurry, x2, monEl);
   let duelIds = '', bannerEl = null, iconName = 'crown';
   const timerText = timerBox.querySelector('span');
   let results = null, lastClock = '', rankIcon = RANK_ICONS.crown;
@@ -425,6 +439,13 @@ export function createRoundHud(hud) {
       setTimeout(() => { b.remove(); if (bannerEl === b) bannerEl = null; }, (o.ms || 2600) + 50);
     },
     setDouble(on) { x2.classList.toggle('on', !!on); },
+    /** the MON bar: n of need words typed; n = null hides it */
+    setMon(n, need) {
+      if (n == null) { monEl.classList.remove('on', 'hot'); return; }
+      const p = Math.max(0, Math.min(1, n / Math.max(1, need)));
+      monEl.classList.add('on'); monEl.querySelector('.mb-fill').style.width = (p * 100) + '%'; monEl.querySelector('em').textContent = n + ' / ' + need; monEl.classList.toggle('hot', p >= 0.8);
+    },
+    monPulse() { monEl.classList.remove('pulse'); void monEl.offsetWidth; monEl.classList.add('pulse'); },
     /** a, b: {id, name, iso2, pts} of the two leading countries, or nothing to hide the bar */
     setDuel(a, b) {
       if (!a || !b) { duel.classList.remove('on'); duelIds = ''; return; }
@@ -517,7 +538,7 @@ export function createRoundHud(hud) {
     /** edit mode: example copies of the texts that otherwise only flash up for a moment (scene 'play' or 'results', null = remove) */
     editSamples(scene) {
       hud.querySelectorAll('.lay-sample').forEach(e => e.remove());
-      if (!scene) { hurry.classList.remove('on'); return; }
+      if (!scene) { hurry.classList.remove('on'); monEl.classList.remove('on'); return; }
       const mk = (cls, html, style) => { const e = document.createElement('div'); e.className = cls + ' lay-sample'; e.innerHTML = html; if (style) e.style.cssText = style; hud.appendChild(e); return e; };
       if (scene === 'play') {
         hurry.classList.add('on');
@@ -525,6 +546,14 @@ export function createRoundHud(hud) {
         mk('bn', '<div><small>NEW LEADER</small>Germany</div>', 'transform:translate(-50%,-50%)');
         mk('type-now', TYPE_HTML);
         mk('bg-word', [..."LET'S GO!"].map((ch, i) => `<i style="color:${WORD_COLORS[i % WORD_COLORS.length]}">${ch}</i>`).join(''), 'transform:translateY(-50%)');
+      } else if (scene === 'events') {
+        const av = n => `<i style="background-image:url('${placeholderAvatar(n)}')"></i>`;
+        mk('bn combo', `<div class="cbp">${av('Mia')}${av('Leon')}${av('Sofia')}</div><div class="cbt"><b>COMBO BREAKER</b><span>Germany  +20 m</span></div>`, 'transform:translate(-50%,-50%)');
+        mk('bn thanks', `<span class="ic round" style="background-image:url('${placeholderAvatar('Mia')}')"></span><div><small>THANK YOU</small>Mia  \u{1F381} Rose</div>`, 'transform:translate(-50%,-50%)');
+        mk('bn double', 'LAST 30 SECONDS<br><b>DOUBLE POINTS \u00D72</b>', 'transform:translate(-50%,-50%);text-align:center');
+        mk('bn event', '<div><small>EVENT</small>Special round</div>', 'transform:translate(-50%,-50%)');
+        monEl.classList.add('on'); monEl.querySelector('.mb-fill').style.width = '63%'; monEl.querySelector('em').textContent = '63 / 100';
+        const w = mk('wheel', '<div style="position:absolute;inset:0;border-radius:50%;background:conic-gradient(#7b2cbf,#c46a2c,#c4102e,#2a9df4,#ff5a1f,#5a6b8c,#16a05d,#7b2cbf);border:2vw solid #ffd84a;box-sizing:border-box"></div>');
       } else mk('bg-num', '5', 'transform:translateY(-50%)');
     },
     hideResults(animated) {

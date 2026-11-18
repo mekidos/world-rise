@@ -75,19 +75,19 @@ function createWindows() {
   ctlWin.setMinimumSize(900, 620);
   // The settings window always opens in the standard size 1350 x 940 (it can be made bigger afterwards). Only its place is remembered,
   // also on a second monitor. The size is set several times: with two monitors of different scaling Windows can change it while the window moves.
-  const STD_W = 1350, STD_H = 940;
+  const stdSz = () => { const z = readCfg().winStd || {}; return { w: Math.max(900, Math.min(4000, +z.w || 1350)), h: Math.max(620, Math.min(3000, +z.h || 940)) }; };
   const home = { x: wa.x + contentW + 40, y: wa.y + 5 };
   const place = () => {
     if (!ctlWin || ctlWin.isDestroyed()) return;
     const cb = savedBounds('winSettings'), at = cb ? { x: cb.x, y: cb.y } : home;
     const a = screen.getDisplayMatching({ x: at.x, y: at.y, width: 200, height: 200 }).workArea;
-    const w = Math.min(STD_W, a.width), h = process.env.WR_NOCLAMP ? STD_H : Math.min(STD_H, a.height);      // a screen that is smaller cannot show more
+    const Z = stdSz(), w = Math.min(Z.w, a.width), h = process.env.WR_NOCLAMP ? Z.h : Math.min(Z.h, a.height);      // a screen that is smaller cannot show more
     if (ctlWin.isMaximized()) ctlWin.unmaximize();
     ctlWin.setBounds({ x: Math.max(a.x, Math.min(at.x, a.x + a.width - w)), y: Math.max(a.y, Math.min(at.y, a.y + a.height - h)), width: w, height: h });
   };
   place();
   ctlWin.once('ready-to-show', () => { place(); ctlWin.show(); });
-  for (const ms of [300, 900, 2000]) setTimeout(() => { if (ctlWin && !ctlWin.isDestroyed() && !ctlWin.userSized) { const [cw, ch] = ctlWin.getSize(); if (cw !== STD_W || (ch !== STD_H && !(ch < STD_H))) place(); } }, ms);
+  for (const ms of [300, 900, 2000]) setTimeout(() => { if (ctlWin && !ctlWin.isDestroyed() && !ctlWin.userSized) { const [cw, ch] = ctlWin.getSize(), Z = stdSz(); if (cw !== Z.w || (ch !== Z.h && !(ch < Z.h))) place(); } }, ms);
   ctlWin.userSized = false;
   rememberBounds(ctlWin, 'winSettings');
   ctlWin.setMenuBarVisibility(false);
@@ -97,10 +97,12 @@ function createWindows() {
 }
 
 // the orange button in the settings window: back to the standard size, keeping the place
-ipcMain.handle('window:stdSize', () => {
+ipcMain.handle('window:stdSize', (_e, sz) => {
   if (!ctlWin || ctlWin.isDestroyed()) return false;
+  if (sz && sz.w && sz.h) { const c = readCfg(); c.winStd = { w: Math.max(900, Math.min(4000, Math.round(+sz.w))), h: Math.max(620, Math.min(3000, Math.round(+sz.h))) }; writeCfg(c); }
+  const Z = (() => { const z = readCfg().winStd || {}; return { w: Math.max(900, Math.min(4000, +z.w || 1350)), h: Math.max(620, Math.min(3000, +z.h || 940)) }; })();
   if (ctlWin.isMaximized()) ctlWin.unmaximize();
-  const b = ctlWin.getBounds(), a = screen.getDisplayMatching(b).workArea, w = Math.min(1350, a.width), h = process.env.WR_NOCLAMP ? 940 : Math.min(940, a.height);
+  const b = ctlWin.getBounds(), a = screen.getDisplayMatching(b).workArea, w = Math.min(Z.w, a.width), h = process.env.WR_NOCLAMP ? Z.h : Math.min(Z.h, a.height);
   ctlWin.setBounds({ x: Math.max(a.x, Math.min(b.x, a.x + a.width - w)), y: Math.max(a.y, Math.min(b.y, a.y + a.height - h)), width: w, height: h });
   setTimeout(() => { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.setSize(w, h); }, 250);
   return true;
@@ -193,7 +195,32 @@ function ensureUserFolders() {
   } catch (e) { console.error('user folders', e); }
 }
 ipcMain.handle('extras:get', (_e, name) => { try { return fs.readFileSync(path.join(userDir('extras'), String(name).replace(/[^a-z_]/g, '') + '.svg'), 'utf8'); } catch { return null; } });
-ipcMain.handle('folder:open', (_e, name) => shell.openPath(userDir(name === 'monsters' ? 'monsters' : 'extras')));
+// ---- editor for the pictures and monster files (settings window) ----
+const EXTRA_NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'cow'];
+const IMG_EXT = /\.(svg|png|jpg|jpeg|webp)$/i, MIME = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
+const customDir = () => { const d = path.join(userDir('extras'), 'eigene'); fs.mkdirSync(d, { recursive: true }); return d; };
+const dataUrl = f => 'data:' + (MIME[path.extname(f).slice(1).toLowerCase()] || 'application/octet-stream') + ';base64,' + fs.readFileSync(f).toString('base64');
+ipcMain.handle('extras:custom', () => { try { return fs.readdirSync(customDir()).filter(f => IMG_EXT.test(f)).slice(0, 40).filter(f => fs.statSync(path.join(customDir(), f)).size < 4e6).map(f => ({ file: f, url: dataUrl(path.join(customDir(), f)) })); } catch { return []; } });
+ipcMain.handle('extras:replace', async (_e, name) => {
+  if (!EXTRA_NAMES.includes(name)) return false;
+  const r = await dialog.showOpenDialog(ctlWin, { title: 'Neues Bild (SVG) wählen', filters: [{ name: 'SVG-Bild', extensions: ['svg'] }], properties: ['openFile'] });
+  if (r.canceled || !r.filePaths[0]) return false;
+  fs.copyFileSync(r.filePaths[0], path.join(userDir('extras'), name + '.svg')); return true;
+});
+ipcMain.handle('extras:restore', (_e, name) => { if (!EXTRA_NAMES.includes(name)) return false; fs.copyFileSync(path.join(__dirname, 'assets', 'extras-default', name + '.svg'), path.join(userDir('extras'), name + '.svg')); return true; });
+ipcMain.handle('extras:add', async () => {
+  const r = await dialog.showOpenDialog(ctlWin, { title: 'Eigene Bilder wählen', filters: [{ name: 'Bilder', extensions: ['svg', 'png', 'jpg', 'jpeg', 'webp'] }], properties: ['openFile', 'multiSelections'] });
+  if (r.canceled) return 0;
+  let n = 0; for (const f of r.filePaths) { fs.copyFileSync(f, path.join(customDir(), path.basename(f))); n++; } return n;
+});
+ipcMain.handle('extras:del', (_e, file) => { try { fs.unlinkSync(path.join(customDir(), path.basename(String(file)))); return true; } catch { return false; } });
+ipcMain.handle('monsters:list', () => { try { return fs.readdirSync(userDir('monsters')).filter(f => /\.(glb|gltf)$/i.test(f)); } catch { return []; } });
+ipcMain.handle('monsters:add', async () => {
+  const r = await dialog.showOpenDialog(ctlWin, { title: 'Monster-Datei wählen', filters: [{ name: '3D-Modell', extensions: ['glb', 'gltf'] }], properties: ['openFile', 'multiSelections'] });
+  if (r.canceled) return 0;
+  let n = 0; for (const f of r.filePaths) { fs.copyFileSync(f, path.join(userDir('monsters'), path.basename(f))); n++; } return n;
+});
+ipcMain.handle('folder:open', (_e, name) => shell.openPath(name === 'custom' ? customDir() : userDir(name === 'monsters' ? 'monsters' : 'extras')));
 const dayFile = key => path.join(statsDir(), key + '.json');
 function readDay(key) { try { return JSON.parse(fs.readFileSync(dayFile(key), 'utf8')); } catch { return { date: key, sessions: [] }; } }
 function writeDay(day) { fs.writeFileSync(dayFile(day.date), JSON.stringify(day, null, 1)); }

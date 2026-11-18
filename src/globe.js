@@ -2123,7 +2123,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     for (let i = 0; i < FR; i++) {
       const q = fr[i], kind = i < NR ? 0 : i < NR + NG ? 1 : 2, d = tmp.randomDirection();
       q.p.copy(d).multiplyScalar(0.2 + Math.pow(Math.random(), 0.5) * 0.85); q.p0.copy(q.p);
-      q.v.randomDirection().multiplyScalar(0.25).addScaledVector(d, 0.35 + Math.random() * 1.35);      // spread over the whole picture, but slow enough to stay in it
+      q.v.randomDirection().multiplyScalar(0.25).addScaledVector(d, 0.2 + Math.random() * 0.95);      // spread over the whole picture, but slow enough to stay in it
       q.ax.randomDirection(); q.sp = 1 + Math.random() * 6; q.k = 1;
       let sz;
       if (kind === 1) { sz = 0.022 + Math.random() * Math.random() * 0.05; q.s.set(sz, sz * 1.5, sz); }                              // diamonds and gems
@@ -2166,11 +2166,11 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       if (u >= 1) { api.restore(); boom.post = 0; flash.visible = wave.visible = true; shakeAmp = 0.03; shakeLeft = 0.6; }
       return;
     }
-    const t = boom.t, k = Math.exp(-0.5 * dt), pw = boom.pull ? boom.pull.getWorldPosition(mE).sub(frag.position) : null, kp = Math.exp(-2.2 * dt);
+    const t = boom.t, k = Math.exp(-0.8 * dt), pw = boom.pull ? boom.pull.getWorldPosition(mE).sub(frag.position) : null, kp = Math.exp(-2.2 * dt);
     for (let i = 0; i < FR; i++) {
       const q = fr[i];
       if (pw && t > 0.3) { mF.copy(pw).sub(q.p); const d = mF.length(); q.v.multiplyScalar(kp).addScaledVector(mF.normalize(), dt * (4 + t * 7)); q.k = Math.min(q.k, Math.max(0, (d - 0.04) / 0.4)); }      // swallowed
-      else q.v.multiplyScalar(k).addScaledVector(q.p, -0.12 * dt);      // a soft pull towards the middle: the pieces float around it and stay in the picture
+      else q.v.multiplyScalar(k);      // no force back to the middle: the pieces only slow down by themselves and drift apart
       q.p.addScaledVector(q.v, dt);
       fm.compose(q.p, fq.setFromAxisAngle(q.ax, q.sp * t * (0.3 + 0.7 * k)), mG.copy(q.s).multiplyScalar(q.k)); q.m.setMatrixAt(q.j, fm);
     }

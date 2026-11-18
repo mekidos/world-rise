@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>World Rise Settings</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
 <style>
   :root { --bg:#14141c; --panel:#1e1e2a; --line:#33334a; --text:#e8e8f2; --muted:#9a9ab5; --accent:#ff2d6f; --ok:#35d07f; --warn:#ffcf33; --bad:#ff6b6b; }
   * { box-sizing: border-box; }
@@ -134,25 +134,50 @@
   .bars .b { display:grid; grid-template-columns:150px 1fr 90px; align-items:center; gap:8px; margin:3px 0; } .bars .b span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .bars .b i { display:block; height:12px; border-radius:4px; background:linear-gradient(90deg,var(--accent),#ff9d5a); min-width:2px; } .bars .b em { font-style:normal; text-align:right; color:var(--warn); }
   .ovGrid { display:grid; grid-template-columns:1fr 1fr; gap:14px; } .ovGrid h4 { margin:6px 0 4px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+  .lvTabs { display:flex; gap:4px; flex-wrap:wrap; margin:6px 0; } .lvTabs button { margin:0; background:#262640; color:var(--text); padding:5px 10px; } .lvTabs button.on { background:var(--accent); color:#fff; }
+  .lvList label.chk { padding:4px 6px; border-radius:5px; } .lvList label.chk:hover { background:#262640; }
+  .wfx { display:flex; align-items:center; gap:8px; margin:5px 0; } .wfx label { flex:1; margin:0; } .wfx button { margin:0; flex:none; }
+  .pics { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; margin:6px 0; }
+  .pic { background:var(--bg); border-radius:8px; padding:8px; text-align:center; font-size:12px; }
+  .pic .th { height:84px; display:flex; align-items:center; justify-content:center; background:repeating-conic-gradient(#2a2a3a 0 25%,#222230 0 50%) 0 0/16px 16px; border-radius:6px; margin-bottom:6px; } .pic .th img { max-width:100%; max-height:80px; }
+  .pic button { margin:3px 2px 0; padding:4px 8px; font-size:11px; }
+  .mons { font-size:12px; color:var(--muted); margin:4px 0; }
   .two { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
 </style>
 </head>
 <body>
 <div id="app">
-  <header id="top"><button id="sizeBtn" title="Setzt dieses Fenster auf die Standardgröße 1350 x 940 Pixel">1350 × 940</button><h1>World Rise Einstellungen</h1><div id="pipe">
-      <div class="stat"><div class="n" id="cntViewers">-</div><div class="t">Zuschauer jetzt<span id="visitors"></span></div></div>
-      <div class="stat"><div class="n" id="cntRecv">0</div><div class="t">Chat-Nachrichten in dieser Runde</div></div>
-      <div class="stat"><div class="n" id="cntCmd">0</div><div class="t">davon als Land erkannt</div></div>
-      <div class="stat"><div class="n" id="cntGifts">0</div><div class="t">Geschenke in dieser Runde</div></div>
-    </div></header>
+  <header id="top"><h1>World Rise Einstellungen</h1></header>
   <div id="gearSrc" style="display:none"><input type="text" id="search" placeholder="Einstellung suchen..."><div id="topStatus" class="status">-</div></div>
   <nav id="tabbar"></nav>
   <main id="panes"></main>
 </div>
 <div id="store" style="display:none">
+<section class="blk " data-blk="gear" data-title="Einstellungen dieses Fensters"><div class="bb">
+      <label>Fenstergröße jetzt</label><div class="status" id="winSize">-</div>
+      <label style="margin-top:12px">Standardgröße des Fensters (Pixel)</label>
+      <div class="row"><input type="number" id="winW" min="900" max="4000" value="1350" style="width:90px"> <span>×</span> <input type="number" id="winH" min="620" max="3000" value="940" style="width:90px"> <button id="winApply" style="margin:0;background:#ff8a1a;color:#2a1400">Übernehmen</button></div>
+      <p class="hint">Breite × Höhe. „Übernehmen“ setzt das Fenster sofort auf diese Größe, und es startet künftig immer so. Ein Bildschirm, der kleiner ist, zeigt weniger.</p>
+      <label style="margin-top:12px">Einstellung suchen</label><div id="gearSearch"></div><p class="hint">Zeigt bei den Tabs, in denen etwas gefunden wurde, eine Zahl. Die passenden Blöcke sind gelb umrandet.</p>
+      <label style="margin-top:12px">Rundenstatus</label><div id="gearStatus"></div>
+      <label style="margin-top:12px">Anordnung</label><button class="sec" id="gearReset" title="Alle Tabs und Blöcke wieder wie ursprünglich anordnen">Standardaufbau wiederherstellen</button>
+</div></section>
+<section class="blk " data-blk="livestats" data-title="Live-Zähler"><div class="bb">
+      <div class="sum" style="grid-template-columns:1fr 1fr">
+        <div class="stat"><div class="n" id="cntViewers">-</div><div class="t">Zuschauer jetzt<span id="visitors"></span></div></div>
+        <div class="stat"><div class="n" id="cntRecv">0</div><div class="t">Chat-Nachrichten in dieser Runde</div></div>
+        <div class="stat"><div class="n" id="cntCmd">0</div><div class="t">davon als Land erkannt</div></div>
+        <div class="stat"><div class="n" id="cntGifts">0</div><div class="t">Geschenke in dieser Runde</div></div>
+      </div>
+</div></section>
+<section class="blk " data-blk="layvis" data-title="Einblendungen ein- und ausschalten"><div class="bb">
+      <p class="hint">Hier schaltest du genau die Teile an und aus, die du bei „Anordnung der Einblendungen“ verschiebst. Ein Teil ohne Haken erscheint nicht mehr im Spiel.</p>
+      <div class="lvTabs" id="lvTabs"></div>
+      <div class="lvList" id="lvList"></div>
+</div></section>
 <section class="blk " data-blk="layout" data-title="Anordnung der Einblendungen"><div class="bb">
       <p class="hint">Im Spielfenster lassen sich alle Texte, Timer, Tabellen und die Teile des Endbilds frei verschieben und in der Größe ändern. Solange der Modus läuft, steht das Spiel still und Chat-Nachrichten zählen nicht.</p>
-      <div class="row"><select id="layScene"><option value="play">Spielansicht (Timer, Länderliste, Texte)</option><option value="results">Endbild (Podest, 3D-Land, Flagge, Tabellen)</option></select><button id="layBtn" style="margin:0">Verschieben starten</button></div>
+      <div class="row"><select id="layScene"><option value="play">Spielansicht (Timer, Länderliste, Texte)</option><option value="events">Einblendungen (Combo, Dank, Letzte 30 Sekunden, MON-Balken, Glücksrad)</option><option value="results">Endbild (Podest, 3D-Land, Flagge, Tabellen)</option></select><button id="layBtn" style="margin:0">Verschieben starten</button></div>
       <p class="hint">Im Spielfenster: ziehen = verschieben, Mausrad oder grünen Punkt ziehen = Größe, Doppelklick = zurück an die ursprüngliche Stelle. Jede Änderung wird sofort gespeichert.</p>
       <button class="sec" id="layReset">Alles zurücksetzen</button>
       <div class="sub"><h2>Presets</h2><div id="layPresets"></div><p class="hint" id="layInfo"></p></div>
@@ -321,10 +346,44 @@
           <label class="chk"><input type="checkbox" class="flag" data-flag="meteor" checked> Meteor (schlägt mit riesigem Krater ein)</label>
           <label class="chk"><input type="checkbox" class="flag" data-flag="station" checked> Kampfstation (der Mond verwandelt sich, harter Laser, beamt sich weg)</label>
           <label class="chk"><input type="checkbox" class="flag" data-flag="cat" checked> Riesenkatze (schubst den Globus an, zerstört ihn nie)</label>
-          <p class="hint" style="margin:6px 0 0">Der Superheld gehört immer dazu.</p>
+          <label class="chk"><input type="checkbox" class="flag" data-flag="hero" checked> Superheld (wirbelt den Globus so schnell, dass er zerbricht)</label>
         </div>
       </div>
       <p class="hint">Die Monster tauchen auf, wenn der ganze Globus zu sehen ist, aber nicht in den ersten 15 Sekunden einer Runde. Jedes verschwindet auf seine eigene Art (nur die Kampfstation beamt sich weg). Tippt eine ganze Runde lang niemand, zerstört am Ende eines von ihnen oder der Superheld den Globus. Danach folgt nach 5 Sekunden GAME OVER, und zur nächsten Runde setzt sich der Globus wieder zusammen.</p>
+</div></section>
+<section class="blk " data-blk="wheelfx" data-title="Glücksrad-Auftritt"><div class="bb">
+      <p class="hint">So kann das Glücksrad erscheinen. Jeder Auftritt lässt sich einzeln ausprobieren („Testen“: das Rad dreht, zerstört aber nichts). Eingeschaltete Auftritte werden zusammen benutzt. Von den Einfahrten (fällt, rollt, Wirbel) wird jedes Mal eine gewählt.</p>
+      <div class="wfx"><label class="chk"><input type="checkbox" class="flag" data-flag="wfx_alarm" checked> 1 Alarm vorher: roter Warnstreifen „WHEEL OF DOOM“, Zittern, Globus dunkelt ab</label><button class="sec" data-wtest="alarm">Testen</button></div>
+      <div class="wfx"><label class="chk"><input type="checkbox" class="flag" data-flag="wfx_drop" checked> 2 Das Rad fällt vom Himmel (Aufschlag, Wackeln)</label><button class="sec" data-wtest="drop">Testen</button></div>
+      <div class="wfx"><label class="chk"><input type="checkbox" class="flag" data-flag="wfx_roll" checked> 3 Das Rad rollt von der Seite herein und rutscht aus</label><button class="sec" data-wtest="roll">Testen</button></div>
+      <div class="wfx"><label class="chk"><input type="checkbox" class="flag" data-flag="wfx_portal" checked> 4 Das Rad dreht sich aus einem leuchtenden Wirbel</label><button class="sec" data-wtest="portal">Testen</button></div>
+      <div class="wfx"><label class="chk"><input type="checkbox" class="flag" data-flag="wfx_spot" checked> 5 Scheinwerfer, Fanfare und Konfetti-Kanonen</label><button class="sec" data-wtest="spot">Testen</button></div>
+      <div class="wfx"><label class="chk"><input type="checkbox" class="flag" data-flag="wfx_avatars" checked> 6 Profilbilder der Spieler sitzen am Rand des Rads</label><button class="sec" data-wtest="avatars">Testen</button></div>
+      <div class="wfx"><label class="chk"><input type="checkbox" class="flag" data-flag="wfx_intro" checked> 10 Das Monster stellt sich vor (Symbol zoomt groß, Brüllen)</label><button class="sec" data-wtest="intro">Testen</button></div>
+      <div class="row" style="margin-top:8px"><button id="wheelAll" style="margin:0;background:#ff8a1a;color:#2a1400">Rad mit allen eingeschalteten Auftritten</button></div>
+</div></section>
+<section class="blk " data-blk="monbar" data-title="MON-Balken (Auslöser für das Glücksrad)"><div class="bb">
+      <label class="chk"><input type="checkbox" class="flag" data-flag="monBar" checked> MON-Balken im Spiel zeigen: Zuschauer tippen das Wort MON</label>
+      <label>Wie oft muss MON getippt werden, bis der Balken 100 % hat?</label>
+      <div class="row"><input type="number" id="monNeed" min="1" max="100000" value="100" style="width:90px"> <span>Mal, dann startet das Glücksrad</span></div>
+      <label>Pause pro Zuschauer</label>
+      <div class="row"><input type="number" id="monGap" min="0" max="3600" value="0" style="width:90px"> <span>Sekunden (0 = jeder darf so oft er will)</span></div>
+      <label class="chk"><input type="checkbox" class="flag" data-flag="monReset" checked> Der Balken beginnt mit jeder neuen Runde bei 0</label>
+      <label>Zum Testen</label>
+      <div class="row"><button class="sec" data-monadd="1" style="margin:0">+ 1</button><button class="sec" data-monadd="10" style="margin:0">+ 10</button><button class="sec" data-monadd="full" style="margin:0">Auf 100 % (Rad startet)</button><button class="sec" id="monReset" style="margin:0">Leeren</button></div>
+      <p class="hint">Auch im Testfeld funktioniert das Tippen von MON. Der Balken steht nur während einer laufenden Runde im Bild und lässt sich bei „Anordnung der Einblendungen“ verschieben. Weitere Auslöser kommen später dazu.</p>
+</div></section>
+<section class="blk wide" data-blk="picedit" data-title="Bilder und Monster-Dateien (Editor)"><div class="bb">
+      <p class="hint">Hier siehst du alle Bilder, die im Spiel durchs Bild fliegen. „Ersetzen“ kopiert dein SVG in den richtigen Ordner unter den richtigen Namen, „Original“ holt das mitgelieferte Bild zurück. Das Spiel übernimmt Änderungen sofort.</p>
+      <label class="chk"><input type="checkbox" class="flag" data-flag="mypic" checked> Eigene Bilder fliegen ab und zu durchs Bild</label>
+      <div id="picBuilt"></div>
+      <label>Eigene Bilder (SVG, PNG, JPG)</label>
+      <div class="pics" id="picCustom"></div>
+      <div class="row"><button class="sec" id="picAdd" style="margin:0">Bild hinzufügen...</button><button class="sec" id="picOpenCustom" style="margin:0">Ordner öffnen</button></div>
+      <label style="margin-top:12px">Monster-Dateien (GLB aus Blender)</label>
+      <div class="mons" id="monFiles">-</div>
+      <div class="row"><button class="sec" id="monAddFile" style="margin:0">Datei hinzufügen...</button><button class="sec" id="monOpenFolder" style="margin:0">Ordner öffnen</button></div>
+      <p class="hint">Eine GLB-Datei im Ordner „monsters“ wird noch nicht automatisch ins Spiel eingebaut. Sag mir Dateiname und Monster, dann baue ich sie ein.</p>
 </div></section>
 <section class="blk " data-blk="texts" data-title="Texte und Kamera"><div class="bb">
       <label>Effekt des Textes am oberen Rand</label>

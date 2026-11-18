@@ -9,13 +9,14 @@ const cfgReady = api.loadConfig().then(c => { cfg = c || {}; return cfg; });
 // onto another tab, onto "+" (new tab) or onto the free space (a new column at the end). A whole tab can be dropped into another tab in the same way.
 // Tabs can be renamed (double click) and moved. Columns and block heights are resized with the handles.
 const DEFAULT_TABS = [
-  { id: 'layout', name: 'Einblendungen', blocks: ['layout'] },
+  { id: '__gear', name: '\u2699', blocks: ['gear'] },
+  { id: 'layout', name: 'Einblendungen', blocks: ['layout', 'layvis'] },
   { id: 'chat', name: 'TikTok-Chat', blocks: ['chat'] },
   { id: 'round', name: 'Runde', blocks: ['round'] },
   { id: 'test', name: 'Test', blocks: ['test'] },
   { id: 'audio', name: 'Musik und Ton', blocks: ['music', 'sounds', 'audioout'] },
-  { id: 'look', name: 'Aussehen', blocks: ['hit', 'ideas', 'details', 'globeev', 'monsters', 'texts'] },
-  { id: 'log', name: 'Chat-Protokoll', blocks: ['chatlog'] }
+  { id: 'look', name: 'Aussehen', blocks: ['hit', 'ideas', 'details', 'globeev', 'monsters', 'wheelfx', 'monbar', 'picedit', 'texts'] },
+  { id: 'log', name: 'Chat-Protokoll', blocks: ['livestats', 'chatlog'] }
 ];
 const blockEls = new Map([...document.querySelectorAll('#store .blk')].map(e => [e.dataset.blk, e]));
 for (const [id, el] of blockEls) {      // header with a grip: the block is dragged by it
@@ -26,21 +27,11 @@ for (const [id, el] of blockEls) {      // header with a grip: the block is drag
 }
 let tabs = [], activeTab = '', dragTab = null, heights = {}, widths = {};      // size of single blocks in pixels (missing = standard)
 const tabbar = $('tabbar'), panes = $('panes');
-// the gear tab: settings of this window itself (size, search, status, standard layout)
-const gearPane = document.createElement('div'); gearPane.className = 'pane'; gearPane.dataset.tab = '__gear';
-{
-  const blk = document.createElement('section'); blk.className = 'blk'; blk.style.width = '520px';
-  blk.innerHTML = '<div class="bh" style="cursor:default"><span class="grip">\u2699</span><h2>Einstellungen dieses Fensters</h2></div><div class="bb"><label>Fenstergröße jetzt</label><div class="status" id="winSize">-</div>'
-    + '<button id="gearSize" style="background:#ff8a1a;color:#2a1400;margin-top:8px">Auf 1350 × 940 setzen</button>'
-    + '<label style="margin-top:14px">Einstellung suchen</label><div id="gearSearch"></div><p class="hint">Zeigt bei den Tabs, in denen etwas gefunden wurde, eine Zahl. Die passenden Blöcke sind gelb umrandet.</p>'
-    + '<label style="margin-top:14px">Rundenstatus</label><div id="gearStatus"></div>'
-    + '<label style="margin-top:14px">Anordnung</label><button class="sec" id="gearReset" title="Alle Tabs und Blöcke wieder wie ursprünglich anordnen">Standardaufbau wiederherstellen</button></div>';
-  gearPane.appendChild(blk);
-  $('store').appendChild(gearPane);      // in the document from the start, so that its search field and status can be found
-  blk.querySelector('#gearSearch').appendChild($('search')); blk.querySelector('#gearStatus').appendChild($('topStatus'));
-  blk.querySelector('#gearSize').onclick = () => api.windowStdSize();
-  setInterval(() => { const e = $('winSize'); if (e) e.textContent = 'Fenster ' + outerWidth + ' × ' + outerHeight + ' Pixel, Inhalt ' + innerWidth + ' × ' + innerHeight + ' Pixel'; }, 500);
-}
+// the gear tab is an ordinary tab (always the first): its block holds search, round status, window size and the standard layout
+$('gearSearch').appendChild($('search')); $('gearStatus').appendChild($('topStatus'));
+$('winApply').onclick = () => { api.windowStdSize(Math.round(+$('winW').value) || 1350, Math.round(+$('winH').value) || 940); };
+cfgReady.then(c => { if (c.winStd) { $('winW').value = c.winStd.w; $('winH').value = c.winStd.h; } });
+setInterval(() => { const e = $('winSize'); if (e) e.textContent = 'Fenster ' + outerWidth + ' × ' + outerHeight + ' Pixel, Inhalt ' + innerWidth + ' × ' + innerHeight + ' Pixel'; }, 500);
 const clone = o => JSON.parse(JSON.stringify(o));
 const blocksOf = t => t.cols.flatMap(c => c.b);
 const tabOf = id => tabs.find(t => blocksOf(t).includes(id));
@@ -61,9 +52,12 @@ function normalize(saved) {
     delete x.blocks;
     x.cols = x.cols.map(c => ({ b: (c.b || []).filter(b => blockEls.has(b) && !seen.has(b) && seen.add(b)), w: Number.isFinite(c.w) ? c.w : null })).filter(c => c.b.length);
   }
+  if (!t.find(x => x.id === '__gear')) t.unshift({ id: '__gear', name: '\u2699', cols: [] });
   for (const d of DEFAULT_TABS) for (const b of d.blocks) if (!seen.has(b)) {      // new blocks go to the tab where they belong by default, or the first tab
     const x = t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
   }
+  const gi = t.findIndex(x => x.id === '__gear'); if (gi > 0) t.unshift(...t.splice(gi, 1));
+  t[0].name = '\u2699';
   return t;
 }
 function saveTabs() { api.saveConfig({ tabsLayout: { tabs, active: activeTab, heights, widths } }); }
@@ -99,16 +93,17 @@ for (const el of blockEls.values()) { el.addEventListener('dragover', blockOver)
 
 function draw() {
   tabbar.textContent = ''; panes.textContent = '';
-  if (activeTab !== '__gear' && !tabs.find(t => t.id === activeTab)) activeTab = tabs[0].id;
-  const gb = document.createElement('button'); gb.className = 'tb gear' + (activeTab === '__gear' ? ' on' : ''); gb.textContent = '\u2699'; gb.title = 'Einstellungen dieses Fensters: Größe, Suche, Standardaufbau';
-  gb.onclick = () => { activeTab = '__gear'; draw(); saveTabs(); }; tabbar.appendChild(gb);
+  if (!tabs.find(t => t.id === activeTab)) activeTab = tabs[0].id;
+  { const gi = tabs.findIndex(x => x.id === '__gear'); if (gi > 0) tabs.unshift(...tabs.splice(gi, 1)); }
   for (const t of tabs) {
-    const b = document.createElement('button'); b.className = 'tb' + (t.id === activeTab ? ' on' : ''); b.draggable = true; b.dataset.tab = t.id;
+    const isGear = t.id === '__gear';
+    const b = document.createElement('button'); b.className = 'tb' + (isGear ? ' gear' : '') + (t.id === activeTab ? ' on' : ''); b.draggable = !isGear; b.dataset.tab = t.id;
     const nm = document.createElement('span'); nm.textContent = t.name; b.appendChild(nm);
-    if (!blocksOf(t).length && tabs.length > 1) { const x = document.createElement('span'); x.className = 'x'; x.textContent = '✕'; x.title = 'Leeren Tab löschen'; x.onclick = e => { e.stopPropagation(); tabs = tabs.filter(q => q !== t); draw(); saveTabs(); }; b.appendChild(x); }
+    if (!blocksOf(t).length && tabs.length > 1 && !isGear) { const x = document.createElement('span'); x.className = 'x'; x.textContent = '✕'; x.title = 'Leeren Tab löschen'; x.onclick = e => { e.stopPropagation(); tabs = tabs.filter(q => q !== t); draw(); saveTabs(); }; b.appendChild(x); }
     b.onclick = () => { activeTab = t.id; draw(); saveTabs(); };
-    b.title = 'Doppelklick zum Umbenennen, ziehen zum Verschieben';
+    b.title = isGear ? 'Einstellungen dieses Fensters: Größe, Suche, Standardaufbau' : 'Doppelklick zum Umbenennen, ziehen zum Verschieben';
     b.ondblclick = () => {
+      if (isGear) return;
       const inp = document.createElement('input'); inp.type = 'text'; inp.value = t.name; nm.replaceWith(inp); inp.focus(); inp.select();
       const done = ok => { if (ok && inp.value.trim()) t.name = inp.value.trim(); draw(); saveTabs(); };
       inp.onkeydown = e => { if (e.key === 'Enter') done(true); else if (e.key === 'Escape') done(false); }; inp.onblur = () => done(true); inp.onclick = e => e.stopPropagation();
@@ -117,7 +112,7 @@ function draw() {
     b.addEventListener('dragend', () => { dragTab = null; document.body.classList.remove('dragTab'); clearDrop(); });
     b.addEventListener('dragover', e => {
       e.preventDefault();
-      if (dragTab) { if (dragTab === t) return; const r = b.getBoundingClientRect(), left = e.clientX < r.left + r.width / 2; clearDrop(); b.classList.add(left ? 'insL' : 'insR'); }
+      if (dragTab) { if (dragTab === t || isGear) return; const r = b.getBoundingClientRect(), left = e.clientX < r.left + r.width / 2; clearDrop(); b.classList.add(left ? 'insL' : 'insR'); }
       else b.classList.add('over');
     });
     b.addEventListener('dragleave', () => b.classList.remove('over', 'insL', 'insR'));
@@ -148,7 +143,6 @@ function draw() {
     });
     panes.appendChild(pane);
   }
-  panes.appendChild(gearPane); gearPane.classList.toggle('on', activeTab === '__gear');
   const plus = document.createElement('button'); plus.className = 'tb plus'; plus.textContent = '+ Neuer Tab'; plus.title = 'Klicken: leeren Tab anlegen. Einen Block hierher ziehen: neuer Tab mit diesem Block';
   plus.onclick = () => { const n = newTab(); activeTab = n.id; draw(); saveTabs(); };
   const toEnd = el => {
@@ -225,7 +219,7 @@ function applySearch(jump = true) {
     b.classList.toggle('found', n > 0); b.querySelector('.cnt')?.remove();
     if (n) { const c = document.createElement('span'); c.className = 'cnt'; c.textContent = n; b.appendChild(c); if (!first) first = t; }
   });
-  if (jump && first && activeTab !== '__gear' && !blocksOf(tabs.find(x => x.id === activeTab)).some(id => blockEls.get(id).classList.contains('hit'))) { activeTab = first.id; draw(); }
+  if (jump && first && !blocksOf(tabs.find(x => x.id === activeTab)).some(id => blockEls.get(id).classList.contains('hit'))) { activeTab = first.id; draw(); }
 }
 $('search').addEventListener('input', () => applySearch(true));
 tabs = normalize(null); activeTab = tabs[0].id; draw();
@@ -349,9 +343,9 @@ const resultsSec = () => Math.max(5, parseInt($('resultsSec').value, 10) || 15);
 const flagBoxes = [...document.querySelectorAll('input.flag')];
 const flags = () => Object.fromEntries(flagBoxes.map(b => [b.dataset.flag, b.checked]));
 function setRoundFields(sec) { $('roundMin').value = Math.floor(sec / 60); $('roundSecs').value = sec % 60; }
-function sendOpts() { api.ctl({ type: 'opts', height: $('optHeight').value, cam: $('optCam').value, headerFx: $('optHeader').value, hitFx: $('optHit').value, clouds: $('optClouds').value, rankIcon: $('optIcon').value, labels: $('optLabels').checked, meteors: $('optMeteors').checked, flags: flags(), goOut: $('optGoOut').value, overOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() }); }
+function sendOpts() { api.ctl({ type: 'opts', height: $('optHeight').value, cam: $('optCam').value, headerFx: $('optHeader').value, hitFx: $('optHit').value, clouds: $('optClouds').value, rankIcon: $('optIcon').value, labels: $('optLabels').checked, meteors: $('optMeteors').checked, flags: flags(), mon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, goOut: $('optGoOut').value, overOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() }); }
 function saveOpts() {
-  api.saveConfig({ optHeight: $('optHeight').value, optCam: $('optCam').value, optHeader: $('optHeader').value, optHit: $('optHit').value, optClouds: $('optClouds').value, optIcon: $('optIcon').value, optLabels: $('optLabels').checked, optMeteors: $('optMeteors').checked, optFlags: flags(), optGoOut: $('optGoOut').value, optOverOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() });
+  api.saveConfig({ optHeight: $('optHeight').value, optCam: $('optCam').value, optHeader: $('optHeader').value, optHit: $('optHit').value, optClouds: $('optClouds').value, optIcon: $('optIcon').value, optLabels: $('optLabels').checked, optMeteors: $('optMeteors').checked, optFlags: flags(), optMon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, optGoOut: $('optGoOut').value, optOverOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() });
   sendOpts();
 }
 cfgReady.then(c => {
@@ -362,6 +356,7 @@ cfgReady.then(c => {
   if (c.optClouds) { $('optClouds').value = c.optClouds; if (!$('optClouds').value) $('optClouds').value = 'shapes'; }      // the veils and heap clouds are gone
   if (c.optFlags && !c.flagsV2) { c.optFlags.duel = true; c.optFlags.podium = true; c.optFlags.eye = false; api.saveConfig({ flagsV2: true, optFlags: c.optFlags }); }
   if (c.optFlags) for (const b of flagBoxes) if (c.optFlags[b.dataset.flag] != null) b.checked = !!c.optFlags[b.dataset.flag];
+  if (c.optMon) { $('monNeed').value = c.optMon.need; $('monGap').value = c.optMon.gap; }
   if (c.optIcon) { $('optIcon').value = c.optIcon; if (!$('optIcon').value) $('optIcon').value = 'crown'; }
   if (c.optGoOut) $('optGoOut').value = c.optGoOut;
   if (c.optOverOut) $('optOverOut').value = c.optOverOut;
@@ -371,7 +366,7 @@ cfgReady.then(c => {
   if (c.resultsSec) $('resultsSec').value = c.resultsSec;
   sendOpts();
 });
-for (const id of ['optHeight', 'optCam', 'optHeader', 'optHit', 'optClouds', 'optIcon', 'optGoOut', 'optOverOut', 'optLabels', 'optMeteors', 'roundMin', 'roundSecs', 'resultsSec']) $(id).onchange = saveOpts;
+for (const id of ['optHeight', 'optCam', 'optHeader', 'optHit', 'optClouds', 'optIcon', 'optGoOut', 'optOverOut', 'optLabels', 'optMeteors', 'roundMin', 'roundSecs', 'resultsSec', 'monNeed', 'monGap']) $(id).onchange = saveOpts;
 for (const b of flagBoxes) b.onchange = () => { saveOpts(); drawDropdowns(); };
 // pull-down lists with check boxes: open with a click on the bar, close with a click anywhere else
 function drawDropdowns() { document.querySelectorAll('.dd').forEach(d => { const all = [...d.querySelectorAll('input')]; d.querySelector('.ddBtn b').textContent = all.filter(b => b.checked).length + ' von ' + all.length + ' an'; }); }
@@ -382,8 +377,11 @@ cfgReady.then(() => setTimeout(drawDropdowns, 0));
 $('monTest').onclick = () => api.ctl({ type: 'show', kind: $('monSel').value });
 $('monDoom').onclick = () => api.ctl({ type: 'doom', kind: $('monSel').value });
 $('wheelBtn').onclick = () => api.ctl({ type: 'wheel' });
+$('wheelAll').onclick = () => api.ctl({ type: 'wheel', fx: 'all' });
+document.querySelectorAll('[data-wtest]').forEach(b => { b.onclick = () => api.ctl({ type: 'wheel', fx: b.dataset.wtest }); });
+document.querySelectorAll('[data-monadd]').forEach(b => { b.onclick = () => api.ctl(b.dataset.monadd === 'full' ? { type: 'monAdd', full: true } : { type: 'monAdd', n: +b.dataset.monadd }); });
+$('monReset').onclick = () => api.ctl({ type: 'monReset' });
 $('openExtras').onclick = () => api.openFolder('extras'); $('openMonsters').onclick = () => api.openFolder('monsters');
-$('sizeBtn').onclick = () => api.windowStdSize();
 let frozen = false;
 $('pauseBtn').onclick = () => { frozen = !frozen; api.ctl({ type: 'pause', on: frozen }); $('pauseBtn').textContent = frozen ? 'Spiel fortsetzen' : 'Spiel einfrieren'; };
 document.querySelectorAll('.preset').forEach(b => { b.onclick = () => { setRoundFields(parseInt(b.dataset.sec, 10)); saveOpts(); api.ctl({ type: 'newRound' }); }; });
@@ -436,7 +434,7 @@ function gameReady() {   // once per start: hand over the options and start the 
   if (musicStarted) return;
   musicStarted = true;
   api.soundLoad().then(drawSounds);
-  cfgReady.then(() => { sendOpts(); api.ctl({ type: 'layout', layout: layCur }); api.musicList().then(l => { music = l; $('musicMode').value = l.mode; drawPlaylist(); playTrack(l.current); }); });
+  cfgReady.then(() => { sendOpts(); api.ctl({ type: 'layout', layout: layCur }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); api.ctl({ type: 'reloadExtras' }); api.musicList().then(l => { music = l; $('musicMode').value = l.mode; drawPlaylist(); playTrack(l.current); }); });
 }
 api.onCtl(m => {
   if (m.type === 'musicState') $('musicToggle').textContent = m.on ? 'Musik pausieren' : 'Musik fortsetzen';
@@ -655,3 +653,61 @@ function drawPresets() {
   }
 }
 cfgReady.then(c => { layCur = c.layout || {}; layPresets = Array.isArray(c.layoutPresets) ? c.layoutPresets : []; drawPresets(); });
+
+
+// ================= which overlays are shown (mini tabs) =================
+const LAY_SCENES = [['play', 'Spielansicht'], ['events', 'Einblendungen'], ['results', 'Endbild']];
+const LAY_ITEMS = [
+  ['head', 'Text oben', 'play'], ['timer', 'Timer', 'play'], ['hurry', 'HURRY UP', 'play'], ['rank', 'Top Countries', 'play'], ['x2', 'Doppelte Punkte', 'play'], ['duel', 'Duell-Balken', 'play'],
+  ['howto', 'How to Play', 'play'], ['banner', 'Einblendung (New Leader u. a.)', 'play'], ['typenow', 'Type your country now', 'play'], ['word', "LET'S GO / GAME OVER", 'play'],
+  ['bnCombo', 'Combo Breaker', 'events'], ['bnThanks', 'Dank für Geschenke', 'events'], ['bnDouble', 'Letzte 30 Sekunden', 'events'], ['bnEvent', 'Sonder-Einblendung', 'events'], ['monbar', 'MON-Balken', 'events'], ['wheel', 'Glücksrad', 'events'],
+  ['timerNext', 'Timer nächste Runde', 'results'], ['num', 'Große Countdown-Zahl', 'results'], ['rsTitle', 'ROUND OVER', 'results'], ['rsWinner', 'Gewinner-Leiste', 'results'], ['rsSub', 'Überschrift der Liste', 'results'],
+  ['rsList', 'Länderliste', 'results'], ['pod', 'Podest', 'results'], ['rsChamp', 'Sieger-Name unten', 'results'], ['trophy', '3D-Land', 'results'], ['flag', 'Flagge', 'results']
+];
+let layHidden = {}, lvScene = 'play';
+function drawLayVis() {
+  const tabsEl = $('lvTabs'), list = $('lvList'); tabsEl.textContent = ''; list.textContent = '';
+  for (const [sc, name] of LAY_SCENES) {
+    const off = LAY_ITEMS.filter(i => i[2] === sc && layHidden[i[0]]).length;
+    const b = document.createElement('button'); b.className = 'sec' + (sc === lvScene ? ' on' : ''); b.textContent = name + (off ? ' (' + off + ' aus)' : '');
+    b.onclick = () => { lvScene = sc; drawLayVis(); }; tabsEl.appendChild(b);
+  }
+  for (const [k, name, sc] of LAY_ITEMS) {
+    if (sc !== lvScene) continue;
+    const l = document.createElement('label'); l.className = 'chk'; const c = document.createElement('input'); c.type = 'checkbox'; c.checked = !layHidden[k];
+    c.onchange = () => { if (c.checked) delete layHidden[k]; else layHidden[k] = true; api.saveConfig({ layHidden }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); drawLayVis(); };
+    l.append(c, ' ' + name); list.appendChild(l);
+  }
+}
+cfgReady.then(c => { layHidden = c.layHidden && typeof c.layHidden === 'object' ? c.layHidden : {}; drawLayVis(); });
+drawLayVis();
+
+// ================= editor for pictures and monster files =================
+const PIC_NAMES = [['astronaut', 'Astronaut mit Skelett'], ['cat_head', 'Katzenkopf'], ['cat_paw', 'Katzentatze'], ['alien', 'Alien (Reihe oben)'], ['invader', 'Pixel-Alien (Reihe unten)'], ['ufo', 'UFO'], ['cow', 'Kuh']];
+async function drawPicEdit() {
+  const built = $('picBuilt'); built.textContent = ''; const grid = document.createElement('div'); grid.className = 'pics'; built.appendChild(grid);
+  for (const [name, title] of PIC_NAMES) {
+    const svg = await api.extraGet(name), card = document.createElement('div'); card.className = 'pic';
+    card.innerHTML = '<div class="th"></div><b></b><br><button class="sec">Ersetzen...</button><button class="sec">Original</button>';
+    card.querySelector('b').textContent = title;
+    if (svg) { const im = document.createElement('img'); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); card.querySelector('.th').appendChild(im); } else card.querySelector('.th').textContent = 'kein Bild';
+    const [rb, ob] = card.querySelectorAll('button');
+    rb.onclick = async () => { if (await api.extraReplace(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
+    ob.onclick = async () => { if (await api.extraRestore(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
+    grid.appendChild(card);
+  }
+  const cu = $('picCustom'); cu.textContent = ''; const list = await api.extraCustom();
+  if (!list.length) cu.innerHTML = '<span class="hint">Noch keine eigenen Bilder.</span>';
+  for (const it of list) {
+    const card = document.createElement('div'); card.className = 'pic'; card.innerHTML = '<div class="th"><img></div><span></span><br><button class="sec">Entfernen</button>';
+    card.querySelector('img').src = it.url; card.querySelector('span').textContent = it.file;
+    card.querySelector('button').onclick = async () => { if (confirm('„' + it.file + '“ aus dem Ordner entfernen?')) { await api.extraDel(it.file); api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
+    cu.appendChild(card);
+  }
+  const mf = await api.monstersList(); $('monFiles').textContent = mf.length ? mf.join(', ') : 'Noch keine Dateien im Ordner „monsters“.';
+}
+$('picAdd').onclick = async () => { if (await api.extraAdd()) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
+$('picOpenCustom').onclick = () => api.openFolder('custom');
+$('monAddFile').onclick = async () => { if (await api.monstersAdd()) drawPicEdit(); };
+$('monOpenFolder').onclick = () => api.openFolder('monsters');
+drawPicEdit();
