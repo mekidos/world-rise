@@ -511,6 +511,7 @@ api.onCtl(m => {
   else if (m.type === 'layoutChanged') { layCur = m.layout || {}; api.saveConfig({ layout: layCur }); $('layInfo').textContent = 'Änderung gespeichert (noch in keinem Preset).'; }
   else if (m.type === 'ready') gameReady();
   else if (m.type === 'roundStarted') clearLog();
+  else if (m.type === 'giftWarn') { const el = addEntry(null, 'Geschenk', m.text, 'chat'); el.style.color = '#ff6a74'; el.style.fontWeight = '700'; }
   else if (m.type === 'shown') { for (const id of m.ids || []) { const chip = entries.get(id); if (chip) { dropEntry(chip.parentElement, 1200); entries.delete(id); } } }
   else if (m.type === 'roundEnded') { if ($('statsView').classList.contains('on')) setTimeout(refreshStats, 300); }
   else if (m.type === 'status') {

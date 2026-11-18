@@ -479,7 +479,8 @@ export function createRoundHud(hud) {
         if (o.gift.pts) { const l3 = document.createElement('div'); l3.className = 'gl3'; l3.textContent = o.gift.pts; t.appendChild(l3); }
       }
       else t.appendChild(document.createTextNode(o.text));
-      b.appendChild(t); if (b._gi) b.appendChild(b._gi);      // gift picture on the right, viewer on the left hud.appendChild(b);
+      b.appendChild(t); if (b._gi) b.appendChild(b._gi);
+      hud.appendChild(b);      // (gift picture on the right, viewer on the left)
       setTimeout(() => { b.remove(); if (bannerEl === b) bannerEl = null; }, (o.ms || 2600) + 50);
     },
     setDouble(on) { x2.classList.toggle('on', !!on); },

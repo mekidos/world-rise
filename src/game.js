@@ -477,7 +477,12 @@ api.onChat(m => handleMessage(m, true));
 window.addEventListener('click', e => { if (e.ctrlKey && layout && !editing) { if (layout.isLive()) layout.stop(); else layout.startLive(); } });
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && layout && layout.isLive() && !isPaused()) layout.stop(); });
 // a gift arrives: say thank you in the picture
+// safety net: a gift whose thank-you banner does not come up is reported to the settings window (red entry in the protocol), never silently lost
 api.onGift(async g => {
+  try { await onGiftInner(g); } catch (e) { console.error(e); api.ctl({ type: 'giftWarn', text: 'Fehler bei Geschenk ' + g.gift + ': ' + (e && e.message || e) }); return; }
+  if (opts.flags.thanks && hud && !editing) setTimeout(() => { if (!document.querySelector('#hud .bn.thanks')) api.ctl({ type: 'giftWarn', text: 'Geschenk ' + g.gift + ' von ' + g.user + ' angekommen, aber das Danke-Banner ist nicht zu sehen (Einblendung „Dank für Geschenke“ ausgeschaltet?).' }); }, 500);
+});
+async function onGiftInner(g) {
   if (g.uid && g.uid !== 'test') gifters.add(String(g.uid)); if (g.user) gifters.add('n:' + g.user);
   const isRose = /rose/i.test(String(g.gift || ''));
   let roseTo = '';
@@ -487,7 +492,7 @@ api.onGift(async g => {
   const coins = Math.max(1, (Number(g.diamonds) || 1) * Math.max(1, Number(g.count) || 1)), tier = giftTier(coins), gp = Math.round(coins * (opts.coinPts || 1)), cn = roseTo ? roseTo.split('  ')[0] : '';
   hud.banner({ kind: 'thanks', small: cn ? 'THANK YOU  \u2192  ' + cn : 'THANK YOU', text: String(g.user).slice(0, 16), icon: { avatar, name: g.user }, rose: isRose,
     gift: { emoji: giftEmoji(g.gift), tier, line: g.gift + (g.count > 1 ? ' \u00D7' + g.count : '') + '  \u00B7  ' + coins.toLocaleString('en') + ' coins', pts: opts.flags.roseBonus && round.state === 'play' ? '+' + gp + ' pts' + (cn ? ' \u2192 ' + cn : ' (waiting for a country)') : '' }, ms: tier >= 4 ? 5200 : 3800 });
-});
+}
 
 /** a rose gives points to the country the giver named last; without one it waits for the next country. Returns the country name (or '') */
 function awardRose(gf) {
