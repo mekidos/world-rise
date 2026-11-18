@@ -93,6 +93,14 @@
   .pic.found { outline:3px solid #38ff5e; box-shadow:0 0 14px #38ff5e88; }
   .pic input[type=range] { width:90%; margin:4px 0 0; }
   .mobOnly { display:none; } html.mobile .mobOnly { display:block; }
+    .sw { display:flex; align-items:center; gap:10px; cursor:pointer; margin:8px 0; user-select:none; }
+  .sw input { display:none; }
+  .sw .tr { position:relative; flex:none; width:58px; height:30px; border-radius:99px; background:#c2303c; box-shadow:inset 0 2px 5px #0006, 0 0 0 2px #ffffff22; transition:background .25s, box-shadow .25s; }
+  .sw .tr i { position:absolute; left:3px; top:3px; width:24px; height:24px; border-radius:50%; background:#fff; box-shadow:0 2px 5px #0007; transition:left .25s cubic-bezier(.3,1.4,.5,1); }
+  .sw input:checked + .tr { background:#1fbf5b; box-shadow:inset 0 2px 5px #0005, 0 0 12px #1fbf5b99, 0 0 0 2px #ffffff33; }
+  .sw input:checked + .tr i { left:31px; }
+  .sw b { flex:none; width:34px; font-size:13px; letter-spacing:.06em; color:#ff6a74; } .sw input:checked ~ b { color:#4be08a; }
+  .sw em { font-style:normal; font-size:13px; opacity:.85; }
   .mtabs button.on { background:#ff2d6f; color:#fff; }
   .snd { display:flex; align-items:center; gap:6px; margin-top:6px; } .snd span { width:110px; color:var(--muted); font-size:12px; }
   .snd b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; } .snd button { margin:0; padding:3px 8px; }
@@ -218,9 +226,9 @@
 </div></section>
 <section class="blk " data-blk="showall" data-title="Alle Einblendungen ansehen (Test)"><div class="bb">
       <p class="hint">Haken setzen = diese Einblendung wird im Spielfenster gezeigt, egal wann sie sonst käme (mit Beispielwerten). Es erscheinen nur die angehakten, das Spiel steht dabei still. „Ansicht beenden“ = das Spiel läuft normal weiter.</p>
-      <label class="chk"><input type="checkbox" id="saClean" checked> Nur der Globus: keine Effekte, Satelliten, Länder-Namen oder Hintergrund-Aktionen (Pause-Ansicht)</label>
+      <label class="sw" id="saSw"><input type="checkbox" id="saClean"><span class="tr"><i></i></span><b id="saSwT">AUS</b><em>Nur der Globus: keine Effekte, Satelliten, Länder-Namen oder Hintergrund-Aktionen (Pause-Ansicht)</em></label>
       <div class="row"><button class="sec" id="saAll" style="margin:0">Alle an</button><button class="sec" id="saNone" style="margin:0">Alle aus</button><button class="sec" id="saEnd" style="margin:0">Ansicht beenden</button><button id="saSave" style="margin:0">Positionen speichern</button><span class="hint" id="saInfo" style="margin:0"></span></div>
-      <p class="hint">Die angehakten Einblendungen bekommen grüne Rahmen: ziehen = verschieben, Mausrad oder grüner Punkt = Größe, Doppelklick = zurück. Jede Änderung wird sofort gespeichert; „Positionen speichern“ bestätigt den Stand und merkt sich auch deine Auswahl.</p>
+      <p class="hint">Die angehakten Einblendungen bekommen grüne Rahmen: ziehen = verschieben, Mausrad oder grüner Punkt = Größe, Doppelklick = zurück. Jede Änderung wird sofort gespeichert; „Positionen speichern“ bestätigt den gespeicherten Stand.</p>
       <div id="saList"></div></div></section>
 <section class="blk " data-blk="test" data-title="Test ohne TikTok"><div class="bb">
       <div class="row"><input type="text" id="testMsg" placeholder="Schreibe wie ein Zuschauer, z. B. Bolivia"><button id="sendBtn">Senden</button></div>

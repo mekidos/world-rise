@@ -873,8 +873,8 @@ if ($('optQuality') && api.getQuality) {
     const all = on => { box.querySelectorAll('input').forEach(i => { i.checked = on; if (on) sel.add(i.dataset.k); else sel.delete(i.dataset.k); }); send(); };
     $('saAll').onclick = () => { on = true; all(true); }; $('saNone').onclick = () => { on = true; all(false); };
     $('saEnd').onclick = () => { on = false; box.querySelectorAll('input').forEach(i => { i.checked = false; }); sel.clear(); api.ctl({ type: 'previewItems', keys: [], clean: false }); };
-    $('saClean').onchange = () => { if ($('saClean').checked) { on = true; send(); } else if (!sel.size) { on = false; send(); } else send(); };      // the globe-only view starts at once, also without a ticked overlay
+    $('saClean').checked = false; $('saSwT').textContent = 'AUS';      // the switch always starts OFF (red)
+    $('saClean').onchange = () => { $('saSwT').textContent = $('saClean').checked ? 'AN' : 'AUS'; if ($('saClean').checked) { on = true; send(); } else if (!sel.size) { on = false; send(); } else send(); };      // the globe-only view starts at once, also without a ticked overlay
     $('saSave').onclick = () => { api.saveConfig({ layout: layCur, previewSel: [...sel] }); $('saInfo').textContent = 'Gespeichert (' + sel.size + ' Einblendungen, Positionen übernommen).'; setTimeout(() => { $('saInfo').textContent = ''; }, 4000); };
-    cfgReady.then(c => { for (const k of c.previewSel || []) { const i = box.querySelector('input[data-k="' + k + '"]'); if (i) { i.checked = true; sel.add(k); } } });
   }
 }
