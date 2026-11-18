@@ -228,6 +228,7 @@ ipcMain.handle('monsters:add', async () => {
   if (r.canceled) return 0;
   let n = 0; for (const f of r.filePaths) { fs.copyFileSync(f, path.join(userDir('monsters'), path.basename(f))); n++; } return n;
 });
+ipcMain.handle('folder:show', (_e, kind, name) => { const f = kind === 'custom' ? path.join(customDir(), path.basename(String(name))) : path.join(userDir('extras'), String(name).replace(/[^a-z_]/g, '') + '.svg'); if (fs.existsSync(f)) shell.showItemInFolder(f); else shell.openPath(path.dirname(f)); return true; });
 ipcMain.handle('folder:open', (_e, name) => shell.openPath(name === 'custom' ? customDir() : userDir(name === 'monsters' ? 'monsters' : 'extras')));
 const dayFile = key => path.join(statsDir(), key + '.json');
 function readDay(key) { try { return JSON.parse(fs.readFileSync(dayFile(key), 'utf8')); } catch { return { date: key, sessions: [] }; } }

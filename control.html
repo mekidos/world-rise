@@ -89,6 +89,8 @@
   .blk.collapsed .bb { display:none; } .bh .fold { margin:0 0 0 auto; padding:0 8px; background:none; border:0; color:var(--muted); font-size:16px; cursor:pointer; } .blk.collapsed .bh .fold { transform:rotate(-90deg); }
   #top { display:flex; align-items:center; gap:14px; } #topBtns { display:flex; gap:6px; } #topBtns button { margin:0; padding:4px 12px; } #topBtns button.on { background:var(--ok); color:#04170a; }
   .blk.collapsed { outline:2px solid #38ff5e; outline-offset:-2px; }
+  .pic.found { outline:3px solid #38ff5e; box-shadow:0 0 14px #38ff5e88; }
+  .pic input[type=range] { width:90%; margin:4px 0 0; }
   .snd { display:flex; align-items:center; gap:6px; margin-top:6px; } .snd span { width:110px; color:var(--muted); font-size:12px; }
   .snd b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; } .snd button { margin:0; padding:3px 8px; }
   .vols { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
@@ -152,7 +154,7 @@
 </head>
 <body>
 <div id="app">
-  <header id="top"><h1>World Rise Einstellungen</h1><span id="topBtns"><button class="sec" id="hdrPause" title="Spiel anhalten; danach lassen sich alle sichtbaren Teile verschieben">&#10074;&#10074; Pause</button><button class="sec" id="hdrPlay" title="Spiel läuft an der Stelle weiter, an der es angehalten wurde">&#9654; Play</button><button class="sec" id="hdrMove" title="Teile im laufenden Spiel verschieben und vergrößern (im Spielfenster geht auch Strg + Klick)">&#10021; Verschieben</button></span></header>
+  <header id="top"><h1>World Rise Einstellungen</h1><span id="topBtns"><button class="sec" id="hdrPause" title="Pause: das Spiel hält an und alle sichtbaren Teile lassen sich verschieben. Play: es läuft an derselben Stelle weiter.">&#10074;&#10074; Pause</button><button class="sec" id="hdrMove" title="Teile im laufenden Spiel verschieben und vergrößern (im Spielfenster geht auch Strg + Klick)">&#10021; Verschieben</button></span></header>
   <div id="gearSrc" style="display:none"><input type="text" id="search" placeholder="Einstellung suchen..."><div id="topStatus" class="status">-</div></div>
   <nav id="tabbar"></nav>
   <main id="panes"></main>

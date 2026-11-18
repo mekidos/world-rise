@@ -28,15 +28,18 @@ export function createHitFx(hud, globe) {
         if (extras[name] && extras[name].svg === svg) continue;
         const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
         const ar = (img.naturalWidth || 1) / (img.naturalHeight || 1), H = 512, c = document.createElement('canvas'); c.height = H; c.width = Math.max(64, Math.round(H * ar));
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); c.svg = svg; extras[name] = c;
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); c.svg = svg; c.file = name; extras[name] = c;
       } catch (e) { delete extras[name]; }
     }
   }
+  let scales = {};      // size factors per picture (built-in name or file name of an own picture)
+  const drawn = [];     // what was drawn in the last picture: [{name, x, y, w, h}] (the settings can find and mark them)
   /** draws a picture from the extras folder in the size of an emoji; false = there is none */
   function drawExtra(name, x, y, size, rot) {
     const c = extras[name]; if (!c) return false;
+    size *= scales[name] || 1;      // size set by the user for this picture
     const h = size * 1.26, w = h * c.width / c.height; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-    g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.drawImage(c, -w / 2, -h / 2, w, h); g.restore(); return true;
+    g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.drawImage(c, -w / 2, -h / 2, w, h); g.restore(); drawn.push({ name, x, y, w, h }); return true;
   }
   // pictures the user put into extras/eigene: they float through the picture now and then
   let custom = [];
@@ -44,7 +47,7 @@ export function createHitFx(hud, globe) {
     if (!window.api || !window.api.extraCustom) return;
     try {
       const list = await window.api.extraCustom(), out = [];
-      for (const it of list) { const img = new Image(); img.src = it.url; await img.decode().catch(() => {}); if (img.naturalWidth) { const H = 512, c = document.createElement('canvas'); c.height = H; c.width = Math.max(64, Math.round(H * img.naturalWidth / img.naturalHeight)); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); out.push(c); } }
+      for (const it of list) { const img = new Image(); img.src = it.url; await img.decode().catch(() => {}); if (img.naturalWidth) { const H = 512, c = document.createElement('canvas'); c.height = H; c.width = Math.max(64, Math.round(H * img.naturalWidth / img.naturalHeight)); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); c.file = it.file; out.push(c); } }
       custom = out;
     } catch (e) { /* keep the old list */ }
   }
@@ -343,9 +346,9 @@ export function createHitFx(hud, globe) {
       if (!drawExtra('ufo', ux, uy, 66 * sc, Math.sin(p.age * 5) * 0.1 + out * 0.6)) drawEmoji('\u{1F6F8}', ux, uy, 66 * sc, Math.sin(p.age * 5) * 0.1 + out * 0.6);
     } else if (p.k === 'pic') {
       p.x += p.vx * dt; p.y += (p.vy + Math.sin(p.age * 0.9) * 12) * dt; p.rot += p.vr * dt;
-      const h = p.size, w = h * p.pic.width / p.pic.height;
+      const h = p.size * (scales[p.pic.file] || 1), w = h * p.pic.width / p.pic.height;
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, u * 12, (1 - u) * 12);
-      g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.drawImage(p.pic, -w / 2, -h / 2, w, h); g.restore();
+      g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.drawImage(p.pic, -w / 2, -h / 2, w, h); g.restore(); drawn.push({ name: p.pic.file, x: p.x, y: p.y, w, h });
     } else if (p.k === 'cat') {
       // the head comes in from the right edge, a paw strikes at the globe, the head leaves again
       const inn = Math.min(1, p.age / 0.9), out = Math.max(0, (p.age - 3.5) / 1.0), e = (1 - Math.pow(1 - inn, 3)) * (1 - out * out);
@@ -372,9 +375,9 @@ export function createHitFx(hud, globe) {
       for (const c of p.cows) {
         const cu = (p.age - c.at) / (c.bal ? 3.4 : 1.5);      // the ones on balloons sink slowly
         if (cu < 0) continue;
-        const cx0 = mx + c.dx * 0.4, cy0 = my + ms * 0.2, ty = 0.47 * H, e2 = c.bal ? Math.min(1, cu) : Math.min(1, cu * cu * 0.9 + cu * 0.1), cx = cx0 + (W / 2 + c.dx - cx0) * Math.min(1, cu) + (c.bal ? Math.sin(p.age * 1.6 + c.ph) * 22 * (1 - cu) : 0), cy = cy0 + (ty - cy0) * e2, sc = 1 - 0.55 * Math.min(1, cu);
+        const cx0 = mx + c.dx * 0.4, cy0 = my + ms * 0.2, ty = 0.47 * H, e2 = c.bal ? Math.min(1, cu) : Math.min(1, cu * cu * 0.9 + cu * 0.1), cx = cx0 + (W / 2 + c.dx - cx0) * Math.min(1, cu) + (c.bal ? Math.sin(p.age * 1.6 + c.ph) * 22 * (1 - cu) : 0), cy = cy0 + (ty - cy0) * e2, sc = 1 - 0.8 * Math.min(1, cu);
         if (cu < 1.05) {      // (balloon cows: the same, only slower)
-          g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, cu * 6) * (cu > 0.9 ? Math.max(0, (1.05 - cu) / 0.15) : 1);
+          g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, cu * 6) * (cu > 0.97 ? Math.max(0, (1.05 - cu) / 0.08) : 1);
           if (c.bal) {
             const sw = Math.sin(p.age * 1.6 + c.ph) * 0.12;
             g.strokeStyle = '#ffffffaa'; g.lineWidth = 1.5; for (let j = -1; j <= 1; j++) { g.beginPath(); g.moveTo(cx + j * 8 * sc, cy - 20 * sc); g.lineTo(cx + j * 30 * sc, cy - 72 * sc); g.stroke(); }
@@ -432,6 +435,9 @@ export function createHitFx(hud, globe) {
     sky(kind) { loadExtras(); loadCustom(); if (sky[kind]) sky[kind](); },      // (changed pictures are picked up in the background)
     reloadExtras() { loadExtras(); loadCustom(); },
     hasCustom: () => custom.length > 0,
+    setScales(o) { scales = o && typeof o === 'object' ? o : {}; },
+    /** the special pictures that are on the screen now, in pixels of the picture shown in the window (for the red frames) */
+    extraBoxes() { const k = hud.clientWidth / W; return drawn.map(d => ({ name: d.name, left: (d.x - d.w / 2) * k, top: (d.y - d.h / 2) * k, width: d.w * k, height: d.h * k })); },
     /** a letter bursts into sparks of many colours */
     popRainbow(xf, yf) {
       const x = xf * W, y = yf * H;
@@ -446,8 +452,8 @@ export function createHitFx(hud, globe) {
     update(dt) {
       const now = performance.now();
       for (let i = timers.length - 1; i >= 0; i--) if (timers[i].at <= now) { const t = timers[i]; timers.splice(i, 1); t.fn(); }
-      if (!parts.length) { if (dirty) { g.clearRect(0, 0, W, H); dirty = false; } return; }
-      g.clearRect(0, 0, W, H); dirty = true;
+      if (!parts.length) { if (dirty) { g.clearRect(0, 0, W, H); dirty = false; drawn.length = 0; } return; }
+      g.clearRect(0, 0, W, H); dirty = true; drawn.length = 0;
       for (let i = parts.length - 1; i >= 0; i--) {
         const p = parts[i]; p.age += dt;
         const u = p.age / p.life;

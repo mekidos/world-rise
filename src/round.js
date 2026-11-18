@@ -122,9 +122,20 @@ const CSS = `
   .monbar .mb-fill { height:100%; width:0; border-radius:2.2vw; background:linear-gradient(90deg,#7b2cbf,#ff8a1a 60%,#ff2d3d); transition:width .35s cubic-bezier(.2,.9,.3,1); box-shadow:0 0 2vw #ff8a1a99; }
   .monbar .mb-track em { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font:900 2.8vw "Segoe UI",sans-serif; font-style:normal; color:#fff; text-shadow:0 0.2vw 0.5vw #000; }
   .monbar.hot .mb-fill { animation:mbHot .5s ease-in-out infinite alternate; }
+  .monbar .mb-top b { font-size:2.5vw; letter-spacing:.02em; }
+  .monbar .mb-skulls { display:flex; justify-content:space-between; margin-top:0.8vw; }
+  .monbar .sk { position:relative; display:block; width:5.6vw; height:5.8vw; font-size:5vw; line-height:5.8vw; text-align:center; text-decoration:none; }
+  .monbar .sk::before { content:"\\1F480"; filter:grayscale(1) brightness(.32); }
+  .monbar .sk b { position:absolute; inset:0; clip-path:inset(0 calc(100% - var(--f, 0%)) 0 0); filter:drop-shadow(0 0 0.8vw #ff2d3d); }
+  .monbar .sk b::before { content:"\\1F480"; }
+  .monbar .mb-n { display:block; text-align:center; font:900 2.4vw "Segoe UI",sans-serif; font-style:normal; color:#fff; margin-top:0.3vw; text-shadow:0 0.2vw 0.5vw #000; }
+  .monbar.hot .sk b { animation:mbHot .5s ease-in-out infinite alternate; }
+  .mon-neon { position:absolute; inset:0; z-index:8; pointer-events:none; opacity:0; border:0.8vw solid #ff2040; box-shadow:inset 0 0 7vw 1.4vw #ff1030, inset 0 0 1.8vw 0.5vw #ff8a96, 0 0 3vw #ff1030; }
+  .mon-neon.on { animation:monNeon .55s ease-out; }
+  @keyframes monNeon { 0% { opacity:1; } 25% { opacity:.3; } 45% { opacity:1; } 100% { opacity:0; } }
   .monbar.pulse { animation:mbPulse .42s ease-out; }
   @keyframes mbHot { from { filter:brightness(1); } to { filter:brightness(1.6); } }
-  @keyframes mbPulse { 0% { transform:translateX(-50%) scale(1); } 35% { transform:translateX(-50%) scale(1.06); } 100% { transform:translateX(-50%) scale(1); } }
+  @keyframes mbPulse { 0% { transform:translateX(-50%) scale(1); } 35% { transform:translateX(-50%) scale(1.06); box-shadow:0 0 3vw 1vw #ff1030, 0 0 0 0.45vw #ff2040; } 100% { transform:translateX(-50%) scale(1); } }
   .rd-x2 { position:absolute; left:50%; top:22.6%; transform:translateX(-50%); padding:0.3vw 2vw 0.5vw; border-radius:1.6vw; font:900 2.6vw "Segoe UI",sans-serif; white-space:nowrap; display:none;
     color:#ffe14a; background:#c8001eee; border:0.3vw solid #ffd84a; animation:rd-x2 .6s ease-in-out infinite alternate; z-index:3; }
   .rd-x2.on { display:block; }
@@ -311,9 +322,11 @@ export function createRoundHud(hud) {
   duel.innerHTML = '<div class="b"></div><div class="a"></div><div class="mid"></div><div class="t l"><span></span><em></em><i></i></div><div class="t r"><i></i><em></em><span></span></div>';
   duel.querySelectorAll('i').forEach(e => { e.style.fontStyle = 'normal'; });
   const monEl = document.createElement('div'); monEl.className = 'monbar';
-  const MON_HTML = '<div class="mb-top"><b>TYPE "MON"</b><span>WHEEL OF DOOM</span></div><div class="mb-track"><div class="mb-fill"></div><em>0 / 100</em></div>';
+  const MON_HTML = '<div class="mb-top"><b>Type \u201CMON\u201D to summon the Wheel of DOOM</b></div><div class="mb-skulls">' + '<s class="sk"><b></b></s>'.repeat(10) + '</div><em class="mb-n">0 / 100</em>';
+  const neonEl = document.createElement('div'); neonEl.className = 'mon-neon';
+  const paintMon = (p, txt) => { monEl.querySelectorAll('.sk b').forEach((q, i) => q.style.setProperty('--f', (Math.max(0, Math.min(1, p * 10 - i)) * 100) + '%')); monEl.querySelector('.mb-n').textContent = txt; };
   monEl.innerHTML = MON_HTML;
-  hud.append(head, duel, timerBox, hurry, x2, monEl);
+  hud.append(head, duel, timerBox, hurry, x2, monEl, neonEl);
   let duelIds = '', bannerEl = null, iconName = 'crown';
   const timerText = timerBox.querySelector('span');
   let results = null, lastClock = '', rankIcon = RANK_ICONS.crown;
@@ -447,9 +460,9 @@ export function createRoundHud(hud) {
     setMon(n, need) {
       if (n == null) { monEl.classList.remove('on', 'hot'); return; }
       const p = Math.max(0, Math.min(1, n / Math.max(1, need)));
-      monEl.classList.add('on'); monEl.querySelector('.mb-fill').style.width = (p * 100) + '%'; monEl.querySelector('em').textContent = n + ' / ' + need; monEl.classList.toggle('hot', p >= 0.8);
+      monEl.classList.add('on'); paintMon(p, n + ' / ' + need); monEl.classList.toggle('hot', p >= 0.8);
     },
-    monPulse() { monEl.classList.remove('pulse'); void monEl.offsetWidth; monEl.classList.add('pulse'); },
+    monPulse() { monEl.classList.remove('pulse'); neonEl.classList.remove('on'); void monEl.offsetWidth; monEl.classList.add('pulse'); neonEl.classList.add('on'); },      // every MON: the bar jumps and a red neon frame flashes
     /** a, b: {id, name, iso2, pts} of the two leading countries, or nothing to hide the bar */
     setDuel(a, b) {
       if (!a || !b) { duel.classList.remove('on'); duelIds = ''; return; }
@@ -561,7 +574,7 @@ export function createRoundHud(hud) {
         mk('bn event', '<div><small>EVENT</small>Special round</div>', 'transform:translate(-50%,-50%)');
         mk('wh-alarm', '<b>WHEEL OF DOOM</b><i>THE CHAT HAS SPOKEN</i>', 'background:none');
         mk('wh-intro', '<span style="font-size:20vw">\u{1F419}</span><b>KRAKEN</b>');
-        monEl.classList.add('on'); monEl.querySelector('.mb-fill').style.width = '63%'; monEl.querySelector('em').textContent = '63 / 100';
+        monEl.classList.add('on'); paintMon(0.63, '63 / 100');
         const w = mk('wheel', '<div style="position:absolute;inset:0;border-radius:50%;background:conic-gradient(#7b2cbf,#c46a2c,#c4102e,#2a9df4,#ff5a1f,#5a6b8c,#16a05d,#7b2cbf);border:2vw solid #ffd84a;box-sizing:border-box"></div>');
       } else mk('bg-num', '5', 'transform:translateY(-50%)');
     },

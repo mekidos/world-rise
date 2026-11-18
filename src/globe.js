@@ -1065,7 +1065,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'varying vec2 vUv; void main() { gl_FragColor = vec4(1.0, 1.0, 1.0, (1.0 - vUv.x) * (1.0 - abs(vUv.y - 0.5) * 2.0) * 0.75); }' });
   const planeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
-  function makePlane(R = 1.022, sz = 0.011, tLen = 0.2, tW = 0.0022) {
+  function makePlane(R = 1.125, sz = 0.011, tLen = 0.2, tW = 0.0022) {      // high above everything: a country that rises can never get over a plane
     const g = new THREE.Group();
     const body = new THREE.BufferGeometry();     // small arrow with wings, lying flat above the ground, nose towards -Z
     body.setAttribute('position', new THREE.Float32BufferAttribute([R, 0, -sz, R, sz * 0.16, sz, R, -sz * 0.16, sz,   R, 0, -sz * 0.15, R, sz * 0.9, sz * 0.45, R, -sz * 0.9, sz * 0.45,   R, 0, sz * 0.55, R, sz * 0.4, sz, R, -sz * 0.4, sz], 3));
@@ -2016,11 +2016,12 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     const M = new THREE.Vector3(), L = new THREE.Vector3(), A = new THREE.Vector3(), dir = new THREE.Vector3(), mo = new THREE.Vector3(), tmpP = new THREE.Vector3();
     return { g, reset() { beamG.visible = false; spot.visible = false; U.charge.value = 0; body.scale.setScalar(1); g.visible = true; MON.stset = false; moon.scale.setScalar(1); }, update(t, dt, fire) {
       if (!MON.stset) {
-        MON.stset = true; const s = MON.side;
+        MON.stset = true; const s = MON.side; MON.hadMoon = moon.visible;
         if (moon.visible) camera.worldToLocal(M.copy(moon.position)); else M.set(s * MON.hw * 0.45, MON.hh * 0.32, gL.z + 0.4);      // no moon in the picture: it comes into it right here
         L.set(gL.x + s * 0.12, gL.y + 1.08, gL.z + 2.0); A.copy(gL).add(tmpP.set(0, 0.5, 0.86).normalize());
         cue('whoosh');
       }
+      if (!fire && MON.hadMoon) { const a = timeU.value * 0.06, R = 2.3, tl = 0.32; M.set(Math.cos(a) * R, Math.sin(a) * R * Math.sin(tl), Math.sin(a) * R * Math.cos(tl)); camera.worldToLocal(M); }      // it stays on the track of the moon
       // 1. the moon is transformed: it shrinks, the battle station grows out of it
       const u = Math.min(1, t / 1.5), e = ease3(u);
       moon.position.copy(M).applyMatrix4(camera.matrixWorld); moon.scale.setScalar(Math.max(0.01, 1 - 0.45 * e)); moon.visible = t < 1.2;
@@ -2037,7 +2038,14 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       if (fire && t > 3.2 && t < 4.4) { P.x += (Math.random() - 0.5) * 0.006 * chargeU; P.y += (Math.random() - 0.5) * 0.006 * chargeU; g.position.copy(P); }
       if (!fire) {
         if (t > 2.0 && !MON.c2) { MON.c2 = 1; cue('charge'); }
-        if (t > 4.2) return beamAway(g, (t - 4.2) / 1.25);
+        if (t > 4.2) {
+          if (!MON.hadMoon) return beamAway(g, (t - 4.2) / 1.25);
+          const u2 = Math.min(1, (t - 4.2) / 1.5), e2 = ease3(u2);      // it does not beam away: it turns back into the moon and floats on around the globe
+          body.scale.setScalar(Math.max(0.01, 1 - 0.9 * e2)); g.visible = u2 < 0.85; eng.scale.setScalar(0.05);
+          moon.visible = u2 > 0.15; moon.scale.setScalar(0.55 + 0.45 * e2); moon.position.copy(M).applyMatrix4(camera.matrixWorld);
+          if (u2 > 0.3 && !MON.c4) { MON.c4 = 1; flashAt(M, 1.4); cue('lead'); }
+          if (u2 >= 1) { g.scale.set(1, 1, 1); moon.scale.setScalar(1); return true; }
+        }
         return false;
       }
       // 2. the beam: first thin, then thicker, until it is wide enough to destroy the earth
@@ -2063,7 +2071,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   function startMonster(kind, mode, cueFn) {
     if (!monsters[kind] || MON.kind || boom.t >= 0) return false;
     camera.updateMatrixWorld();
-    Object.assign(MON, { kind, mode, t: 0, done: false, cue: cueFn || null, side: Math.random() < 0.5 ? -1 : 1, ang: [-1.0, -0.7, -0.35, 0, 0.35, 0.7, 1.0][Math.floor(Math.random() * 7)], ex: 0, ey: 0, hit: -1, c1: 0, c1b: 0, c2: 0, c3: 0, land: false, split: false, breakAt: 0, burst: false, shat: false, mset: false, stset: false, beamedAway: false });
+    Object.assign(MON, { kind, mode, t: 0, done: false, cue: cueFn || null, side: Math.random() < 0.5 ? -1 : 1, ang: [-1.0, -0.7, -0.35, 0, 0.35, 0.7, 1.0][Math.floor(Math.random() * 7)], ex: 0, ey: 0, hit: -1, c1: 0, c1b: 0, c2: 0, c3: 0, c4: 0, land: false, split: false, breakAt: 0, burst: false, shat: false, mset: false, stset: false, beamedAway: false });
     { const q = Math.random() * 2 - 1, n = Math.hypot(0.5 + Math.random() * 0.5, q); MON.ex = -MON.side * (0.5 + Math.random() * 0.5) / n; MON.ey = q / n; }      // a harmless monster leaves the picture in a direction of its own
     clearDebris();
     MON.D = camera.position.length() - 0.95; MON.hh = Math.tan(FOV / 2 * DEG) * MON.D; MON.hw = MON.hh * RENDER_W / RENDER_H;
