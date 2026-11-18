@@ -249,8 +249,8 @@ export function createHitFx(hud, globe) {
     invaders() { parts.push({ k: 'inv', y: 0.29 * H, life: 8.2, age: 0 }); },           // little invaders march across the sky
     cows() {                   // a mother ship hovers over the globe and drops the cows back down to Earth
       const side = Math.random() < 0.5 ? 1 : -1, cows = [];
-      for (let i = 0; i < 4; i++) cows.push({ at: 2.0 + i * 0.75, dx: (i - 1.5) * 0.085 * W + rnd(-0.015, 0.015) * W, ph: rnd(0, TAU), done: false });
-      parts.push({ k: 'mom', side, cows, life: 8.2, age: 0 });
+      for (let i = 0; i < 4; i++) cows.push({ bal: i === 1 || (i === 3 && Math.random() < 0.5), at: 2.0 + i * 0.75, dx: (i - 1.5) * 0.085 * W + rnd(-0.015, 0.015) * W, ph: rnd(0, TAU), done: false });
+      parts.push({ k: 'mom', side, cows, life: 9.4, age: 0 });
     },
     disco() { parts.push({ k: 'disco', hue: rnd(0, 360), life: 6.6, age: 0 }); }        // disco time: a mirror ball and coloured lights
   };
@@ -367,17 +367,22 @@ export function createHitFx(hud, globe) {
         if (!drawExtra(r ? 'invader' : 'alien', 0.14 * W + ox + c * 78, p.y + oy + r * 66, 52, (step % 2 ? 0.12 : -0.12))) drawEmoji(r ? '\u{1F47E}' : '\u{1F47D}', 0.14 * W + ox + c * 78, p.y + oy + r * 66, 52, (step % 2 ? 0.12 : -0.12));
     } else if (p.k === 'mom') {
       // the mother ship glides in from the side, stops over the globe, opens its hatch for each cow and leaves again
-      const inn = Math.min(1, p.age / 1.5), out = Math.max(0, (p.age - 6.6) / 1.4), e = 1 - Math.pow(1 - inn, 3);
+      const inn = Math.min(1, p.age / 1.5), out = Math.max(0, (p.age - 7.8) / 1.4), e = 1 - Math.pow(1 - inn, 3);
       const mx = W / 2 + p.side * (1 - e) * W * 0.75 + p.side * out * out * W * 0.9, my = 0.27 * H + Math.sin(p.age * 1.7) * 0.006 * H - out * out * H * 0.05, ms = W * 0.19;
       for (const c of p.cows) {
-        const cu = (p.age - c.at) / 1.5;
+        const cu = (p.age - c.at) / (c.bal ? 3.4 : 1.5);      // the ones on balloons sink slowly
         if (cu < 0) continue;
-        const cx0 = mx + c.dx * 0.4, cy0 = my + ms * 0.2, ty = 0.47 * H, e2 = Math.min(1, cu * cu * 0.9 + cu * 0.1), cx = cx0 + (W / 2 + c.dx - cx0) * Math.min(1, cu), cy = cy0 + (ty - cy0) * e2, sc = 1 - 0.55 * Math.min(1, cu);
-        if (cu < 1.05) {
+        const cx0 = mx + c.dx * 0.4, cy0 = my + ms * 0.2, ty = 0.47 * H, e2 = c.bal ? Math.min(1, cu) : Math.min(1, cu * cu * 0.9 + cu * 0.1), cx = cx0 + (W / 2 + c.dx - cx0) * Math.min(1, cu) + (c.bal ? Math.sin(p.age * 1.6 + c.ph) * 22 * (1 - cu) : 0), cy = cy0 + (ty - cy0) * e2, sc = 1 - 0.55 * Math.min(1, cu);
+        if (cu < 1.05) {      // (balloon cows: the same, only slower)
           g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, cu * 6) * (cu > 0.9 ? Math.max(0, (1.05 - cu) / 0.15) : 1);
-          drawEmoji('\u{1F404}', cx, cy, 74 * sc, Math.sin(p.age * 5 + c.ph) * 0.5 + cu * 2.4);
+          if (c.bal) {
+            const sw = Math.sin(p.age * 1.6 + c.ph) * 0.12;
+            g.strokeStyle = '#ffffffaa'; g.lineWidth = 1.5; for (let j = -1; j <= 1; j++) { g.beginPath(); g.moveTo(cx + j * 8 * sc, cy - 20 * sc); g.lineTo(cx + j * 30 * sc, cy - 72 * sc); g.stroke(); }
+            for (let j = -1; j <= 1; j++) drawEmoji('\u{1F388}', cx + j * 30 * sc, cy - 84 * sc - (j === 0 ? 14 : 0) * sc, 44 * sc, sw);
+            drawEmoji('\u{1F404}', cx, cy, 74 * sc, sw);
+          } else drawEmoji('\u{1F404}', cx, cy, 74 * sc, Math.sin(p.age * 5 + c.ph) * 0.5 + cu * 2.4);
         }
-        if (!c.done && cu >= 1) { c.done = true; burst(cx, ty, 10, 220, '#ffffff', { g: 380, life: rnd(0.3, 0.6), size: 3 }); parts.push({ k: 'ring', x: cx, y: ty, life: 0.6, age: 0, size: 46, color: '#e8fbff' }); }
+        if (!c.done && cu >= 1) { c.done = true; if (!c.bal) burst(cx, ty, 10, 220, '#ffffff', { g: 380, life: rnd(0.3, 0.6), size: 3 }); if (!c.bal) parts.push({ k: 'ring', x: cx, y: ty, life: 0.6, age: 0, size: 46, color: '#e8fbff' }); }
         const hatch = Math.max(0, 1 - Math.abs(p.age - c.at - 0.1) * 3.2);      // light under the ship at the moment a cow drops
         if (hatch > 0) { const hx = mx + c.dx * 0.4; g.globalCompositeOperation = 'lighter'; g.globalAlpha = hatch * 0.7; g.fillStyle = '#b8ffd0'; g.beginPath(); g.moveTo(hx - 10, my + ms * 0.22); g.lineTo(hx + 10, my + ms * 0.22); g.lineTo(hx + 36, my + ms * 0.62); g.lineTo(hx - 36, my + ms * 0.62); g.closePath(); g.fill(); }
       }

@@ -173,10 +173,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function pump() {
   if (busy) return;
   busy = true;
-  while (queue.length && round.state === 'play') {
+  while (queue.length && round.state === 'play' && !round.doomed) {
     // start of a round: the "how to play" card stands for five seconds; names typed meanwhile are counted and shown afterwards
     while (performance.now() < round.holdUntil && round.state === 'play') await sleep(60);
-    if (!queue.length || round.state !== 'play') break;
+    if (!queue.length || round.state !== 'play' || round.doomed) break;
     // busy chat: the event with the most new points goes first (test inputs always stand at the front)
     let pickAt = 0;
     if (queue.length > 3 && !queue[0].boost && !queue[0].held) for (let i = 1; i < queue.length; i++) if (queue[i].gain > queue[pickAt].gain) pickAt = i;
@@ -193,11 +193,11 @@ async function play(ev, backlog) {
     globe.focus(c.id);
     viewH = globe.flyTo(c.id, opts.cam, rush ? 0.85 : hurry ? 1.1 : undefined) || 1;
     sfx('whoosh');
-    while (globe.isFlying() && round.state === 'play') await sleep(40);
-    if (round.state !== 'play') return;
+    while (globe.isFlying() && round.state === 'play' && !round.doomed) await sleep(40);
+    if (round.state !== 'play' || round.doomed) return;
     await sleep(rush ? 120 : hurry ? 250 : 650);       // the name on the country itself has grown big while the camera flew here
   }
-  if (round.state !== 'play') return;
+  if (round.state !== 'play' || round.doomed) return;
   lastActive = performance.now();
   fx.drop({
     streak: (n => (n >= 10 ? n : 0))(streakOf(ev.uid)), countryId: c.id, countryName: c.name, code: codeOf(c), user: (stars.has(ev.uid) ? '\u2B50 ' : '') + ev.user, avatar: ev.avatarUrl, captain: isCaptain(ev.uid, c.id),
@@ -265,7 +265,7 @@ async function handleMessage(m, real = false) {
   const lead = leaderId();
   if (lead !== round.leader) {
     if (round.leader && opts.flags.newLeader && lead === c.id) { hud.banner({ small: 'NEW LEADER', text: c.name, icon: { id: c.id, iso2: c.iso2 }, ms: 2600 }); sfx('lead'); }
-    round.leader = lead;
+    round.leader = lead; fx.leader = lead;
   }
   report(m.id, 'accepted:' + c.name + ' ' + s.pts + ' m');
   const avatarUrl = await avatarFor(m);
@@ -302,7 +302,7 @@ function startRound() {
   const hold = opts.flags.howTo ? HOLD_MS : 0;
   round.state = 'play'; round.endsAt = performance.now() + hold + opts.roundSec * 1000; round.lastTick = -1;
   round.startedAt = performance.now(); round.msgs = 0; round.realMsgs = 0;
-  round.double = false; round.leader = null; hud.setDouble(false); hud.setDuel(); combo = { id: null, uids: new Set() };
+  round.double = false; round.leader = null; fx.leader = null; hud.setDouble(false); hud.setDuel(); combo = { id: null, uids: new Set() };
   if (opts.flags.monReset) { mon.n = 0; mon.seen.clear(); mon.who.clear(); } monShow();
   round.holdUntil = performance.now() + Math.max(hold, rebuilt ? 2900 : 0); round.showAt = performance.now() + (rebuilt ? 4200 : 1800); round.doomed = false;
   if (hold) hud.howTo();
@@ -423,7 +423,8 @@ async function start() {
     if (isPaused()) { prev = now; requestAnimationFrame(frame); return; }
     const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
     if (editing) { globe.update(dt); hitFx.update(dt); fx.update(now); requestAnimationFrame(frame); return; }      // texts are being moved: the round stands still
-    $('hud').classList.toggle('doomed', round.doomed && round.state !== 'results');      // wheel and monsters: timer and co. disappear
+    $('hud').classList.toggle('doomed', round.doomed && round.state !== 'results');
+    $('hud').classList.toggle('monster', globe.monsterActive());      // a monster is always in front of everything      // wheel and monsters: timer and co. disappear
     stats.frames++; stats.ms += dt * 1000; stats.worst = Math.max(stats.worst, dt * 1000);
     if (round.state === 'play') {
       if (round.doomed) round.endsAt += dt * 1000;      // wheel, monster and globe explosion: the clock stands still, the round ends only with GAME OVER
@@ -453,6 +454,9 @@ async function start() {
 }
 
 api.onChat(m => handleMessage(m, true));
+// Ctrl + click in the game window: the texts can be moved and resized while the game runs (again, or Esc, to leave)
+window.addEventListener('click', e => { if (e.ctrlKey && layout && !editing) { if (layout.isLive()) layout.stop(); else layout.startLive(); } });
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && layout && layout.isLive() && !isPaused()) layout.stop(); });
 // a gift arrives: say thank you in the picture
 api.onGift(async g => {
   if (g.uid && g.uid !== 'test') gifters.add(String(g.uid)); if (g.user) gifters.add('n:' + g.user);
@@ -578,7 +582,7 @@ function heroSounds(n) { const no = round.no; let t = 0; for (let i = 0; i < n; 
 /** Nobody has typed a single country in the whole round: at the end the globe is destroyed.
  *  kind: 'station' or 'eye' (a beam) or 'hero' (he makes the globe spin until it flies apart). */
 function doom(kind = 'station') {
-  round.doomed = true;
+  round.doomed = true; queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8);
   const no = round.no, still = () => round.no === no && (round.state === 'play' || round.state === 'over');
   const afterBoom = () => { setTimeout(() => { if (round.no === no && round.state === 'play') timeUp(); }, opts.doomSec * 1000); };      // the planet is gone: GAME OVER follows after the time set in the settings (5 seconds)
   const pops = () => { for (let i = 0; i < 7; i++) setTimeout(() => hitFx.pop(0.5 + rndBetween(-0.22, 0.22), 0.5 + rndBetween(-0.13, 0.13), ['#ffffff', '#ffb347', '#ff5a1a', '#ffe066'][i % 4], 22), i * 70); };
@@ -631,6 +635,7 @@ api.onCtl(m => {
     if (m.meteors != null) opts.meteors = !!m.meteors;
     if (m.rankIcon) opts.rankIcon = m.rankIcon;
     if (m.flags) Object.assign(opts.flags, m.flags);
+    if (m.avatarPct != null) fx.setScale(Math.max(0.3, Math.min(2, (+m.avatarPct || 100) / 100)));
     if (m.doomSec != null) opts.doomSec = Math.max(1, Math.min(60, +m.doomSec || 5));
     if (m.mon) { opts.mon.need = Math.max(1, Math.min(100000, Math.round(+m.mon.need) || 100)); opts.mon.gap = Math.max(0, Math.min(3600, +m.mon.gap || 0)); monShow(); }
     if (m.goOut) opts.goOut = m.goOut;
@@ -646,6 +651,7 @@ api.onCtl(m => {
   else if (m.type === 'layout') layout.set(m.layout || {});
   else if (m.type === 'layoutHidden') layout.setHidden(m.hidden || {});
   else if (m.type === 'reloadExtras') hitFx.reloadExtras();
+  else if (m.type === 'liveEdit') { if (!editing) { if (m.on === false || (m.on == null && layout.isLive())) layout.stop(); else layout.startLive(); } }
   else if (m.type === 'layoutEdit') setEditing(m.on, m.scene === 'results' || m.scene === 'events' ? m.scene : 'play', m.only);
   else if (editing) return;      // no new round etc. while the texts are being moved
   else if (m.type === 'newRound') startRound();
@@ -653,7 +659,7 @@ api.onCtl(m => {
   else if (m.type === 'monAdd') { if (m.full) monAdd(opts.mon.need); else monAdd(+m.n || 1); }
   else if (m.type === 'monReset') { mon.n = 0; mon.seen.clear(); monShow(); }
   else if (m.type === 'doom' && m.kind === 'cat') { if (round.state === 'play' && !round.doomed) { focusId = null; globe.focus(null); globe.overview(0.8); setTimeout(() => runShow('cat'), 900); } }      // the cat never destroys the globe
-  else if (m.type === 'doom') { if (round.state === 'play' && !round.doomed) { focusId = null; globe.focus(null); globe.overview(0.8); setTimeout(() => { if (round.state === 'play' && !round.doomed) doom(m.kind); }, 900); } }      // test button in the settings window
+  else if (m.type === 'doom') { if (round.state === 'play' && !round.doomed) { const no = round.no; round.doomed = true; queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8); setTimeout(() => { if (round.state === 'play' && round.no === no) doom(m.kind); }, 900); } }      // test button in the settings window
   else if (m.type === 'show') { if (round.state === 'play' && !focusId && !round.doomed) { round.showAt = performance.now() + 9000; runShow(m.kind); } }      // test button in the settings window
   else if (m.type === 'endRound') endRound();
 });

@@ -2322,6 +2322,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     showTrophy, hideTrophy, showFlag,
     /** screen position (0..1) of a country's centre on its current top surface */
     /** where the name label of a country is on the screen: centre (0..1), height (fraction of the picture height) - for the little profile pictures below it */
+    monsterActive: () => !!MON.kind || !!ST.mode || HERO.t >= 0,
     labelBox(id) {
       const e = byId.get(id); if (!e || labelHide || trophy || boom.t >= 0 || boom.post >= 0 || MON.kind) return null;
       const lp = e.c.label && !e.c.fun ? e.c.label : e.c.center, d = e.labelDir || (e.labelDir = unit(lp[0], lp[1]));

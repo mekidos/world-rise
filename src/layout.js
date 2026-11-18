@@ -132,7 +132,7 @@ export function createLayout(hud, o) {
     cancelAnimationFrame(edit.raf); edit.root.remove(); edit = null; hud.classList.remove('lay-on'); apply();
   }
   return {
-    set, setHidden, startLive, visible: k => !hid[k], get: () => JSON.parse(JSON.stringify(lay)), start, stop, isEditing: () => !!edit, scene: () => scene,
+    set, setHidden, startLive, isLive: () => !!(edit && edit.live), visible: k => !hid[k], get: () => JSON.parse(JSON.stringify(lay)), start, stop, isEditing: () => !!edit, scene: () => scene,
     /** position of a 3D part with the user's offset: base = {x, y} (0..1) plus size (factor) */
     item: get
   };

@@ -15,7 +15,7 @@ const DEFAULT_TABS = [
   { id: 'round', name: 'Runde', blocks: ['round'] },
   { id: 'test', name: 'Test', blocks: ['test'] },
   { id: 'audio', name: 'Musik und Ton', blocks: ['music', 'sounds', 'audioout'] },
-  { id: 'look', name: 'Aussehen', blocks: ['hit', 'ideas', 'details', 'globeev', 'monsters', 'wheelfx', 'monbar', 'picedit', 'texts'] },
+  { id: 'look', name: 'Aussehen', blocks: ['hit', 'ideas', 'details', 'globeev', 'monsters', 'wheelfx', 'monbar', 'avatar', 'picedit', 'texts'] },
   { id: 'log', name: 'Chat-Protokoll', blocks: ['livestats', 'demoset', 'chatlog'] }
 ];
 const folded = {};      // blocks the user folded up: { blockId: true }
@@ -357,9 +357,9 @@ const resultsSec = () => Math.max(5, parseInt($('resultsSec').value, 10) || 15);
 const flagBoxes = [...document.querySelectorAll('input.flag')];
 const flags = () => Object.fromEntries(flagBoxes.map(b => [b.dataset.flag, b.checked]));
 function setRoundFields(sec) { $('roundMin').value = Math.floor(sec / 60); $('roundSecs').value = sec % 60; }
-function sendOpts() { api.ctl({ type: 'opts', height: $('optHeight').value, cam: $('optCam').value, headerFx: $('optHeader').value, hitFx: $('optHit').value, doomSec: +$('doomSec').value || 5, cloudAmt: $('optCloudAmt').value / 100, shapeN: +$('optShapeN').value, rankIcon: $('optIcon').value, labels: $('optLabels').checked, meteors: $('optMeteors').checked, flags: flags(), mon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, goOut: $('optGoOut').value, overOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() }); }
+function sendOpts() { api.ctl({ type: 'opts', height: $('optHeight').value, cam: $('optCam').value, headerFx: $('optHeader').value, hitFx: $('optHit').value, doomSec: +$('doomSec').value || 5, avatarPct: +$('avPct').value || 100, cloudAmt: $('optCloudAmt').value / 100, shapeN: +$('optShapeN').value, rankIcon: $('optIcon').value, labels: $('optLabels').checked, meteors: $('optMeteors').checked, flags: flags(), mon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, goOut: $('optGoOut').value, overOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() }); }
 function saveOpts() {
-  api.saveConfig({ optHeight: $('optHeight').value, optCam: $('optCam').value, optHeader: $('optHeader').value, optHit: $('optHit').value, optDoom: $('doomSec').value, optCloudAmt: $('optCloudAmt').value, optShapeN: $('optShapeN').value, optIcon: $('optIcon').value, optLabels: $('optLabels').checked, optMeteors: $('optMeteors').checked, optFlags: flags(), optMon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, optGoOut: $('optGoOut').value, optOverOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() });
+  api.saveConfig({ optHeight: $('optHeight').value, optCam: $('optCam').value, optHeader: $('optHeader').value, optHit: $('optHit').value, optDoom: $('doomSec').value, optAvatar: $('avPct').value, optCloudAmt: $('optCloudAmt').value, optShapeN: $('optShapeN').value, optIcon: $('optIcon').value, optLabels: $('optLabels').checked, optMeteors: $('optMeteors').checked, optFlags: flags(), optMon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, optGoOut: $('optGoOut').value, optOverOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() });
   sendOpts();
 }
 cfgReady.then(c => {
@@ -368,6 +368,7 @@ cfgReady.then(c => {
   if (c.optHeader) $('optHeader').value = c.optHeader;
   if (c.optHit) { $('optHit').value = c.optHit; if (!$('optHit').value) $('optHit').value = 'mix'; }
   if (c.optDoom) $('doomSec').value = c.optDoom;
+  if (c.optAvatar) $('avPct').value = c.optAvatar; $('avLbl').textContent = $('avPct').value; drawAvPre(c.avatarPresets || {});
   if (c.optFlags && !c.flagsV2) { c.optFlags.duel = true; c.optFlags.podium = true; c.optFlags.eye = false; api.saveConfig({ flagsV2: true, optFlags: c.optFlags }); }
   if (c.optFlags && c.optFlags.cl_veil == null) {      // the old single choice becomes check boxes
     const o = c.optClouds || 'shapes', f = c.optFlags;
@@ -410,7 +411,20 @@ document.querySelectorAll('[data-monadd]').forEach(b => { b.onclick = () => api.
 $('monReset').onclick = () => api.ctl({ type: 'monReset' });
 $('openExtras').onclick = () => api.openFolder('extras'); $('openMonsters').onclick = () => api.openFolder('monsters');
 let frozen = false;
-$('pauseBtn').onclick = () => { frozen = !frozen; api.ctl({ type: 'pause', on: frozen }); $('pauseBtn').textContent = frozen ? 'Spiel fortsetzen' : 'Spiel einfrieren'; };
+const showFrozen = () => { $('pauseBtn').textContent = frozen ? 'Spiel fortsetzen' : 'Spiel einfrieren'; $('hdrPause').classList.toggle('on', frozen); $('hdrPlay').classList.toggle('on', !frozen); };
+const setFrozen = on => { frozen = on; api.ctl({ type: 'pause', on }); showFrozen(); };
+$('pauseBtn').onclick = () => setFrozen(!frozen); $('hdrPause').onclick = () => setFrozen(true); $('hdrPlay').onclick = () => setFrozen(false);
+let moving = false; $('hdrMove').onclick = () => { moving = !moving; $('hdrMove').classList.toggle('on', moving); api.ctl({ type: 'liveEdit', on: moving }); };
+showFrozen();
+// size of the profile picture: stepless, with presets
+let avPresets = {};
+function drawAvPre(p) { avPresets = p; $('avPre').innerHTML = ''; for (const [n, v] of Object.entries(p)) { const o = document.createElement('option'); o.value = n; o.textContent = n + ' (' + v + ' %)'; $('avPre').appendChild(o); } }
+$('avPct').oninput = () => { $('avLbl').textContent = $('avPct').value; saveOpts(); };
+$('avReset').onclick = () => { $('avPct').value = 100; $('avPct').oninput(); };
+$('avTest').onclick = () => api.ctl({ type: 'command', user: 'Beispiel', uid: 'avtest' + Date.now(), text: ['Brazil', 'Japan', 'Italy', 'Canada'][Math.floor(Math.random() * 4)], id: 'av' + Date.now(), boost: true });
+$('avSave').onclick = () => { const n = $('avName').value.trim().slice(0, 30); if (!n) return; avPresets[n] = +$('avPct').value; api.saveConfig({ avatarPresets: avPresets }); drawAvPre(avPresets); $('avPre').value = n; $('avName').value = ''; };
+$('avLoad').onclick = () => { const v = avPresets[$('avPre').value]; if (v) { $('avPct').value = v; $('avPct').oninput(); } };
+$('avDel').onclick = () => { delete avPresets[$('avPre').value]; api.saveConfig({ avatarPresets: avPresets }); drawAvPre(avPresets); };
 document.querySelectorAll('.preset').forEach(b => { b.onclick = () => { setRoundFields(parseInt(b.dataset.sec, 10)); saveOpts(); api.ctl({ type: 'newRound' }); }; });
 $('newRoundBtn').onclick = () => { saveOpts(); api.ctl({ type: 'newRound' }); };
 $('endRoundBtn').onclick = () => api.ctl({ type: 'endRound' });
@@ -479,7 +493,7 @@ api.onCtl(m => {
     $('meterBar').style.width = Math.round(m.level * 100) + '%';
     $('audioStatus').innerHTML = m.audio !== 'running' ? '<b style="color:var(--bad)">Ton-System: ' + esc(m.audio) + '</b>'
       : m.level > 0.003 ?'<b class="live">&#9679;</b> Ton wird ausgegeben' : 'Still (Musik pausiert, keine Musik gewählt oder Lautstärke auf 0)';
-    if (!!m.paused !== frozen) { frozen = !!m.paused; $('pauseBtn').textContent = frozen ? 'Spiel fortsetzen' : 'Spiel einfrieren'; }
+    if (!!m.paused !== frozen) { frozen = !!m.paused; showFrozen(); }
     $('roundStatus').textContent = $('topStatus').textContent = m.paused ? 'Eingefroren. Nachrichten aus dem Chat zählen solange nicht.' : m.round === 'play' ? 'Runde läuft: noch ' + mmss(m.left) + ', ' + m.players + ' Spieler, ' + m.countries + ' Länder'
       : m.round === 'results' ? 'Endbild, nächste Runde in ' + Math.ceil(m.left) + ' Sekunden' : 'Lädt...';
   }
