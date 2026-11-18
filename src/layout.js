@@ -12,7 +12,6 @@ export const LAYOUT_ITEMS = [
   ['duel', '.duel', 'Duell-Balken', 'play'],
   ['howto', '.howto', 'How to Play', 'play'],
   ['banner', '.bn', 'Einblendung (New Leader, Combo, Dank)', 'play'],
-  ['typenow', '.type-now', 'Type your country now', 'play'],
   ['fxName', '.fx-name', 'Ländername beim Anflug', 'play'],
   ['fxPill', '.fx-pill.country', 'Land-Schild mit Punkten', 'play'],
   ['word', '.bg-word', "LET'S GO / GAME OVER", 'play'],
@@ -118,7 +117,6 @@ export function createLayout(hud, o) {
     const root = document.createElement('div'); root.className = 'lay-edit';
     const help = document.createElement('div'); help.className = 'lay-help';
     help.textContent = 'Verschieben: ziehen · Größe: Mausrad oder grünen Punkt ziehen · Doppelklick: zurück an den Anfang';
-    root.appendChild(help);
     edit = { root, boxes: {} };
     for (const [k, , name] of LAYOUT_ITEMS) {
       const box = document.createElement('div'); box.className = 'lay-box';

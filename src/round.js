@@ -7,6 +7,8 @@ const CSS = `
     color:#7dff6b; text-shadow:0 0.35vw 0.7vw #000, 0 0 1.4vw #000, 0 0 0.5vw #000; }
   .rd-head i { font-style:normal; display:inline-block; white-space:pre; }
   .rd-head .hl { color:#ffd84a; }
+  .rd-head i.ar { color:#ff1f2f !important; -webkit-text-fill-color:#ff1f2f !important; text-shadow:0 0 1.6vw #ff0018, 0 0 3vw #ff0018 !important; animation:hdArrow .7s ease-in-out infinite alternate !important; }
+  @keyframes hdArrow { from { opacity:1; transform:translateY(-0.5vw) scale(1.1); } to { opacity:.15; transform:translateY(0.6vw) scale(.9); } }
   .rd-head.fx-glow { animation:hd-glow 1.8s ease-in-out infinite; }
   @keyframes hd-glow { 0%,100% { text-shadow:0 0.35vw 0.7vw #000, 0 0 1.2vw #000, 0 0 1.5vw #38ff5e88; }
     50% { text-shadow:0 0.35vw 0.7vw #000, 0 0 1.2vw #000, 0 0 3.2vw #6dff7c, 0 0 6vw #38ff5e; } }
@@ -320,8 +322,9 @@ export function createRoundHud(hud) {
   // header: one element per letter, so effects can run through the text
   const head = document.createElement('div'); head.className = 'rd-head';
   let n = 0;
-  for (const [text, hl] of [['Comment your ', false], ['country', true], [' to join the game', false]])
-    for (const ch of text) { const i = document.createElement('i'); i.textContent = ch; if (hl) i.className = 'hl'; i.style.setProperty('--i', n++); head.appendChild(i); }
+  // the one hint text on top: "TYPE YOUR COUNTRY NOW!", a red arrow pointing down on each side blinks all the time
+  for (const [text, hl] of [['\u25BC', 'ar'], [' TYPE YOUR ', false], ['COUNTRY', 'hl'], [' NOW! ', false], ['\u25BC', 'ar']])
+    for (const ch of text) { const i = document.createElement('i'); i.textContent = ch; if (hl) i.className = hl; i.style.setProperty('--i', n++); head.appendChild(i); }
   const timerBox = document.createElement('div'); timerBox.className = 'rd-timer'; timerBox.innerHTML = '<small>NEXT ROUND STARTS IN</small><span>00:00</span>';
   const hurry = document.createElement('div'); hurry.className = 'rd-hurry'; hurry.textContent = 'HURRY UP!';
   const rank = document.createElement('div'); rank.className = 'rk empty';
@@ -433,7 +436,6 @@ export function createRoundHud(hud) {
     letsGo(out, onPop) {
       const f = document.createElement('div'); f.className = 'bg-flash'; hud.appendChild(f); setTimeout(() => f.remove(), 720);
       glints(bigWord("LET'S GO!", '', 1.75, 7, pickOut(out, GO_OUT), { at: 0.285, step: 75, pop: 'rainbow' }, where(onPop)), 450, 1650);
-      setTimeout(() => { const e = document.createElement('div'); e.className = 'type-now'; e.innerHTML = TYPE_HTML; hud.appendChild(e); setTimeout(() => e.remove(), 3050); }, 2700);
     },
     /** out: one of OVER_OUT or 'mix'; onPop(x, y, colour) with picture positions 0..1 is called when a letter throws sparks */
     gameOver(onPop, out) {
@@ -587,7 +589,6 @@ export function createRoundHud(hud) {
         hurry.classList.add('on');
         mk('howto', HOWTO_HTML);
         mk('bn', '<div><small>NEW LEADER</small>Germany</div>', 'transform:translate(-50%,-50%)');
-        mk('type-now', TYPE_HTML);
         mk('fx-pill country', '<span>Germany</span><small>DE</small><b>1,250 m</b>', 'left:50%;top:40%;transform:translate(-50%,-50%)');
         mk('fx-name', 'GERMANY', 'left:50%;top:60%;transform:translate(-50%,-50%);opacity:1');
         mk('bg-word', [..."LET'S GO!"].map((ch, i) => `<i style="color:${WORD_COLORS[i % WORD_COLORS.length]}">${ch}</i>`).join(''), 'transform:translateY(-50%)');
