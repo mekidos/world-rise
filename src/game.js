@@ -42,7 +42,8 @@ const opts = {
     ufo: true, meteor: true, astronaut: true, station: true, hero: true, santa: true, cat: true, invaders: true, cows: true,
     kraken: true, golem: true, worm: true, maw: true, frost: true, mypic: true,
     roseBonus: true, wfx_pop: false, monBar: true, monReset: true, wfx_alarm: true, wfx_drop: true, wfx_roll: true, wfx_portal: true, wfx_avatars: true, wfx_intro: true },
-  rosePts: 50,      // points a rose gives
+  coinPts: 1,      // points per coin of a gift
+  rosePts: 50,
   doomSec: 3,      // seconds between the bursting of the globe and its rebuilding (then the result screen follows)
   mon: { need: 100, gap: 0 },      // the MON bar: how many times the word must be typed, and the pause (seconds) one viewer has to keep
   goOut: 'mix',        // how "LET'S GO!" leaves the picture
@@ -60,14 +61,17 @@ function applyLook() {
   hud.setRankIcon(opts.rankIcon === 'random' ? randIcon : opts.rankIcon);
 }
 const mon = { n: 0, seen: new Map(), who: new Map() };      // who: viewers that typed MON (uid -> {name, avatar, real})      // the MON bar: how often the word was typed, and when each viewer typed it last
-function monShow() { if (!hud) return; if (opts.flags.monBar && round.state === 'play' && !editing) hud.setMon(mon.n, opts.mon.need); else hud.setMon(null); }
+let monUntil = 0;      // the MON bar is only there for 2 s: when somebody types MON, and once a minute as a reminder
+function monShow() { if (!hud) return; if (opts.flags.monBar && round.state === 'play' && !editing && !round.doomed && performance.now() < monUntil) hud.setMon(mon.n, opts.mon.need); else hud.setMon(null); }
+function monFlash() { monUntil = performance.now() + 2000; monShow(); setTimeout(monShow, 2050); }
+setInterval(() => { if (round.state === 'play' && !round.doomed && !(wheel && wheel.isBusy())) monFlash(); }, 60000);
 /** a viewer typed MON (or the test button adds some); at 100 % the wheel of fortune starts */
 function monAdd(k = 1, uid = null) {
   if (!opts.flags.monBar || round.state !== 'play' || round.doomed || (wheel && wheel.isBusy())) return false;
   const now = performance.now();
   if (uid != null && opts.mon.gap > 0 && now - (mon.seen.get(uid) || -1e9) < opts.mon.gap * 1000) return false;
   if (uid != null) mon.seen.set(uid, now);
-  mon.n = Math.min(opts.mon.need, mon.n + k); monShow(); hud.monPulse(); sfx('point');
+  mon.n = Math.min(opts.mon.need, mon.n + k); monFlash(); hud.monPulse(); sfx('point');
   if (mon.n >= opts.mon.need) { setTimeout(() => { mon.n = 0; mon.seen.clear(); monShow(); }, 1200); startWheel(); }
   return true;
 }
@@ -474,7 +478,7 @@ api.onGift(async g => {
   if (g.uid && g.uid !== 'test') gifters.add(String(g.uid)); if (g.user) gifters.add('n:' + g.user);
   const isRose = /rose/i.test(String(g.gift || ''));
   let roseTo = '';
-  if (isRose && opts.flags.roseBonus && round.state === 'play') roseTo = awardRose(g);
+  if (opts.flags.roseBonus && round.state === 'play') roseTo = awardRose(g);
   if (!hud || !opts.flags.thanks) return;
   const avatar = g.avatar ? await avatarFor({ avatar: g.avatar }) : null;
   hud.banner({ kind: 'thanks', small: roseTo ? 'THANK YOU  \u2192  ' + roseTo : 'THANK YOU', text: String(g.user).slice(0, 16) + '  \u{1F381} ' + g.gift + (g.count > 1 ? ' \u00D7' + g.count : ''), icon: { avatar, name: g.user }, rose: isRose, ms: 3600 });
@@ -482,14 +486,13 @@ api.onGift(async g => {
 
 /** a rose gives points to the country the giver named last; without one it waits for the next country. Returns the country name (or '') */
 function awardRose(gf) {
-  const pts = Math.max(1, Math.round(opts.rosePts));      // one bonus, however many roses
+  // every gift counts: coins x points per coin (a row of roses arrives as one total, main.js waits for the end of the row)
+  const coins = Math.max(1, (Number(gf.diamonds) || 1) * Math.max(1, Number(gf.count) || 1)), pts = Math.max(1, Math.round(coins * (opts.coinPts || 1)));
   const who = gf.uid && gf.uid !== 'test' ? String(gf.uid) : 'n:' + gf.user;
-  if (roseGiven.has(who) || roseGiven.has('n:' + gf.user)) return '';
-  roseGiven.add(who);
   let key = gf.uid && gf.uid !== 'test' && users.has(String(gf.uid)) ? String(gf.uid) : null;
   if (!key) for (const [k, q] of users) if (q.name === gf.user) { key = k; break; }
   const u = key && users.get(key), s = u && u.lastC && scores.get(u.lastC);
-  if (!s) { const bk = gf.uid && gf.uid !== 'test' ? String(gf.uid) : 'n:' + gf.user; roseBank.set(bk, (roseBank.get(bk) || 0) + pts); return ''; }
+  if (!s) { roseBank.set(who, (roseBank.get(who) || 0) + pts); return ''; }
   u.pts += pts; u.by.set(s.c.id, (u.by.get(s.c.id) || 0) + pts); s.pts += pts; s.at = performance.now(); s.pl.add(key); rankDirty = true;
   const lead = leaderId(); if (lead !== round.leader) { round.leader = lead; fx.leader = lead; }
   refreshRest(); sfx('point');
@@ -684,6 +687,7 @@ api.onCtl(m => {
     if (m.rankIcon) opts.rankIcon = m.rankIcon;
     if (m.flags) Object.assign(opts.flags, m.flags);
     if (m.extraScale) hitFx.setScales(m.extraScale);
+    if (m.coinPts != null) opts.coinPts = Math.max(0.1, Math.min(1000, +m.coinPts || 1));
     if (m.rosePts != null) opts.rosePts = Math.max(1, Math.min(10000, +m.rosePts || 50));
     if (m.avatarPct != null) fx.setScale(Math.max(0.3, Math.min(2, (+m.avatarPct || 100) / 100)));
     if (m.doomSec != null) opts.doomSec = Math.max(1, Math.min(60, +m.doomSec || 3));

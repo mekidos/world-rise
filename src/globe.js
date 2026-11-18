@@ -111,6 +111,16 @@ const FRAG_LAND = /* glsl */`
       vec3 fc = texture2D(flagTex, clamp(fuv, 0.0, 1.0)).rgb;
       c = mix(c, fc * (0.60 + 0.58 * lum), flagAmt * 0.9);
     }
+    {   // the picture of the earth is only 8192 px wide: when it is magnified (camera close, or a small country grown up),
+        // fine hills and grain are added by the shader, sized by what one screen pixel covers, so the ground never looks smeared
+      float fp = max(length(fwidth(n)), 1e-6), cl = clamp(log2(0.0007 / fp) * 0.6, 0.0, 1.0);
+      if (cl > 0.002) {
+        float L = clamp(log2(1.0 / fp) - 1.6, 8.0, 13.5), fl = floor(L), fr = L - fl, f1 = exp2(fl), f2 = f1 * 2.0;
+        float d1 = mix(fbm(n * f1), fbm(n * f2), fr), d2 = mix(fbm(n * f1 * 0.25), fbm(n * f2 * 0.25), fr);
+        float lit = mix(fbm(n * f1 + lightDir * 0.7), fbm(n * f2 + lightDir * 0.7), fr) - d1;
+        c *= 1.0 + cl * ((d1 - 0.5) * 0.40 + (d2 - 0.5) * 0.30 + clamp(lit * 2.0, -0.22, 0.22));
+      }
+    }
     if (grain > 0.0) {
       vec3 gp = n * grain;
       float g0 = fbm(gp), g1 = fbm(gp + lightDir * 0.45);
@@ -621,7 +631,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     idleSpin = false;
   }
   const HALF_W = Math.tan(FOV / 2 * DEG) * (RENDER_W / RENDER_H), HALF_H = Math.tan(FOV / 2 * DEG);
-  const MIN_H = 0.085;
+  const MIN_H = 0.085, _bm = new THREE.Matrix4(), _bp = new THREE.Vector3();
   /** camera height at which the whole country fits into the free middle band of the picture */
   function fitHeight(c, tilt) {
     const [hw, hh] = c.ext;
@@ -2204,13 +2214,13 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     nightAmt.value += ((nightOn ? 1 : 0) - nightAmt.value) * Math.min(1, dt * 0.22);
     if (nightAmt.value > 0.001) { nightAng += dt * 0.012; nightSun.value.set(Math.cos(nightAng), 0.22, Math.sin(nightAng)).normalize(); }
     sparkleU.value = extras.sparkle ? 1 : 0;
-    const far = cam.h > 5.2;        // moon, satellites and the sun belong to the wide view at the start of a round
+    const far = cam.h > 6.25 && !fly;        // moon, planes, ships, satellites and the sun belong to the wide view only: they vanish the moment the camera starts to zoom
     moon.visible = extras.moon && far;
     sunDisc.visible = extras.sun && far;
     if (moon.visible) { const a = t * 0.06, R = 2.3, tl = 0.32; moon.position.set(Math.cos(a) * R, Math.sin(a) * R * Math.sin(tl), Math.sin(a) * R * Math.cos(tl)); moon.rotation.y = -a; }      // an even circle, a little tilted
     for (const o of orbiters) {
       o.a += o.sp * dt;
-      let vis = o.on && (o.kind !== 'sat' || far);
+      let vis = o.on && far;
       if (vis && o.kind === 'ship') {      // ships exist only on water
         tmp.set(Math.cos(o.a) * 1, 0, -Math.sin(o.a)).applyQuaternion(o.q0);
         vis = !isLand(tmp);
@@ -2303,12 +2313,16 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       // close views look at the country from an angle (shows the height); wide views look from above
       let h = fitHeight(e.c, 0.3), tilt = tiltFor(h);
       h = fitHeight(e.c, tilt);
+      // small countries and islands: the camera stays farther away, the country itself grows (up to 3x), so the picture keeps its sharpness
+      for (const o of byId.values()) o.boostT = 1;
+      const K = Math.max(1, Math.min(3, 0.55 / h)); e.boostT = K; h *= K;
       if (mode === 'region') { h = Math.max(Math.min(1.9, h * 5.5), Math.min(4.2, h * 2.3)); tilt = tiltFor(h); }   // wider view; for small countries still close enough
       h = Math.min(OVERVIEW_H, h);
       flyToPoint(e.c.center[0], e.c.center[1], h, tilt, dur);
       return h;
     },
     overview(dur = 1.6) {
+      for (const o of byId.values()) o.boostT = 1;
       const lat = Math.asin(cam.T.y) / DEG, lng = Math.atan2(cam.T.x, cam.T.z) / DEG;
       flyToPoint(lng, Math.max(-25, Math.min(35, lat)), OVERVIEW_H, 0, dur);
       fly.then = () => { idleSpin = true; };
@@ -2390,6 +2404,12 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
           e.scale = s;
           e.group.scale.setScalar(s);
           e.uSide.topR.value = s * LAND_R;
+        }
+        if ((e.boostT || 1) !== 1 || (e.boost || 1) !== 1) {      // growing small country: magnified around its own centre
+          const bt = e.boostT || 1; let bo = e.boost || 1; bo += (bt - bo) * k; if (Math.abs(bo - bt) < 0.003) bo = bt; e.boost = bo;
+          const gq = e.group;
+          if (bo === 1) { gq.matrixAutoUpdate = true; gq.scale.setScalar(s); }
+          else { gq.matrixAutoUpdate = false; _bp.copy(e.dir).multiplyScalar(LAND_R * s); gq.matrix.makeTranslation(_bp.x, _bp.y, _bp.z).multiply(_bm.makeScale(bo, bo, bo)).multiply(_bm.makeTranslation(-_bp.x, -_bp.y, -_bp.z)).multiply(_bm.makeScale(s, s, s)); gq.matrixWorldNeedsUpdate = true; }
         }
         if (e.city) {      // Atlantis rises out of the sea and sinks again
           const k = Math.min(1, env * 1.2), ks = k * k * (3 - 2 * k);
