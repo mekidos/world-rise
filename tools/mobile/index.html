@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>World Rise</title>
+<style>
+  :root { --ok:#35d07f; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; background:#000; overflow:hidden; font-family:system-ui, "Segoe UI", Roboto, sans-serif; color:#fff; touch-action:manipulation; }
+  #phone { container-type:size; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:#05060f; overflow:hidden; }
+  #phone iframe { position:absolute; inset:0; width:100%; height:100%; border:0; background:#05060f; }
+  /* ---- the surface of a TikTok LIVE, drawn over the game (switch on / off) ---- */
+  #tt { position:absolute; inset:0; pointer-events:none; display:none; font-family:system-ui, Roboto, sans-serif; }
+  #tt.on { display:block; }
+  #tt .abs { position:absolute; }
+  #tt .pill { position:absolute; background:#0009; border-radius:99px; display:flex; align-items:center; color:#fff; white-space:nowrap; overflow:hidden; }
+  #tt .av { border-radius:50%; background:linear-gradient(135deg,#d44,#fc4 50%,#48f); flex:none; border:0.5cqw solid #ffffff55; }
+  #tt .t { font-weight:700; font-size:3.7cqw; }
+  #chatBox { position:absolute; left:3.1cqw; right:6cqw; top:65.5%; height:21.5%; display:flex; flex-direction:column; justify-content:flex-end; gap:1.6cqw; overflow:hidden; }
+  .ln { display:flex; align-items:center; gap:2.4cqw; font-size:3.7cqw; line-height:1.18; text-shadow:0 0 1cqw #000a; }
+  .ln .dot { width:7.4cqw; height:7.4cqw; border-radius:50%; flex:none; display:flex; align-items:center; justify-content:center; background:#fff3; font-size:4cqw; }
+  .ln b { color:#d7d7e0; font-weight:700; } .ln span { color:#fff; }
+  #msgRow { position:absolute; left:3.1cqw; width:58.2cqw; top:88.6%; height:4.7%; pointer-events:auto; display:flex; }
+  #msgIn { flex:1; min-width:0; height:100%; border:0; outline:0; border-radius:99px; background:#2a2a2ccc; color:#fff; font-size:5.3cqw; padding:0 4.4cqw; }
+  #msgIn::placeholder { color:#ffffffb3; }
+  #tt .cb { position:absolute; top:88.6%; width:9.6cqw; height:4.7%; border-radius:50%; background:#2a2a2ccc; display:flex; align-items:center; justify-content:center; font-size:5.4cqw; pointer-events:auto; border:0; color:#fff; padding:0; }
+  /* ---- without the overlay the message row is only shown when asked for ---- */
+  #msgRow.plain { display:none; top:auto; bottom:2%; height:6%; left:3cqw; width:94cqw; z-index:5; }
+  #phone.typing #msgRow.plain { display:flex; }
+  /* ---- floating buttons ---- */
+  #bar { position:fixed; left:max(4px, env(safe-area-inset-left)); top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:8px; z-index:50; }
+  #bar button { width:46px; height:46px; border-radius:50%; border:1px solid #fff4; background:#000a; color:#fff; font-size:20px; padding:0; opacity:.55; }
+  #bar button:active, #bar button.on { opacity:1; background:#1a7f4acc; }
+  #bar.min button:not(#bTog) { display:none; }
+  #settings { position:fixed; inset:0; z-index:100; background:#14141c; display:none; }
+  #settings.on { display:block; }
+  #settings iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  #sClose { position:absolute; right:8px; top:8px; z-index:2; width:40px; height:40px; border-radius:50%; border:1px solid #fff5; background:#ff2d6f; color:#fff; font-size:20px; padding:0; }
+</style>
+</head>
+<body>
+<div id="phone">
+  <iframe id="gameF" src="game.html" allow="autoplay"></iframe>
+  <div id="tt">
+    <!-- top row: profile, join, viewers, close -->
+    <div class="pill" style="left:3.1cqw;width:53.8cqw;top:4.1%;height:4.5%">
+      <div class="av" style="width:9.8cqw;height:9.8cqw;margin-left:0.4cqw"></div>
+      <div style="margin-left:2.6cqw;line-height:1.1"><div class="t" style="font-size:4cqw">Euro90…</div><div style="font-size:3.1cqw;opacity:.9">&#9829; 190</div></div>
+      <div style="margin-left:auto;margin-right:0.8cqw;background:#fff;color:#ff7a2d;font-weight:800;font-size:3.7cqw;border-radius:99px;padding:1.6cqw 3cqw">&#129505; Beitreten</div>
+    </div>
+    <div class="pill" style="left:67cqw;width:21cqw;top:4.6%;height:3.5%;justify-content:flex-end;padding-right:3cqw;font-size:3.9cqw;font-weight:700"><span class="av" style="position:absolute;left:0.4cqw;width:6.6cqw;height:6.6cqw"></span><span class="av" style="position:absolute;left:4.4cqw;width:6.6cqw;height:6.6cqw;background:#9ab"></span>62</div>
+    <div class="abs" style="right:3.6cqw;top:4.2%;font-size:7cqw;line-height:1">&#10005;</div>
+    <!-- second row -->
+    <div class="pill" style="left:3.1cqw;width:26.5cqw;top:9.35%;height:2.9%;font-size:2.6cqw;font-weight:700;padding-left:1.6cqw">&#128293;&nbsp;Tägliche Rangliste</div>
+    <div class="pill" style="left:31cqw;width:6.4cqw;top:9.35%;height:2.9%;justify-content:center;color:#ff4d8d;font-size:3.5cqw">&#9835;</div>
+    <div class="pill" style="left:41.3cqw;width:25.5cqw;top:9.35%;height:2.9%;font-size:3.4cqw;padding:0 2.6cqw;justify-content:space-between">Galerie<span>0/9</span></div>
+    <div class="pill" style="left:68.5cqw;width:28.2cqw;top:9.35%;height:2.9%;font-size:2.8cqw;font-weight:800;padding-left:2.4cqw">LIVE FEST 2…</div>
+    <!-- chat area -->
+    <div id="chatBox"></div>
+    <div class="cb" style="left:63.7cqw" id="tRose">&#127801;</div>
+    <div class="cb" style="left:75.3cqw" id="tGift">&#127873;</div>
+    <div class="cb" style="left:87.2cqw;font-size:5cqw">&#10150;</div>
+  </div>
+  <div id="msgRow"><input id="msgIn" placeholder="Tippen …" autocomplete="off" enterkeyhint="send"></div>
+</div>
+
+<div id="bar">
+  <button id="bTog" title="Knöpfe ein- oder ausklappen">&#9776;</button>
+  <button id="bSet" title="Einstellungen">&#9881;</button>
+  <button id="bPause" title="Pause / Weiter">&#10074;&#10074;</button>
+  <button id="bDemo" title="Demo starten / stoppen">&#9654;&#65039;</button>
+  <button id="bTT" title="TikTok-Oberfläche als Overlay ein / aus">&#128241;</button>
+  <button id="bKey" title="Als Zuschauer ins Spiel tippen">&#9000;</button>
+</div>
+<div id="settings"><button id="sClose" title="Schließen">&#10005;</button><iframe id="ctlF" src="control.html"></iframe></div>
+
+<script src="mobile-api.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id), HUB = window.HUB, phone = $('phone');
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+  // the picture is 9:16 (like a phone); on a tablet there are black bars at the sides
+  function fit() { const W = innerWidth, H = innerHeight, h = Math.min(H, W * 16 / 9), w = h * 9 / 16; phone.style.width = w + 'px'; phone.style.height = h + 'px'; }
+  addEventListener('resize', fit); fit();
+  // ---- chat strip
+  const box = $('chatBox'); let lines = 0;
+  const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+  function addLine(user, text, icon) {
+    const d = document.createElement('div'); d.className = 'ln';
+    const dot = document.createElement('div'); dot.className = 'dot'; dot.style.background = icon ? '#fff3' : `hsl(${hue(user)} 55% 42%)`; dot.textContent = icon || String(user).charAt(0).toUpperCase();
+    const t = document.createElement('div'); t.innerHTML = '<b></b> <span></span>'; t.firstChild.textContent = user + (text ? ':' : ''); t.lastChild.textContent = text || '';
+    d.append(dot, t); box.appendChild(d); while (box.children.length > 7) box.firstChild.remove();
+  }
+  addLine('TikTok', 'Willkommen bei TikTok LIVE! Viel Spaß beim Interagieren mit anderen Nutzer*innen in Echtzeit. Denk daran, unsere Community-Richtlinien einzuhalten.', '♪');
+  HUB.onSpy((kind, role, m) => {
+    if (kind === 'ctl' && role === 'control' && m && m.type === 'command' && m.text) addLine(m.user || 'Gast', m.text);
+    if (kind === 'ctl' && role === 'game' && m && m.type === 'status') { const p = !!m.paused; if (p !== paused) { paused = p; $('bPause').innerHTML = p ? '&#9654;' : '&#10074;&#10074;'; $('bPause').classList.toggle('on', p); } }
+    if (kind === 'gift' && m) addLine(m.user, '\u{1F339} hat ' + m.gift + (m.count > 1 ? ' ×' + m.count : '') + ' gesendet', '\u{1F381}');
+  });
+  let paused = false, tid = 0;
+  // ---- typing as a viewer
+  function send(text) {
+    text = String(text || '').trim(); if (!text) return;
+    const user = store('wr_me') || 'Du';
+    HUB.apiFor('control', document).ctl({ type: 'command', user, uid: 'me', text, id: 'm' + (++tid) + Date.now(), boost: true });
+  }
+  $('msgIn').addEventListener('keydown', e => { if (e.key === 'Enter') { send($('msgIn').value); $('msgIn').value = ''; } });
+  const ctlWin = () => $('ctlF').contentWindow;
+  const click = id => { try { const e = ctlWin().document.getElementById(id); if (e) e.click(); } catch (err) { /* settings not loaded yet */ } };
+  $('tRose').onclick = $('tGift').onclick = () => HUB.apiFor('control', document).testGift({ user: store('wr_me') || 'Du', gift: 'Rose', diamonds: 1, count: 1 });
+  // ---- buttons
+  const tog = (id, cls, el, on) => { el.classList.toggle(cls, on); $(id).classList.toggle('on', on); };
+  let ttOn = store('wr_tt') === '1';
+  const setTT = on => { ttOn = on; store('wr_tt', on ? '1' : '0'); tog('bTT', 'on', $('tt'), on); $('msgRow').classList.toggle('plain', !on); phone.classList.toggle('typing', false); };
+  setTT(ttOn); $('bTT').onclick = () => setTT(!ttOn);
+  $('bKey').onclick = () => { if (ttOn) $('msgIn').focus(); else { phone.classList.toggle('typing'); if (phone.classList.contains('typing')) $('msgIn').focus(); } };
+  $('bSet').onclick = () => $('settings').classList.add('on');
+  $('sClose').onclick = () => $('settings').classList.remove('on');
+  $('bPause').onclick = () => click('hdrPause');
+  $('bDemo').onclick = () => { click('demoBtn'); $('bDemo').classList.toggle('on'); };
+  $('bTog').onclick = () => $('bar').classList.toggle('min');
+  // the row to type in sits at the bottom, over the chat bar of the overlay
+  $('msgRow').style.pointerEvents = 'auto';
+  // stay awake
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } catch (e) { /* no wake lock */ }
+})();
+</script>
+</body>
+</html>

@@ -19,6 +19,7 @@ const DEFAULT_TABS = [
   { id: 'log', name: 'Chat-Protokoll', blocks: ['livestats', 'demoset', 'roses', 'chatlog'] }
 ];
 const folded = {};      // blocks the user folded up: { blockId: true }
+const HIDE = new Set((window.MOBILE && window.MOBILE.hide) || []);      // blocks that do not exist in the phone / tablet version
 const blockEls = new Map([...document.querySelectorAll('#store .blk')].map(e => [e.dataset.blk, e]));
 for (const [id, el] of blockEls) {      // header with a grip: the block is dragged by it
   const h = document.createElement('div'); h.className = 'bh'; h.draggable = true;
@@ -57,15 +58,15 @@ function normalize(saved) {
   for (const x of t) {
     if (!Array.isArray(x.cols)) x.cols = colsFromFlat(x.blocks || []);
     delete x.blocks;
-    x.cols = x.cols.map(c => ({ b: (c.b || []).filter(b => blockEls.has(b) && !seen.has(b) && seen.add(b)), w: Number.isFinite(c.w) ? c.w : null })).filter(c => c.b.length);
+    x.cols = x.cols.map(c => ({ b: (c.b || []).filter(b => blockEls.has(b) && !HIDE.has(b) && !seen.has(b) && seen.add(b)), w: Number.isFinite(c.w) ? c.w : null })).filter(c => c.b.length);
   }
   if (!t.find(x => x.id === '__gear')) t.unshift({ id: '__gear', name: '\u2699', cols: [] });
-  for (const d of DEFAULT_TABS) for (const b of d.blocks) if (!seen.has(b)) {      // new blocks go to the tab where they belong by default, or the first tab
+  for (const d of DEFAULT_TABS) for (const b of d.blocks) if (!seen.has(b) && !HIDE.has(b)) {      // new blocks go to the tab where they belong by default, or the first tab
     const x = t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
   }
   const gi = t.findIndex(x => x.id === '__gear'); if (gi > 0) t.unshift(...t.splice(gi, 1));
   t[0].name = '\u2699';
-  return t;
+  return HIDE.size ? t.filter(x => x.id === '__gear' || x.cols.length) : t;      // phone version: tabs whose blocks do not exist there disappear
 }
 function saveTabs() { api.saveConfig({ tabsLayout: { tabs, active: activeTab, heights, widths } }); }
 function applySize(id) {
@@ -357,7 +358,7 @@ const resultsSec = () => Math.max(5, parseInt($('resultsSec').value, 10) || 15);
 const flagBoxes = [...document.querySelectorAll('input.flag')];
 const flags = () => Object.fromEntries(flagBoxes.map(b => [b.dataset.flag, b.checked]));
 function setRoundFields(sec) { $('roundMin').value = Math.floor(sec / 60); $('roundSecs').value = sec % 60; }
-function sendOpts() { api.ctl({ type: 'opts', height: $('optHeight').value, cam: $('optCam').value, headerFx: $('optHeader').value, hitFx: $('optHit').value, doomSec: +$('doomSec').value || 5, extraScale, rosePts: +$('rosePts').value || 50, avatarPct: +$('avPct').value || 100, cloudAmt: $('optCloudAmt').value / 100, shapeN: +$('optShapeN').value, rankIcon: $('optIcon').value, labels: $('optLabels').checked, meteors: $('optMeteors').checked, flags: flags(), mon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, goOut: $('optGoOut').value, overOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() }); }
+function sendOpts() { api.ctl({ type: 'opts', height: $('optHeight').value, cam: $('optCam').value, headerFx: $('optHeader').value, hitFx: $('optHit').value, doomSec: +$('doomSec').value || 3, extraScale: esFac(), rosePts: +$('rosePts').value || 50, avatarPct: +$('avPct').value || 100, cloudAmt: $('optCloudAmt').value / 100, shapeN: +$('optShapeN').value, rankIcon: $('optIcon').value, labels: $('optLabels').checked, meteors: $('optMeteors').checked, flags: flags(), mon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, goOut: $('optGoOut').value, overOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() }); }
 function saveOpts() {
   api.saveConfig({ optHeight: $('optHeight').value, optCam: $('optCam').value, optHeader: $('optHeader').value, optHit: $('optHit').value, optDoom: $('doomSec').value, optAvatar: $('avPct').value, optRose: $('rosePts').value, optCloudAmt: $('optCloudAmt').value, optShapeN: $('optShapeN').value, optIcon: $('optIcon').value, optLabels: $('optLabels').checked, optMeteors: $('optMeteors').checked, optFlags: flags(), optMon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, optGoOut: $('optGoOut').value, optOverOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() });
   sendOpts();
@@ -404,7 +405,7 @@ $('monDoom').onclick = () => api.ctl({ type: 'doom', kind: $('monSel').value });
 $('wheelBtn').onclick = () => api.ctl({ type: 'wheel' });
 $('wheelAll').onclick = () => api.ctl({ type: 'wheel', fx: 'all', test: true });
 $('wheelReal').onclick = () => api.ctl({ type: 'wheel', fx: 'all' });
-for (const [k, t] of [['kraken', 'Auge'], ['golem', 'Golem'], ['worm', 'Wurm'], ['maw', 'Schlund'], ['frost', 'Frost'], ['meteor', 'Meteor'], ['station', 'DeathStar'], ['hero', 'Superheld'], ['cat', 'Riesenkatze']]) {
+for (const [k, t] of [['kraken', 'Auge'], ['golem', 'Golem'], ['worm', 'Wurm'], ['maw', 'Schlund'], ['frost', 'Frost'], ['meteor', 'Meteor'], ['station', 'DeathStar'], ['hero', 'Superheld'], ['cat', 'Lucky Cat']]) {
   const b = document.createElement('button'); b.className = 'sec'; b.style.margin = '0'; b.textContent = t; b.title = 'Das Rad dreht sich und bleibt hier stehen; danach zeigt das Spiel den Auftritt (nichts wird zerstört)';
   b.onclick = () => api.ctl({ type: 'wheel', fx: 'all', pick: k, test: true }); $('wheelPick').appendChild(b);
 }
@@ -484,7 +485,7 @@ api.onCtl(m => {
   if (m.type === 'musicState') $('musicToggle').textContent = m.on ? 'Musik pausieren' : 'Musik fortsetzen';
   else if (m.type === 'musicEnded') { if (music.mode === 'list' && music.files.length) playTrack((music.current + 1) % music.files.length); }
   else if (m.type === 'cmdResult') setResult(m.id, m.status);
-  else if (m.type === 'extraScaleChanged') { if (m.scale === 100) delete extraScale[m.name]; else extraScale[m.name] = m.scale; api.saveConfig({ extraScale }); api.ctl({ type: 'opts', extraScale }); drawPicEdit(); }
+  else if (m.type === 'extraScaleChanged') { if (m.scale === 100) delete extraScale[m.name]; else extraScale[m.name] = m.scale; api.saveConfig({ extraScale }); api.ctl({ type: 'opts', extraScale: esFac() }); drawPicEdit(); }
   else if (m.type === 'pickExtra') {
     const t = tabOf('picedit'); if (t) { activeTab = t.id; draw(); }
     const blk = blockEls.get('picedit'); if (blk) { blk.classList.remove('collapsed'); delete folded.picedit; api.saveConfig({ folded }); }
@@ -521,6 +522,7 @@ function nextDemoCountry() {
 const DEMO_USERS = ['Mia', 'Leon', 'Sofia', 'Noah', 'Emma', 'Lukas', 'Aylin', 'Mateo', 'Yuki', 'Omar', 'Chloe', 'Ivan', 'Zara', 'Diego', 'Hana', 'Tom'];
 let demoTimer = null, demoLast = '';
 function demoTick() {
+  if (frozen) { demoTimer = setTimeout(demoTick, 400); return; }      // paused game: no demo viewers either
   // now and then a second viewer names the country that just came, so rankings and combos have something to show
   const user = DEMO_USERS[Math.floor(Math.random() * DEMO_USERS.length)], r = Math.random() * 100, pc = id => Math.max(0, Math.min(100, +$(id).value || 0));
   if ($('demoGift').checked && Math.random() * 100 < pc('demoGiftPct')) demoGiftSend(user);
@@ -749,12 +751,13 @@ drawLayVis();
 // ================= editor for pictures and monster files =================
 const PIC_NAMES = [['astronaut', 'Astronaut mit Skelett'], ['cat_head', 'Katzenkopf'], ['cat_paw', 'Katzentatze'], ['alien', 'Alien (Reihe oben)'], ['invader', 'Pixel-Alien (Reihe unten)'], ['ufo', 'UFO'], ['cow', 'Kuh']];
 let extraScale = {};      // size per picture in percent (100 = as before)
-cfgReady.then(c => { extraScale = c.extraScale && typeof c.extraScale === 'object' ? c.extraScale : {}; api.ctl({ type: 'opts', extraScale }); });
+const esFac = () => Object.fromEntries(Object.entries(extraScale).map(([k, v]) => [k, v / 100]));      // the game wants factors
+cfgReady.then(c => { extraScale = c.extraScale && typeof c.extraScale === 'object' ? c.extraScale : {}; api.ctl({ type: 'opts', extraScale: esFac() }); });
 function scaleRow(card, key) {
   const w = document.createElement('div'); w.innerHTML = '<span></span><input type="range" min="20" max="300" step="5">';
   const r = w.querySelector('input'), s = w.querySelector('span'), upd = () => { s.textContent = 'Größe im Spiel: ' + r.value + ' %'; };
   r.value = extraScale[key] || 100; upd();
-  r.oninput = () => { upd(); extraScale[key] = +r.value; if (extraScale[key] === 100) delete extraScale[key]; api.saveConfig({ extraScale }); api.ctl({ type: 'opts', extraScale }); };
+  r.oninput = () => { upd(); extraScale[key] = +r.value; if (extraScale[key] === 100) delete extraScale[key]; api.saveConfig({ extraScale }); api.ctl({ type: 'opts', extraScale: esFac() }); };
   card.appendChild(w);
 }
 async function drawPicEdit() {

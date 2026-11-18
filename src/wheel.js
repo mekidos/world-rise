@@ -4,7 +4,7 @@ const TAU = Math.PI * 2;
 // kind -> [emoji, name on the wedge, colour]
 export const WHEEL_ITEMS = {
   kraken: ['\u{1F419}', 'KRAKEN', '#7b2cbf'], golem: ['\u{1F5FF}', 'GOLEM', '#8a6d3b'], worm: ['\u{1FAB1}', 'WORM', '#c46a2c'], maw: ['\u{1F444}', 'MAW', '#c4102e'],
-  frost: ['\u{1F9CA}', 'FROST', '#2a9df4'], meteor: ['☄️', 'METEOR', '#ff5a1f'], station: ['\u{1F6F8}', 'DEATHSTAR', '#5a6b8c'], hero: ['\u{1F9B8}', 'HERO', '#16a05d'], cat: ['\u{1F431}', 'GIANT CAT', '#e08a2e']
+  frost: ['\u{1F9CA}', 'FROST', '#2a9df4'], meteor: ['☄️', 'METEOR', '#ff5a1f'], station: ['\u{1F6F8}', 'DEATHSTAR', '#5a6b8c'], hero: ['\u{1F9B8}', 'HERO', '#16a05d'], cat: ['\u{1F431}', '\u2665 LUCKY CAT \u2665', '#e08a2e']
 };
 const CSS = `
   .wheel { position:absolute; left:50%; top:50.5%; width:64vw; height:64vw; margin:-32vw 0 0 -32vw; z-index:5; pointer-events:none; will-change:transform; filter:drop-shadow(0 1.4vw 2.4vw #000c); }
@@ -107,7 +107,7 @@ function drawWheel(kinds) {
     g.strokeStyle = gold(g, 0, 0, 1000, 1000); g.lineWidth = 7; g.beginPath(); g.moveTo(C + Math.cos(a0) * 110, C + Math.sin(a0) * 110); g.lineTo(C + Math.cos(a0) * 442, C + Math.sin(a0) * 442); g.stroke();
     g.save(); g.translate(C + Math.cos(mid) * 330, C + Math.sin(mid) * 330); g.rotate(mid + Math.PI / 2);
     g.shadowColor = '#000a'; g.shadowBlur = 22; g.shadowOffsetY = 8; drawIcon(k, g, 170); g.restore();
-    g.save(); g.translate(C + Math.cos(mid) * 205, C + Math.sin(mid) * 205); g.rotate(mid + Math.PI / 2); g.font = '900 ' + (N > 8 ? 27 : 36) + 'px "Segoe UI"'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.save(); g.translate(C + Math.cos(mid) * 205, C + Math.sin(mid) * 205); g.rotate(mid + Math.PI / 2); g.font = '900 ' + (name.length > 9 ? 19 : N > 8 ? 27 : 36) + 'px "Segoe UI"'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineJoin = 'round'; g.lineWidth = 8; g.strokeStyle = '#1a0a00'; g.strokeText(name, 0, 0); g.fillStyle = '#fff6d0'; g.fillText(name, 0, 0); g.restore();
   });
   // the studs between the wedges
@@ -228,7 +228,7 @@ export function createWheel(hud) {
       if (ts >= T_SPIN) { mode = 'win'; if (!stopped) { stopped = true; cb.onStop && cb.onStop(kinds[win]); party(); cb.onCue && cb.onCue('fanfare'); cb.onCue && cb.onCue('intro'); } }
       if (fx.spot) beams.forEach((b, i) => { b.style.opacity = ts < -0.3 ? Math.min(1, (ti + 0) * 2) * 0.9 : 0.9; b.style.transform = `rotate(${Math.sin(t * 1.3 + i * 2.1) * 16}deg)`; });
       if (ts >= T_SPIN + 0.35 && !intro) {
-        intro = add(document.createElement('div')); intro.className = 'wh-intro'; const [em, nm] = WHEEL_ITEMS[kinds[win]]; intro.innerHTML = '<span></span><b></b>'; intro.firstChild.appendChild(iconCanvas(kinds[win])); intro.lastChild.textContent = nm; if (kinds[win] === 'frost') intro.firstChild.style.animation += ', whBlink .4s steps(2) infinite';
+        intro = add(document.createElement('div')); intro.className = 'wh-intro'; const [em, nm] = WHEEL_ITEMS[kinds[win]]; intro.innerHTML = '<span></span><b></b>'; intro.firstChild.appendChild(iconCanvas(kinds[win])); intro.lastChild.textContent = nm; if (nm.length > 9) intro.lastChild.style.fontSize = '8vw'; if (kinds[win] === 'frost') intro.firstChild.style.animation += ', whBlink .4s steps(2) infinite';
         root.style.opacity = 0.35;
       }
       const tr = ts - T_SPIN - T_HOLD;

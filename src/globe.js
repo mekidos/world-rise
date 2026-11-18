@@ -2330,6 +2330,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     showTrophy, hideTrophy, showFlag,
     /** screen position (0..1) of a country's centre on its current top surface */
     /** where the name label of a country is on the screen: centre (0..1), height (fraction of the picture height) - for the little profile pictures below it */
+    exploding: () => boom.t >= 0 || boom.re >= 0 || boom.post >= 0,
     monsterKind: () => MON.kind || (ST.mode ? 'station' : '') || (HERO.t >= 0 ? 'hero' : ''),
     monsterActive: () => !!MON.kind || !!ST.mode || HERO.t >= 0,
     labelBox(id) {

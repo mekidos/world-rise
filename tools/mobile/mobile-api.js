@@ -1,0 +1,93 @@
+// World Rise for phone and tablet: replaces the Electron "preload" (window.api).
+// index.html creates one HUB (the "switchboard"); the game page and the settings page run in two frames and talk to each other through it.
+(function () {
+  'use strict';
+  const isTop = window.parent === window;
+  const role = isTop ? 'hub' : (/control\.html/.test(location.pathname) ? 'control' : 'game');
+
+  // ---------------------------------------------------------------- the hub (only in the top page)
+  function makeHub() {
+    const subs = { game: [], control: [], gift: [] }, spies = [];
+    let cfg = {}; try { cfg = JSON.parse(localStorage.getItem('wr_cfg') || '{}'); } catch (e) { cfg = {}; }
+    const saveCfg = () => { try { localStorage.setItem('wr_cfg', JSON.stringify(cfg)); } catch (e) { /* full */ } };
+    let lastReady = null;
+    const later = fn => setTimeout(fn, 0);
+    // ---- files (music, own sounds) in IndexedDB
+    const dbp = new Promise(res => { const r = indexedDB.open('wr_files', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); });
+    const dbDo = async (mode, fn) => { const db = await dbp; if (!db) return null; return new Promise(res => { const tx = db.transaction('f', mode), st = tx.objectStore('f'), rq = fn(st); tx.oncomplete = () => res(rq ? rq.result : null); tx.onerror = () => res(null); }); };
+    const putFile = (k, blob) => dbDo('readwrite', s => s.put(blob, k));
+    const getFile = k => dbDo('readonly', s => s.get(k));
+    const delFile = k => dbDo('readwrite', s => s.delete(k));
+    const toGame = m => { for (const cb of subs.game.slice()) later(() => { try { cb(m); } catch (e) { console.error(e); } }); };
+    const toControl = m => { for (const cb of subs.control.slice()) later(() => { try { cb(m); } catch (e) { console.error(e); } }); };
+    const pick = (doc, accept, multiple) => new Promise(res => {
+      const i = doc.createElement('input'); i.type = 'file'; i.accept = accept; i.multiple = !!multiple; i.style.display = 'none'; doc.body.appendChild(i);
+      i.onchange = () => { res([...i.files]); i.remove(); }; i.oncancel = () => { res([]); i.remove(); };
+      i.click();
+    });
+    const musicInfo = () => ({ files: (cfg.musicFiles || []).map(f => f.name), current: cfg.musicIndex || 0, mode: cfg.musicMode || 'list' });
+    const soundNames = () => Object.fromEntries(Object.entries(cfg.sounds || {}));
+    const sendSound = async name => { const f = (cfg.sounds || {})[name]; let data = null; if (f) { const b = await getFile('s:' + name); if (b) data = new Uint8Array(await b.arrayBuffer()); } toGame({ type: 'sound', name, data }); };
+    const GIFT = g => ({ t: Date.now(), uid: 'test', user: (g && g.user) || 'Test', gift: (g && g.gift) || 'Rose', giftId: '0', count: (g && g.count) || 1, diamonds: (g && g.diamonds) || 1, test: true });
+
+    const hub = {
+      spies, toGame, toControl, cfg: () => cfg,
+      onSpy: fn => spies.push(fn),
+      apiFor(r, doc) {
+        const no = () => Promise.resolve(null);
+        return {
+          loadConfig: async () => JSON.parse(JSON.stringify(cfg)),
+          saveConfig: async c => { Object.assign(cfg, c); saveCfg(); return cfg; },
+          startChat: async () => false, stopChat: async () => false,
+          musicList: async () => musicInfo(),
+          musicAdd: async () => {
+            const files = await pick(doc, 'audio/*', true); cfg.musicFiles = cfg.musicFiles || [];
+            for (const f of files) { const key = 'm:' + Date.now() + ':' + Math.random().toString(36).slice(2, 7); await putFile(key, f); cfg.musicFiles.push({ name: f.name, key }); }
+            saveCfg(); return musicInfo();
+          },
+          musicRemove: async i => { const l = cfg.musicFiles || []; if (l[i]) { await delFile(l[i].key); l.splice(i, 1); saveCfg(); } return musicInfo(); },
+          musicPlay: async (i, loop) => {
+            const l = cfg.musicFiles || []; if (!l.length) return false; i = ((i % l.length) + l.length) % l.length;
+            const b = await getFile(l[i].key); if (!b) return false;
+            toGame({ type: 'music', name: l[i].name, data: new Uint8Array(await b.arrayBuffer()), loop: !!loop }); cfg.musicIndex = i; saveCfg(); return i;
+          },
+          musicState: async () => ({ musicVol: cfg.musicVol ?? 0.05, sfxVol: cfg.sfxVol ?? 0.05 }),
+          setVolumes: v => { cfg.musicVol = v.music; cfg.sfxVol = v.sfx; saveCfg(); toGame({ type: 'vol', music: v.music, sfx: v.sfx }); },
+          soundPick: async name => {
+            const [f] = await pick(doc, 'audio/*', false);
+            if (f) { await putFile('s:' + name, f); cfg.sounds = { ...(cfg.sounds || {}), [name]: f.name }; saveCfg(); await sendSound(name); }
+            return soundNames();
+          },
+          soundClear: async name => { const s = { ...(cfg.sounds || {}) }; delete s[name]; cfg.sounds = s; saveCfg(); await delFile('s:' + name); await sendSound(name); return soundNames(); },
+          soundLoad: async () => { for (const k of Object.keys(cfg.sounds || {})) await sendSound(k); return soundNames(); },
+          getAvatar: no,
+          extraGet: async name => { try { const r = await fetch('assets/extras-default/' + String(name).replace(/[^a-z_]/g, '') + '.svg'); if (!r.ok) return null; return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(await r.text()); } catch (e) { return null; } },
+          extraCustom: async () => [], extraReplace: async () => false, extraRestore: async () => false, extraAdd: async () => 0, extraDel: async () => false, extraReplaceData: async () => false, extraAddData: async () => false,
+          monstersList: async () => [], monstersAdd: async () => 0,
+          showFile: async () => true, openFolder: async () => true,
+          windowInfo: async () => null, windowStdSize: async () => false,
+          statsRoundStart() {}, statsRoundEnd() {},
+          statsDays: async () => [], statsDay: no, statsOverview: no, statsFolder: async () => '', statsOpenFolder: async () => '', statsDeleteDay: async () => false,
+          testGift: g => { const x = GIFT(g); for (const cb of subs.gift.slice()) later(() => cb(x)); spies.forEach(fn => fn('gift', r, x)); },
+          onGift: cb => subs.gift.push(cb),
+          onChat: () => {}, onViewers: () => {}, onChatStatus: () => {},
+          ctl: m => {
+            spies.forEach(fn => { try { fn('ctl', r, m); } catch (e) { /* the shell only watches */ } });
+            if (r === 'game') {
+              if (m && m.type === 'ready') { lastReady = m; later(() => toGame({ type: 'vol', music: cfg.musicVol ?? 0.05, sfx: cfg.sfxVol ?? 0.05 })); }
+              toControl(m);
+            } else toGame(m);
+          },
+          onCtl: cb => { subs[r].push(cb); if (r === 'control' && lastReady) later(() => cb(lastReady)); }
+        };
+      }
+    };
+    return hub;
+  }
+
+  if (isTop) { window.HUB = makeHub(); return; }
+  const hub = window.parent.HUB;
+  window.MOBILE = { hide: ['livestats', 'chat', 'chatlog', 'picedit', 'audioout'] };      // blocks that exist only in the PC version
+  document.documentElement.classList.add('mobile');
+  window.api = hub.apiFor(role, document);
+})();

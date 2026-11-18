@@ -162,10 +162,12 @@
 </div>
 <div id="store" style="display:none">
 <section class="blk " data-blk="gear" data-title="Einstellungen dieses Fensters"><div class="bb">
+      <div id="winBox">
       <label>Fenstergröße jetzt</label><div class="status" id="winSize">-</div>
       <label style="margin-top:12px">Standardgröße des Fensters (Pixel)</label>
       <div class="row"><input type="number" id="winW" min="900" max="4000" value="1350" style="width:90px"> <span>×</span> <input type="number" id="winH" min="620" max="3000" value="940" style="width:90px"> <button id="winApply" style="margin:0;background:#ff8a1a;color:#2a1400">Übernehmen</button></div>
       <div class="status" id="winMsg" style="display:none"></div><p class="hint">Breite × Höhe in Pixeln. „Übernehmen“ setzt das Fenster sofort auf diese Größe, und es startet künftig immer so. Größer als der nutzbare Bildschirm geht nicht, dann wird es darauf begrenzt (steht hier).</p>
+      </div>
       <label style="margin-top:12px">Einstellung suchen</label><div id="gearSearch"></div><p class="hint">Zeigt bei den Tabs, in denen etwas gefunden wurde, eine Zahl. Die passenden Blöcke sind gelb umrandet.</p>
       <label style="margin-top:12px">Rundenstatus</label><div id="gearStatus"></div>
       <label style="margin-top:12px">Anordnung</label><button class="sec" id="gearReset" title="Alle Tabs und Blöcke wieder wie ursprünglich anordnen">Standardaufbau wiederherstellen</button>
@@ -207,8 +209,8 @@
       </div>
       <label>Dauer des Endbilds, bevor die nächste Runde startet</label>
       <div class="row"><input type="number" id="resultsSec" min="5" max="300" value="15" style="width:70px"> <span>Sek</span></div>
-      <label>Wie lange nach der Zerstörung des Globus, bis GAME OVER kommt</label>
-      <div class="row"><input type="number" id="doomSec" min="1" max="60" value="5" style="width:70px"> <span>Sek (danach Rangliste, dann baut sich der Globus für die neue Runde wieder auf)</span></div>
+      <label>Wie viele Sekunden nach der Explosion sich der Globus wieder zusammensetzt (danach kommt die Rangliste)</label>
+      <div class="row"><input type="number" id="doomSec" min="1" max="60" value="3" style="width:70px"> <span>Sek (GAME OVER erscheint bei der Explosion und geht nach etwa 2 Sekunden wieder)</span></div>
       <button id="newRoundBtn">Neue Runde starten</button><button class="sec" id="endRoundBtn">Runde jetzt beenden</button><button class="sec" id="pauseBtn">Spiel einfrieren</button>
       <div class="status" id="roundStatus">-</div>
       <p class="hint">Eine neue Dauer gilt ab der nächsten Runde. Die Schnellknöpfe und „Neue Runde starten“ wenden sie sofort an. „Runde jetzt beenden“ zeigt das Endbild.</p>
@@ -340,7 +342,7 @@
       <label>Monster zum Ansehen</label>
       <div class="row"><select id="monSel">
         <option value="kraken">Auge mit Tentakeln</option><option value="golem">Steingolem</option><option value="worm">Riesenwurm</option><option value="maw">Schlund</option>
-        <option value="frost">Frost-Kristallwesen</option><option value="meteor">Meteor</option><option value="station">DeathStar</option><option value="hero">Superheld</option><option value="cat">Riesenkatze (zerstört nichts)</option>
+        <option value="frost">Frost-Kristallwesen</option><option value="meteor">Meteor</option><option value="station">DeathStar</option><option value="hero">Superheld</option><option value="cat">Lucky Cat (zerstört nichts)</option>
       </select><button class="sec" id="monTest" style="margin:0">Auftritt zeigen</button><button class="sec" id="monDoom" style="margin:0" title="Zerstört den Globus sofort. 5 Sekunden danach erscheint GAME OVER; zur nächsten Runde setzt sich der Globus wieder zusammen.">Zerstörung zeigen</button></div>
       <div class="row" style="margin-top:8px"><button id="wheelBtn" style="margin:0;background:#ff8a1a;color:#2a1400">Glücksrad drehen</button><span class="hint" style="margin:0 0 0 8px">Das Rad wählt zufällig, wer den Globus zerstört.</span></div>
       <div class="row" style="margin-top:8px"><button class="sec" id="openExtras" style="margin:0" title="SVG-Bilder, die im Spiel durchs Bild fliegen (Astronaut, Katze, Aliens, UFO, Kuh)">Ordner „extras“ öffnen</button><button class="sec" id="openMonsters" style="margin:0" title="Ordner für eigene Monster-Dateien (GLB)">Ordner „monsters“ öffnen</button></div>
@@ -354,7 +356,7 @@
           <label class="chk"><input type="checkbox" class="flag" data-flag="frost" checked> Frost-Kristallwesen (fünf Kristalle vereisen den Globus)</label>
           <label class="chk"><input type="checkbox" class="flag" data-flag="meteor" checked> Meteor (schlägt mit riesigem Krater ein)</label>
           <label class="chk"><input type="checkbox" class="flag" data-flag="station" checked> DeathStar (der Mond verwandelt sich, harter Laser, beamt sich weg)</label>
-          <label class="chk"><input type="checkbox" class="flag" data-flag="cat" checked> Riesenkatze (schubst den Globus an, zerstört ihn nie)</label>
+          <label class="chk"><input type="checkbox" class="flag" data-flag="cat" checked> Lucky Cat (schubst den Globus an, zerstört ihn nie)</label>
           <label class="chk"><input type="checkbox" class="flag" data-flag="hero" checked> Superheld (wirbelt den Globus so schnell, dass er zerbricht)</label>
         </div>
       </div>

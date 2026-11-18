@@ -43,7 +43,7 @@ const opts = {
     kraken: true, golem: true, worm: true, maw: true, frost: true, mypic: true,
     roseBonus: true, wfx_pop: false, monBar: true, monReset: true, wfx_alarm: true, wfx_drop: true, wfx_roll: true, wfx_portal: true, wfx_avatars: true, wfx_intro: true },
   rosePts: 50,      // points a rose gives
-  doomSec: 5,      // seconds between the bursting of the globe and GAME OVER
+  doomSec: 3,      // seconds between the bursting of the globe and its rebuilding (then the result screen follows)
   mon: { need: 100, gap: 0 },      // the MON bar: how many times the word must be typed, and the pause (seconds) one viewer has to keep
   goOut: 'mix',        // how "LET'S GO!" leaves the picture
   overOut: 'mix'       // how "GAME OVER" leaves the picture
@@ -228,6 +228,7 @@ function isCaptain(uid, id) {
 }
 function leaderId() { let best = null; for (const s of scores.values()) if (!best || s.pts > best.pts || (s.pts === best.pts && s.at < best.at)) best = s; return best ? best.c.id : null; }
 
+const roseGiven = new Set();      // viewers whose rose bonus was used in this round (it counts only once per round)
 const roseBank = new Map();      // roses of viewers who have not named a country yet: key -> points
 async function handleMessage(m, real = false) {
   if (isPaused() || editing) { report(m.id, 'paused'); return; }
@@ -306,7 +307,7 @@ function startRound() {
   const hold = opts.flags.howTo ? HOLD_MS : 0;
   round.state = 'play'; round.endsAt = performance.now() + hold + opts.roundSec * 1000; round.lastTick = -1;
   round.startedAt = performance.now(); round.msgs = 0; round.realMsgs = 0;
-  round.double = false; round.leader = null; fx.leader = null; round.wheelDoom = false; hud.setDouble(false); hud.setDuel(); combo = { id: null, uids: new Set() };
+  round.double = false; round.leader = null; fx.leader = null; round.wheelDoom = false; roseGiven.clear(); roseBank.clear(); hud.setDouble(false); hud.setDuel(); combo = { id: null, uids: new Set() };
   if (opts.flags.monReset) { mon.n = 0; mon.seen.clear(); mon.who.clear(); } monShow();
   round.holdUntil = performance.now() + Math.max(hold, rebuilt ? 2900 : 0); round.showAt = performance.now() + (rebuilt ? 4200 : 1800); round.doomed = false;
   if (hold) hud.howTo();
@@ -431,6 +432,9 @@ async function start() {
     if (isPaused()) { prev = now; requestAnimationFrame(frame); return; }
     const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
     if (editing) { globe.update(dt); hitFx.update(dt); fx.update(now); requestAnimationFrame(frame); return; }      // texts are being moved: the round stands still
+    if (round.doomed && round.state === 'play' && !wheel.isBusy() && !globe.monsterActive() && !globe.exploding()) {
+      if (!round.idleSince) round.idleSince = now; else if (now - round.idleSince > 3000) { round.doomed = false; round.wheelDoom = false; round.idleSince = 0; round.showAt = now + 3000; monShow(); }      // nothing is going on: the round runs again
+    } else round.idleSince = 0;
     $('hud').classList.toggle('doomed', !!round.wheelDoom && round.doomed && round.state !== 'results');      // only when the wheel of doom was summoned: the texts go away
     $('hud').classList.toggle('monster', !!round.wheelDoom && globe.monsterActive());      // and its monster is in front of everything      // wheel and monsters: timer and co. disappear
     stats.frames++; stats.ms += dt * 1000; stats.worst = Math.max(stats.worst, dt * 1000);
@@ -471,14 +475,17 @@ api.onGift(async g => {
   const isRose = /rose/i.test(String(g.gift || ''));
   let roseTo = '';
   if (isRose && opts.flags.roseBonus && round.state === 'play') roseTo = awardRose(g);
-  if (!hud || !opts.flags.thanks || round.state === 'results') return;
+  if (!hud || !opts.flags.thanks) return;
   const avatar = g.avatar ? await avatarFor({ avatar: g.avatar }) : null;
   hud.banner({ kind: 'thanks', small: roseTo ? 'THANK YOU  \u2192  ' + roseTo : 'THANK YOU', text: String(g.user).slice(0, 16) + '  \u{1F381} ' + g.gift + (g.count > 1 ? ' \u00D7' + g.count : ''), icon: { avatar, name: g.user }, rose: isRose, ms: 3600 });
 });
 
 /** a rose gives points to the country the giver named last; without one it waits for the next country. Returns the country name (or '') */
 function awardRose(gf) {
-  const pts = Math.max(1, Math.round(opts.rosePts)) * Math.max(1, gf.count || 1);
+  const pts = Math.max(1, Math.round(opts.rosePts));      // one bonus, however many roses
+  const who = gf.uid && gf.uid !== 'test' ? String(gf.uid) : 'n:' + gf.user;
+  if (roseGiven.has(who) || roseGiven.has('n:' + gf.user)) return '';
+  roseGiven.add(who);
   let key = gf.uid && gf.uid !== 'test' && users.has(String(gf.uid)) ? String(gf.uid) : null;
   if (!key) for (const [k, q] of users) if (q.name === gf.user) { key = k; break; }
   const u = key && users.get(key), s = u && u.lastC && scores.get(u.lastC);
@@ -616,7 +623,16 @@ function heroSounds(n) { const no = round.no; let t = 0; for (let i = 0; i < n; 
 function doom(kind = 'station') {
   round.doomed = true; queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8);
   const no = round.no, still = () => round.no === no && (round.state === 'play' || round.state === 'over');
-  const afterBoom = () => { setTimeout(() => { if (round.no === no && round.state === 'play') timeUp(); }, opts.doomSec * 1000); };      // the planet is gone: GAME OVER follows after the time set in the settings (5 seconds)
+  const afterBoom = () => {      // the globe bursts: GAME OVER stands there for about two seconds, after doomSec seconds the globe puts itself together again and the result screen follows
+    if (round.no !== no || round.state !== 'play') return;
+    round.state = 'over'; flushQueue(); hud.setTimer(0); hud.setDouble(false); hud.setMon(null);
+    hud.gameOver((x, y, col) => hitFx.pop(x, y, col, 9), opts.overOut); sfx('lead');
+    setTimeout(() => {
+      if (round.no !== no || round.state !== 'over') return;
+      if (globe.rebuild()) sfx('rebuild');
+      setTimeout(() => { if (round.no === no && round.state === 'over') endRound(); }, 2900);
+    }, opts.doomSec * 1000);
+  };
   const pops = () => { for (let i = 0; i < 7; i++) setTimeout(() => hitFx.pop(0.5 + rndBetween(-0.22, 0.22), 0.5 + rndBetween(-0.13, 0.13), ['#ffffff', '#ffb347', '#ff5a1a', '#ffe066'][i % 4], 22), i * 70); };
   if (MONSTERS.includes(kind)) {      // each monster destroys the globe in its own way and calls for its sounds itself
     globe.monster(kind, 'fire', n => { if (!still()) return; sfx(n); if (n === 'boom') { pops(); afterBoom(); } });
@@ -670,7 +686,7 @@ api.onCtl(m => {
     if (m.extraScale) hitFx.setScales(m.extraScale);
     if (m.rosePts != null) opts.rosePts = Math.max(1, Math.min(10000, +m.rosePts || 50));
     if (m.avatarPct != null) fx.setScale(Math.max(0.3, Math.min(2, (+m.avatarPct || 100) / 100)));
-    if (m.doomSec != null) opts.doomSec = Math.max(1, Math.min(60, +m.doomSec || 5));
+    if (m.doomSec != null) opts.doomSec = Math.max(1, Math.min(60, +m.doomSec || 3));
     if (m.mon) { opts.mon.need = Math.max(1, Math.min(100000, Math.round(+m.mon.need) || 100)); opts.mon.gap = Math.max(0, Math.min(3600, +m.mon.gap || 0)); monShow(); }
     if (m.goOut) opts.goOut = m.goOut;
     if (m.overOut) opts.overOut = m.overOut;
