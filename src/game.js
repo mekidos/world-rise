@@ -551,15 +551,15 @@ function previewItems(keys, clean) {
   let st = document.getElementById('pvStyle');
   if (!keys.length && !clean) {
     if (st) st.remove();
-    if (previewing) { previewing = false; cleanMode = false; setEditing(false); layout.setHidden(lastHidden); if (pvSaved) { globe.setExtras(pvSaved.ex); globe.setLabels(true); pvSaved = null; } }
+    if (previewing) { previewing = false; cleanMode = false; pvSaved = null; setEditing(false); layout.setHidden(lastHidden); applyLook(); }
     return;
   }
   if (!globe) return;
   if (!st) { st = document.createElement('style'); st.id = 'pvStyle'; document.head.appendChild(st); }
   previewing = true; $('hud').classList.remove('doomed'); layout.setHidden({});      // what the user switched off in the list does not matter here
   if (!editing) { editing = true; editAt = performance.now(); fx.clear(); hitFx.clear(); }
-  if (clean && !cleanMode) { cleanMode = true; if (!pvSaved) pvSaved = { ex: { moon: !!opts.flags.moon, sats: !!opts.flags.sats, planes: opts.flags.planes !== false, ships: false, sun: false } }; globe.setExtras({ moon: false, sats: false, planes: false, ships: false, sun: false }); globe.setLabels(false); fx.clear(); hitFx.clear(); }
-  if (!clean && cleanMode) { cleanMode = false; if (pvSaved) { globe.setExtras(pvSaved.ex); globe.setLabels(true); pvSaved = null; } }
+  if (clean && !cleanMode) { cleanMode = true; if (!pvSaved) pvSaved = { ex: { moon: !!opts.flags.moon, sats: !!opts.flags.sats, planes: opts.flags.planes !== false, ships: false, sun: false } }; globe.setExtras({ night: false, moon: false, sats: false, planes: false, ships: false, sun: false, comet: false, aurora: false, sparkle: false }); globe.setLabels(false); globe.setMeteors(false); globe.setClouds(0, false, 0.05, 0); queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8); fx.clear(); hitFx.clear(); }
+  if (!clean && cleanMode) { cleanMode = false; pvSaved = null; applyLook(); }
   pvWantRes = LAYOUT_ITEMS.some(([k, , , sc]) => sc === 'results' && keys.includes(k));
   sampleScene('all');
   if (!keys.includes('trophy')) globe.hideTrophy();
@@ -719,6 +719,7 @@ function playExtras(now, left) {
   if (!round.doomed && !focusId && !busy && !queue.length && now > round.showAt && now > round.holdUntil - 2500 && left > 12 && !globe.isFlying()) nextShow(now);
 }
 api.onCtl(m => {
+  if (cleanMode && ['show', 'doom', 'monAdd', 'monReset', 'wheel', 'wheelTest', 'testShow', 'gift'].includes(m.type)) return;      // the clean globe view: no actions from outside
   if (m.type === 'command') handleMessage(m);
   else if (m.type === 'music') setMusic(m.data, m.loop !== false, () => api.ctl({ type: 'musicEnded' }));
   else if (m.type === 'musicToggle') api.ctl({ type: 'musicState', on: toggleMusic() });

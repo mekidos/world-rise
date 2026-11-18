@@ -4,7 +4,7 @@
 
 // [key, CSS selector (null = 3D part of the result screen), name shown while editing, scene]
 export const LAYOUT_ITEMS = [
-  ['head', '.rd-head', 'Text oben', 'play'],
+  ['head', '.rd-head', 'Hinweis-Text: Ländername im Chat eintippen', 'play'],
   ['timer', '.rd-timer:not(.next)', 'Timer', 'play'],
   ['hurry', '.rd-hurry', 'HURRY UP', 'play'],
   ['rank', '.rk', 'Top Countries', 'play'],
