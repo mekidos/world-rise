@@ -51,7 +51,8 @@ export function createHitFx(hud, globe) {
       custom = out;
     } catch (e) { /* keep the old list */ }
   }
-  loadExtras(); loadCustom();
+  // the pictures must be loaded BEFORE a show starts, otherwise the show would use the built-in drawing (the old astronaut) for the whole flight
+  let loading = Promise.all([loadExtras(), loadCustom()]);
   const emojiCache = new Map();
   function emojiPic(ch) {
     let c = emojiCache.get(ch);
@@ -457,8 +458,8 @@ export function createHitFx(hud, globe) {
       fn(p.x * W, p.y * H); return true;
     },
     /** kind: 'astronaut', 'santa', 'cat', 'invaders', 'cows' or 'disco' */
-    sky(kind) { loadExtras(); loadCustom(); if (sky[kind]) sky[kind](); },      // (changed pictures are picked up in the background)
-    reloadExtras() { loadExtras(); loadCustom(); },
+    sky(kind) { loading.then(() => { if (sky[kind]) sky[kind](); loading = Promise.all([loadExtras(), loadCustom()]); }); },      // (changed pictures are picked up in the background)
+    reloadExtras() { loading = Promise.all([loadExtras(), loadCustom()]); },
     hasCustom: () => custom.length > 0,
     setScale(n, s) { scales[n] = s; if (Math.abs(s - 1) < 0.01) delete scales[n]; },
     getScale: n => scales[n] || 1,
