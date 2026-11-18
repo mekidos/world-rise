@@ -92,6 +92,7 @@
   .pic.drop { outline:3px dashed #38ff5e; background:#143a22; }
   .pic.found { outline:3px solid #38ff5e; box-shadow:0 0 14px #38ff5e88; }
   .pic input[type=range] { width:90%; margin:4px 0 0; }
+  .mobOnly { display:none; } html.mobile .mobOnly { display:block; }
   .snd { display:flex; align-items:center; gap:6px; margin-top:6px; } .snd span { width:110px; color:var(--muted); font-size:12px; }
   .snd b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; } .snd button { margin:0; padding:3px 8px; }
   .vols { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
@@ -409,6 +410,10 @@
       <p class="hint">Eine GLB-Datei im Ordner „monsters“ wird noch nicht automatisch ins Spiel eingebaut. Sag mir Dateiname und Monster, dann baue ich sie ein.</p>
 </div></section>
 <section class="blk " data-blk="texts" data-title="Texte und Kamera"><div class="bb">
+      <div class="mobOnly"><label>Bildqualität (nur Handy und Tablet): niedriger = flüssiger</label>
+      <select id="optQuality"><option value="1">Hoch (1080 × 1920)</option><option value="0.8">Gut (864 × 1536)</option><option value="0.6">Mittel (648 × 1152)</option><option value="0.45">Niedrig (486 × 864)</option><option value="0.35">Sehr niedrig</option></select>
+      <p class="hint">Eine Änderung lädt das Spiel neu (die Runde beginnt von vorn). Bilder pro Sekunde jetzt: <b id="fpsNow">-</b></p>
+      <p class="hint">Bild verschieben: Finger auf das Spiel legen und halten, dann nach oben oder unten ziehen. Doppeltippen setzt zurück.</p></div>
       <label>Effekt des Textes am oberen Rand</label>
       <select id="optHeader">
         <option value="glow">1 Glühen (pulsierendes Licht)</option>

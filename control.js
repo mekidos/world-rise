@@ -503,6 +503,7 @@ api.onCtl(m => {
     $('audioStatus').innerHTML = m.audio !== 'running' ? '<b style="color:var(--bad)">Ton-System: ' + esc(m.audio) + '</b>'
       : m.level > 0.003 ?'<b class="live">&#9679;</b> Ton wird ausgegeben' : 'Still (Musik pausiert, keine Musik gewählt oder Lautstärke auf 0)';
     if (!!m.paused !== frozen) { frozen = !!m.paused; showFrozen(); }
+    if ($('fpsNow') && m.ms > 0) $('fpsNow').textContent = Math.round(1000 / m.ms);
     $('roundStatus').textContent = $('topStatus').textContent = m.paused ? 'Eingefroren. Nachrichten aus dem Chat zählen solange nicht.' : m.round === 'play' ? 'Runde läuft: noch ' + mmss(m.left) + ', ' + m.players + ' Spieler, ' + m.countries + ' Länder'
       : m.round === 'results' ? 'Endbild, nächste Runde in ' + Math.ceil(m.left) + ' Sekunden' : 'Lädt...';
   }
@@ -808,3 +809,9 @@ window.addEventListener('dragover', e => e.preventDefault()); window.addEventLis
     if (ok) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); }
   });
 })();
+
+// phone / tablet: picture quality (the game is reloaded with the new value)
+if ($('optQuality') && api.getQuality) {
+  api.getQuality().then(q => { const o = [...$('optQuality').options].map(x => +x.value).reduce((a, v) => Math.abs(v - q) < Math.abs(a - q) ? v : a, 1); $('optQuality').value = String(o); });
+  $('optQuality').onchange = async () => { await api.saveConfig({ quality: +$('optQuality').value }); api.reloadGame(); };
+}

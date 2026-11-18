@@ -293,16 +293,18 @@ const retrigger = t => RISE * (1 - Math.sqrt(1 - Math.min(1, pulseEnv(t))));
  * @param geo {index, f32: Float32Array, u32: Uint32Array} pre-computed shapes from tools/build_geometry.mjs
  */
 export async function createGlobe(canvas, countries, geo, frontCanvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  frontCanvas.width = RENDER_W; frontCanvas.height = RENDER_H;
+  // picture quality: 1 = full 1080 x 1920 (PC); the phone / tablet version renders smaller (window.WR_Q or ?q=0.6 in the address) and gets faster
+  const Q = Math.max(0.3, Math.min(1, +(window.WR_Q || new URLSearchParams(location.search).get('q')) || 1)), RW = Math.round(RENDER_W * Q), RH = Math.round(RENDER_H * Q);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: Q > 0.85, alpha: true, powerPreference: 'high-performance' });
+  frontCanvas.width = RW; frontCanvas.height = RH;
   const frontCtx = frontCanvas.getContext('2d');
   let frontDirty = false;
   renderer.setPixelRatio(1);
-  renderer.setSize(RENDER_W, RENDER_H, false);
+  renderer.setSize(RW, RH, false);
   renderer.setClearColor(0x05060f, 1);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV, RENDER_W / RENDER_H, 0.012, 160);
-  camera.setViewOffset(RENDER_W, RENDER_H, 0, RENDER_H * SAFE_SHIFT, RENDER_W, RENDER_H);
+  camera.setViewOffset(RW, RH, 0, RH * SAFE_SHIFT, RW, RH);
 
   const lightDir = { value: new THREE.Vector3(0, 0, 1) };
   const politic = { value: 0 };
@@ -419,7 +421,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   globeRoot.add(clouds);
 
   // ---------- countries ----------
-  const res = new THREE.Vector2(RENDER_W, RENDER_H);
+  const res = new THREE.Vector2(RW, RH);
   const lineMat = new LineMaterial({ color: 0x0a1026, linewidth: 2.0, resolution: res });
   const lineMatHot = new LineMaterial({ color: 0xfff27a, linewidth: 2.4, resolution: res });
   const lineMatGlow = new LineMaterial({ color: 0xffc21a, linewidth: 9, resolution: res, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -2421,9 +2423,9 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       // winner model and flag are drawn first, alone, and copied to the canvas above the texts; then the normal picture follows
       if (trophy || winFlag) {
         renderer.setClearColor(0x000000, 0); renderer.render(front, ovCam);
-        frontCtx.clearRect(0, 0, RENDER_W, RENDER_H); frontCtx.drawImage(renderer.domElement, 0, 0); frontDirty = true;
+        frontCtx.clearRect(0, 0, RW, RH); frontCtx.drawImage(renderer.domElement, 0, 0); frontDirty = true;
         renderer.setClearColor(0x05060f, 1);
-      } else if (frontDirty) { frontCtx.clearRect(0, 0, RENDER_W, RENDER_H); frontDirty = false; }
+      } else if (frontDirty) { frontCtx.clearRect(0, 0, RW, RH); frontDirty = false; }
       renderer.render(scene, camera);
       if (trophy) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(overlay, ovCam); renderer.autoClear = true; }
     }

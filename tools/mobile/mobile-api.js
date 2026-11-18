@@ -33,12 +33,16 @@
     const hub = {
       spies, toGame, toControl, cfg: () => cfg,
       onSpy: fn => spies.push(fn),
-      apiFor(r, doc) {
+      quality: () => { if (cfg.quality) return cfg.quality; const small = Math.min(screen.width, screen.height) < 700; return small ? 0.6 : 0.8; },      // phones start smaller than tablets
+      gameUrl: () => 'game.html?q=' + hub.quality(),
+      reloadGame: () => { const f = document.getElementById('gameF'); if (f) f.src = hub.gameUrl() + '&t=' + Date.now(); },
+      apiFor(r, doc) {      // (hub = this object)
         const no = () => Promise.resolve(null);
         return {
           loadConfig: async () => JSON.parse(JSON.stringify(cfg)),
           saveConfig: async c => { Object.assign(cfg, c); saveCfg(); return cfg; },
           startChat: async () => false, stopChat: async () => false,
+          getQuality: async () => hub.quality(), reloadGame: () => hub.reloadGame(),
           musicList: async () => musicInfo(),
           musicAdd: async () => {
             const files = await pick(doc, 'audio/*', true); cfg.musicFiles = cfg.musicFiles || [];
