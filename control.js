@@ -762,7 +762,7 @@ const LAY_SCENES = [['play', 'Spielansicht'], ['events', 'Einblendungen'], ['res
 const LAY_ITEMS = [
   ['head', 'Text oben', 'play'], ['timer', 'Timer', 'play'], ['hurry', 'HURRY UP', 'play'], ['rank', 'Top Countries', 'play'], ['x2', 'Doppelte Punkte', 'play'], ['duel', 'Duell-Balken', 'play'],
   ['howto', 'How to Play', 'play'], ['banner', 'Einblendung (New Leader u. a.)', 'play'], ['typenow', 'Type your country now', 'play'], ['word', "LET'S GO / GAME OVER", 'play'],
-  ['bnCombo', 'Combo Breaker', 'events'], ['bnThanks', 'Dank für Geschenke', 'events'], ['bnDouble', 'Letzte 30 Sekunden', 'events'], ['bnEvent', 'Sonder-Einblendung', 'events'], ['monbar', 'MON-Balken', 'events'], ['wheel', 'Glücksrad', 'events'],
+  ['bnCombo', 'Combo Breaker', 'events'], ['bnThanks', 'Dank für Geschenke', 'events'], ['bnDouble', 'Letzte 30 Sekunden', 'events'], ['monbar', 'MON-Balken', 'events'], ['wheel', 'Glücksrad', 'events'],
   ['timerNext', 'Timer nächste Runde', 'results'], ['num', 'Große Countdown-Zahl', 'results'], ['rsTitle', 'ROUND OVER', 'results'], ['rsWinner', 'Gewinner-Leiste', 'results'], ['rsSub', 'Überschrift der Liste', 'results'],
   ['rsList', 'Länderliste', 'results'], ['pod', 'Podest', 'results'], ['rsChamp', 'Sieger-Name unten', 'results'], ['trophy', '3D-Land', 'results'], ['flag', 'Flagge', 'results']
 ];
@@ -857,18 +857,23 @@ if ($('optQuality') && api.getQuality) {
 
 // ================= test tab: show chosen overlays =================
 {
-  const SA = [["head", "Text oben", "play"], ["timer", "Timer", "play"], ["hurry", "HURRY UP", "play"], ["rank", "Top Countries", "play"], ["x2", "Doppelte Punkte", "play"], ["duel", "Duell-Balken", "play"], ["howto", "How to Play", "play"], ["banner", "Einblendung (New Leader, Combo, Dank)", "play"], ["typenow", "Type your country now", "play"], ["fxName", "Ländername beim Anflug", "play"], ["fxPill", "Land-Schild mit Punkten", "play"], ["bnCombo", "Combo Breaker", "events"], ["bnThanks", "Dank für Geschenke", "events"], ["bnDouble", "Letzte 30 Sekunden", "events"], ["bnEvent", "Sonder-Einblendung", "events"], ["monbar", "MON-Balken", "events"], ["whAlarm", "WHEEL OF DOOM (Alarm)", "events"], ["whIntro", "Monster stellt sich vor", "events"], ["wheel", "Glücksrad", "events"], ["timerNext", "Timer nächste Runde", "results"], ["num", "Große Countdown-Zahl", "results"], ["rsTitle", "ROUND OVER", "results"], ["rsWinner", "Gewinner-Leiste", "results"], ["rsSub", "Überschrift der Liste", "results"], ["rsList", "Länderliste", "results"], ["pod", "Podest", "results"], ["rsChamp", "Sieger-Name unten", "results"], ["trophy", "3D-Land", "results"], ["flag", "Flagge", "results"]], SC = {"play": "Spielansicht", "events": "Einblendungen", "results": "Endbild"}, box = $('saList'), sel = new Set();
+  const SA = [["head", "Text oben", "play"], ["timer", "Timer", "play"], ["hurry", "HURRY UP", "play"], ["rank", "Top Countries", "play"], ["x2", "Doppelte Punkte", "play"], ["duel", "Duell-Balken", "play"], ["howto", "How to Play", "play"], ["banner", "Einblendung (New Leader, Combo, Dank)", "play"], ["typenow", "Type your country now", "play"], ["fxName", "Ländername beim Anflug", "play"], ["fxPill", "Land-Schild mit Punkten", "play"], ["bnCombo", "Combo Breaker", "events"], ["bnThanks", "Dank für Geschenke", "events"], ["bnDouble", "Letzte 30 Sekunden", "events"], ["monbar", "MON-Balken", "events"], ["whAlarm", "WHEEL OF DOOM (Alarm)", "events"], ["whIntro", "Monster stellt sich vor", "events"], ["wheel", "Glücksrad", "events"], ["timerNext", "Timer nächste Runde", "results"], ["num", "Große Countdown-Zahl", "results"], ["rsTitle", "ROUND OVER", "results"], ["rsWinner", "Gewinner-Leiste", "results"], ["rsSub", "Überschrift der Liste", "results"], ["rsList", "Länderliste", "results"], ["pod", "Podest", "results"], ["rsChamp", "Sieger-Name unten", "results"], ["trophy", "3D-Land", "results"], ["flag", "Flagge", "results"]], SC = {"play": "Spielansicht", "events": "Einblendungen", "results": "Endbild"}, box = $('saList'), sel = new Set();
   if (box) {
-    const send = () => api.ctl({ type: 'previewItems', keys: [...sel] });
+    const send = () => api.ctl({ type: 'previewItems', keys: [...sel], clean: $('saClean').checked && (sel.size > 0 || on) });
+    let on = false;
     for (const sc of ['play', 'events', 'results']) {
       const h = document.createElement('h4'); h.textContent = SC[sc]; h.style.margin = '10px 0 4px'; box.appendChild(h);
       for (const [k, label, s] of SA) if (s === sc) {
         const l = document.createElement('label'); l.className = 'chk'; const i = document.createElement('input'); i.type = 'checkbox'; i.dataset.k = k;
-        i.onchange = () => { if (i.checked) sel.add(k); else sel.delete(k); send(); };
+        i.onchange = () => { on = true; if (i.checked) sel.add(k); else sel.delete(k); send(); };
         l.append(i, ' ' + label); box.appendChild(l);
       }
     }
     const all = on => { box.querySelectorAll('input').forEach(i => { i.checked = on; if (on) sel.add(i.dataset.k); else sel.delete(i.dataset.k); }); send(); };
-    $('saAll').onclick = () => all(true); $('saNone').onclick = () => all(false);
+    $('saAll').onclick = () => { on = true; all(true); }; $('saNone').onclick = () => { on = true; all(false); };
+    $('saEnd').onclick = () => { on = false; box.querySelectorAll('input').forEach(i => { i.checked = false; }); sel.clear(); api.ctl({ type: 'previewItems', keys: [], clean: false }); };
+    $('saClean').onchange = () => { if (sel.size || on) { on = true; send(); } };
+    $('saSave').onclick = () => { api.saveConfig({ layout: layCur, previewSel: [...sel] }); $('saInfo').textContent = 'Gespeichert (' + sel.size + ' Einblendungen, Positionen übernommen).'; setTimeout(() => { $('saInfo').textContent = ''; }, 4000); };
+    cfgReady.then(c => { for (const k of c.previewSel || []) { const i = box.querySelector('input[data-k="' + k + '"]'); if (i) { i.checked = true; sel.add(k); } } });
   }
 }

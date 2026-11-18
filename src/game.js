@@ -408,6 +408,7 @@ async function start() {
   globe = await createGlobe($('globe'), countries, { index, f32: new Float32Array(f32), u32: new Uint32Array(u32), cities }, $('front'));
   hitFx = createHitFx($('hud'), globe);
   fx = createFx($('hud'), globe);
+  muteWhenClean(hitFx, ['play', 'ambient', 'sky', 'popRainbow', 'pop']); muteWhenClean(fx, ['drop', 'pin']);      // in the clean globe view nothing may fall in from the background
   hud = createRoundHud($('hud'));
   wheel = createWheel($('hud'));
   layout = createLayout($('hud'), {
@@ -527,7 +528,7 @@ const SAMPLE = ['DE', 'BR', 'JP', 'US', 'FR', 'IN', 'MX', 'IT', 'NG', 'PH'];
 function sampleScene(scene) {
   const cs = SAMPLE.map(k => byIso2.get(k)).filter(Boolean);
   hud.editSamples(null); globe.hideTrophy(); hud.hideResults();
-  if (scene === 'results' || scene === 'all') {
+  if (scene === 'results' || (scene === 'all' && pvWantRes)) {
     if (scene === 'results') { hud.setDuel(); hud.setDouble(false); }
     const users = ['Mia', 'Leon', 'Sofia', 'Noah', 'Emma'].map((name, i) => ({ name, avatar: null, pts: 120 - i * 20 }));
     const c0 = cs[0];
@@ -543,21 +544,32 @@ function sampleScene(scene) {
   }
   hud.editSamples(scene);
 }
-/** test tab: only the chosen overlays are shown (all of them at once, wherever they would normally come up); the game stands still */
-let previewing = false, lastHidden = {};
-function previewItems(keys) {
+/** test tab: only the chosen overlays are shown (all of them at once, wherever they would normally come up); the game stands still.
+ *  clean = only the globe, no background effects, no satellites, no country names. The shown items can be moved (green frames) */
+let previewing = false, lastHidden = {}, cleanMode = false, pvWantRes = false, pvSaved = null;
+function previewItems(keys, clean) {
   let st = document.getElementById('pvStyle');
-  if (!keys.length) { if (st) st.remove(); if (previewing) { previewing = false; setEditing(false); layout.setHidden(lastHidden); } return; }
+  if (!keys.length && !clean) {
+    if (st) st.remove();
+    if (previewing) { previewing = false; cleanMode = false; setEditing(false); layout.setHidden(lastHidden); if (pvSaved) { globe.setExtras(pvSaved.ex); globe.setLabels(true); pvSaved = null; } }
+    return;
+  }
   if (!globe) return;
   if (!st) { st = document.createElement('style'); st.id = 'pvStyle'; document.head.appendChild(st); }
-  previewing = true; $('hud').classList.remove('doomed'); layout.setHidden({});
+  previewing = true; $('hud').classList.remove('doomed'); layout.setHidden({});      // what the user switched off in the list does not matter here
   if (!editing) { editing = true; editAt = performance.now(); fx.clear(); hitFx.clear(); }
+  if (clean && !cleanMode) { cleanMode = true; if (!pvSaved) pvSaved = { ex: { moon: !!opts.flags.moon, sats: !!opts.flags.sats, planes: opts.flags.planes !== false, ships: false, sun: false } }; globe.setExtras({ moon: false, sats: false, planes: false, ships: false, sun: false }); globe.setLabels(false); fx.clear(); hitFx.clear(); }
+  if (!clean && cleanMode) { cleanMode = false; if (pvSaved) { globe.setExtras(pvSaved.ex); globe.setLabels(true); pvSaved = null; } }
+  pvWantRes = LAYOUT_ITEMS.some(([k, , , sc]) => sc === 'results' && keys.includes(k));
   sampleScene('all');
   if (!keys.includes('trophy')) globe.hideTrophy();
+  const rk = $('hud').querySelector('.rk'); if (rk) rk.style.display = '';
   const SEL = { banner: '.bn:not(.combo):not(.thanks):not(.double):not(.event)', whAlarm: '.wh-alarm' };
   st.textContent = LAYOUT_ITEMS.filter(([k, sel]) => sel && !keys.includes(k)).map(([k, sel]) => `#hud ${SEL[k] || sel} { display:none !important; }`).join('\n')
     + (keys.includes('monbar') ? '' : '\n#hud .monbar { display:none !important; }');
+  layout.startLive();      // green frames: the shown items can be moved and resized; every change is saved
 }
+function muteWhenClean(o, names) { for (const n of names) { const f = o[n]; if (typeof f === 'function') o[n] = (...a) => (cleanMode ? undefined : f.apply(o, a)); } }
 function setEditing(on, scene, only) {
   if (!globe) return;
   if (on) {
@@ -744,7 +756,7 @@ api.onCtl(m => {
   else if (m.type === 'layoutHidden') { lastHidden = m.hidden || {}; if (!previewing) layout.setHidden(lastHidden); }
   else if (m.type === 'reloadExtras') hitFx.reloadExtras();
   else if (m.type === 'liveEdit') { if (!editing) { if (m.on === false || (m.on == null && layout.isLive())) layout.stop(); else layout.startLive(); } }
-  else if (m.type === 'previewItems') previewItems(Array.isArray(m.keys) ? m.keys : []);
+  else if (m.type === 'previewItems') previewItems(Array.isArray(m.keys) ? m.keys : [], !!m.clean);
   else if (m.type === 'layoutEdit') setEditing(m.on, m.scene === 'results' || m.scene === 'events' ? m.scene : 'play', m.only);
   else if (editing) return;      // no new round etc. while the texts are being moved
   else if (m.type === 'newRound') startRound();

@@ -595,7 +595,7 @@ export function createRoundHud(hud) {
       if (scene === 'events' || scene === 'all') {
         const av = n => `<i style="background-image:url('${placeholderAvatar(n)}')"></i>`;
         mk('bn combo', `<div class="cbp">${av('Mia')}${av('Leon')}${av('Sofia')}</div><div class="cbt"><b>COMBO BREAKER</b><span>Germany  +20 m</span></div>`, 'transform:translate(-50%,-50%)');
-        mk('bn thanks', `<span class="ic round" style="background-image:url('${placeholderAvatar('Mia')}')"></span><div><small>THANK YOU</small>Mia  \u{1F381} Rose</div>`, 'transform:translate(-50%,-50%)');
+        mk('bn thanks', `<span class="ic round" style="background-image:url('${placeholderAvatar('Mia')}')"></span><div><small>THANK YOU  →  Germany</small><div class="gl1">Mia</div><div class="gl2">Rose · 1 coins</div><div class="gl3">+1 pts → Germany</div></div><span class="gi"><u>\u{1F339}</u></span>`, 'transform:translate(-50%,-50%)');
         mk('bn double', 'LAST 30 SECONDS<br><b>DOUBLE POINTS \u00D72</b>', 'transform:translate(-50%,-50%);text-align:center');
         mk('bn event', '<div><small>EVENT</small>Special round</div>', 'transform:translate(-50%,-50%)');
         mk('wh-alarm', '<b>WHEEL OF DOOM</b><i>THE CHAT HAS SPOKEN</i>', 'background:none');
