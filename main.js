@@ -215,7 +215,7 @@ const dataUrl = f => 'data:' + (MIME[path.extname(f).slice(1).toLowerCase()] || 
 ipcMain.handle('extras:custom', () => { try { return fs.readdirSync(customDir()).filter(f => IMG_EXT.test(f)).slice(0, 40).filter(f => fs.statSync(path.join(customDir(), f)).size < 4e6).map(f => ({ file: f, url: dataUrl(path.join(customDir(), f)) })); } catch { return []; } });
 ipcMain.handle('extras:replace', async (_e, name) => {
   if (!EXTRA_NAMES.includes(name)) return false;
-  const r = await dialog.showOpenDialog(ctlWin, { title: 'Neues Bild wählen (SVG, PNG, WebP oder JPG)', filters: [{ name: 'Bild', extensions: ['svg', 'png', 'webp', 'jpg', 'jpeg'] }], properties: ['openFile'] });
+  const r = await dialog.showOpenDialog(ctlWin, { title: 'Neues Bild für "' + name + '" wählen (SVG, PNG, WebP oder JPG)', defaultPath: app.getPath('pictures'), filters: [{ name: 'Bild', extensions: ['svg', 'png', 'webp', 'jpg', 'jpeg'] }], properties: ['openFile'] });
   if (r.canceled || !r.filePaths[0]) return false;
   putExtra(name, fs.readFileSync(r.filePaths[0]), path.extname(r.filePaths[0]).slice(1).toLowerCase()); return true;
 });

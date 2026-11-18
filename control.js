@@ -765,7 +765,7 @@ async function drawPicEdit() {
     card.querySelector('b').textContent = title;
     if (svg) { const im = document.createElement('img'); im.src = svg; card.querySelector('.th').appendChild(im); } else card.querySelector('.th').textContent = 'kein Bild';
     const [rb, ob, fb, sb] = card.querySelectorAll('button'); fb.onclick = () => api.showFile('builtin', name); sb.onclick = () => api.ctl({ type: 'showExtra', name }); scaleRow(card, name);
-    rb.onclick = async () => { api.showFile('builtin', name); if (await api.extraReplace(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
+    rb.onclick = async () => { if (await api.extraReplace(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
     ob.onclick = async () => { if (await api.extraRestore(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
     grid.appendChild(card);
   }
