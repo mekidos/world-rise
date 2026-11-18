@@ -21,6 +21,8 @@ contextBridge.exposeInMainWorld('api', {
   statsOverview: () => ipcRenderer.invoke('stats:overview'),
   extraCustom: () => ipcRenderer.invoke('extras:custom'), extraReplace: n => ipcRenderer.invoke('extras:replace', n), extraRestore: n => ipcRenderer.invoke('extras:restore', n), extraAdd: () => ipcRenderer.invoke('extras:add'), extraDel: f => ipcRenderer.invoke('extras:del', f),
   monstersList: () => ipcRenderer.invoke('monsters:list'), monstersAdd: () => ipcRenderer.invoke('monsters:add'),
+  extraReplaceData: (n, e, b) => ipcRenderer.invoke('extras:replaceData', n, e, b),
+  extraAddData: (f, b) => ipcRenderer.invoke('extras:addData', f, b),
   showFile: (kind, name) => ipcRenderer.invoke('folder:show', kind, name),
   windowInfo: () => ipcRenderer.invoke('window:info'),
   windowStdSize: (w, h) => ipcRenderer.invoke('window:stdSize', w && h ? { w, h } : null),

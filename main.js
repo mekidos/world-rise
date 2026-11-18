@@ -197,12 +197,16 @@ const MONSTERS_README = 'Dieser Ordner ist für eigene Monster gedacht (zum Beis
 function ensureUserFolders() {
   try {
     const ex = userDir('extras'), src = path.join(__dirname, 'assets', 'extras-default');
-    for (const f of fs.readdirSync(src)) if (!fs.existsSync(path.join(ex, f))) fs.copyFileSync(path.join(src, f), path.join(ex, f));
+    for (const f of fs.readdirSync(src)) if (!fs.existsSync(path.join(ex, f)) && !(f.endsWith('.svg') && extraFile(f.slice(0, -4)))) fs.copyFileSync(path.join(src, f), path.join(ex, f));
     const rm = path.join(ex, 'LIES MICH.txt'); if (!fs.existsSync(rm)) fs.writeFileSync(rm, EXTRAS_README);
     const mo = userDir('monsters'), rm2 = path.join(mo, 'LIES MICH.txt'); if (!fs.existsSync(rm2)) fs.writeFileSync(rm2, MONSTERS_README);
   } catch (e) { console.error('user folders', e); }
 }
-ipcMain.handle('extras:get', (_e, name) => { try { return fs.readFileSync(path.join(userDir('extras'), String(name).replace(/[^a-z_]/g, '') + '.svg'), 'utf8'); } catch { return null; } });
+const EXT_ORDER = ['svg', 'png', 'webp', 'jpg', 'jpeg'];      // a built-in picture can be an SVG or a PNG / WebP / JPG (transparent PNGs work)
+const cleanName = n => String(n).replace(/[^a-z_]/g, '');
+const extraFile = name => { for (const e of EXT_ORDER) { const f = path.join(userDir('extras'), name + '.' + e); if (fs.existsSync(f)) return f; } return null; };
+const putExtra = (name, buf, ext) => { for (const e of EXT_ORDER) { try { fs.unlinkSync(path.join(userDir('extras'), name + '.' + e)); } catch { /* not there */ } } fs.writeFileSync(path.join(userDir('extras'), name + '.' + ext), buf); };
+ipcMain.handle('extras:get', (_e, name) => { try { const f = extraFile(cleanName(name)); return f ? dataUrl(f) : null; } catch { return null; } });
 // ---- editor for the pictures and monster files (settings window) ----
 const EXTRA_NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'cow'];
 const IMG_EXT = /\.(svg|png|jpg|jpeg|webp)$/i, MIME = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
@@ -211,11 +215,19 @@ const dataUrl = f => 'data:' + (MIME[path.extname(f).slice(1).toLowerCase()] || 
 ipcMain.handle('extras:custom', () => { try { return fs.readdirSync(customDir()).filter(f => IMG_EXT.test(f)).slice(0, 40).filter(f => fs.statSync(path.join(customDir(), f)).size < 4e6).map(f => ({ file: f, url: dataUrl(path.join(customDir(), f)) })); } catch { return []; } });
 ipcMain.handle('extras:replace', async (_e, name) => {
   if (!EXTRA_NAMES.includes(name)) return false;
-  const r = await dialog.showOpenDialog(ctlWin, { title: 'Neues Bild (SVG) wählen', filters: [{ name: 'SVG-Bild', extensions: ['svg'] }], properties: ['openFile'] });
+  const r = await dialog.showOpenDialog(ctlWin, { title: 'Neues Bild wählen (SVG, PNG, WebP oder JPG)', filters: [{ name: 'Bild', extensions: ['svg', 'png', 'webp', 'jpg', 'jpeg'] }], properties: ['openFile'] });
   if (r.canceled || !r.filePaths[0]) return false;
-  fs.copyFileSync(r.filePaths[0], path.join(userDir('extras'), name + '.svg')); return true;
+  putExtra(name, fs.readFileSync(r.filePaths[0]), path.extname(r.filePaths[0]).slice(1).toLowerCase()); return true;
 });
-ipcMain.handle('extras:restore', (_e, name) => { if (!EXTRA_NAMES.includes(name)) return false; fs.copyFileSync(path.join(__dirname, 'assets', 'extras-default', name + '.svg'), path.join(userDir('extras'), name + '.svg')); return true; });
+ipcMain.handle('extras:replaceData', (_e, name, ext, bytes) => {      // picture dropped onto the settings window
+  ext = String(ext).toLowerCase(); if (!EXTRA_NAMES.includes(name) || !EXT_ORDER.includes(ext) || !bytes || bytes.length > 6e6) return false;
+  putExtra(name, Buffer.from(bytes), ext); return true;
+});
+ipcMain.handle('extras:addData', (_e, file, bytes) => {
+  const f = path.basename(String(file)); if (!IMG_EXT.test(f) || !bytes || bytes.length > 4e6) return false;
+  fs.writeFileSync(path.join(customDir(), f), Buffer.from(bytes)); return true;
+});
+ipcMain.handle('extras:restore', (_e, name) => { if (!EXTRA_NAMES.includes(name)) return false; putExtra(name, fs.readFileSync(path.join(__dirname, 'assets', 'extras-default', name + '.svg')), 'svg'); return true; });
 ipcMain.handle('extras:add', async () => {
   const r = await dialog.showOpenDialog(ctlWin, { title: 'Eigene Bilder wählen', filters: [{ name: 'Bilder', extensions: ['svg', 'png', 'jpg', 'jpeg', 'webp'] }], properties: ['openFile', 'multiSelections'] });
   if (r.canceled) return 0;
@@ -228,7 +240,7 @@ ipcMain.handle('monsters:add', async () => {
   if (r.canceled) return 0;
   let n = 0; for (const f of r.filePaths) { fs.copyFileSync(f, path.join(userDir('monsters'), path.basename(f))); n++; } return n;
 });
-ipcMain.handle('folder:show', (_e, kind, name) => { const f = kind === 'custom' ? path.join(customDir(), path.basename(String(name))) : path.join(userDir('extras'), String(name).replace(/[^a-z_]/g, '') + '.svg'); if (fs.existsSync(f)) shell.showItemInFolder(f); else shell.openPath(path.dirname(f)); return true; });
+ipcMain.handle('folder:show', (_e, kind, name) => { const f = kind === 'custom' ? path.join(customDir(), path.basename(String(name))) : (extraFile(cleanName(name)) || path.join(userDir('extras'), 'x.svg')); if (fs.existsSync(f)) shell.showItemInFolder(f); else shell.openPath(path.dirname(f)); return true; });
 ipcMain.handle('folder:open', (_e, name) => shell.openPath(name === 'custom' ? customDir() : userDir(name === 'monsters' ? 'monsters' : 'extras')));
 const dayFile = key => path.join(statsDir(), key + '.json');
 function readDay(key) { try { return JSON.parse(fs.readFileSync(dayFile(key), 'utf8')); } catch { return { date: key, sessions: [] }; } }

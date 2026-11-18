@@ -24,9 +24,9 @@ export function createHitFx(hud, globe) {
     if (!window.api || !window.api.extraGet) return;
     for (const name of EXTRA_NAMES) {
       try {
-        const svg = await window.api.extraGet(name); if (!svg) { delete extras[name]; continue; }
+        const svg = await window.api.extraGet(name); if (!svg) { delete extras[name]; continue; }      // (a data address: SVG, PNG, WebP or JPG)
         if (extras[name] && extras[name].svg === svg) continue;
-        const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
+        const img = new Image(); img.src = svg; await img.decode();
         const ar = (img.naturalWidth || 1) / (img.naturalHeight || 1), H = 512, c = document.createElement('canvas'); c.height = H; c.width = Math.max(64, Math.round(H * ar));
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); c.svg = svg; c.file = name; extras[name] = c;
       } catch (e) { delete extras[name]; }
@@ -243,10 +243,10 @@ export function createHitFx(hud, globe) {
       emoji('\u{1F6F7}', W + 60 + 3 * 64 + 40, y + 14, { ...o, size: 1 });      // a second source of glitter at the back of the sleigh
       emoji('\u{1F385}', W + 60 + 3 * 64 + 20, y - 22, { ...o, size: 46, glitter: false });
     },
-    mypic() {                  // one of the user's own pictures drifts past
+    mypic(file) {                  // one of the user's own pictures drifts past (a certain one when a file name is given)
       if (!custom.length) return;
       const side = Math.random() < 0.5 ? 1 : -1;
-      parts.push({ k: 'pic', pic: custom[Math.floor(Math.random() * custom.length)], x: side > 0 ? -190 : W + 190, y: rnd(0.3, 0.55) * H, vx: side * 120, vy: rnd(-12, 12), rot: rnd(-0.4, 0.4), vr: side * rnd(0.1, 0.3), size: 320, life: 9.2, age: 0 });
+      parts.push({ k: 'pic', pic: custom.find(c => c.file === file) || custom[Math.floor(Math.random() * custom.length)], x: side > 0 ? -190 : W + 190, y: rnd(0.3, 0.55) * H, vx: side * 120, vy: rnd(-12, 12), rot: rnd(-0.4, 0.4), vr: side * rnd(0.1, 0.3), size: 320, life: 9.2, age: 0 });
     },
     cat() { parts.push({ k: 'cat', y: rnd(0.42, 0.5) * H, life: 4.6, age: 0 }); },      // a giant cat gives the globe a push
     invaders() { parts.push({ k: 'inv', y: 0.29 * H, life: 8.2, age: 0 }); },           // little invaders march across the sky
@@ -435,6 +435,8 @@ export function createHitFx(hud, globe) {
     sky(kind) { loadExtras(); loadCustom(); if (sky[kind]) sky[kind](); },      // (changed pictures are picked up in the background)
     reloadExtras() { loadExtras(); loadCustom(); },
     hasCustom: () => custom.length > 0,
+    setScale(n, s) { scales[n] = s; if (Math.abs(s - 1) < 0.01) delete scales[n]; },
+    getScale: n => scales[n] || 1,
     setScales(o) { scales = o && typeof o === 'object' ? o : {}; },
     /** the special pictures that are on the screen now, in pixels of the picture shown in the window (for the red frames) */
     extraBoxes() { const k = hud.clientWidth / W; return drawn.map(d => ({ name: d.name, left: (d.x - d.w / 2) * k, top: (d.y - d.h / 2) * k, width: d.w * k, height: d.h * k })); },

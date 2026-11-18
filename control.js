@@ -16,7 +16,7 @@ const DEFAULT_TABS = [
   { id: 'test', name: 'Test', blocks: ['test'] },
   { id: 'audio', name: 'Musik und Ton', blocks: ['music', 'sounds', 'audioout'] },
   { id: 'look', name: 'Aussehen', blocks: ['hit', 'ideas', 'details', 'globeev', 'monsters', 'wheelfx', 'monbar', 'avatar', 'picedit', 'texts'] },
-  { id: 'log', name: 'Chat-Protokoll', blocks: ['livestats', 'demoset', 'chatlog'] }
+  { id: 'log', name: 'Chat-Protokoll', blocks: ['livestats', 'demoset', 'roses', 'chatlog'] }
 ];
 const folded = {};      // blocks the user folded up: { blockId: true }
 const blockEls = new Map([...document.querySelectorAll('#store .blk')].map(e => [e.dataset.blk, e]));
@@ -310,7 +310,7 @@ api.onGift(g => {
 });
 const DEMO_GIFTS = [['Rose', 1], ['TikTok', 1], ['Finger Heart', 5], ['Doughnut', 30], ['Confetti', 100]];
 let giftIx = 0;
-function demoGiftSend(user) { const [gift, diamonds] = DEMO_GIFTS[giftIx++ % DEMO_GIFTS.length]; api.testGift({ user: user || 'Test-Zuschauer ' + (1 + Math.floor(Math.random() * 3)), gift, diamonds, count: 1 }); }
+function demoGiftSend(user) { const [gift, diamonds] = DEMO_GIFTS[0]; api.testGift({ user: user || 'Test-Zuschauer ' + (1 + Math.floor(Math.random() * 3)), gift, diamonds, count: 1 }); }
 $('giftBtn').onclick = () => demoGiftSend();
 
 // ================= chat connection (automatic) =================
@@ -357,9 +357,9 @@ const resultsSec = () => Math.max(5, parseInt($('resultsSec').value, 10) || 15);
 const flagBoxes = [...document.querySelectorAll('input.flag')];
 const flags = () => Object.fromEntries(flagBoxes.map(b => [b.dataset.flag, b.checked]));
 function setRoundFields(sec) { $('roundMin').value = Math.floor(sec / 60); $('roundSecs').value = sec % 60; }
-function sendOpts() { api.ctl({ type: 'opts', height: $('optHeight').value, cam: $('optCam').value, headerFx: $('optHeader').value, hitFx: $('optHit').value, doomSec: +$('doomSec').value || 5, extraScale, avatarPct: +$('avPct').value || 100, cloudAmt: $('optCloudAmt').value / 100, shapeN: +$('optShapeN').value, rankIcon: $('optIcon').value, labels: $('optLabels').checked, meteors: $('optMeteors').checked, flags: flags(), mon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, goOut: $('optGoOut').value, overOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() }); }
+function sendOpts() { api.ctl({ type: 'opts', height: $('optHeight').value, cam: $('optCam').value, headerFx: $('optHeader').value, hitFx: $('optHit').value, doomSec: +$('doomSec').value || 5, extraScale, rosePts: +$('rosePts').value || 50, avatarPct: +$('avPct').value || 100, cloudAmt: $('optCloudAmt').value / 100, shapeN: +$('optShapeN').value, rankIcon: $('optIcon').value, labels: $('optLabels').checked, meteors: $('optMeteors').checked, flags: flags(), mon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, goOut: $('optGoOut').value, overOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() }); }
 function saveOpts() {
-  api.saveConfig({ optHeight: $('optHeight').value, optCam: $('optCam').value, optHeader: $('optHeader').value, optHit: $('optHit').value, optDoom: $('doomSec').value, optAvatar: $('avPct').value, optCloudAmt: $('optCloudAmt').value, optShapeN: $('optShapeN').value, optIcon: $('optIcon').value, optLabels: $('optLabels').checked, optMeteors: $('optMeteors').checked, optFlags: flags(), optMon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, optGoOut: $('optGoOut').value, optOverOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() });
+  api.saveConfig({ optHeight: $('optHeight').value, optCam: $('optCam').value, optHeader: $('optHeader').value, optHit: $('optHit').value, optDoom: $('doomSec').value, optAvatar: $('avPct').value, optRose: $('rosePts').value, optCloudAmt: $('optCloudAmt').value, optShapeN: $('optShapeN').value, optIcon: $('optIcon').value, optLabels: $('optLabels').checked, optMeteors: $('optMeteors').checked, optFlags: flags(), optMon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, optGoOut: $('optGoOut').value, optOverOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() });
   sendOpts();
 }
 cfgReady.then(c => {
@@ -368,6 +368,7 @@ cfgReady.then(c => {
   if (c.optHeader) $('optHeader').value = c.optHeader;
   if (c.optHit) { $('optHit').value = c.optHit; if (!$('optHit').value) $('optHit').value = 'mix'; }
   if (c.optDoom) $('doomSec').value = c.optDoom;
+  if (c.optRose) $('rosePts').value = c.optRose;
   if (c.optAvatar) $('avPct').value = c.optAvatar; $('avLbl').textContent = $('avPct').value; drawAvPre(c.avatarPresets || {});
   if (c.optFlags && !c.flagsV2) { c.optFlags.duel = true; c.optFlags.podium = true; c.optFlags.eye = false; api.saveConfig({ flagsV2: true, optFlags: c.optFlags }); }
   if (c.optFlags && c.optFlags.cl_veil == null) {      // the old single choice becomes check boxes
@@ -388,7 +389,7 @@ cfgReady.then(c => {
   if (c.resultsSec) $('resultsSec').value = c.resultsSec;
   sendOpts();
 });
-for (const id of ['optHeight', 'optCam', 'optHeader', 'optHit', 'doomSec', 'optIcon', 'optGoOut', 'optOverOut', 'optLabels', 'optMeteors', 'roundMin', 'roundSecs', 'resultsSec', 'monNeed', 'monGap', 'optCloudAmt', 'optShapeN']) $(id).onchange = saveOpts;
+for (const id of ['optHeight', 'optCam', 'optHeader', 'optHit', 'doomSec', 'rosePts', 'optIcon', 'optGoOut', 'optOverOut', 'optLabels', 'optMeteors', 'roundMin', 'roundSecs', 'resultsSec', 'monNeed', 'monGap', 'optCloudAmt', 'optShapeN']) $(id).onchange = saveOpts;
 $('optCloudAmt').oninput = () => { $('cloudAmtLbl').textContent = $('optCloudAmt').value; saveOpts(); };
 $('optShapeN').oninput = () => { $('shapeNLbl').textContent = $('optShapeN').value; saveOpts(); };
 for (const b of flagBoxes) b.onchange = () => { saveOpts(); drawDropdowns(); };
@@ -401,7 +402,8 @@ cfgReady.then(() => setTimeout(drawDropdowns, 0));
 $('monTest').onclick = () => api.ctl({ type: 'show', kind: $('monSel').value });
 $('monDoom').onclick = () => api.ctl({ type: 'doom', kind: $('monSel').value });
 $('wheelBtn').onclick = () => api.ctl({ type: 'wheel' });
-$('wheelAll').onclick = () => api.ctl({ type: 'wheel', fx: 'all' });
+$('wheelAll').onclick = () => api.ctl({ type: 'wheel', fx: 'all', test: true });
+$('wheelReal').onclick = () => api.ctl({ type: 'wheel', fx: 'all' });
 for (const [k, t] of [['kraken', 'Auge'], ['golem', 'Golem'], ['worm', 'Wurm'], ['maw', 'Schlund'], ['frost', 'Frost'], ['meteor', 'Meteor'], ['station', 'DeathStar'], ['hero', 'Superheld'], ['cat', 'Riesenkatze']]) {
   const b = document.createElement('button'); b.className = 'sec'; b.style.margin = '0'; b.textContent = t; b.title = 'Das Rad dreht sich und bleibt hier stehen; danach zeigt das Spiel den Auftritt (nichts wird zerstört)';
   b.onclick = () => api.ctl({ type: 'wheel', fx: 'all', pick: k, test: true }); $('wheelPick').appendChild(b);
@@ -482,6 +484,7 @@ api.onCtl(m => {
   if (m.type === 'musicState') $('musicToggle').textContent = m.on ? 'Musik pausieren' : 'Musik fortsetzen';
   else if (m.type === 'musicEnded') { if (music.mode === 'list' && music.files.length) playTrack((music.current + 1) % music.files.length); }
   else if (m.type === 'cmdResult') setResult(m.id, m.status);
+  else if (m.type === 'extraScaleChanged') { if (m.scale === 100) delete extraScale[m.name]; else extraScale[m.name] = m.scale; api.saveConfig({ extraScale }); api.ctl({ type: 'opts', extraScale }); drawPicEdit(); }
   else if (m.type === 'pickExtra') {
     const t = tabOf('picedit'); if (t) { activeTab = t.id; draw(); }
     const blk = blockEls.get('picedit'); if (blk) { blk.classList.remove('collapsed'); delete folded.picedit; api.saveConfig({ folded }); }
@@ -758,20 +761,20 @@ async function drawPicEdit() {
   const built = $('picBuilt'); built.textContent = ''; const grid = document.createElement('div'); grid.className = 'pics'; built.appendChild(grid);
   for (const [name, title] of PIC_NAMES) {
     const svg = await api.extraGet(name), card = document.createElement('div'); card.className = 'pic';
-    card.innerHTML = '<div class="th"></div><b></b><br><button class="sec">Ersetzen...</button><button class="sec">Original</button><button class="sec">Ordner</button>'; card.dataset.name = name;
+    card.innerHTML = '<div class="th"></div><b></b><br><button class="sec">Ersetzen...</button><button class="sec">Original</button><button class="sec">Ordner</button><button class="sec">Im Spiel zeigen</button>'; card.dataset.name = name;
     card.querySelector('b').textContent = title;
-    if (svg) { const im = document.createElement('img'); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); card.querySelector('.th').appendChild(im); } else card.querySelector('.th').textContent = 'kein Bild';
-    const [rb, ob, fb] = card.querySelectorAll('button'); fb.onclick = () => api.showFile('builtin', name); scaleRow(card, name);
-    rb.onclick = async () => { if (await api.extraReplace(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
+    if (svg) { const im = document.createElement('img'); im.src = svg; card.querySelector('.th').appendChild(im); } else card.querySelector('.th').textContent = 'kein Bild';
+    const [rb, ob, fb, sb] = card.querySelectorAll('button'); fb.onclick = () => api.showFile('builtin', name); sb.onclick = () => api.ctl({ type: 'showExtra', name }); scaleRow(card, name);
+    rb.onclick = async () => { api.showFile('builtin', name); if (await api.extraReplace(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
     ob.onclick = async () => { if (await api.extraRestore(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
     grid.appendChild(card);
   }
   const cu = $('picCustom'); cu.textContent = ''; const list = await api.extraCustom();
   if (!list.length) cu.innerHTML = '<span class="hint">Noch keine eigenen Bilder.</span>';
   for (const it of list) {
-    const card = document.createElement('div'); card.className = 'pic'; card.innerHTML = '<div class="th"><img></div><span></span><br><button class="sec">Entfernen</button><button class="sec">Ordner</button>'; card.dataset.name = it.file;
+    const card = document.createElement('div'); card.className = 'pic'; card.innerHTML = '<div class="th"><img></div><span></span><br><button class="sec">Entfernen</button><button class="sec">Ordner</button><button class="sec">Im Spiel zeigen</button>'; card.dataset.name = it.file;
     card.querySelector('img').src = it.url; card.querySelector('span').textContent = it.file;
-    card.querySelectorAll('button')[1].onclick = () => api.showFile('custom', it.file); scaleRow(card, it.file);
+    card.querySelectorAll('button')[1].onclick = () => api.showFile('custom', it.file); card.querySelectorAll('button')[2].onclick = () => api.ctl({ type: 'showExtra', name: it.file }); scaleRow(card, it.file);
     card.querySelector('button').onclick = async () => { if (confirm('„' + it.file + '“ aus dem Ordner entfernen?')) { await api.extraDel(it.file); api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
     cu.appendChild(card);
   }
@@ -782,3 +785,23 @@ $('picOpenCustom').onclick = () => api.openFolder('custom');
 $('monAddFile').onclick = async () => { if (await api.monstersAdd()) drawPicEdit(); };
 $('monOpenFolder').onclick = () => api.openFolder('monsters');
 drawPicEdit();
+
+// ---- drag a picture onto the window: onto a card = replaces that picture, anywhere else in the editor = new own picture ----
+window.addEventListener('dragover', e => e.preventDefault()); window.addEventListener('drop', e => e.preventDefault());
+(() => {
+  const blk = blockEls.get('picedit'); if (!blk) return;
+  const names = new Set(PIC_NAMES.map(p => p[0]));
+  blk.addEventListener('dragover', e => { e.preventDefault(); document.querySelectorAll('.pic.drop').forEach(x => x.classList.remove('drop')); const cd = e.target.closest && e.target.closest('.pic'); if (cd && names.has(cd.dataset.name)) cd.classList.add('drop'); });
+  blk.addEventListener('dragleave', e => { if (!blk.contains(e.relatedTarget)) document.querySelectorAll('.pic.drop').forEach(x => x.classList.remove('drop')); });
+  blk.addEventListener('drop', async e => {
+    e.preventDefault(); const cd = e.target.closest && e.target.closest('.pic'); document.querySelectorAll('.pic.drop').forEach(x => x.classList.remove('drop'));
+    let ok = 0;
+    for (const f of [...e.dataTransfer.files]) {
+      const m = /\.(svg|png|jpe?g|webp)$/i.exec(f.name); if (!m) continue;
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      if (cd && names.has(cd.dataset.name)) { if (await api.extraReplaceData(cd.dataset.name, m[1].toLowerCase(), bytes)) ok++; break; }
+      if (await api.extraAddData(f.name, bytes)) ok++;
+    }
+    if (ok) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); }
+  });
+})();

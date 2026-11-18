@@ -43,6 +43,7 @@ const CSS = `
   .lay-box b { position:absolute; left:0; top:-3.2vw; font:700 2vw "Segoe UI",sans-serif; color:#04170a; background:#38ff5e; padding:0.2vw 0.9vw; border-radius:0.5vw; white-space:nowrap; pointer-events:none; }
   .lay-box i { position:absolute; right:-1.3vw; bottom:-1.3vw; width:2.6vw; height:2.6vw; background:#38ff5e; border:0.3vw solid #04170a; border-radius:50%; cursor:nwse-resize; }
   .lay-xbox { position:absolute; border:0.4vw solid #ff2d3d; border-radius:0.6vw; box-shadow:0 0 1.4vw #ff2d3d99; background:#ff2d3d14; cursor:pointer; box-sizing:border-box; }
+  .lay-xbox i { position:absolute; right:-1.3vw; bottom:-1.3vw; width:2.6vw; height:2.6vw; background:#ff2d3d; border:0.3vw solid #2a0004; border-radius:50%; cursor:nwse-resize; }
   .lay-xbox b { position:absolute; left:0; bottom:-3.2vw; font:700 2vw "Segoe UI",sans-serif; color:#fff; background:#ff2d3d; padding:0.2vw 0.9vw; border-radius:0.5vw; white-space:nowrap; pointer-events:none; }
   .lay-help { position:absolute; left:2%; right:2%; bottom:1.5%; font:700 2.2vw/1.35 "Segoe UI",sans-serif; color:#04170a; background:#38ff5ee6; padding:0.8vw 1.6vw; border-radius:1vw; text-align:center; pointer-events:none; }
   .lay-on .lay-sample, .lay-on .rs, .lay-on .rs *, .lay-on .rd-timer, .lay-on .rk, .lay-on .rk * { animation:none !important; }
@@ -97,8 +98,16 @@ export function createLayout(hud, o) {
     }
     if (edit.live && o.extraBoxes) {      // special pictures (astronaut, cat, UFO ...): a red frame, double click = find it in the settings
       const list = o.extraBoxes(), pool = edit.xboxes || (edit.xboxes = []);
-      while (pool.length < list.length) { const x = document.createElement('div'); x.className = 'lay-xbox'; x.innerHTML = '<b></b>'; x.addEventListener('dblclick', () => o.onExtra && o.onExtra(x.dataset.name)); edit.root.insertBefore(x, edit.root.firstChild); pool.push(x); }
-      pool.forEach((x, i) => { const d = list[i]; x.style.display = d ? '' : 'none'; if (d) { x.dataset.name = d.name; x.firstChild.textContent = d.name + ' (Doppelklick: im Editor zeigen)'; Object.assign(x.style, { left: d.left + 'px', top: d.top + 'px', width: d.width + 'px', height: d.height + 'px' }); } });
+      while (pool.length < list.length) { const x = document.createElement('div'); x.className = 'lay-xbox'; x.innerHTML = '<b></b><i></i>'; x.addEventListener('dblclick', () => o.onExtra && o.onExtra(x.dataset.name));
+        x.lastChild.addEventListener('pointerdown', ev => {      // the red dot in the corner: drag = size of this picture
+          ev.preventDefault(); ev.stopPropagation(); const hnd = x.lastChild; hnd.setPointerCapture(ev.pointerId);
+          const name = x.dataset.name, r = x.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, d0 = Math.hypot(ev.clientX - cx, ev.clientY - cy) || 1, base = o.getExtraScale ? o.getExtraScale(name) : 1;
+          let last = base;
+          const mv = e2 => { last = Math.max(0.2, Math.min(3, base * Math.hypot(e2.clientX - cx, e2.clientY - cy) / d0)); o.onExtraScale && o.onExtraScale(name, last, false); };
+          const up = () => { hnd.removeEventListener('pointermove', mv); hnd.removeEventListener('pointerup', up); o.onExtraScale && o.onExtraScale(name, last, true); };
+          hnd.addEventListener('pointermove', mv); hnd.addEventListener('pointerup', up);
+        }); edit.root.insertBefore(x, edit.root.firstChild); pool.push(x); }
+      pool.forEach((x, i) => { const d = list[i]; x.style.display = d ? '' : 'none'; if (d) { x.dataset.name = d.name; x.firstChild.textContent = d.name + ' (Doppelklick: im Editor zeigen, roter Punkt: Größe)'; Object.assign(x.style, { left: d.left + 'px', top: d.top + 'px', width: d.width + 'px', height: d.height + 'px' }); } });
     }
     edit.raf = requestAnimationFrame(frame);
   }

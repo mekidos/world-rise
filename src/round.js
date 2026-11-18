@@ -98,6 +98,9 @@ const CSS = `
     animation:bn-in var(--ms,2.6s) cubic-bezier(.2,1.5,.4,1) both; }
   .bn small { display:block; font:800 2.1vw "Segoe UI",sans-serif; letter-spacing:.2em; opacity:.75; text-align:left; }
   .bn .ic { width:7.5vw; height:5.6vw; border-radius:0.7vw; background:center/cover no-repeat; flex:none; box-shadow:0 0 0 0.25vw #0004; display:flex; align-items:center; justify-content:center; font-size:4.4vw; }
+  .bn .ic { position:relative; }
+  .bn .rz { position:absolute; left:50%; top:50%; font-style:normal; font-size:5.4vw; line-height:1; pointer-events:none; opacity:0; animation:rzUp 1.7s ease-out forwards; animation-delay:calc(0.35s + var(--i) * 0.2s); }
+  @keyframes rzUp { 0% { transform:translate(-50%,-50%) scale(.4); opacity:0; } 15% { opacity:1; } 100% { transform:translate(calc(-50% + var(--dx)), calc(-50% - 13vw)) rotate(var(--rot)) scale(1.1); opacity:0; } }
   .bn .ic.round { width:7vw; height:7vw; border-radius:50%; border:0.4vw solid #fff; }
   .bn.combo { background:linear-gradient(90deg,#00c2ff,#b4f5ff 50%,#28e0c8); box-shadow:0 0 4vw #00c2ff, 0 0.8vw 1.6vw #000a; top:64%; padding:1.4vw 4vw 1.6vw 2.4vw; gap:2.2vw; }
   .bn.combo .cbp { display:flex; flex:none; } .bn.combo .cbp i { width:10vw; height:10vw; border-radius:50%; border:0.5vw solid #fff; background:#223 center/cover no-repeat; margin-left:-3vw; box-shadow:0 0 1.6vw #0008; }
@@ -130,12 +133,9 @@ const CSS = `
   .monbar .sk b::before { content:"\\1F480"; }
   .monbar .mb-n { display:block; text-align:center; font:900 2.4vw "Segoe UI",sans-serif; font-style:normal; color:#fff; margin-top:0.3vw; text-shadow:0 0.2vw 0.5vw #000; }
   .monbar.hot .sk b { animation:mbHot .5s ease-in-out infinite alternate; }
-  .mon-neon { position:absolute; inset:0; z-index:8; pointer-events:none; opacity:0; border:0.8vw solid #ff2040; box-shadow:inset 0 0 7vw 1.4vw #ff1030, inset 0 0 1.8vw 0.5vw #ff8a96, 0 0 3vw #ff1030; }
-  .mon-neon.on { animation:monNeon .55s ease-out; }
-  @keyframes monNeon { 0% { opacity:1; } 25% { opacity:.3; } 45% { opacity:1; } 100% { opacity:0; } }
-  .monbar.pulse { animation:mbPulse .42s ease-out; }
+  .monbar.pulse { animation:mbPulse .6s ease-out; }
   @keyframes mbHot { from { filter:brightness(1); } to { filter:brightness(1.6); } }
-  @keyframes mbPulse { 0% { transform:translateX(-50%) scale(1); } 35% { transform:translateX(-50%) scale(1.06); box-shadow:0 0 3vw 1vw #ff1030, 0 0 0 0.45vw #ff2040; } 100% { transform:translateX(-50%) scale(1); } }
+  @keyframes mbPulse { 0% { transform:translateX(-50%) scale(1.07); border-color:#ff2040; background:#3a0a14f2; box-shadow:0 0 5vw 1.8vw #ff1030, 0 0 0 0.5vw #ff2040, inset 0 0 3vw #ff1030aa; } 55% { transform:translateX(-50%) scale(1.02); border-color:#ff2040; box-shadow:0 0 3vw 1vw #ff1030aa, 0 0 0 0.35vw #ff2040; } 100% { transform:translateX(-50%) scale(1); } }
   .rd-x2 { position:absolute; left:50%; top:22.6%; transform:translateX(-50%); padding:0.3vw 2vw 0.5vw; border-radius:1.6vw; font:900 2.6vw "Segoe UI",sans-serif; white-space:nowrap; display:none;
     color:#ffe14a; background:#c8001eee; border:0.3vw solid #ffd84a; animation:rd-x2 .6s ease-in-out infinite alternate; z-index:3; }
   .rd-x2.on { display:block; }
@@ -323,10 +323,9 @@ export function createRoundHud(hud) {
   duel.querySelectorAll('i').forEach(e => { e.style.fontStyle = 'normal'; });
   const monEl = document.createElement('div'); monEl.className = 'monbar';
   const MON_HTML = '<div class="mb-top"><b>Type \u201CMON\u201D to summon the Wheel of DOOM</b></div><div class="mb-skulls">' + '<s class="sk"><b></b></s>'.repeat(10) + '</div><em class="mb-n">0 / 100</em>';
-  const neonEl = document.createElement('div'); neonEl.className = 'mon-neon';
   const paintMon = (p, txt) => { monEl.querySelectorAll('.sk b').forEach((q, i) => q.style.setProperty('--f', (Math.max(0, Math.min(1, p * 10 - i)) * 100) + '%')); monEl.querySelector('.mb-n').textContent = txt; };
   monEl.innerHTML = MON_HTML;
-  hud.append(head, duel, timerBox, hurry, x2, monEl, neonEl);
+  hud.append(head, duel, timerBox, hurry, x2, monEl);
   let duelIds = '', bannerEl = null, iconName = 'crown';
   const timerText = timerBox.querySelector('span');
   let results = null, lastClock = '', rankIcon = RANK_ICONS.crown;
@@ -440,6 +439,9 @@ export function createRoundHud(hud) {
         else if (o.icon.avatar !== undefined) { ic.className = 'ic round'; ic.style.backgroundImage = `url("${o.icon.avatar || placeholderAvatar(o.icon.name)}")`; }
         else setFlag(ic, o.icon);
         b.appendChild(ic);
+        if (o.rose) for (let i = 0; i < 5; i++) {      // five little roses bubble out of the small picture
+          const z = document.createElement('i'); z.className = 'rz'; z.textContent = '\u{1F339}'; z.style.setProperty('--i', i); z.style.setProperty('--dx', ((i - 2) * 3.2 + (Math.random() - 0.5) * 2).toFixed(1) + 'vw'); z.style.setProperty('--rot', ((Math.random() - 0.5) * 70).toFixed(0) + 'deg'); ic.appendChild(z);
+        }
       }
       if (o.kind === 'combo' && o.people) {
         const pe = document.createElement('div'); pe.className = 'cbp';
@@ -462,7 +464,7 @@ export function createRoundHud(hud) {
       const p = Math.max(0, Math.min(1, n / Math.max(1, need)));
       monEl.classList.add('on'); paintMon(p, n + ' / ' + need); monEl.classList.toggle('hot', p >= 0.8);
     },
-    monPulse() { monEl.classList.remove('pulse'); neonEl.classList.remove('on'); void monEl.offsetWidth; monEl.classList.add('pulse'); neonEl.classList.add('on'); },      // every MON: the bar jumps and a red neon frame flashes
+    monPulse() { monEl.classList.remove('pulse'); void monEl.offsetWidth; monEl.classList.add('pulse'); },      // every MON: only the box lights up red
     /** a, b: {id, name, iso2, pts} of the two leading countries, or nothing to hide the bar */
     setDuel(a, b) {
       if (!a || !b) { duel.classList.remove('on'); duelIds = ''; return; }

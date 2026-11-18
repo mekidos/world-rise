@@ -89,6 +89,7 @@
   .blk.collapsed .bb { display:none; } .bh .fold { margin:0 0 0 auto; padding:0 8px; background:none; border:0; color:var(--muted); font-size:16px; cursor:pointer; } .blk.collapsed .bh .fold { transform:rotate(-90deg); }
   #top { display:flex; align-items:center; gap:14px; } #topBtns { display:flex; gap:6px; } #topBtns button { margin:0; padding:4px 12px; } #topBtns button.on { background:var(--ok); color:#04170a; }
   .blk.collapsed { outline:2px solid #38ff5e; outline-offset:-2px; }
+  .pic.drop { outline:3px dashed #38ff5e; background:#143a22; }
   .pic.found { outline:3px solid #38ff5e; box-shadow:0 0 14px #38ff5e88; }
   .pic input[type=range] { width:90%; margin:4px 0 0; }
   .snd { display:flex; align-items:center; gap:6px; margin-top:6px; } .snd span { width:110px; color:var(--muted); font-size:12px; }
@@ -369,7 +370,9 @@
       <p class="hint">10 Das Monster stellt sich vor (Bild zoomt groß, Brüllen): kommt immer, sobald das Rad bei einem Monster stoppt.</p>
       <label>Rad stoppt bei diesem Monster (zum Ansehen von Bild und Auftritt, es wird nichts zerstört)</label>
       <div class="row" id="wheelPick" style="flex-wrap:wrap;gap:6px"></div>
-      <div class="row" style="margin-top:8px"><button id="wheelAll" style="margin:0;background:#ff8a1a;color:#2a1400">Rad mit allen eingeschalteten Auftritten</button></div>
+      <div class="wfx"><label class="chk"><input type="checkbox" class="flag" data-flag="wfx_pop"> 5 Das Rad erscheint einfach (springt auf)</label></div>
+      <p class="hint">Alles, was oben bei 1 bis 5 angekreuzt ist, wird gemischt: bei den Einfahrten (fällt, rollt, Wirbel, springt auf) wird jedes Mal zufällig eine der angekreuzten genommen, Alarm und Profilbilder kommen dazu, wenn sie angekreuzt sind.</p>
+      <div class="row" style="margin-top:8px"><button id="wheelAll" style="margin:0;background:#ff8a1a;color:#2a1400">Rad testen (zufällige angekreuzte Einfahrt, nichts wird zerstört)</button><button class="sec" id="wheelReal" style="margin:0 0 0 6px">Echtes Rad (zerstört den Globus)</button></div>
 </div></section>
 <section class="blk " data-blk="monbar" data-title="MON-Balken (Auslöser für das Glücksrad)"><div class="bb">
       <label class="chk"><input type="checkbox" class="flag" data-flag="monBar" checked> MON-Balken im Spiel zeigen: Zuschauer tippen das Wort MON</label>
@@ -444,6 +447,12 @@
         <option value="country">Auf das ganze Land zoomen</option>
         <option value="region">Region zeigen, das Land sticht heraus</option>
       </select>
+</div></section>
+<section class="blk " data-blk="roses" data-title="Rosen-Bonus"><div class="bb">
+      <label class="chk"><input type="checkbox" class="flag" data-flag="roseBonus" checked> Rosen geben Punkte für das Land, das der Spender zuletzt genannt hat</label>
+      <label>Punkte pro Rose</label>
+      <div class="row"><input type="number" id="rosePts" min="1" max="10000" value="50" style="width:90px"> <span>m pro Rose</span></div>
+      <p class="hint">Hat der Spender in dieser Runde noch kein Land genannt, wartet die Rose und zählt bei seinem nächsten Land mit. Bei der Danksagung sprudeln fünf kleine Rosen aus seinem Profilbild.</p>
 </div></section>
 <section class="blk " data-blk="demoset" data-title="Demo-Einstellungen"><div class="bb">
       <p class="hint">Gilt nur für die Demo („Demo starten“ im Tab Test), nicht für den echten TikTok-Chat.</p>
