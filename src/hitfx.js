@@ -247,8 +247,10 @@ export function createHitFx(hud, globe) {
     },
     cat() { parts.push({ k: 'cat', y: rnd(0.42, 0.5) * H, life: 4.6, age: 0 }); },      // a giant cat gives the globe a push
     invaders() { parts.push({ k: 'inv', y: 0.29 * H, life: 8.2, age: 0 }); },           // little invaders march across the sky
-    cows() {                   // the cows the UFO took come back on parachutes
-      for (let i = 0; i < 3; i++) later(i * 650, () => parts.push({ k: 'para', x: (0.28 + 0.22 * i + rnd(-0.05, 0.05)) * W, y: 0.17 * H, ty: rnd(0.4, 0.5) * H, ph: rnd(0, TAU), life: 4.6, age: 0 }));
+    cows() {                   // a mother ship hovers over the globe and drops the cows back down to Earth
+      const side = Math.random() < 0.5 ? 1 : -1, cows = [];
+      for (let i = 0; i < 4; i++) cows.push({ at: 2.0 + i * 0.75, dx: (i - 1.5) * 0.085 * W + rnd(-0.015, 0.015) * W, ph: rnd(0, TAU), done: false });
+      parts.push({ k: 'mom', side, cows, life: 8.2, age: 0 });
     },
     disco() { parts.push({ k: 'disco', hue: rnd(0, 360), life: 6.6, age: 0 }); }        // disco time: a mirror ball and coloured lights
   };
@@ -363,11 +365,24 @@ export function createHitFx(hud, globe) {
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, p.age * 3);
       for (let r = 0; r < 2; r++) for (let c = 0; c < 5; c++)
         if (!drawExtra(r ? 'invader' : 'alien', 0.14 * W + ox + c * 78, p.y + oy + r * 66, 52, (step % 2 ? 0.12 : -0.12))) drawEmoji(r ? '\u{1F47E}' : '\u{1F47D}', 0.14 * W + ox + c * 78, p.y + oy + r * 66, 52, (step % 2 ? 0.12 : -0.12));
-    } else if (p.k === 'para') {
-      const e = Math.min(1, u * 1.08), x = p.x + Math.sin(p.age * 1.7 + p.ph) * 34, y = p.y + (p.ty - p.y) * e, sc = 1 - 0.62 * e;      // sinks towards the globe: gets smaller
-      g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, u * 10, (1 - u) * 7);
-      const tilt = Math.cos(p.age * 1.7 + p.ph) * 0.2;
-      g.save(); g.translate(x, y); g.rotate(tilt); g.drawImage(emojiPic('\u{1FA82}'), -52 * sc, -92 * sc, 104 * sc, 104 * sc); g.drawImage(emojiPic('\u{1F404}'), -34 * sc, -4 * sc, 68 * sc, 68 * sc); g.restore();
+    } else if (p.k === 'mom') {
+      // the mother ship glides in from the side, stops over the globe, opens its hatch for each cow and leaves again
+      const inn = Math.min(1, p.age / 1.5), out = Math.max(0, (p.age - 6.6) / 1.4), e = 1 - Math.pow(1 - inn, 3);
+      const mx = W / 2 + p.side * (1 - e) * W * 0.75 + p.side * out * out * W * 0.9, my = 0.27 * H + Math.sin(p.age * 1.7) * 0.006 * H - out * out * H * 0.05, ms = W * 0.19;
+      for (const c of p.cows) {
+        const cu = (p.age - c.at) / 1.5;
+        if (cu < 0) continue;
+        const cx0 = mx + c.dx * 0.4, cy0 = my + ms * 0.2, ty = 0.47 * H, e2 = Math.min(1, cu * cu * 0.9 + cu * 0.1), cx = cx0 + (W / 2 + c.dx - cx0) * Math.min(1, cu), cy = cy0 + (ty - cy0) * e2, sc = 1 - 0.55 * Math.min(1, cu);
+        if (cu < 1.05) {
+          g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, cu * 6) * (cu > 0.9 ? Math.max(0, (1.05 - cu) / 0.15) : 1);
+          drawEmoji('\u{1F404}', cx, cy, 74 * sc, Math.sin(p.age * 5 + c.ph) * 0.5 + cu * 2.4);
+        }
+        if (!c.done && cu >= 1) { c.done = true; burst(cx, ty, 10, 220, '#ffffff', { g: 380, life: rnd(0.3, 0.6), size: 3 }); parts.push({ k: 'ring', x: cx, y: ty, life: 0.6, age: 0, size: 46, color: '#e8fbff' }); }
+        const hatch = Math.max(0, 1 - Math.abs(p.age - c.at - 0.1) * 3.2);      // light under the ship at the moment a cow drops
+        if (hatch > 0) { const hx = mx + c.dx * 0.4; g.globalCompositeOperation = 'lighter'; g.globalAlpha = hatch * 0.7; g.fillStyle = '#b8ffd0'; g.beginPath(); g.moveTo(hx - 10, my + ms * 0.22); g.lineTo(hx + 10, my + ms * 0.22); g.lineTo(hx + 36, my + ms * 0.62); g.lineTo(hx - 36, my + ms * 0.62); g.closePath(); g.fill(); }
+      }
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, p.age * 3);
+      if (!drawExtra('ufo', mx, my, ms, Math.sin(p.age * 1.7) * 0.05)) drawEmoji('\u{1F6F8}', mx, my, ms, Math.sin(p.age * 1.7) * 0.05);
     } else if (p.k === 'disco') {
       const dn = Math.min(1, p.age / 0.9), up = Math.max(0, (p.age - 5.7) / 0.9), e = (1 - Math.pow(1 - dn, 3)) - up * up;
       const bx = W / 2, by = -90 + e * (0.245 * H + 90), on = Math.max(0, Math.min(1, (p.age - 0.8) / 0.4)) * (1 - Math.min(1, up * 3));

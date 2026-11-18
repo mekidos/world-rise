@@ -139,6 +139,8 @@ const CSS = `
   .duel .mid { position:absolute; top:-0.3vw; bottom:-0.3vw; width:0.8vw; margin-left:-0.4vw; left:50%; background:#fff; box-shadow:0 0 1.6vw #fff, 0 0 3.6vw #ffe9a8; transition:left .6s cubic-bezier(.2,.9,.3,1); }
   .duel .mid::before { content:"VS"; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:5.6vw; height:5.6vw; line-height:5.6vw; text-align:center; border-radius:50%; font:900 2.5vw "Segoe UI",sans-serif; color:#3a1f00; background:radial-gradient(circle at 35% 30%,#fffbe0,#ffc21a 60%,#c77a00); border:0.35vw solid #fff; box-shadow:0 0 1.6vw #ffb300, 0 0.3vw 0.8vw #000a; letter-spacing:0; }
   .duel .t { position:absolute; top:0; bottom:0; display:flex; align-items:center; gap:1vw; white-space:nowrap; text-shadow:0 0.2vw 0.5vw #000, 0 0 0.8vw #0008; z-index:2; }
+  #hud.doomed .rd-timer:not(.next), #hud.doomed .rd-hurry, #hud.doomed .rd-x2, #hud.doomed .monbar, #hud.doomed .type-now { display:none !important; }
+  .duel .t .crown { font-size:3.6vw; line-height:1; filter:drop-shadow(0 0.2vw 0.3vw #000); animation:rk-crown 1.6s ease-in-out infinite; }
   .duel .t.l { left:1.4vw; } .duel .t.r { right:1.4vw; }
   .duel .t em { font-style:normal; font-weight:900; letter-spacing:.08em; background:#0008; border-radius:0.7vw; padding:0 0.9vw; font-size:2.2vw; }
   .duel .t span { width:5.6vw; height:4vw; border-radius:0.6vw; background:center/cover no-repeat; box-shadow:0 0 0 0.12vw #fff8; display:inline-flex; align-items:center; justify-content:center; font-size:2vw; }
@@ -201,6 +203,7 @@ const CSS = `
   /* ---- result screen ---- */
   .rs { position:absolute; inset:0; font-family:"Segoe UI",sans-serif; color:#fff; text-align:center; }
   .rs-title { position:absolute; left:0; right:0; top:13.2%; font:900 7.2vw/1 "Segoe UI",sans-serif; letter-spacing:.06em; color:#fff;
+    -webkit-text-stroke:0.8vw #0a1030; paint-order:stroke fill;
     text-shadow:0 0 2.5vw #4a8dff, 0 0.4vw 0.8vw #000; animation:rs-pop .6s cubic-bezier(.2,1.6,.4,1) both; }
   .rs-winner { position:absolute; left:5%; right:5%; top:19.8%; height:8.2vw; border-radius:2.4vw; display:flex; align-items:center; gap:2vw; padding:0 3vw;
     background:linear-gradient(90deg,#b77400,#ffd84a 45%,#fff3a8 60%,#ffc21a); color:#2a1c00; box-shadow:0 0 4vw #ffb300aa, 0 0.6vw 1.4vw #000a;
@@ -458,6 +461,7 @@ export function createRoundHud(hud) {
         for (const [box, c] of [[tl, a], [tr, b]]) { const sp = box.querySelector('span'); box.querySelector('em').textContent = c.code || ''; box.querySelector('em').style.display = c.code ? '' : 'none'; sp.textContent = ''; sp.style.background = ''; sp.style.backgroundImage = ''; setFlag(sp, c); }
       }
       tl.querySelector('i').textContent = fmt(a.pts) + ' m'; tr.querySelector('i').textContent = fmt(b.pts) + ' m';
+      if (!tl.querySelector('.crown')) { const cr = document.createElement('b'); cr.className = 'crown'; cr.textContent = '\u{1F451}'; tl.insertBefore(cr, tl.querySelector('span')); }      // the king's crown: left of the flag of the leader
     },
     howTo() {
       const h = document.createElement('div'); h.className = 'howto';
@@ -545,6 +549,8 @@ export function createRoundHud(hud) {
         mk('howto', HOWTO_HTML);
         mk('bn', '<div><small>NEW LEADER</small>Germany</div>', 'transform:translate(-50%,-50%)');
         mk('type-now', TYPE_HTML);
+        mk('fx-pill country', '<span>Germany</span><small>DE</small><b>1,250 m</b>', 'left:50%;top:40%;transform:translate(-50%,-50%)');
+        mk('fx-name', 'GERMANY', 'left:50%;top:60%;transform:translate(-50%,-50%);opacity:1');
         mk('bg-word', [..."LET'S GO!"].map((ch, i) => `<i style="color:${WORD_COLORS[i % WORD_COLORS.length]}">${ch}</i>`).join(''), 'transform:translateY(-50%)');
       } else if (scene === 'events') {
         const av = n => `<i style="background-image:url('${placeholderAvatar(n)}')"></i>`;
@@ -552,6 +558,8 @@ export function createRoundHud(hud) {
         mk('bn thanks', `<span class="ic round" style="background-image:url('${placeholderAvatar('Mia')}')"></span><div><small>THANK YOU</small>Mia  \u{1F381} Rose</div>`, 'transform:translate(-50%,-50%)');
         mk('bn double', 'LAST 30 SECONDS<br><b>DOUBLE POINTS \u00D72</b>', 'transform:translate(-50%,-50%);text-align:center');
         mk('bn event', '<div><small>EVENT</small>Special round</div>', 'transform:translate(-50%,-50%)');
+        mk('wh-alarm', '<b>WHEEL OF DOOM</b><i>THE CHAT HAS SPOKEN</i>', 'background:none');
+        mk('wh-intro', '<span style="font-size:20vw">\u{1F419}</span><b>KRAKEN</b>');
         monEl.classList.add('on'); monEl.querySelector('.mb-fill').style.width = '63%'; monEl.querySelector('em').textContent = '63 / 100';
         const w = mk('wheel', '<div style="position:absolute;inset:0;border-radius:50%;background:conic-gradient(#7b2cbf,#c46a2c,#c4102e,#2a9df4,#ff5a1f,#5a6b8c,#16a05d,#7b2cbf);border:2vw solid #ffd84a;box-sizing:border-box"></div>');
       } else mk('bg-num', '5', 'transform:translateY(-50%)');

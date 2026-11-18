@@ -63,7 +63,7 @@ function createWindows() {
   win.loadFile('game.html');
   win.webContents.once('did-finish-load', () => {
     const c = readCfg();
-    toGame('ctl', { type: 'vol', music: 0.05, sfx: 0.05 });   // the settings window starts the music once the game is ready
+    { const c = readCfg(); toGame('ctl', { type: 'vol', music: c.musicVol ?? 0.05, sfx: c.sfxVol ?? 0.05 }); }   // the settings window starts the music once the game is ready
   });
   win.on('close', () => { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.close(); });      // so the settings window stores its place as well
   win.on('closed', () => { win = null; app.quit(); });
@@ -169,7 +169,7 @@ ipcMain.handle('sound:pick', async (_e, name) => {
 });
 ipcMain.handle('sound:clear', (_e, name) => { const s = { ...(readCfg().sounds || {}) }; delete s[name]; writeCfg({ sounds: s }); sendSound(name); return soundNames(); });
 ipcMain.handle('sound:load', () => { for (const k of Object.keys(readCfg().sounds || {})) sendSound(k); return soundNames(); });
-ipcMain.handle('music:state', () => ({ musicVol: 0.05, sfxVol: 0.05 }));      // the game always starts quietly, at 5 %
+ipcMain.handle('music:state', () => { const c = readCfg(); return { musicVol: c.musicVol ?? 0.05, sfxVol: c.sfxVol ?? 0.05 }; });      // remembered; 5 % the first time
 ipcMain.on('vol', (_e, v) => { writeCfg({ musicVol: v.music, sfxVol: v.sfx }); toGame('ctl', { type: 'vol', music: v.music, sfx: v.sfx }); });
 
 // ---------- Statistics: one file per calendar day in the folder "stats" ----------

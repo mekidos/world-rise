@@ -38,6 +38,13 @@ const CSS = `
     to { transform:var(--p) translate(-50%,-320%) scale(1); opacity:0; } }
 `;
 
+const CSS_PIN = `
+  .fx-pins { position:absolute; left:0; top:0; display:flex; align-items:flex-start; justify-content:center; gap:calc(var(--d) * 0.18); pointer-events:none; will-change:transform; }
+  .fx-mini { position:relative; width:var(--d); height:var(--d); border-radius:50%; background:#223 center/cover no-repeat; box-shadow:0 0 0 calc(var(--d) * 0.09) #ffd84a, 0 calc(var(--d) * 0.1) calc(var(--d) * 0.3) #0009; will-change:transform; }
+  .fx-mini .mf { position:absolute; left:62%; bottom:46%; width:calc(var(--d) * 0.95); height:calc(var(--d) * 0.7); object-fit:cover; border-radius:calc(var(--d) * 0.06); box-shadow:0 0 0 calc(var(--d) * 0.04) #fff8; transform-origin:0 100%; animation:fx-wave 1.1s ease-in-out infinite alternate; }
+  .fx-mini .mp { position:absolute; left:58%; bottom:-6%; width:calc(var(--d) * 0.08); height:calc(var(--d) * 1.5); background:#e8e8e8; border-radius:99px; }
+  @keyframes fx-wave { from { transform:skewY(-6deg); } to { transform:skewY(6deg); } }
+`;
 const COINS = 7, COIN_START = 0.45, COIN_GAP = 0.11, COIN_FALL = 0.6, LIFE = 3.6;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const outBack = t => { const c = 1.70158; t -= 1; return 1 + (c + 1) * t * t * t + c * t * t; };
@@ -59,7 +66,7 @@ export function placeholderAvatar(name) {
 }
 
 export function createFx(hud, globe) {
-  const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
+  const style = document.createElement('style'); style.textContent = CSS + CSS_PIN; document.head.appendChild(style);
   const layer = document.createElement('div'); layer.className = 'fx-layer'; hud.appendChild(layer);
   const drops = [];
   const el = (cls, parent = layer) => { const e = document.createElement('div'); e.className = cls; parent.appendChild(e); return e; };
@@ -101,6 +108,7 @@ export function createFx(hud, globe) {
   }
 
   function update(now) {
+    updatePins(now);
     const W = hud.clientWidth, H = hud.clientHeight;
     for (let k = drops.length - 1; k >= 0; k--) {
       const d = drops[k];
@@ -150,6 +158,34 @@ export function createFx(hud, globe) {
       }
     }
   }
+  // ---- little profile pictures below the name of a country; they stay until the round is over, the last giver holds the flag ----
+  const pins = new Map();
+  function pin(o) {
+    let p = pins.get(o.countryId);
+    if (!p) { p = { el: el('fx-pins'), users: new Map(), iso2: o.iso2 || '' }; pins.set(o.countryId, p); }
+    let u = p.users.get(o.uid);
+    if (!u) {
+      u = { e: document.createElement('div'), ph: Math.random() * 6.3, hold: null }; u.e.className = 'fx-mini'; p.el.appendChild(u.e); p.users.set(o.uid, u);
+      if (p.users.size > 6) { const k = p.users.keys().next().value, old = p.users.get(k); old.e.remove(); p.users.delete(k); }
+    }
+    u.e.style.backgroundImage = `url("${o.avatar || placeholderAvatar(o.name)}")`;
+    for (const [k, q] of p.users) {      // the one who gave points last holds the flag of the country
+      const has = k === o.uid;
+      if (has && !q.hold && p.iso2) { const m = document.createElement('i'); m.className = 'mp'; const fl = document.createElement('img'); fl.className = 'mf'; fl.src = 'node_modules/flag-icons/flags/4x3/' + p.iso2.toLowerCase() + '.svg'; q.e.append(m, fl); q.hold = [m, fl]; }
+      else if (!has && q.hold) { q.hold.forEach(x => x.remove()); q.hold = null; }
+    }
+  }
+  function updatePins(now) {
+    const W = hud.clientWidth, H = hud.clientHeight;
+    for (const [id, p] of pins) {
+      const b = globe.labelBox(id);
+      if (!b || !b.visible) { p.el.style.opacity = 0; continue; }
+      const d = Math.max(5, b.h * H * 0.56), t = now / 1000;      // smaller than the flag in the name label
+      p.el.style.opacity = 1; p.el.style.setProperty('--d', d.toFixed(1) + 'px');
+      p.el.style.transform = `translate(${(b.x * W).toFixed(1)}px,${((b.y + b.h * 0.62) * H).toFixed(1)}px) translate(-50%,0)`;
+      for (const u of p.users.values()) u.e.style.transform = `translateY(${(Math.sin(t * 3.2 + u.ph) * d * 0.22).toFixed(2)}px)`;
+    }
+  }
   /** big country name that pops up over the country when the camera arrives */
   function namePop(countryId, name) {
     const p = globe.screenPos(countryId);
@@ -160,5 +196,5 @@ export function createFx(hud, globe) {
     e.style.setProperty('--p', `translate(${(W / 2).toFixed(1)}px,${clamp(p.y * H + 0.10 * H, 0.42 * H, 0.70 * H).toFixed(1)}px)`);
     setTimeout(() => e.remove(), 2250);
   }
-  return { drop, namePop, update, clear() { for (const d of drops) remove(d); layer.querySelectorAll('.fx-name').forEach(e => e.remove()); } };
+  return { drop, pin, namePop, update, clear() { for (const p of pins.values()) p.el.remove(); pins.clear(); for (const d of drops) remove(d); layer.querySelectorAll('.fx-name').forEach(e => e.remove()); } };
 }

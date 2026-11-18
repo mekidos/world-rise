@@ -13,12 +13,16 @@ export const LAYOUT_ITEMS = [
   ['howto', '.howto', 'How to Play', 'play'],
   ['banner', '.bn', 'Einblendung (New Leader, Combo, Dank)', 'play'],
   ['typenow', '.type-now', 'Type your country now', 'play'],
+  ['fxName', '.fx-name', 'Ländername beim Anflug', 'play'],
+  ['fxPill', '.fx-pill.country', 'Land-Schild mit Punkten', 'play'],
   ['word', '.bg-word', "LET'S GO / GAME OVER", 'play'],
   ['bnCombo', '.bn.combo', 'Combo Breaker', 'events'],
   ['bnThanks', '.bn.thanks', 'Dank für Geschenke', 'events'],
   ['bnDouble', '.bn.double', 'Letzte 30 Sekunden', 'events'],
   ['bnEvent', '.bn.event', 'Sonder-Einblendung', 'events'],
   ['monbar', '.monbar', 'MON-Balken', 'events'],
+  ['whAlarm', '.wh-alarm b', 'WHEEL OF DOOM (Alarm)', 'events'],
+  ['whIntro', '.wh-intro', 'Monster stellt sich vor', 'events'],
   ['wheel', '.wheel', 'Glücksrad', 'events'],
   ['timerNext', '.rd-timer.next', 'Timer nächste Runde', 'results'],
   ['num', '.bg-num', 'Große Countdown-Zahl', 'results'],
@@ -40,7 +44,7 @@ const CSS = `
   .lay-box i { position:absolute; right:-1.3vw; bottom:-1.3vw; width:2.6vw; height:2.6vw; background:#38ff5e; border:0.3vw solid #04170a; border-radius:50%; cursor:nwse-resize; }
   .lay-help { position:absolute; left:2%; right:2%; bottom:1.5%; font:700 2.2vw/1.35 "Segoe UI",sans-serif; color:#04170a; background:#38ff5ee6; padding:0.8vw 1.6vw; border-radius:1vw; text-align:center; pointer-events:none; }
   .lay-on .lay-sample, .lay-on .rs, .lay-on .rs *, .lay-on .rd-timer, .lay-on .rk, .lay-on .rk * { animation:none !important; }
-  .lay-sample { opacity:1 !important; }
+  .lay-sample { opacity:1 !important; } .lay-sample, .lay-sample * { animation:none !important; }
 `;
 
 /**
@@ -58,7 +62,7 @@ export function createLayout(hud, o) {
       const v = lay[k]; if (!sel || !v) continue;
       css += `#hud ${sel} { translate:${v.x.toFixed(2)}vw ${v.y.toFixed(2)}vh; scale:${v.s.toFixed(3)}; }\n`;
     }
-    if (!edit) for (const [k, sel] of LAYOUT_ITEMS) if (sel && hid[k]) css += `#hud ${sel} { display:none !important; }\n`;
+    if (!edit || edit.live) for (const [k, sel] of LAYOUT_ITEMS) if (sel && hid[k]) css += `#hud ${sel} { display:none !important; }\n`;
     rules.textContent = css;
   }
   /** items the user switched off: { key: true } */
@@ -79,12 +83,13 @@ export function createLayout(hud, o) {
     if (!sel) { const b = o.box3d(k); return b && { left: b.x * H.width, top: b.y * H.height, width: b.w * H.width, height: b.h * H.height }; }
     const e = hud.querySelector(sel); if (!e) return null;
     const r = e.getBoundingClientRect(); if (!r.width || !r.height) return null;
+    if (edit && edit.live) { const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || +cs.opacity < 0.05) return null; }      // paused game: only what is on the screen right now
     return { left: r.left - H.left, top: r.top - H.top, width: r.width, height: r.height };
   }
   function frame() {
     if (!edit) return;
     for (const [k, sel, , sc] of LAYOUT_ITEMS) {
-      const box = edit.boxes[k], r = sc === scene && (!onlyKeys || onlyKeys.includes(k)) ? rectOf(k, sel) : null;
+      const box = edit.boxes[k], r = (edit.live ? !!sel || (o.has3d && o.has3d(k)) : sc === scene) && (!onlyKeys || onlyKeys.includes(k)) ? rectOf(k, sel) : null;
       box.style.display = r ? '' : 'none';
       if (r) Object.assign(box.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
     }
@@ -120,12 +125,14 @@ export function createLayout(hud, o) {
     hud.appendChild(root); apply();
     edit.raf = requestAnimationFrame(frame);
   }
+  /** the game is paused: every item that is on the screen right now can be moved */
+  function startLive() { start('live', null); edit.live = true; apply(); }
   function stop() {
     if (!edit) return;
     cancelAnimationFrame(edit.raf); edit.root.remove(); edit = null; hud.classList.remove('lay-on'); apply();
   }
   return {
-    set, setHidden, visible: k => !hid[k], get: () => JSON.parse(JSON.stringify(lay)), start, stop, isEditing: () => !!edit, scene: () => scene,
+    set, setHidden, startLive, visible: k => !hid[k], get: () => JSON.parse(JSON.stringify(lay)), start, stop, isEditing: () => !!edit, scene: () => scene,
     /** position of a 3D part with the user's offset: base = {x, y} (0..1) plus size (factor) */
     item: get
   };

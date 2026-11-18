@@ -18,13 +18,17 @@ const DEFAULT_TABS = [
   { id: 'look', name: 'Aussehen', blocks: ['hit', 'ideas', 'details', 'globeev', 'monsters', 'wheelfx', 'monbar', 'picedit', 'texts'] },
   { id: 'log', name: 'Chat-Protokoll', blocks: ['livestats', 'demoset', 'chatlog'] }
 ];
+const folded = {};      // blocks the user folded up: { blockId: true }
 const blockEls = new Map([...document.querySelectorAll('#store .blk')].map(e => [e.dataset.blk, e]));
 for (const [id, el] of blockEls) {      // header with a grip: the block is dragged by it
   const h = document.createElement('div'); h.className = 'bh'; h.draggable = true;
-  h.innerHTML = '<span class="grip">⠿</span><h2></h2>'; h.children[1].textContent = el.dataset.title; el.prepend(h);
+  h.innerHTML = '<span class="grip">⠿</span><h2></h2><button type="button" class="fold" title="Block zu- oder aufklappen">▾</button>'; h.children[1].textContent = el.dataset.title; el.prepend(h);
+  h.lastChild.onclick = ev => { ev.stopPropagation(); el.classList.toggle('collapsed'); folded[id] = el.classList.contains('collapsed'); if (!folded[id]) delete folded[id]; api.saveConfig({ folded }); };
+  h.lastChild.draggable = false; h.children[1].ondblclick = () => h.lastChild.click();
   h.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', 'blk:' + id); e.dataTransfer.effectAllowed = 'move'; setTimeout(() => el.classList.add('dragging'), 0); document.body.classList.add('dragBlk'); });
   h.addEventListener('dragend', () => { el.classList.remove('dragging'); document.body.classList.remove('dragBlk'); clearDrop(); setTimeout(() => el.classList.remove('dragging'), 80); });
 }
+cfgReady.then(cf => { for (const [id, v] of Object.entries(cf.folded || {})) if (v && blockEls.get(id)) { folded[id] = true; blockEls.get(id).classList.add('collapsed'); } });
 let tabs = [], activeTab = '', dragTab = null, heights = {}, widths = {};      // size of single blocks in pixels (missing = standard)
 const tabbar = $('tabbar'), panes = $('panes');
 // the gear tab is an ordinary tab (always the first): its block holds search, round status, window size and the standard layout
@@ -353,9 +357,9 @@ const resultsSec = () => Math.max(5, parseInt($('resultsSec').value, 10) || 15);
 const flagBoxes = [...document.querySelectorAll('input.flag')];
 const flags = () => Object.fromEntries(flagBoxes.map(b => [b.dataset.flag, b.checked]));
 function setRoundFields(sec) { $('roundMin').value = Math.floor(sec / 60); $('roundSecs').value = sec % 60; }
-function sendOpts() { api.ctl({ type: 'opts', height: $('optHeight').value, cam: $('optCam').value, headerFx: $('optHeader').value, hitFx: $('optHit').value, clouds: $('optClouds').value, cloudAmt: $('optCloudAmt').value / 100, shapeN: +$('optShapeN').value, rankIcon: $('optIcon').value, labels: $('optLabels').checked, meteors: $('optMeteors').checked, flags: flags(), mon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, goOut: $('optGoOut').value, overOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() }); }
+function sendOpts() { api.ctl({ type: 'opts', height: $('optHeight').value, cam: $('optCam').value, headerFx: $('optHeader').value, hitFx: $('optHit').value, doomSec: +$('doomSec').value || 5, cloudAmt: $('optCloudAmt').value / 100, shapeN: +$('optShapeN').value, rankIcon: $('optIcon').value, labels: $('optLabels').checked, meteors: $('optMeteors').checked, flags: flags(), mon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, goOut: $('optGoOut').value, overOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() }); }
 function saveOpts() {
-  api.saveConfig({ optHeight: $('optHeight').value, optCam: $('optCam').value, optHeader: $('optHeader').value, optHit: $('optHit').value, optClouds: $('optClouds').value, optCloudAmt: $('optCloudAmt').value, optShapeN: $('optShapeN').value, optIcon: $('optIcon').value, optLabels: $('optLabels').checked, optMeteors: $('optMeteors').checked, optFlags: flags(), optMon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, optGoOut: $('optGoOut').value, optOverOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() });
+  api.saveConfig({ optHeight: $('optHeight').value, optCam: $('optCam').value, optHeader: $('optHeader').value, optHit: $('optHit').value, optDoom: $('doomSec').value, optCloudAmt: $('optCloudAmt').value, optShapeN: $('optShapeN').value, optIcon: $('optIcon').value, optLabels: $('optLabels').checked, optMeteors: $('optMeteors').checked, optFlags: flags(), optMon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, optGoOut: $('optGoOut').value, optOverOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() });
   sendOpts();
 }
 cfgReady.then(c => {
@@ -363,8 +367,12 @@ cfgReady.then(c => {
   if (c.optCam) $('optCam').value = c.optCam;
   if (c.optHeader) $('optHeader').value = c.optHeader;
   if (c.optHit) { $('optHit').value = c.optHit; if (!$('optHit').value) $('optHit').value = 'mix'; }
-  if (c.optClouds) { $('optClouds').value = c.optClouds; if (!$('optClouds').value) $('optClouds').value = 'shapes'; }      // the veils and heap clouds are gone
+  if (c.optDoom) $('doomSec').value = c.optDoom;
   if (c.optFlags && !c.flagsV2) { c.optFlags.duel = true; c.optFlags.podium = true; c.optFlags.eye = false; api.saveConfig({ flagsV2: true, optFlags: c.optFlags }); }
+  if (c.optFlags && c.optFlags.cl_veil == null) {      // the old single choice becomes check boxes
+    const o = c.optClouds || 'shapes', f = c.optFlags;
+    f.cl_shapes = o === 'shapes' || o === 'veilshapes'; f.cl_veil = o === 'veil' || o === 'veilshapes' || o === 'mix'; f.cl_heap = o === 'heap' || o === 'mix'; f.cl_storm = o === 'storm' || o === 'mix'; api.saveConfig({ optFlags: f });
+  }
   if (c.optFlags) for (const b of flagBoxes) if (c.optFlags[b.dataset.flag] != null) b.checked = !!c.optFlags[b.dataset.flag];
   if (c.optMon) { $('monNeed').value = c.optMon.need; $('monGap').value = c.optMon.gap; }
   if (c.optCloudAmt) $('optCloudAmt').value = c.optCloudAmt;
@@ -379,7 +387,7 @@ cfgReady.then(c => {
   if (c.resultsSec) $('resultsSec').value = c.resultsSec;
   sendOpts();
 });
-for (const id of ['optHeight', 'optCam', 'optHeader', 'optHit', 'optClouds', 'optIcon', 'optGoOut', 'optOverOut', 'optLabels', 'optMeteors', 'roundMin', 'roundSecs', 'resultsSec', 'monNeed', 'monGap', 'optCloudAmt', 'optShapeN']) $(id).onchange = saveOpts;
+for (const id of ['optHeight', 'optCam', 'optHeader', 'optHit', 'doomSec', 'optIcon', 'optGoOut', 'optOverOut', 'optLabels', 'optMeteors', 'roundMin', 'roundSecs', 'resultsSec', 'monNeed', 'monGap', 'optCloudAmt', 'optShapeN']) $(id).onchange = saveOpts;
 $('optCloudAmt').oninput = () => { $('cloudAmtLbl').textContent = $('optCloudAmt').value; saveOpts(); };
 $('optShapeN').oninput = () => { $('shapeNLbl').textContent = $('optShapeN').value; saveOpts(); };
 for (const b of flagBoxes) b.onchange = () => { saveOpts(); drawDropdowns(); };
@@ -393,6 +401,10 @@ $('monTest').onclick = () => api.ctl({ type: 'show', kind: $('monSel').value });
 $('monDoom').onclick = () => api.ctl({ type: 'doom', kind: $('monSel').value });
 $('wheelBtn').onclick = () => api.ctl({ type: 'wheel' });
 $('wheelAll').onclick = () => api.ctl({ type: 'wheel', fx: 'all' });
+for (const [k, t] of [['kraken', 'Auge'], ['golem', 'Golem'], ['worm', 'Wurm'], ['maw', 'Schlund'], ['frost', 'Frost'], ['meteor', 'Meteor'], ['station', 'DeathStar'], ['hero', 'Superheld'], ['cat', 'Riesenkatze']]) {
+  const b = document.createElement('button'); b.className = 'sec'; b.style.margin = '0'; b.textContent = t; b.title = 'Das Rad dreht sich und bleibt hier stehen; danach zeigt das Spiel den Auftritt (nichts wird zerstört)';
+  b.onclick = () => api.ctl({ type: 'wheel', fx: 'all', pick: k, test: true }); $('wheelPick').appendChild(b);
+}
 document.querySelectorAll('[data-wtest]').forEach(b => { b.onclick = () => api.ctl({ type: 'wheel', fx: b.dataset.wtest }); });
 document.querySelectorAll('[data-monadd]').forEach(b => { b.onclick = () => api.ctl(b.dataset.monadd === 'full' ? { type: 'monAdd', full: true } : { type: 'monAdd', n: +b.dataset.monadd }); });
 $('monReset').onclick = () => api.ctl({ type: 'monReset' });
@@ -505,13 +517,14 @@ $('demoWheel').onclick = () => api.ctl({ type: 'wheel' });
 $('demoSpeed').oninput = () => { $('demoLbl').textContent = parseFloat($('demoSpeed').value).toFixed(1); };
 
 // ================= own sounds =================
-for (const [k, t] of [['point', 'Punkt-Ton (Land bekommt Punkte)'],['whoosh', 'Rauschen (Flüge, Wechsel)'],['lead', 'Glanz (Führungswechsel, Gewinner)'],['win', 'Rundenende'],['cheer', 'Jubel im Endbild'],['tick', 'Tick (Countdown, Glücksrad)'],['charge', 'Aufladen (Waffe, Alarm)'],['laser', 'Laserstrahl'],['boom', 'Explosion des Globus'],['rebuild', 'Globus setzt sich zusammen'],['gong', 'Gong (Katze)'],['roar', 'Brüllen der Monster'],['punch', 'Faustschlag, Einschlag'],['squeeze', 'Zerdrücken (Kraken)'],['crack', 'Risse im Globus'],['drill', 'Bohren (Wurm)'],['suck', 'Einsaugen (Schlund, Wirbel)'],['chomp', 'Schmatzen'],['freeze', 'Einfrieren (Frost)'],['beam', 'Wegbeamen'],['kiss', 'Kuss (Schlund)'],['wave', 'Schallwelle'],]) { const d = document.createElement('div'); d.className = 'snd'; d.dataset.snd = k; d.innerHTML = '<span></span><b>eingebaut</b><button class="sec">Datei...</button><button class="sec">Zurück</button>'; d.children[0].textContent = t; $('sndList').appendChild(d); }
+for (const [k, t] of [['point', 'Punkt-Ton (Land bekommt Punkte)'],['whoosh', 'Rauschen (Flüge, Wechsel)'],['lead', 'Glanz (Führungswechsel, Gewinner)'],['win', 'Rundenende'],['cheer', 'Jubel im Endbild'],['tick', 'Tick (Countdown, Glücksrad)'],['charge', 'Aufladen (Waffe, Alarm)'],['laser', 'Laserstrahl'],['boom', 'Explosion des Globus'],['rebuild', 'Globus setzt sich zusammen'],['gong', 'Gong (Katze)'],['roar', 'Brüllen der Monster'],['punch', 'Faustschlag, Einschlag'],['squeeze', 'Zerdrücken (Kraken)'],['crack', 'Risse im Globus'],['drill', 'Bohren (Wurm)'],['suck', 'Einsaugen (Schlund, Wirbel)'],['chomp', 'Schmatzen'],['freeze', 'Einfrieren (Frost)'],['beam', 'Wegbeamen'],['kiss', 'Kuss (Schlund)'],['wave', 'Schallwelle'],]) { const d = document.createElement('div'); d.className = 'snd'; d.dataset.snd = k; d.innerHTML = '<span></span><b>eingebaut</b><button class="sec">Datei...</button><button class="sec">Zurück</button><button class="sec" title="Diesen Ton jetzt abspielen">\u25B6</button>'; d.children[0].textContent = t; $('sndList').appendChild(d); }
 function drawSounds(names) {
   document.querySelectorAll('.snd').forEach(row => { const n = (names || {})[row.dataset.snd]; row.children[1].textContent = n || 'eingebaut'; row.children[1].style.color = n ? 'var(--ok)' : ''; });
 }
 document.querySelectorAll('.snd').forEach(row => {
   row.children[2].onclick = async () => drawSounds(await api.soundPick(row.dataset.snd));
   row.children[3].onclick = async () => drawSounds(await api.soundClear(row.dataset.snd));
+  row.children[4].onclick = () => api.ctl({ type: 'sfxTest', name: row.dataset.snd });
 });
 
 // ================= self test before a stream =================

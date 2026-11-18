@@ -961,7 +961,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     scene.add(sp);
     return { sp, mat, dir: unit(lp[0], lp[1]), w: LBL_H * cv.width / cv.height };
   }
-  const FOCUS_SIZE = 3.0;
+  const FOCUS_SIZE = 3.0, lbA = new THREE.Vector3(), lbB = new THREE.Vector3();
   function updateLabels(dt) {
     const k = 1 - Math.exp(-dt * 7), camLen = camera.position.length();
     for (const e of byId.values()) {
@@ -2167,7 +2167,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       core.visible = true; core.scale.setScalar(0.6 + e * 2.6 + 0.15 * Math.sin(timeU.value * 30)); core.material.opacity = Math.min(1, u * 1.6);
       flash.visible = u > 0.8; flash.scale.setScalar(0.5 + (u - 0.8) * 16); flash.material.opacity = Math.min(1, (u - 0.8) * 6);
       wave.visible = false;
-      if (u >= 1) { api.restore(); boom.post = 0; flash.visible = wave.visible = true; shakeAmp = 0.03; shakeLeft = 0.6; }
+      if (u >= 1) { api.restore(); boom.post = 0; flash.visible = wave.visible = true; }
       return;
     }
     const t = boom.t, k = Math.exp(-0.8 * dt), pw = boom.pull ? boom.pull.getWorldPosition(mE).sub(frag.position) : null, kp = Math.exp(-2.2 * dt);
@@ -2225,6 +2225,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     setExtras(o) {
       Object.assign(extras, o);
       setOrbiters('sat', extras.sats, 6, makeSat, 0.2);
+      if (o.planes != null) setOrbiters('plane', !!o.planes, 24, makePlane, 0.045);
       setOrbiters('ship', extras.ships, 32, () => makePlane(1.0012, 0.011, 0.085, 0.0052), 0.011);
     },
     /** a comet flies past the earth */
@@ -2320,6 +2321,17 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     punch(amt = 0.08) { punchT = retrigger(punchT); punchAmt = amt; },
     showTrophy, hideTrophy, showFlag,
     /** screen position (0..1) of a country's centre on its current top surface */
+    /** where the name label of a country is on the screen: centre (0..1), height (fraction of the picture height) - for the little profile pictures below it */
+    labelBox(id) {
+      const e = byId.get(id); if (!e || labelHide || trophy || boom.t >= 0 || boom.post >= 0 || MON.kind) return null;
+      const lp = e.c.label && !e.c.fun ? e.c.label : e.c.center, d = e.labelDir || (e.labelDir = unit(lp[0], lp[1]));
+      const facing = (camera.position.x * d.x + camera.position.y * d.y + camera.position.z * d.z) / camera.position.length();
+      lbA.copy(d).multiplyScalar(e.scale + 0.002);
+      const hh = LBL_H * (e.label ? Math.max(0.2, e.label.s) : 1), dist = camera.position.distanceTo(lbA);
+      lbB.copy(lbA).addScaledVector(camera.up, hh * dist);
+      lbA.project(camera); lbB.project(camera);
+      return { x: (lbA.x + 1) / 2, y: (1 - lbA.y) / 2, h: Math.abs(lbB.y - lbA.y) / 2, visible: facing > 0.2 && Math.abs(lbA.x) < 1.05 && Math.abs(lbA.y) < 1.05 };
+    },
     screenPos(id) {
       const e = byId.get(id); if (!e) return null;
       const dir = unit(e.c.center[0], e.c.center[1]);

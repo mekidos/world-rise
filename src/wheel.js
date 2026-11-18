@@ -4,7 +4,7 @@ const TAU = Math.PI * 2;
 // kind -> [emoji, name on the wedge, colour]
 export const WHEEL_ITEMS = {
   kraken: ['\u{1F419}', 'KRAKEN', '#7b2cbf'], golem: ['\u{1F5FF}', 'GOLEM', '#8a6d3b'], worm: ['\u{1FAB1}', 'WORM', '#c46a2c'], maw: ['\u{1F444}', 'MAW', '#c4102e'],
-  frost: ['\u{1F9CA}', 'FROST', '#2a9df4'], meteor: ['☄️', 'METEOR', '#ff5a1f'], station: ['\u{1F6F8}', 'STATION', '#5a6b8c'], hero: ['\u{1F9B8}', 'HERO', '#16a05d']
+  frost: ['\u{1F9CA}', 'FROST', '#2a9df4'], meteor: ['☄️', 'METEOR', '#ff5a1f'], station: ['\u{1F6F8}', 'DEATHSTAR', '#5a6b8c'], hero: ['\u{1F9B8}', 'HERO', '#16a05d'], cat: ['\u{1F431}', 'GIANT CAT', '#e08a2e']
 };
 const CSS = `
   .wheel { position:absolute; left:50%; top:50.5%; width:64vw; height:64vw; margin:-32vw 0 0 -32vw; z-index:5; pointer-events:none; will-change:transform; filter:drop-shadow(0 1.4vw 2.4vw #000c); }
@@ -21,6 +21,7 @@ const CSS = `
   .wh-conf { position:absolute; top:-4vw; width:2vw; height:3.2vw; z-index:7; pointer-events:none; animation:whConf linear forwards; }
   @keyframes whConf { to { transform:translate(var(--dx),115vh) rotate(var(--rot)); } }
   .wh-intro { position:absolute; left:0; right:0; top:50.5%; z-index:7; pointer-events:none; text-align:center; transform:translateY(-50%); }
+  .wh-intro span canvas { display:block; width:40vw; height:40vw; margin:0 auto; }
   .wh-intro span { display:block; font-size:34vw; line-height:1; filter:drop-shadow(0 1.4vw 2.4vw #000c); animation:whIntro .55s cubic-bezier(.2,1.4,.4,1) both, whRoar .22s linear .5s infinite alternate; }
   .wh-intro b { display:block; margin-top:1vw; font:900 11vw "Segoe UI",sans-serif; letter-spacing:.06em; color:#fff; -webkit-text-stroke:0.5vw #1a0a00; paint-order:stroke fill; text-shadow:0 1vw 0 #000a; animation:whIntro .55s .1s cubic-bezier(.2,1.4,.4,1) both; }
   @keyframes whIntro { from { transform:scale(0.15); opacity:0; } to { transform:scale(1); opacity:1; } }
@@ -29,6 +30,64 @@ const CSS = `
 `;
 const gold = (g, x0, y0, x1, y1) => { const gr = g.createLinearGradient(x0, y0, x1, y1); [[0, '#fff3a8'], [0.3, '#ffd84a'], [0.55, '#b77400'], [0.8, '#ffe48a'], [1, '#c98a00']].forEach(([o, c]) => gr.addColorStop(o, c)); return gr; };
 const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
+
+
+/** drawn pictures of the monsters (they look like the real ones); the box is 100 x 100, the middle is (0,0) */
+function drawIcon(kind, g, S) {
+  g.save(); g.scale(S / 100, S / 100); g.lineJoin = g.lineCap = 'round';
+  const ell = (x, y, rx, ry, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill(); };
+  if (kind === 'kraken') {      // one big eye with tentacles
+    g.strokeStyle = '#6a1fb0'; g.lineWidth = 9;
+    for (let i = 0; i < 5; i++) { const x = -32 + i * 16; g.beginPath(); g.moveTo(x * 0.5, 18); g.quadraticCurveTo(x * 1.3, 36 + (i % 2) * 6, x + (i % 2 ? 9 : -9), 46); g.stroke(); }
+    g.strokeStyle = '#b57cf0'; g.lineWidth = 2.5; for (let i = 0; i < 5; i++) { const x = -32 + i * 16; g.beginPath(); g.moveTo(x * 0.5, 18); g.quadraticCurveTo(x * 1.3, 36 + (i % 2) * 6, x + (i % 2 ? 9 : -9), 46); g.stroke(); }
+    ell(0, -6, 34, 32, '#8a3fd8'); ell(0, -8, 28, 26, '#f6f6f0'); ell(0, -8, 15, 15, '#2fbf5a'); ell(0, -8, 6, 13, '#0a0a0a'); ell(-5, -14, 4, 4, '#fff');
+    g.strokeStyle = '#d44'; g.lineWidth = 1.2; for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.3; g.beginPath(); g.moveTo(Math.cos(a) * 27, -8 + Math.sin(a) * 25); g.lineTo(Math.cos(a) * 18, -8 + Math.sin(a) * 17); g.stroke(); }
+  } else if (kind === 'golem') {      // stone giant
+    const st = (x, y, w, h, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, 4); g.fill(); g.strokeStyle = '#3a3226'; g.lineWidth = 2; g.stroke(); };
+    st(-40, -2, 17, 26, '#7d6e55'); st(23, -2, 17, 26, '#7d6e55'); st(-24, -14, 48, 42, '#968665'); st(-15, -42, 30, 26, '#a39270'); st(-18, 28, 15, 18, '#7d6e55'); st(3, 28, 15, 18, '#7d6e55');
+    g.fillStyle = '#ff9a1f'; g.shadowColor = '#ff7a00'; g.shadowBlur = 8; g.fillRect(-10, -33, 7, 6); g.fillRect(3, -33, 7, 6); g.shadowBlur = 0;
+    g.strokeStyle = '#4a3f2e'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-8, -10); g.lineTo(-2, 2); g.lineTo(-10, 12); g.moveTo(10, -6); g.lineTo(6, 8); g.stroke();
+    g.fillStyle = '#6a8a3a'; g.fillRect(-22, -14, 12, 3);
+  } else if (kind === 'worm') {      // giant worm with a toothed mouth
+    for (let i = 7; i >= 0; i--) { const x = 38 - i * 10, y = 24 - i * 6 + Math.sin(i * 1.3) * 7, r = 8 + (7 - i) * 1.3; ell(x, y, r, r, i % 2 ? '#c46a2c' : '#d98a43'); g.strokeStyle = '#7a3c10'; g.lineWidth = 1.4; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); }
+    ell(-24, -22, 22, 21, '#c46a2c'); ell(-24, -22, 13, 12, '#2a0808');
+    g.fillStyle = '#fff'; for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; g.beginPath(); g.moveTo(-24 + Math.cos(a) * 13, -22 + Math.sin(a) * 12); g.lineTo(-24 + Math.cos(a + 0.2) * 7, -22 + Math.sin(a + 0.2) * 7); g.lineTo(-24 + Math.cos(a + 0.4) * 13, -22 + Math.sin(a + 0.4) * 12); g.fill(); }
+    ell(-36, -38, 3.5, 3.5, '#111'); ell(-12, -38, 3.5, 3.5, '#111');
+  } else if (kind === 'maw') {      // many eyes and a big red kiss-mouth
+    ell(0, -4, 40, 34, '#5a0a30');
+    for (const [x, y, r] of [[-24, -22, 6], [-8, -30, 7], [10, -29, 6], [26, -20, 6], [-34, -6, 5], [34, -6, 5]]) { ell(x, y, r, r, '#fff'); ell(x, y, r * 0.5, r * 0.5, '#111'); }
+    g.fillStyle = '#c4102e'; g.beginPath(); g.moveTo(-26, 12); g.quadraticCurveTo(-14, -2, 0, 6); g.quadraticCurveTo(14, -2, 26, 12); g.quadraticCurveTo(14, 36, 0, 38); g.quadraticCurveTo(-14, 36, -26, 12); g.fill();
+    g.strokeStyle = '#6a0014'; g.lineWidth = 2; g.beginPath(); g.moveTo(-24, 14); g.quadraticCurveTo(0, 22, 24, 14); g.stroke();
+    ell(-8, 4, 6, 2.6, '#ff8a9a');
+  } else if (kind === 'frost') {      // ice cube
+    const L = (pts, c) => { g.fillStyle = c; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); g.strokeStyle = '#ffffffcc'; g.lineWidth = 2; g.stroke(); };
+    L([[0, -40], [36, -20], [0, 0], [-36, -20]], '#f4fcff'); L([[-36, -20], [0, 0], [0, 42], [-36, 22]], '#bfe7fb'); L([[36, -20], [0, 0], [0, 42], [36, 22]], '#8fd0f5');
+    g.strokeStyle = '#ffffffaa'; g.lineWidth = 3; g.beginPath(); g.moveTo(-28, -8); g.lineTo(-28, 10); g.moveTo(-18, -14); g.lineTo(-10, -10); g.stroke();
+    g.fillStyle = '#fff'; g.shadowColor = '#fff'; g.shadowBlur = 10; for (const [x, y] of [[-36, -34], [38, -30], [30, 36]]) { g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 2, y - 2); g.lineTo(x + 8, y); g.lineTo(x + 2, y + 2); g.lineTo(x, y + 8); g.lineTo(x - 2, y + 2); g.lineTo(x - 8, y); g.lineTo(x - 2, y - 2); g.closePath(); g.fill(); } g.shadowBlur = 0;
+  } else if (kind === 'meteor') {
+    g.font = '90px "Segoe UI Emoji"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('\u2604\uFE0F', 0, 4);
+  } else if (kind === 'station') {      // DeathStar
+    const gr = g.createRadialGradient(-14, -14, 4, 0, 0, 44); gr.addColorStop(0, '#d8dce4'); gr.addColorStop(1, '#4a5160'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 42, 0, TAU); g.fill();
+    g.strokeStyle = '#2a2f3a'; g.lineWidth = 3; g.beginPath(); g.moveTo(-42, 2); g.lineTo(42, 2); g.stroke(); g.lineWidth = 1.4; for (const y of [-8, 12, 20]) { g.beginPath(); g.moveTo(-40 + Math.abs(y) * 0.2, y); g.lineTo(40 - Math.abs(y) * 0.2, y); g.stroke(); }
+    ell(16, -16, 13, 13, '#8a909c'); ell(16, -16, 9, 9, '#3a4050'); ell(16, -16, 4, 4, '#5bff6a');
+  } else if (kind === 'hero') {      // flying pose: fist forward, cape behind
+    g.rotate(-0.38);
+    g.fillStyle = '#d8212e'; g.beginPath(); g.moveTo(-8, -6); g.quadraticCurveTo(-34, -30, -52, -14); g.quadraticCurveTo(-40, -2, -52, 14); g.quadraticCurveTo(-30, 14, -8, 6); g.closePath(); g.fill();
+    g.fillStyle = '#d8212e'; g.beginPath(); g.roundRect(-50, -2, 14, 9, 4); g.fill(); g.beginPath(); g.roundRect(-52, 7, 15, 9, 4); g.fill();
+    g.fillStyle = '#1d5bd6'; g.beginPath(); g.roundRect(-36, -9, 52, 20, 9); g.fill();
+    g.fillStyle = '#ffd21f'; g.beginPath(); g.moveTo(-6, -4); g.lineTo(4, -4); g.lineTo(-1, 6); g.closePath(); g.fill();
+    g.fillStyle = '#e8b48a'; g.beginPath(); g.roundRect(14, -8, 28, 9, 4); g.fill(); ell(43, -4, 6, 6, '#e8b48a');
+    ell(22, 7, 10, 8, '#e8b48a'); ell(24, 4, 8, 8, '#e8b48a'); g.fillStyle = '#2a1a10'; g.beginPath(); g.arc(24, 2, 9, Math.PI, TAU); g.fill();
+  } else if (kind === 'cat') {
+    ell(0, 6, 36, 32, '#e08a2e'); g.fillStyle = '#e08a2e'; g.beginPath(); g.moveTo(-34, -10); g.lineTo(-30, -42); g.lineTo(-8, -24); g.closePath(); g.fill(); g.beginPath(); g.moveTo(34, -10); g.lineTo(30, -42); g.lineTo(8, -24); g.closePath(); g.fill();
+    g.fillStyle = '#f6b3b3'; g.beginPath(); g.moveTo(-28, -14); g.lineTo(-27, -32); g.lineTo(-14, -22); g.closePath(); g.fill(); g.beginPath(); g.moveTo(28, -14); g.lineTo(27, -32); g.lineTo(14, -22); g.closePath(); g.fill();
+    ell(-13, 0, 7, 8, '#fff'); ell(13, 0, 7, 8, '#fff'); ell(-13, 1, 2.6, 6, '#111'); ell(13, 1, 2.6, 6, '#111'); ell(0, 12, 4, 3, '#e86a8a');
+    g.strokeStyle = '#4a2a10'; g.lineWidth = 1.6; for (const s of [-1, 1]) for (const d of [-4, 4]) { g.beginPath(); g.moveTo(s * 10, 14 + d / 2); g.lineTo(s * 40, 14 + d * 2); g.stroke(); }
+    g.beginPath(); g.moveTo(0, 15); g.quadraticCurveTo(-5, 22, -10, 18); g.moveTo(0, 15); g.quadraticCurveTo(5, 22, 10, 18); g.stroke();
+  }
+  g.restore();
+}
+function iconCanvas(kind, px = 512) { const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'); g.translate(px / 2, px / 2); drawIcon(kind, g, px * 0.96); return c; }
 
 function drawWheel(kinds) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 1000; const g = cv.getContext('2d'), C = 500, N = kinds.length, D = TAU / N;
@@ -47,8 +106,8 @@ function drawWheel(kinds) {
     g.restore();
     g.strokeStyle = gold(g, 0, 0, 1000, 1000); g.lineWidth = 7; g.beginPath(); g.moveTo(C + Math.cos(a0) * 110, C + Math.sin(a0) * 110); g.lineTo(C + Math.cos(a0) * 442, C + Math.sin(a0) * 442); g.stroke();
     g.save(); g.translate(C + Math.cos(mid) * 330, C + Math.sin(mid) * 330); g.rotate(mid + Math.PI / 2);
-    g.shadowColor = '#000a'; g.shadowBlur = 22; g.shadowOffsetY = 8; g.font = '150px "Segoe UI Emoji"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(emoji, 0, 6); g.restore();
-    g.save(); g.translate(C + Math.cos(mid) * 205, C + Math.sin(mid) * 205); g.rotate(mid + Math.PI / 2); g.font = '900 36px "Segoe UI"'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.shadowColor = '#000a'; g.shadowBlur = 22; g.shadowOffsetY = 8; drawIcon(k, g, 170); g.restore();
+    g.save(); g.translate(C + Math.cos(mid) * 205, C + Math.sin(mid) * 205); g.rotate(mid + Math.PI / 2); g.font = '900 ' + (N > 8 ? 27 : 36) + 'px "Segoe UI"'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineJoin = 'round'; g.lineWidth = 8; g.strokeStyle = '#1a0a00'; g.strokeText(name, 0, 0); g.fillStyle = '#fff6d0'; g.fillText(name, 0, 0); g.restore();
   });
   // the studs between the wedges
@@ -119,7 +178,7 @@ export function createWheel(hud) {
     if (fx.alarm) { alarmEl = add(document.createElement('div')); alarmEl.className = 'wh-alarm'; alarmEl.innerHTML = '<b>WHEEL OF DOOM</b><i>THE CHAT HAS SPOKEN</i>'; }
     let portalEl = null;
     if (ent === 'portal') { portalEl = add(document.createElement('div')); portalEl.className = 'wh-portal'; portalEl.style.opacity = 0; }
-    const T_PRE = fx.alarm ? 2.1 : 0, T_IN = { pop: 0.7, drop: 1.05, roll: 1.4, portal: 1.3 }[ent], T_SPIN = 5.0, T_HOLD = fx.intro ? 2.6 : 1.1, T_OUT = 1.4;
+    const T_PRE = fx.alarm ? 2.1 : 0, T_IN = { pop: 0.7, drop: 1.05, roll: 1.4, portal: 1.3 }[ent], T_SPIN = 5.0, T_HOLD = 2.6, T_OUT = 1.4;
     let t0 = performance.now(), last = t0, theta = 0, ticks = 0, flick = 0, stopped = false, rolled = 0, inDir = Math.random() < 0.5 ? -1 : 1, impacted = false, cued = false, pcued = false, intro = null, confetti = false;
     const bulbs = (t, mode) => {
       og.clearRect(0, 0, 1000, 1000);
@@ -166,10 +225,10 @@ export function createWheel(hud) {
       const ts = ti - T_IN;
       if (ts >= 0 && ts < T_SPIN) theta = total * easeOutQuart(ts / T_SPIN);
       else if (ts >= T_SPIN) theta = total;
-      if (ts >= T_SPIN) { mode = 'win'; if (!stopped) { stopped = true; cb.onStop && cb.onStop(kinds[win]); party(); cb.onCue && cb.onCue('fanfare'); if (fx.intro) { cb.onCue && cb.onCue('intro'); } } }
+      if (ts >= T_SPIN) { mode = 'win'; if (!stopped) { stopped = true; cb.onStop && cb.onStop(kinds[win]); party(); cb.onCue && cb.onCue('fanfare'); cb.onCue && cb.onCue('intro'); } }
       if (fx.spot) beams.forEach((b, i) => { b.style.opacity = ts < -0.3 ? Math.min(1, (ti + 0) * 2) * 0.9 : 0.9; b.style.transform = `rotate(${Math.sin(t * 1.3 + i * 2.1) * 16}deg)`; });
-      if (fx.intro && ts >= T_SPIN + 0.35 && !intro) {
-        intro = add(document.createElement('div')); intro.className = 'wh-intro'; const [em, nm] = WHEEL_ITEMS[kinds[win]]; intro.innerHTML = '<span></span><b></b>'; intro.firstChild.textContent = em; intro.lastChild.textContent = nm;
+      if (ts >= T_SPIN + 0.35 && !intro) {
+        intro = add(document.createElement('div')); intro.className = 'wh-intro'; const [em, nm] = WHEEL_ITEMS[kinds[win]]; intro.innerHTML = '<span></span><b></b>'; intro.firstChild.appendChild(iconCanvas(kinds[win])); intro.lastChild.textContent = nm; if (kinds[win] === 'frost') intro.firstChild.style.animation += ', whBlink .4s steps(2) infinite';
         root.style.opacity = 0.35;
       }
       const tr = ts - T_SPIN - T_HOLD;

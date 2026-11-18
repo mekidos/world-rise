@@ -86,6 +86,7 @@
   .dd.open .ddList { display:block; }
   .msg { transition:opacity .5s; } .msg.gone { opacity:0; }
   label.chk { display:flex; align-items:center; gap:8px; color:var(--text); font-size:13px; margin:10px 0 0; cursor:pointer; }
+  .blk.collapsed .bb { display:none; } .bh .fold { margin:0 0 0 auto; padding:0 8px; background:none; border:0; color:var(--muted); font-size:16px; cursor:pointer; } .blk.collapsed .bh .fold { transform:rotate(-90deg); }
   .snd { display:flex; align-items:center; gap:6px; margin-top:6px; } .snd span { width:110px; color:var(--muted); font-size:12px; }
   .snd b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; } .snd button { margin:0; padding:3px 8px; }
   .vols { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
@@ -201,6 +202,8 @@
       </div>
       <label>Dauer des Endbilds, bevor die nächste Runde startet</label>
       <div class="row"><input type="number" id="resultsSec" min="5" max="300" value="15" style="width:70px"> <span>Sek</span></div>
+      <label>Wie lange nach der Zerstörung des Globus, bis GAME OVER kommt</label>
+      <div class="row"><input type="number" id="doomSec" min="1" max="60" value="5" style="width:70px"> <span>Sek (danach Rangliste, dann baut sich der Globus für die neue Runde wieder auf)</span></div>
       <button id="newRoundBtn">Neue Runde starten</button><button class="sec" id="endRoundBtn">Runde jetzt beenden</button><button class="sec" id="pauseBtn">Spiel einfrieren</button>
       <div class="status" id="roundStatus">-</div>
       <p class="hint">Eine neue Dauer gilt ab der nächsten Runde. Die Schnellknöpfe und „Neue Runde starten“ wenden sie sofort an. „Runde jetzt beenden“ zeigt das Endbild.</p>
@@ -289,24 +292,18 @@
 </div></section>
 <section class="blk " data-blk="details" data-title="Extra-Details"><div class="bb">
 
-        <label>Wolken</label>
-        <select id="optClouds">
-          <option value="shapes">Formwolken (Tiere und Symbole)</option>
-          <option value="veil">Schleierwolken</option>
-          <option value="heap">Haufenwolken</option>
-          <option value="storm">Sturmwirbel</option>
-          <option value="mix">Gemischte Wolken</option>
-          <option value="veilshapes">Schleierwolken und Formwolken</option>
-          <option value="off">Keine Wolken</option>
-        </select>
+        <label>Wolken (mehrere möglich, alle ausgeschaltet = keine Wolken)</label>
+        <label class="chk"><input type="checkbox" class="flag" data-flag="cl_shapes" checked> Formwolken (Tiere und Symbole)</label>
+        <label class="chk"><input type="checkbox" class="flag" data-flag="cl_veil" checked> Schleierwolken</label>
+        <label class="chk"><input type="checkbox" class="flag" data-flag="cl_heap"> Haufenwolken</label>
+        <label class="chk"><input type="checkbox" class="flag" data-flag="cl_storm"> Sturmwirbel</label>
         <label>Wie viel Himmel die Wolken bedecken: <span id="cloudAmtLbl">80</span> %</label>
         <input type="range" id="optCloudAmt" min="10" max="100" step="5" value="80">
         <label>Wie häufig die Formwolken erscheinen: <span id="shapeNLbl">4</span> von 12</label>
         <input type="range" id="optShapeN" min="1" max="12" step="1" value="4">
         <label class="chk"><input type="checkbox" id="optLabels" checked> Ländernamen mit Flagge auf dem Globus</label>
         <label class="chk"><input type="checkbox" id="optMeteors" checked> Sternschnuppen</label>
-        <label class="chk"><input type="checkbox" class="flag" data-flag="night"> Ab und zu wird es Nacht (mit Stadtlichtern)</label>
-        <p class="hint">Flugzeuge mit Kondensstreifen sind immer dabei.</p>
+        <label class="chk"><input type="checkbox" class="flag" data-flag="planes" checked> Flugzeuge mit Kondensstreifen</label>
         <label>Symbol für Platz 1 in der Länder-Rangliste</label>
         <select id="optIcon">
           <option value="crown">&#128081; Krone</option>
@@ -328,7 +325,7 @@
             <label class="chk"><input type="checkbox" class="flag" data-flag="astronaut" checked> Astronaut mit Skelett im Helm schwebt nah vorbei</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="santa" checked> Rentierschlitten zieht mit Glitzerspur vorbei</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="invaders" checked> Kleine Außerirdische marschieren in Reihen über den Himmel</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="cows" checked> Die entführten Kühe kommen am Fallschirm zurück</label>
+            <label class="chk"><input type="checkbox" class="flag" data-flag="cows" checked> Ein Mutterraumschiff schwebt über den Globus und wirft die Kühe wieder ab</label>
           </div>
         </div>
         <p class="hint">Tippt eine ganze Runde lang niemand, zerstört am Ende der Superheld oder eines der Monster den Globus (siehe Block „Monster“).</p>
@@ -338,7 +335,7 @@
       <label>Monster zum Ansehen</label>
       <div class="row"><select id="monSel">
         <option value="kraken">Auge mit Tentakeln</option><option value="golem">Steingolem</option><option value="worm">Riesenwurm</option><option value="maw">Schlund</option>
-        <option value="frost">Frost-Kristallwesen</option><option value="meteor">Meteor</option><option value="station">Kampfstation</option><option value="hero">Superheld</option><option value="cat">Riesenkatze (zerstört nichts)</option>
+        <option value="frost">Frost-Kristallwesen</option><option value="meteor">Meteor</option><option value="station">DeathStar</option><option value="hero">Superheld</option><option value="cat">Riesenkatze (zerstört nichts)</option>
       </select><button class="sec" id="monTest" style="margin:0">Auftritt zeigen</button><button class="sec" id="monDoom" style="margin:0" title="Zerstört den Globus sofort. 5 Sekunden danach erscheint GAME OVER; zur nächsten Runde setzt sich der Globus wieder zusammen.">Zerstörung zeigen</button></div>
       <div class="row" style="margin-top:8px"><button id="wheelBtn" style="margin:0;background:#ff8a1a;color:#2a1400">Glücksrad drehen</button><span class="hint" style="margin:0 0 0 8px">Das Rad wählt zufällig, wer den Globus zerstört.</span></div>
       <div class="row" style="margin-top:8px"><button class="sec" id="openExtras" style="margin:0" title="SVG-Bilder, die im Spiel durchs Bild fliegen (Astronaut, Katze, Aliens, UFO, Kuh)">Ordner „extras“ öffnen</button><button class="sec" id="openMonsters" style="margin:0" title="Ordner für eigene Monster-Dateien (GLB)">Ordner „monsters“ öffnen</button></div>
@@ -351,12 +348,12 @@
           <label class="chk"><input type="checkbox" class="flag" data-flag="maw" checked> Schlund (Kuss, Schallwelle, saugt die Trümmer ein)</label>
           <label class="chk"><input type="checkbox" class="flag" data-flag="frost" checked> Frost-Kristallwesen (fünf Kristalle vereisen den Globus)</label>
           <label class="chk"><input type="checkbox" class="flag" data-flag="meteor" checked> Meteor (schlägt mit riesigem Krater ein)</label>
-          <label class="chk"><input type="checkbox" class="flag" data-flag="station" checked> Kampfstation (der Mond verwandelt sich, harter Laser, beamt sich weg)</label>
+          <label class="chk"><input type="checkbox" class="flag" data-flag="station" checked> DeathStar (der Mond verwandelt sich, harter Laser, beamt sich weg)</label>
           <label class="chk"><input type="checkbox" class="flag" data-flag="cat" checked> Riesenkatze (schubst den Globus an, zerstört ihn nie)</label>
           <label class="chk"><input type="checkbox" class="flag" data-flag="hero" checked> Superheld (wirbelt den Globus so schnell, dass er zerbricht)</label>
         </div>
       </div>
-      <p class="hint">Die Monster tauchen auf, wenn der ganze Globus zu sehen ist, aber nicht in den ersten 15 Sekunden einer Runde. Jedes verschwindet auf seine eigene Art (nur die Kampfstation beamt sich weg). Tippt eine ganze Runde lang niemand, zerstört am Ende eines von ihnen oder der Superheld den Globus. Danach folgt nach 5 Sekunden GAME OVER, und zur nächsten Runde setzt sich der Globus wieder zusammen.</p>
+      <p class="hint">Die Monster tauchen auf, wenn der ganze Globus zu sehen ist, aber nicht in den ersten 15 Sekunden einer Runde. Jedes verschwindet auf seine eigene Art (nur der DeathStar beamt sich weg). Tippt eine ganze Runde lang niemand, zerstört am Ende eines von ihnen oder der Superheld den Globus. Danach folgt nach 5 Sekunden GAME OVER, und zur nächsten Runde setzt sich der Globus wieder zusammen.</p>
 </div></section>
 <section class="blk " data-blk="wheelfx" data-title="Glücksrad-Auftritt"><div class="bb">
       <p class="hint">So kann das Glücksrad erscheinen. Jeder Auftritt lässt sich einzeln ausprobieren („Testen“: das Rad dreht, zerstört aber nichts). Eingeschaltete Auftritte werden zusammen benutzt. Konfetti-Kanonen gibt es immer, sobald das Rad stoppt. Von den Einfahrten (fällt, rollt, Wirbel) wird jedes Mal eine gewählt.</p>
@@ -365,7 +362,9 @@
       <div class="wfx"><label class="chk"><input type="checkbox" class="flag" data-flag="wfx_roll" checked> 3 Das Rad rollt von der Seite herein und rutscht aus</label><button class="sec" data-wtest="roll">Testen</button></div>
       <div class="wfx"><label class="chk"><input type="checkbox" class="flag" data-flag="wfx_portal" checked> 4 Das Rad dreht sich aus einem leuchtenden Wirbel</label><button class="sec" data-wtest="portal">Testen</button></div>
             <div class="wfx"><label class="chk"><input type="checkbox" class="flag" data-flag="wfx_avatars" checked> 6 Profilbilder der Spieler sitzen am Rand des Rads</label><button class="sec" data-wtest="avatars">Testen</button></div>
-      <div class="wfx"><label class="chk"><input type="checkbox" class="flag" data-flag="wfx_intro" checked> 10 Das Monster stellt sich vor (Symbol zoomt groß, Brüllen)</label><button class="sec" data-wtest="intro">Testen</button></div>
+      <p class="hint">10 Das Monster stellt sich vor (Bild zoomt groß, Brüllen): kommt immer, sobald das Rad bei einem Monster stoppt.</p>
+      <label>Rad stoppt bei diesem Monster (zum Ansehen von Bild und Auftritt, es wird nichts zerstört)</label>
+      <div class="row" id="wheelPick" style="flex-wrap:wrap;gap:6px"></div>
       <div class="row" style="margin-top:8px"><button id="wheelAll" style="margin:0;background:#ff8a1a;color:#2a1400">Rad mit allen eingeschalteten Auftritten</button></div>
 </div></section>
 <section class="blk " data-blk="monbar" data-title="MON-Balken (Auslöser für das Glücksrad)"><div class="bb">
