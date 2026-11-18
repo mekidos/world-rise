@@ -65,7 +65,7 @@ export function createLayout(hud, o) {
       const v = lay[k]; if (!sel || !v) continue;
       css += `#hud ${sel} { translate:${v.x.toFixed(2)}vw ${v.y.toFixed(2)}vh; scale:${v.s.toFixed(3)}; }\n`;
     }
-    if (!edit || edit.live) for (const [k, sel] of LAYOUT_ITEMS) if (sel && hid[k] && k !== 'wheel') css += `#hud ${sel} { display:none !important; }\n`;
+    if (!edit || edit.live) for (const [k, sel] of LAYOUT_ITEMS) if (sel && hid[k]) css += `#hud ${sel} { display:none !important; }\n`;
     rules.textContent = css;
   }
   /** items the user switched off: { key: true } */

@@ -182,14 +182,13 @@
       </div>
 </div></section>
 <section class="blk " data-blk="layout" data-title="Einblendungen: anordnen, ein- und ausschalten"><div class="bb">
-      <p class="hint">Im Spielfenster lassen sich alle Texte, Timer, Tabellen und die Teile des Endbilds frei verschieben und in der Größe ändern. Solange der Modus läuft, steht das Spiel still und Chat-Nachrichten zählen nicht.</p>
+      <p class="hint">Hier schaltest du jede Einblendung ein oder aus. Verschieben und Größe ändern geht oben mit dem Pause-Knopf: Spiel anhalten, dann im Spielfenster ziehen (Mausrad = Größe, Doppelklick = zurück).</p>
       <select id="layScene" style="display:none"><option value="play">play</option><option value="events">events</option><option value="results">results</option></select>
       <div class="lvTabs" id="lvTabs"></div>
-      <p class="hint">Haken links = Einblendung ist im Spiel zu sehen. Haken „verschieben“ = diese Einblendung wird beim Verschieben bearbeitet (ohne Haken: alle dieser Ansicht).</p>
+      <p class="hint">Haken = Einblendung ist im Spiel zu sehen. Ohne Haken erscheint sie nie (auch das Glücksrad nicht).</p>
       <div class="lvList" id="lvList"></div>
-      <div class="row" style="margin-top:8px"><button id="layBtn" style="margin:0">Verschieben starten</button><button class="sec" id="lvAll" style="margin:0">Alle wählen</button><button class="sec" id="lvNone" style="margin:0">Keine wählen</button></div>
-      <p class="hint">Im Spielfenster: ziehen = verschieben, Mausrad oder grünen Punkt ziehen = Größe, Doppelklick = zurück an die ursprüngliche Stelle. Jede Änderung wird sofort gespeichert.</p>
-      <button class="sec" id="layReset">Alles zurücksetzen</button>
+      <div class="row" style="display:none"><button id="layBtn"></button><button id="lvAll"></button><button id="lvNone"></button></div>
+            <button class="sec" id="layReset">Alles zurücksetzen</button>
       <div class="sub"><h2>Presets</h2><div id="layPresets"></div><p class="hint" id="layInfo"></p></div>
 </div></section>
 <section class="blk " data-blk="chat" data-title="TikTok-Chat"><div class="bb">

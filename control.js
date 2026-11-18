@@ -751,9 +751,7 @@ function drawLayVis() {
     const l1 = document.createElement('label'); l1.className = 'chk nm'; const c = document.createElement('input'); c.type = 'checkbox'; c.checked = !layHidden[k];
     c.onchange = () => { if (c.checked) delete layHidden[k]; else layHidden[k] = true; api.saveConfig({ layHidden }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); drawLayVis(); };
     l1.append(c, ' ' + name);
-    const l2 = document.createElement('label'); l2.className = 'mv'; const m = document.createElement('input'); m.type = 'checkbox'; m.checked = !!movSel[k];
-    m.onchange = () => { if (m.checked) movSel[k] = true; else delete movSel[k]; if (layEditing) api.ctl(editMsg(true)); };
-    l2.append(m, ' verschieben'); row.append(l1, l2); list.appendChild(row);
+    row.append(l1); list.appendChild(row);
   }
 }
 $('lvAll').onclick = () => { for (const i of LAY_ITEMS) if (i[2] === lvScene) movSel[i[0]] = true; if (layEditing) api.ctl(editMsg(true)); drawLayVis(); };

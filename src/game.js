@@ -497,9 +497,27 @@ function awardRose(gf) {
   const u = key && users.get(key), s = u && u.lastC && scores.get(u.lastC);
   if (!s) { roseBank.set(who, (roseBank.get(who) || 0) + pts); return ''; }
   u.pts += pts; u.by.set(s.c.id, (u.by.get(s.c.id) || 0) + pts); s.pts += pts; s.at = performance.now(); s.pl.add(key); rankDirty = true;
-  const lead = leaderId(); if (lead !== round.leader) { round.leader = lead; fx.leader = lead; }
+  const lead = leaderId(), toFirst = lead !== round.leader && lead === s.c.id && !!round.leader;
+  if (lead !== round.leader) { round.leader = lead; fx.leader = lead; }
   refreshRest(); sfx('point');
+  if (toFirst && coins >= 100 && opts.flags.giftStar !== false) giftSpotlight(s.c, gf, pts, coins);
   return s.c.name + '  +' + pts + ' m';
+}
+/** a gift lifts a country to first place: the camera flies there, big banner, the country stays in the middle for a moment */
+async function giftSpotlight(c, gf, pts, coins) {
+  if (busy || queue.length || round.state !== 'play' || round.doomed || (wheel && wheel.isBusy()) || editing) return;
+  busy = true;
+  try {
+    const no = round.no;
+    focusId = c.id; globe.focus(c.id); globe.flyTo(c.id, opts.cam, 1.2); sfx('whoosh');
+    hud.banner({ small: 'GIFT TAKES THE LEAD', text: c.name + '  +' + pts + ' m', icon: { id: c.id, iso2: c.iso2 }, ms: 4200 }); sfx('lead');
+    while (globe.isFlying() && round.state === 'play' && !round.doomed && round.no === no) await sleep(40);
+    if (round.state !== 'play' || round.doomed || round.no !== no) return;
+    lastActive = performance.now();
+    globe.setPulseMode('rocket'); globe.pulse(c.id, Math.min(0.06, viewH * 0.04), 0.14); hitFx.play(opts.hitFx, c.id);
+    fx.pin({ countryId: c.id, uid: gf.uid || 'n:' + gf.user, name: gf.user, avatar: gf.avatar || null, iso2: c.iso2 });
+    await sleep(3600);
+  } finally { busy = false; }
 }
 // ---- free placement of the texts (edit mode started from the settings window) ----
 function trophyAt() { const v = layout ? layout.item('trophy') : { x: 0, y: 0, s: 1 }; return { x: TROPHY_POS.x + v.x / 100, y: TROPHY_POS.y + v.y / 100, size: TROPHY_POS.size * v.s }; }
