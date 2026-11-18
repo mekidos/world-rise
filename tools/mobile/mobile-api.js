@@ -18,6 +18,9 @@
     const putFile = (k, blob) => dbDo('readwrite', s => s.put(blob, k));
     const getFile = k => dbDo('readonly', s => s.get(k));
     const delFile = k => dbDo('readwrite', s => s.delete(k));
+    const blobUrl = b => new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(b); });
+    const urlOf = async path => { try { const r = await fetch(path); if (!r.ok) return null; const b = await r.blob(); return /\.svg$/i.test(path) ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(await b.text()) : await blobUrl(b); } catch (e) { return null; } };
+    let man_ = null; const manifest = async () => { if (man_) return man_; try { man_ = await (await fetch('extras-user/manifest.json')).json(); } catch (e) { man_ = { builtin: {}, custom: [] }; } return man_; };
     const toGame = m => { for (const cb of subs.game.slice()) later(() => { try { cb(m); } catch (e) { console.error(e); } }); };
     const toControl = m => { for (const cb of subs.control.slice()) later(() => { try { cb(m); } catch (e) { console.error(e); } }); };
     const pick = (doc, accept, multiple) => new Promise(res => {
@@ -65,8 +68,24 @@
           soundClear: async name => { const s = { ...(cfg.sounds || {}) }; delete s[name]; cfg.sounds = s; saveCfg(); await delFile('s:' + name); await sendSound(name); return soundNames(); },
           soundLoad: async () => { for (const k of Object.keys(cfg.sounds || {})) await sendSound(k); return soundNames(); },
           getAvatar: no,
-          extraGet: async name => { try { const r = await fetch('assets/extras-default/' + String(name).replace(/[^a-z_]/g, '') + '.svg'); if (!r.ok) return null; return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(await r.text()); } catch (e) { return null; } },
-          extraCustom: async () => [], extraReplace: async () => false, extraRestore: async () => false, extraAdd: async () => 0, extraDel: async () => false, extraReplaceData: async () => false, extraAddData: async () => false,
+          // pictures: what was replaced on the device first, then what came along from the PC, then the built-in one
+          extraGet: async name => {
+            name = String(name).replace(/[^a-z_]/g, '');
+            const own = await getFile('x:' + name); if (own) return blobUrl(own);
+            const man = await manifest(); if (man.builtin[name]) { const u = await urlOf('extras-user/' + man.builtin[name]); if (u) return u; }
+            return urlOf('assets/extras-default/' + name + '.svg');
+          },
+          extraCustom: async () => {
+            const out = [], man = await manifest(), mine = cfg.customPics || [];
+            for (const f of man.custom) if (!(cfg.customGone || []).includes(f)) { const u = await urlOf('extras-user/eigene/' + f); if (u) out.push({ file: f, url: u }); }
+            for (const f of mine) { const b = await getFile('c:' + f); if (b) out.push({ file: f, url: await blobUrl(b) }); }
+            return out;
+          },
+          extraReplace: async name => { const [f] = await pick(doc, 'image/*', false); if (!f) return false; await putFile('x:' + name, f); return true; },
+          extraRestore: async name => { await delFile('x:' + name); return true; },
+          extraAdd: async () => { const fl = await pick(doc, 'image/*', true); cfg.customPics = cfg.customPics || []; for (const f of fl) { await putFile('c:' + f.name, f); if (!cfg.customPics.includes(f.name)) cfg.customPics.push(f.name); } saveCfg(); return fl.length; },
+          extraDel: async file => { cfg.customPics = (cfg.customPics || []).filter(x => x !== file); await delFile('c:' + file); const man = await manifest(); if (man.custom.includes(file)) cfg.customGone = [...(cfg.customGone || []), file]; saveCfg(); return true; },
+          extraReplaceData: async () => false, extraAddData: async () => false,
           monstersList: async () => [], monstersAdd: async () => 0,
           showFile: async () => true, openFolder: async () => true,
           windowInfo: async () => null, windowStdSize: async () => false,
@@ -91,7 +110,7 @@
 
   if (isTop) { window.HUB = makeHub(); return; }
   const hub = window.parent.HUB;
-  window.MOBILE = { hide: ['livestats', 'chat', 'chatlog', 'picedit', 'audioout'] };      // blocks that exist only in the PC version
+  window.MOBILE = { hide: ['livestats', 'chat', 'chatlog', 'audioout'] };      // blocks that exist only in the PC version
   document.documentElement.classList.add('mobile');
   window.api = hub.apiFor(role, document);
 })();

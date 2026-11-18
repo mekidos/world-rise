@@ -768,7 +768,7 @@ async function drawPicEdit() {
     card.innerHTML = '<div class="th"></div><b></b><br><button class="sec">Ersetzen...</button><button class="sec">Original</button><button class="sec">Ordner</button><button class="sec">Im Spiel zeigen</button>'; card.dataset.name = name;
     card.querySelector('b').textContent = title;
     if (svg) { const im = document.createElement('img'); im.src = svg; card.querySelector('.th').appendChild(im); } else card.querySelector('.th').textContent = 'kein Bild';
-    const [rb, ob, fb, sb] = card.querySelectorAll('button'); fb.onclick = () => api.showFile('builtin', name); sb.onclick = () => api.ctl({ type: 'showExtra', name }); scaleRow(card, name);
+    const [rb, ob, fb, sb] = card.querySelectorAll('button'); fb.classList.add('ord'); fb.onclick = () => api.showFile('builtin', name); sb.onclick = () => api.ctl({ type: 'showExtra', name }); scaleRow(card, name);
     rb.onclick = async () => { if (await api.extraReplace(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
     ob.onclick = async () => { if (await api.extraRestore(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
     grid.appendChild(card);
@@ -778,7 +778,7 @@ async function drawPicEdit() {
   for (const it of list) {
     const card = document.createElement('div'); card.className = 'pic'; card.innerHTML = '<div class="th"><img></div><span></span><br><button class="sec">Entfernen</button><button class="sec">Ordner</button><button class="sec">Im Spiel zeigen</button>'; card.dataset.name = it.file;
     card.querySelector('img').src = it.url; card.querySelector('span').textContent = it.file;
-    card.querySelectorAll('button')[1].onclick = () => api.showFile('custom', it.file); card.querySelectorAll('button')[2].onclick = () => api.ctl({ type: 'showExtra', name: it.file }); scaleRow(card, it.file);
+    card.querySelectorAll('button')[1].classList.add('ord'); card.querySelectorAll('button')[1].onclick = () => api.showFile('custom', it.file); card.querySelectorAll('button')[2].onclick = () => api.ctl({ type: 'showExtra', name: it.file }); scaleRow(card, it.file);
     card.querySelector('button').onclick = async () => { if (confirm('„' + it.file + '“ aus dem Ordner entfernen?')) { await api.extraDel(it.file); api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
     cu.appendChild(card);
   }

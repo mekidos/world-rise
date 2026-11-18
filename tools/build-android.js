@@ -11,6 +11,15 @@ function copyDir(a, b, skip = () => false) {
 fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
 copyDir(path.join(SRC, 'assets'), path.join(OUT, 'assets'), s => /countries\.json$/.test(s));      // (the game uses countries.min.json)
 copyDir(path.join(SRC, 'node_modules', 'flag-icons', 'flags', '4x3'), path.join(OUT, 'node_modules', 'flag-icons', 'flags', '4x3'));
+// the pictures the user changed on the PC (extras folder) go along: built-in ones that were replaced (PNG, WebP, JPG, SVG) and the own pictures
+{
+  const NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'cow'], IMG = /\.(svg|png|jpe?g|webp)$/i, man = { builtin: {}, custom: [] }, ex = path.join(SRC, 'extras');
+  if (fs.existsSync(ex)) {
+    for (const n of NAMES) { const f = fs.readdirSync(ex).find(x => x.toLowerCase().startsWith(n + '.') && IMG.test(x)); if (f && !(f.endsWith('.svg') && fs.readFileSync(path.join(ex, f)).equals(fs.readFileSync(path.join(SRC, 'assets', 'extras-default', n + '.svg'))))) { cp(path.join(ex, f), path.join(OUT, 'extras-user', f)); man.builtin[n] = f; } }
+    const cu = path.join(ex, 'eigene'); if (fs.existsSync(cu)) for (const f of fs.readdirSync(cu)) if (IMG.test(f) && fs.statSync(path.join(cu, f)).size < 4e6) { cp(path.join(cu, f), path.join(OUT, 'extras-user', 'eigene', f)); man.custom.push(f); }
+  }
+  fs.mkdirSync(path.join(OUT, 'extras-user'), { recursive: true }); fs.writeFileSync(path.join(OUT, 'extras-user', 'manifest.json'), JSON.stringify(man));
+}
 cp(path.join(SRC, 'game.bundle.js'), path.join(OUT, 'game.bundle.js'));
 cp(path.join(SRC, 'control.js'), path.join(OUT, 'control.js'));
 cp(path.join(__dirname, 'mobile', 'mobile-api.js'), path.join(OUT, 'mobile-api.js'));
@@ -27,7 +36,7 @@ const css = `<meta name="viewport" content="width=device-width, initial-scale=1,
   html.mobile #top { padding-right:48px; flex-wrap:wrap; gap:6px; }
   html.mobile #top h1 { font-size:15px; }
   html.mobile #topBtns button { padding:8px 12px; font-size:14px; }
-  html.mobile #hdrMove { display:none; }
+  html.mobile #hdrMove, html.mobile .ord, html.mobile #picOpenCustom, html.mobile #monAddFile, html.mobile #monOpenFolder, html.mobile #openExtras, html.mobile #openMonsters { display:none !important; }
   html.mobile #tabbar { overflow-x:auto; flex-wrap:nowrap; }
   html.mobile #tabbar .tb { padding:9px 12px; white-space:nowrap; flex:none; }
   html.mobile .pane { flex-direction:column !important; }
