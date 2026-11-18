@@ -45,7 +45,7 @@ function rememberBounds(w, key) {
   w.on('close', () => { clearTimeout(timer); if (!w.isDestroyed()) writeCfg({ [key]: w.isMaximized() || w.isMinimized() ? { ...w.getNormalBounds(), maximized: w.isMaximized() } : w.getBounds() }); });
 }
 function createWindows() {
-  importOldConfig();
+  importOldConfig(); ensureUserFolders();
   const prefs = { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' };
   // Game window as tall as the screen allows: LIVE Studio captures the window's real pixels.
   const wa = screen.getPrimaryDisplay().workArea;
@@ -170,6 +170,30 @@ function statsDir() {
   catch { const d = path.join(app.getPath('userData'), 'stats'); fs.mkdirSync(d, { recursive: true }); return d; }
 }
 const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+// Folders next to the program where the user can change things: "extras" (pictures that fly through the game as SVG files) and "monsters".
+function userDir(name) {
+  const dir = path.join(app.isPackaged ? path.resolve(path.dirname(process.execPath), '..', '..') : __dirname, name);
+  try { fs.mkdirSync(dir, { recursive: true }); fs.accessSync(dir, fs.constants.W_OK); return dir; }
+  catch { const d = path.join(app.getPath('userData'), name); fs.mkdirSync(d, { recursive: true }); return d; }
+}
+const EXTRAS_README = 'Hier liegen die Bilder, die im Spiel durchs Bild fliegen, als SVG-Dateien:\r\n\r\n'
+  + 'astronaut.svg  - der Astronaut mit dem Skelett im Helm\r\ncat_head.svg   - der Katzenkopf\r\ncat_paw.svg    - die Tatze der Katze\r\nalien.svg      - das Alien (obere Reihe der marschierenden Aliens)\r\ninvader.svg    - der Pixel-Alien (untere Reihe)\r\nufo.svg        - das UFO\r\ncow.svg        - die Kuh\r\n\r\n'
+  + 'So änderst du ein Bild: Ersetze die Datei durch dein eigenes SVG mit demselben Namen. Beim nächsten Rundenstart (oder nach dem nächsten Auftritt) ist das neue Bild im Spiel.\r\n'
+  + 'Das Bild sollte quadratisch oder passend hoch gezeichnet sein (viewBox). Der Hintergrund bleibt durchsichtig.\r\n'
+  + 'Wenn du eine Datei löschst, legt das Programm beim nächsten Start das Original wieder an.\r\n';
+const MONSTERS_README = 'Dieser Ordner ist für eigene Monster gedacht (zum Beispiel aus Blender als GLB-Datei exportiert).\r\n\r\n'
+  + 'Lege die Datei hier hinein und sag mir Dateiname und Monster, dann baue ich sie ein.\r\n'
+  + 'Hinweise: Füße auf dem Nullpunkt, Blick nach vorn, einfache Materialien, Bilder höchstens 2048 Pixel, unter 50.000 Dreiecken.\r\n';
+function ensureUserFolders() {
+  try {
+    const ex = userDir('extras'), src = path.join(__dirname, 'assets', 'extras-default');
+    for (const f of fs.readdirSync(src)) if (!fs.existsSync(path.join(ex, f))) fs.copyFileSync(path.join(src, f), path.join(ex, f));
+    const rm = path.join(ex, 'LIES MICH.txt'); if (!fs.existsSync(rm)) fs.writeFileSync(rm, EXTRAS_README);
+    const mo = userDir('monsters'), rm2 = path.join(mo, 'LIES MICH.txt'); if (!fs.existsSync(rm2)) fs.writeFileSync(rm2, MONSTERS_README);
+  } catch (e) { console.error('user folders', e); }
+}
+ipcMain.handle('extras:get', (_e, name) => { try { return fs.readFileSync(path.join(userDir('extras'), String(name).replace(/[^a-z_]/g, '') + '.svg'), 'utf8'); } catch { return null; } });
+ipcMain.handle('folder:open', (_e, name) => shell.openPath(userDir(name === 'monsters' ? 'monsters' : 'extras')));
 const dayFile = key => path.join(statsDir(), key + '.json');
 function readDay(key) { try { return JSON.parse(fs.readFileSync(dayFile(key), 'utf8')); } catch { return { date: key, sessions: [] }; } }
 function writeDay(day) { fs.writeFileSync(dayFile(day.date), JSON.stringify(day, null, 1)); }

@@ -1,0 +1,4 @@
+Dieser Ordner ist für eigene Monster gedacht (zum Beispiel aus Blender als GLB-Datei exportiert).
+
+Lege die Datei hier hinein und sag mir Dateiname und Monster, dann baue ich sie ein.
+Hinweise: Füße auf dem Nullpunkt, Blick nach vorn, einfache Materialien, Bilder höchstens 2048 Pixel, unter 50.000 Dreiecken.

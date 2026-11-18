@@ -265,7 +265,7 @@ async function handleMessage(m, real = false) {
 
 // ---- rounds ----
 function startRound() {
-  const fromResults = round.state === 'results';
+  const fromResults = round.state === 'results'; if (hitFx) hitFx.reloadExtras();
   roundSeq++; try { localStorage.setItem('roundSeq', String(roundSeq)); } catch { /* storage not available */ }
   scores.clear(); users.clear(); flushQueue();
   // after a result screen: everything leaves with an animation and "LET'S GO!" starts the round

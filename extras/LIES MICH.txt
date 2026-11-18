@@ -1,0 +1,13 @@
+Hier liegen die Bilder, die im Spiel durchs Bild fliegen, als SVG-Dateien:
+
+astronaut.svg  - der Astronaut mit dem Skelett im Helm
+cat_head.svg   - der Katzenkopf
+cat_paw.svg    - die Tatze der Katze
+alien.svg      - das Alien (obere Reihe der marschierenden Aliens)
+invader.svg    - der Pixel-Alien (untere Reihe)
+ufo.svg        - das UFO
+cow.svg        - die Kuh
+
+So änderst du ein Bild: Ersetze die Datei durch dein eigenes SVG mit demselben Namen. Beim nächsten Rundenstart (oder nach dem nächsten Auftritt) ist das neue Bild im Spiel.
+Das Bild sollte quadratisch oder passend hoch gezeichnet sein (viewBox). Der Hintergrund bleibt durchsichtig.
+Wenn du eine Datei löschst, legt das Programm beim nächsten Start das Original wieder an.

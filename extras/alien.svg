@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs><radialGradient id="skin" cx="0.4" cy="0.3" r="0.8"><stop offset="0" stop-color="#b6f56b"/><stop offset="0.6" stop-color="#6fcf3a"/><stop offset="1" stop-color="#3f9a1f"/></radialGradient></defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path d="M100,12 C158,12 184,62 172,108 C164,146 130,184 100,186 C70,184 36,146 28,108 C16,62 42,12 100,12 Z" fill="url(#skin)" stroke="#2b6a12" stroke-width="5"/>
+    <path d="M40,96 C60,84 78,108 82,134 C70,138 48,124 40,96 Z" fill="#0b120a" stroke="#000" stroke-width="3"/>
+    <path d="M160,96 C140,84 122,108 118,134 C130,138 152,124 160,96 Z" fill="#0b120a" stroke="#000" stroke-width="3"/>
+    <ellipse cx="58" cy="106" rx="5" ry="9" fill="#fff" opacity="0.7" transform="rotate(-20 58 106)"/><ellipse cx="142" cy="106" rx="5" ry="9" fill="#fff" opacity="0.7" transform="rotate(20 142 106)"/>
+    <path d="M92,150 L108,150" stroke="#2b6a12" stroke-width="4" fill="none"/>
+    <circle cx="96" cy="128" r="2.5" fill="#2b6a12"/><circle cx="104" cy="128" r="2.5" fill="#2b6a12"/>
+  </g>
+</svg>

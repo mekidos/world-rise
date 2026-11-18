@@ -18,6 +18,27 @@ export function createHitFx(hud, globe) {
   const parts = [], timers = [];
   let dirty = false, mixIndex = Math.floor(Math.random() * HIT_EFFECTS.length);
 
+  // pictures from the "extras" folder (SVG files the user can change); without a file the built-in drawing is used
+  const extras = {}, EXTRA_NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'cow'];
+  async function loadExtras() {
+    if (!window.api || !window.api.extraGet) return;
+    for (const name of EXTRA_NAMES) {
+      try {
+        const svg = await window.api.extraGet(name); if (!svg) { delete extras[name]; continue; }
+        if (extras[name] && extras[name].svg === svg) continue;
+        const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
+        const ar = (img.naturalWidth || 1) / (img.naturalHeight || 1), H = 512, c = document.createElement('canvas'); c.height = H; c.width = Math.max(64, Math.round(H * ar));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); c.svg = svg; extras[name] = c;
+      } catch (e) { delete extras[name]; }
+    }
+  }
+  /** draws a picture from the extras folder in the size of an emoji; false = there is none */
+  function drawExtra(name, x, y, size, rot) {
+    const c = extras[name]; if (!c) return false;
+    const h = size * 1.26, w = h * c.width / c.height; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.drawImage(c, -w / 2, -h / 2, w, h); g.restore(); return true;
+  }
+  loadExtras();
   const emojiCache = new Map();
   function emojiPic(ch) {
     let c = emojiCache.get(ch);
@@ -149,6 +170,7 @@ export function createHitFx(hud, globe) {
   // the astronaut is drawn once: a full space suit, and behind the visor a skull
   let astroPic = null;
   function astronautPic() {
+    if (extras.astronaut) return extras.astronaut;
     if (astroPic) return astroPic;
     const c = astroPic = document.createElement('canvas'); c.width = 360; c.height = 500;
     const x = c.getContext('2d'), suit = '#f1f3f7', shade = '#bcc3cf', line = '#2c3342';
@@ -298,10 +320,10 @@ export function createHitFx(hud, globe) {
         g.beginPath(); g.moveTo(ux - 9, uy + 6); g.lineTo(ux + 9, uy + 6); g.lineTo(ux + 30, p.gy + 6); g.lineTo(ux - 30, p.gy + 6); g.closePath(); g.fill();
         const cu = Math.max(0, Math.min(1, (p.age - 1.45) / 1.45));      // the cow travels up the beam
         g.globalCompositeOperation = 'source-over'; g.globalAlpha = beam * (1 - cu * cu * 0.9);
-        drawEmoji('\u{1F404}', ux, p.gy + (uy + 12 - p.gy) * cu, 24 - 10 * cu, p.age * 5);
+        if (!drawExtra('cow', ux, p.gy + (uy + 12 - p.gy) * cu, 24 - 10 * cu, p.age * 5)) drawEmoji('\u{1F404}', ux, p.gy + (uy + 12 - p.gy) * cu, 24 - 10 * cu, p.age * 5);
       }
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, p.age * 4);
-      drawEmoji('\u{1F6F8}', ux, uy, 66 * sc, Math.sin(p.age * 5) * 0.1 + out * 0.6);
+      if (!drawExtra('ufo', ux, uy, 66 * sc, Math.sin(p.age * 5) * 0.1 + out * 0.6)) drawEmoji('\u{1F6F8}', ux, uy, 66 * sc, Math.sin(p.age * 5) * 0.1 + out * 0.6);
     } else if (p.k === 'pic') {
       p.x += p.vx * dt; p.y += (p.vy + Math.sin(p.age * 0.9) * 12) * dt; p.rot += p.vr * dt;
       const h = p.size, w = h * p.pic.width / p.pic.height;
@@ -312,11 +334,11 @@ export function createHitFx(hud, globe) {
       const inn = Math.min(1, p.age / 0.9), out = Math.max(0, (p.age - 3.5) / 1.0), e = (1 - Math.pow(1 - inn, 3)) * (1 - out * out);
       const cx = W + 170 - e * 250, hit = Math.max(0, Math.min(1, (p.age - 1.15) / 0.38)), back = Math.max(0, Math.min(1, (p.age - 1.75) / 0.5));
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
-      drawBig('\u{1F431}', cx, p.y + Math.sin(p.age * 2.4) * 8, 300, -0.22 + Math.sin(p.age * 2) * 0.04);
+      if (!drawExtra('cat_head', cx, p.y + Math.sin(p.age * 2.4) * 8, 300, -0.22 + Math.sin(p.age * 2) * 0.04)) drawBig('\u{1F431}', cx, p.y + Math.sin(p.age * 2.4) * 8, 300, -0.22 + Math.sin(p.age * 2) * 0.04);
       if (p.age > 1.0 && back < 1) {
         const k = hit * (1 - back), px = cx - 90 - k * 250, py = p.y + 150 - k * 130;
         g.globalAlpha = Math.min(1, (p.age - 1.0) * 8) * (1 - back);
-        drawPaw(px, py, 150, -0.9 - k * 0.5);
+        if (!drawExtra('cat_paw', px, py, 150, -0.9 - k * 0.5)) drawPaw(px, py, 150, -0.9 - k * 0.5);
         if (hit > 0.9 && !p.done) { p.done = true; flash(px - 40, py, 200, '#ffffff', 0.3); burst(px - 40, py, 16, 520, '#fff6c8', { g: 300, life: rnd(0.4, 0.8), size: rnd(3, 5) }); }
       }
     } else if (p.k === 'inv') {
@@ -325,7 +347,7 @@ export function createHitFx(hud, globe) {
       const away = Math.max(0, p.age - 7.1), ox = (dir > 0 ? k : 6 - k) * 30, oy = leg * 26 - away * away * 1900;
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, p.age * 3);
       for (let r = 0; r < 2; r++) for (let c = 0; c < 5; c++)
-        drawEmoji(r ? '\u{1F47E}' : '\u{1F47D}', 0.14 * W + ox + c * 78, p.y + oy + r * 66, 52, (step % 2 ? 0.12 : -0.12));
+        if (!drawExtra(r ? 'invader' : 'alien', 0.14 * W + ox + c * 78, p.y + oy + r * 66, 52, (step % 2 ? 0.12 : -0.12))) drawEmoji(r ? '\u{1F47E}' : '\u{1F47D}', 0.14 * W + ox + c * 78, p.y + oy + r * 66, 52, (step % 2 ? 0.12 : -0.12));
     } else if (p.k === 'para') {
       const e = Math.min(1, u * 1.08), x = p.x + Math.sin(p.age * 1.7 + p.ph) * 34, y = p.y + (p.ty - p.y) * e, sc = 1 - 0.62 * e;      // sinks towards the globe: gets smaller
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, u * 10, (1 - u) * 7);
@@ -372,7 +394,8 @@ export function createHitFx(hud, globe) {
       fn(p.x * W, p.y * H); return true;
     },
     /** kind: 'astronaut', 'santa', 'cat', 'invaders', 'cows' or 'disco' */
-    sky(kind) { if (sky[kind]) sky[kind](); },
+    sky(kind) { loadExtras(); if (sky[kind]) sky[kind](); },      // (changed pictures are picked up in the background)
+    reloadExtras: loadExtras,
     /** a letter bursts into sparks of many colours */
     popRainbow(xf, yf) {
       const x = xf * W, y = yf * H;

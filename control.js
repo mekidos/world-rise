@@ -382,6 +382,7 @@ cfgReady.then(() => setTimeout(drawDropdowns, 0));
 $('monTest').onclick = () => api.ctl({ type: 'show', kind: $('monSel').value });
 $('monDoom').onclick = () => api.ctl({ type: 'doom', kind: $('monSel').value });
 $('wheelBtn').onclick = () => api.ctl({ type: 'wheel' });
+$('openExtras').onclick = () => api.openFolder('extras'); $('openMonsters').onclick = () => api.openFolder('monsters');
 $('sizeBtn').onclick = () => api.windowStdSize();
 let frozen = false;
 $('pauseBtn').onclick = () => { frozen = !frozen; api.ctl({ type: 'pause', on: frozen }); $('pauseBtn').textContent = frozen ? 'Spiel fortsetzen' : 'Spiel einfrieren'; };

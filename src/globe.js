@@ -2085,14 +2085,30 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
 
   const mE = new THREE.Vector3(), mF = new THREE.Vector3(), mG = new THREE.Vector3();
   // ---------- the globe bursts into a thousand pieces ----------
-  const FR = 1000, NG = 130, NM = 210, NR = FR - NG - NM;
-  const gemMat = new THREE.MeshPhongMaterial({ flatShading: true, specular: 0xffffff, shininess: 150, emissive: 0x111111 }), metalMat = new THREE.MeshPhongMaterial({ flatShading: true, specular: 0xfff0b0, shininess: 100 });
-  const fragRock = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ flatShading: true }), NR);
+  const FR = 1000, NG = 400, NM = 290, NR = FR - NG - NM;      // platinum (rock mesh), diamonds and gems (gem mesh), gold (metal mesh)
+  const shiny = (spec, sh) => new THREE.MeshPhongMaterial({ flatShading: true, specular: spec, shininess: sh, emissive: 0x151515 });
+  const gemMat = shiny(0xffffff, 220), metalMat = shiny(0xfff0b0, 160), platMat = shiny(0xffffff, 190);
+  const fragRock = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), platMat, NR);
   const fragGem = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), gemMat, NG), fragMetal = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), metalMat, NM);
   const fragMeshes = [fragRock, fragGem, fragMetal], frag = new THREE.Group();      // frag: the whole cloud of pieces (moves as one when the explosion is not in the middle)
   for (const m of fragMeshes) { m.frustumCulled = false; m.layers.set(1); frag.add(m); }
   frag.visible = false; scene.add(frag);
   const touchFrags = () => { for (const m of fragMeshes) m.instanceMatrix.needsUpdate = true; };
+  // little stars that flash on some of the pieces: they glitter
+  const NGL = 170, glPos = new Float32Array(NGL * 3), glCol = new Float32Array(NGL * 3), glIdx = Array.from({ length: NGL }, () => 0), glPh = Array.from({ length: NGL }, () => Math.random());
+  const glGeo = new THREE.BufferGeometry(); glGeo.setAttribute('position', new THREE.BufferAttribute(glPos, 3)); glGeo.setAttribute('color', new THREE.BufferAttribute(glCol, 3));
+  const starTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g2 = cv.getContext('2d'); radial(g2, 32, 32, 14, [[0, '#ffffff'], [1, 'rgba(255,255,255,0)']]);
+    g2.fillStyle = '#ffffff'; g2.fillRect(31, 4, 2, 56); g2.fillRect(4, 31, 56, 2); const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.NoColorSpace; return tx; })();
+  const glints = new THREE.Points(glGeo, new THREE.PointsMaterial({ size: 0.17, map: starTex, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  glints.frustumCulled = false; glints.layers.set(1); glints.renderOrder = 41; frag.add(glints);
+  function updateGlints() {
+    const T = timeU.value;
+    for (let k = 0; k < NGL; k++) {
+      const q = fr[glIdx[k]], w = Math.pow(Math.max(0, Math.sin(T * (5 + glPh[k] * 6) + glPh[k] * 40)), 10) * q.k;
+      glPos[k * 3] = q.p.x; glPos[k * 3 + 1] = q.p.y; glPos[k * 3 + 2] = q.p.z; glCol[k * 3] = glCol[k * 3 + 1] = glCol[k * 3 + 2] = w;
+    }
+    glGeo.attributes.position.needsUpdate = glGeo.attributes.color.needsUpdate = true;
+  }
   const fr = Array.from({ length: FR }, (_, i) => ({ m: i < NR ? fragRock : i < NR + NG ? fragGem : fragMetal, j: i < NR ? i : i < NR + NG ? i - NR : i - NR - NG, p: new THREE.Vector3(), p0: new THREE.Vector3(), p1: new THREE.Vector3(), v: new THREE.Vector3(), ax: new THREE.Vector3(), sp: 0, s: new THREE.Vector3() }));
   const boomSprites = [
     glowSprite(g2 => radial(g2, 64, 64, 64, [[0, '#ffffff'], [0.3, 'rgba(255,245,210,0.9)'], [0.6, 'rgba(255,170,60,0.4)'], [1, 'rgba(255,90,0,0)']]), 128, 128),      // flash
@@ -2101,27 +2117,25 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   ];
   for (const b of boomSprites) { b.layers.enable(1); b.renderOrder = 40; scene.add(b); }
   const boom = { t: -1, re: -1, post: -1 }, fq = new THREE.Quaternion(), fm = new THREE.Matrix4(), fc = new THREE.Color();
-  const GEMS = [0xe8fbff, 0x2ee06a, 0xe0243c, 0x2a66ff, 0xa04bff, 0xffc83a], METALS = [0xffd24a, 0xffc21a, 0xd8dde6, 0xc8743a, 0x8a8f98, 0x26262b];
+  const GEMS = [0xf4fbff, 0xf4fbff, 0xe6f6ff, 0xfff2fb, 0xe0243c, 0x2a66ff, 0x2ee06a], GOLD = [0xffd24a, 0xffc21a, 0xffdc6a, 0xe8b02a], PLAT = [0xeef2f8, 0xdfe5ee, 0xf7f9fc];
   function explode(o = {}) {
     boom.pull = o.pull || null; const org = o.origin || tV3.set(0, 0, 0); frag.position.copy(org); for (const bb of boomSprites) bb.position.copy(org);
     for (let i = 0; i < FR; i++) {
-      const q = fr[i], kind = i < NR ? 0 : i < NR + NG ? 1 : 2, core = kind === 0 && i % 4 === 0, d = tmp.randomDirection();
-      q.p.copy(d).multiplyScalar(core ? 0.2 + Math.random() * 0.65 : 0.96 + Math.random() * 0.05); q.p0.copy(q.p);
-      q.v.randomDirection().multiplyScalar(0.2).addScaledVector(d, core ? 0.2 + Math.random() * 0.6 : 0.3 + Math.random() * 0.9);      // slow enough that the pieces stay in the picture
+      const q = fr[i], kind = i < NR ? 0 : i < NR + NG ? 1 : 2, d = tmp.randomDirection();
+      q.p.copy(d).multiplyScalar(0.2 + Math.pow(Math.random(), 0.5) * 0.85); q.p0.copy(q.p);
+      q.v.randomDirection().multiplyScalar(0.25).addScaledVector(d, 0.35 + Math.random() * 1.35);      // spread over the whole picture, but slow enough to stay in it
       q.ax.randomDirection(); q.sp = 1 + Math.random() * 6; q.k = 1;
       let sz;
-      if (kind === 1) { sz = 0.014 + Math.random() * 0.02; q.s.set(sz, sz * 1.5, sz); }                                    // gems: small and pointed
-      else if (kind === 2) { const coal = Math.random() < 0.25; sz = coal ? 0.026 + Math.random() * 0.026 : 0.012 + Math.random() * 0.026; q.s.set(sz, sz * 0.85, sz * 1.1); q.coal = coal; }      // ores: gold, silver, copper, iron, coal
-      else { sz = core ? 0.025 + Math.random() * 0.045 : 0.025 + Math.random() * Math.random() * 0.085; q.s.set(sz, sz * (core ? 1 : 0.45), sz * (0.7 + Math.random() * 0.6)); }
-      if (kind === 1) fc.set(o.ice ? 0xdff8ff : GEMS[Math.floor(Math.random() * GEMS.length)]);
-      else if (kind === 2) fc.set(q.coal ? 0x26262b : (o.ice ? 0xcfeaff : METALS[Math.floor(Math.random() * 4)]));
-      else if (o.ice) fc.setHSL(0.52 + Math.random() * 0.07, 0.45 + Math.random() * 0.4, 0.66 + Math.random() * 0.3);      // a frozen globe breaks into ice
-      else if (core) fc.setHSL(0.02 + Math.random() * 0.09, 1, 0.5 + Math.random() * 0.2);                 // glowing inside of the earth
-      else if (Math.abs(d.y) > 0.9) fc.setHSL(0.58, 0.2, 0.9);                                          // ice
-      else if (isLand(d)) fc.setHSL(0.2 + Math.random() * 0.16, 0.5, 0.28 + Math.random() * 0.16);     // land
-      else fc.setHSL(0.57 + Math.random() * 0.05, 0.8, 0.34 + Math.random() * 0.16);                    // sea
+      if (kind === 1) { sz = 0.022 + Math.random() * Math.random() * 0.05; q.s.set(sz, sz * 1.5, sz); }                              // diamonds and gems
+      else if (kind === 2) { sz = 0.026 + Math.random() * Math.random() * 0.08; q.s.set(sz, sz * 0.85, sz * 1.1); }                    // gold nuggets
+      else { sz = 0.03 + Math.random() * Math.random() * 0.085; q.s.set(sz, sz * 0.7, sz * 0.9); }                                    // platinum nuggets
+      if (o.ice) fc.setHSL(0.54 + Math.random() * 0.05, 0.5 + Math.random() * 0.4, 0.78 + Math.random() * 0.2);                       // frozen: pale ice crystals
+      else if (kind === 1) fc.set(GEMS[Math.floor(Math.random() * GEMS.length)]);
+      else if (kind === 2) fc.set(GOLD[Math.floor(Math.random() * GOLD.length)]);
+      else fc.set(PLAT[Math.floor(Math.random() * PLAT.length)]);
       q.m.setColorAt(q.j, fc);
     }
+    for (let k = 0; k < NGL; k++) glIdx[k] = NR + Math.floor(Math.random() * (NG + NM));      // the stars sit on diamonds and gold
     for (const m of fragMeshes) m.instanceColor.needsUpdate = true;
     boom.t = 0; boom.re = boom.post = -1; frag.visible = true; for (const b of boomSprites) b.visible = true;
     camera.layers.set(1);       // from now on only stars, pieces and the station are drawn
@@ -2145,7 +2159,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         q.p.lerpVectors(q.p1, q.p0, i % 3 ? e : near).applyAxisAngle(YAX, sw);
         fm.compose(q.p, fq.setFromAxisAngle(q.ax, q.sp * (1 - e) * 3), q.s); q.m.setMatrixAt(q.j, fm);
       }
-      touchFrags();
+      touchFrags(); updateGlints();
       core.visible = true; core.scale.setScalar(0.6 + e * 2.6 + 0.15 * Math.sin(timeU.value * 30)); core.material.opacity = Math.min(1, u * 1.6);
       flash.visible = u > 0.8; flash.scale.setScalar(0.5 + (u - 0.8) * 16); flash.material.opacity = Math.min(1, (u - 0.8) * 6);
       wave.visible = false;
@@ -2156,11 +2170,11 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     for (let i = 0; i < FR; i++) {
       const q = fr[i];
       if (pw && t > 0.3) { mF.copy(pw).sub(q.p); const d = mF.length(); q.v.multiplyScalar(kp).addScaledVector(mF.normalize(), dt * (4 + t * 7)); q.k = Math.min(q.k, Math.max(0, (d - 0.04) / 0.4)); }      // swallowed
-      else q.v.multiplyScalar(k).addScaledVector(q.p, -0.9 * dt);      // a soft pull towards the middle: the pieces float around it and stay in the picture
+      else q.v.multiplyScalar(k).addScaledVector(q.p, -0.12 * dt);      // a soft pull towards the middle: the pieces float around it and stay in the picture
       q.p.addScaledVector(q.v, dt);
       fm.compose(q.p, fq.setFromAxisAngle(q.ax, q.sp * t * (0.3 + 0.7 * k)), mG.copy(q.s).multiplyScalar(q.k)); q.m.setMatrixAt(q.j, fm);
     }
-    touchFrags(); gemMat.emissive.setScalar(0.05 + 0.18 * Math.abs(Math.sin(timeU.value * 7)));      // the gems glint
+    touchFrags(); updateGlints(); const pl = 0.04 + 0.16 * Math.abs(Math.sin(timeU.value * 7)); gemMat.emissive.setScalar(pl); metalMat.emissive.setRGB(pl * 0.9, pl * 0.7, pl * 0.2); platMat.emissive.setScalar(pl * 0.7);      // the pieces glint
     flash.scale.setScalar(1.5 + t * 11); flash.material.opacity = Math.max(0, 1 - t / 0.75); flash.visible = t < 0.75;
     wave.scale.setScalar(1.6 + t * 6.5); wave.material.opacity = Math.max(0, 1 - t / 1.6) * 0.85; wave.visible = t < 1.6;
     core.scale.setScalar(2.4 + t * 0.4); core.material.opacity = Math.max(0, 1 - t / 4) * 0.75; core.visible = t < 4;
