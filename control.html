@@ -93,6 +93,7 @@
   .pic.found { outline:3px solid #38ff5e; box-shadow:0 0 14px #38ff5e88; }
   .pic input[type=range] { width:90%; margin:4px 0 0; }
   .mobOnly { display:none; } html.mobile .mobOnly { display:block; }
+  .mtabs button.on { background:#ff2d6f; color:#fff; }
   .snd { display:flex; align-items:center; gap:6px; margin-top:6px; } .snd span { width:110px; color:var(--muted); font-size:12px; }
   .snd b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; } .snd button { margin:0; padding:3px 8px; }
   .vols { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
@@ -215,6 +216,10 @@
       <div class="status" id="roundStatus">-</div>
       <p class="hint">Eine neue Dauer gilt ab der nächsten Runde. Die Schnellknöpfe und „Neue Runde starten“ wenden sie sofort an. „Runde jetzt beenden“ zeigt das Endbild.</p>
 </div></section>
+<section class="blk " data-blk="showall" data-title="Alle Einblendungen ansehen (Test)"><div class="bb">
+      <p class="hint">Haken setzen = diese Einblendung wird im Spielfenster gezeigt, egal wann sie sonst käme. Es erscheinen nur die angehakten, das Spiel steht dabei still. Alle Haken weg = das Spiel läuft normal weiter.</p>
+      <div class="row"><button class="sec" id="saAll" style="margin:0">Alle an</button><button class="sec" id="saNone" style="margin:0">Alle aus</button></div>
+      <div id="saList"></div></div></section>
 <section class="blk " data-blk="test" data-title="Test ohne TikTok"><div class="bb">
       <div class="row"><input type="text" id="testMsg" placeholder="Schreibe wie ein Zuschauer, z. B. Bolivia"><button id="sendBtn">Senden</button></div>
       <button id="demoBtn">Demo starten</button><button class="sec" id="giftBtn">Test-Geschenk (zufällig)</button><button class="sec" id="selfTestBtn">Selbsttest vor dem Stream</button>
@@ -317,7 +322,7 @@
           <option value="crown">&#128081; Krone</option>
           <option value="unicorn">&#129412; Einhorn</option>
           <option value="rocket">&#128640; Rakete</option>
-          <option value="diamond">&#128142; Diamant</option>
+          <option value="diamond">&#128142; Münze</option>
           <option value="one">Nur die Zahl 1</option>
           <option value="random">Zufällig (jede Runde ein anderes)</option>
         </select>
@@ -486,26 +491,26 @@
         <div class="cal">
           <div class="calHead"><button id="calPrev">&#9664;</button><b id="calTitle"></b><button id="calNext">&#9654;</button></div>
           <div class="calGrid" id="calGrid"></div>
-          <p class="hint">Tage mit Runden sind hell. Die gelbe Zahl zeigt die Diamanten des Tages.</p>
+          <p class="hint">Tage mit Runden sind hell. Die gelbe Zahl zeigt die Münzen des Tages.</p>
         </div>
         <div>
           <h2 id="dayTitle" style="margin-bottom:8px">Kein Tag gewählt</h2>
           <div class="sum" id="daySum"></div>
           <div class="row" style="margin-top:8px">
-            <span class="hint" style="margin:0">Wert pro Diamant:</span>
+            <span class="hint" style="margin:0">Wert pro Münze:</span>
             <input type="number" id="rate" min="0" step="0.0005" value="0.005" style="width:90px">
             <select id="currency" style="width:70px"><option>$</option><option>€</option></select>
             <button class="sec" id="openFolder" style="margin:0">Ordner öffnen</button>
             <button class="sec" id="delDay" style="margin:0;background:#6b2a2a">Diesen Tag löschen</button>
           </div>
-          <p class="hint">Der Geldwert ist eine Schätzung aus Diamanten mal diesem Kurs. Was TikTok dir wirklich auszahlt, kann abweichen.</p>
+          <p class="hint">Der Geldwert ist eine Schätzung aus Münzen mal diesem Kurs. Was TikTok dir wirklich auszahlt, kann abweichen.</p>
         </div>
       </div>
+      <div class="box" id="overviewBox"><h3>Auswertung <span class="mtabs"><button class="sec on" id="ovTabDay" style="margin:0 4px 0 8px;padding:2px 10px">Dieser Tag</button><button class="sec" id="ovTabAll" style="margin:0;padding:2px 10px">Alle Tage</button></span> <button class="sec" id="ovRefresh" style="margin:0 0 0 8px;padding:2px 8px">Aktualisieren</button></h3><div id="ovDay"></div><div id="overview" style="display:none"></div></div>
       <div class="two">
         <div class="box"><h3>Geschenke nach Art</h3><div id="giftTable"></div></div>
         <div class="box"><h3>Wer hat geschenkt</h3><div id="giverTable"></div></div>
       </div>
-      <div class="box" id="overviewBox"><h3>Auswertung über alle Tage <button class="sec" id="ovRefresh" style="margin:0 0 0 8px;padding:2px 8px">Aktualisieren</button></h3><div id="overview"></div></div>
       <div class="box">
         <h3>Runden des Tages <button class="sec" id="toggleSessions" style="margin:0 0 0 8px;padding:2px 8px">Zuschauer pro Runde anzeigen</button></h3>
         <div id="sessionTable" style="display:none"></div>

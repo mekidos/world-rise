@@ -180,6 +180,28 @@ export function createHitFx(hud, globe) {
     }
   };
   // ---- things in the sky (no place on the globe needed) ----
+  // the astronaut of the picture file: the raised hand waves, and behind the visor sits the face of the best player of the last round
+  let face = null;
+  function setFace(url) { if (!url) { face = null; return; } const im = new Image(); im.onload = () => { face = im; }; im.onerror = () => { face = null; }; im.src = url; }
+  function drawAstronaut(p, w, h) {
+    const pic = p.pic, iw = pic.width, ih = pic.height, x0 = -w / 2, y0 = -h / 2, s = w / iw;
+    const rx = 0.272 * iw, ry0 = 0.24 * ih, ry1 = 0.475 * ih;      // the raised arm and hand (left of the picture)
+    // everything except the waving part
+    g.save(); g.beginPath(); g.rect(x0, y0, w, h); g.rect(x0, y0 + ry0 * s, rx * s, (ry1 - ry0) * s); g.clip('evenodd'); g.drawImage(pic, x0, y0, w, h); g.restore();
+    // the waving part: rows are pushed sideways more the higher they are, so the hand swings around the wrist
+    const sw = Math.sin(p.age * 4.2) * 0.075 * iw, step = Math.max(2, Math.round(ih / 140));
+    for (let y = ry0; y < ry1; y += step) {
+      const k = (ry1 - y) / (ry1 - ry0), dx = sw * Math.pow(k, 1.4) - 0.01 * iw * k;
+      g.drawImage(pic, 0, y, rx, step, x0 + dx * s, y0 + y * s, rx * s, step * s + 0.6);
+    }
+    if (face && face.naturalWidth) {      // the face of the best player in the visor
+      const cx = x0 + 0.447 * w, cy = y0 + 0.222 * h, r = 0.118 * w;
+      g.save(); g.beginPath(); g.ellipse(cx, cy, r * 1.06, r * 1.13, 0, 0, TAU); g.clip();
+      const m = Math.min(face.naturalWidth, face.naturalHeight); g.drawImage(face, (face.naturalWidth - m) / 2, (face.naturalHeight - m) / 2, m, m, cx - r * 1.2, cy - r * 1.2, r * 2.4, r * 2.4);
+      const gl = g.createLinearGradient(cx - r, cy - r, cx + r, cy + r); gl.addColorStop(0, 'rgba(255,255,255,0.35)'); gl.addColorStop(0.45, 'rgba(255,255,255,0)'); gl.addColorStop(1, 'rgba(0,10,40,0.35)');
+      g.fillStyle = gl; g.fillRect(cx - r * 1.2, cy - r * 1.2, r * 2.4, r * 2.4); g.restore();
+    }
+  }
   // the astronaut is drawn once: a full space suit, and behind the visor a skull
   let astroPic = null;
   function astronautPic() {
@@ -348,7 +370,10 @@ export function createHitFx(hud, globe) {
       p.x += p.vx * dt; p.y += (p.vy + Math.sin(p.age * 0.9) * 12) * dt; p.rot += p.vr * dt;
       const h = p.size * (scales[p.pic.file] || 1), w = h * p.pic.width / p.pic.height;
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, u * 12, (1 - u) * 12);
-      g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.drawImage(p.pic, -w / 2, -h / 2, w, h); g.restore(); drawn.push({ name: p.pic.file, x: p.x, y: p.y, w, h });
+      g.save(); g.translate(p.x, p.y); g.rotate(p.rot);
+      const ar = p.pic.width / p.pic.height;
+      if (p.pic.file === 'astronaut' && ar > 0.74 && ar < 0.78) drawAstronaut(p, w, h); else g.drawImage(p.pic, -w / 2, -h / 2, w, h);
+      g.restore(); drawn.push({ name: p.pic.file, x: p.x, y: p.y, w, h });
     } else if (p.k === 'cat') {
       // the head comes in from the right edge, a paw strikes at the globe, the head leaves again
       const inn = Math.min(1, p.age / 0.9), out = Math.max(0, (p.age - 3.5) / 1.0), e = (1 - Math.pow(1 - inn, 3)) * (1 - out * out);
@@ -437,6 +462,7 @@ export function createHitFx(hud, globe) {
     hasCustom: () => custom.length > 0,
     setScale(n, s) { scales[n] = s; if (Math.abs(s - 1) < 0.01) delete scales[n]; },
     getScale: n => scales[n] || 1,
+    setFace,
     setScales(o) { scales = o && typeof o === 'object' ? o : {}; },
     /** the special pictures that are on the screen now, in pixels of the picture shown in the window (for the red frames) */
     extraBoxes() { const k = hud.clientWidth / W; return drawn.map(d => ({ name: d.name, left: (d.x - d.w / 2) * k, top: (d.y - d.h / 2) * k, width: d.w * k, height: d.h * k })); },

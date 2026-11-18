@@ -111,12 +111,15 @@ const CSS = `
   @keyframes cb-pump { from { transform:scale(1) rotate(-2deg); } to { transform:scale(1.2) rotate(2deg); } }
   .bn.event { background:linear-gradient(90deg,#7a2cff,#e3c8ff 50%,#ff5ad0); box-shadow:0 0 4vw #b04dff, 0 0.8vw 1.6vw #000a; }
   .bn.thanks { background:linear-gradient(90deg,#ff5a8a,#ffe0ea 50%,#ff9d5a); box-shadow:0 0 4vw #ff5a8a, 0 0.8vw 1.6vw #000a; top:72%; }
-  .bn .gi { position:relative; width:11vw; height:11vw; flex:none; border-radius:50%; display:flex; align-items:center; justify-content:center; background:radial-gradient(circle at 35% 30%,#fff,var(--gc,#ffd84a) 70%); border:0.5vw solid #fff; box-shadow:0 0 2.4vw var(--gc,#ffd84a), inset 0 -1vw 1.6vw #0003; }
-  .bn .gi u { text-decoration:none; font-size:6.6vw; line-height:1; animation:giPop .9s ease-in-out infinite alternate; }
+  .bn .gi { position:relative; width:9vw; height:9vw; flex:none; border-radius:50%; display:flex; align-items:center; justify-content:center; background:radial-gradient(circle at 40% 35%,#4a3d73,#1a1230 75%); border:0.45vw solid var(--gc,#ffd84a); box-shadow:0 0 2vw var(--gc,#ffd84a), inset 0 0 1.6vw #000a; }
+  .bn .gi u { text-decoration:none; font-size:5.6vw; line-height:1; animation:giPop .9s ease-in-out infinite alternate; }
   @keyframes giPop { from { transform:scale(.92) rotate(-6deg); } to { transform:scale(1.12) rotate(6deg); } }
-  .bn .gi .sp { position:absolute; left:50%; top:50%; font-style:normal; font-size:2.6vw; color:#fff; text-shadow:0 0 1vw var(--gc,#ffd84a); transform:rotate(var(--a)) translateY(-7.4vw); animation:spTw 1.1s ease-in-out infinite; animation-delay:var(--d); }
+  .bn .gi .sp { position:absolute; left:50%; top:50%; font-style:normal; font-size:2.6vw; color:#fff; text-shadow:0 0 1vw var(--gc,#ffd84a); transform:rotate(var(--a)) translateY(-6.2vw); animation:spTw 1.1s ease-in-out infinite; animation-delay:var(--d); }
   @keyframes spTw { 0%,100% { opacity:.15; } 50% { opacity:1; } }
   .bn .gl1 { font-size:4.2vw; } .bn .gl2 { font-size:3.3vw; opacity:.85; } .bn .gl3 { font-size:2.8vw; letter-spacing:.06em; color:#7a1240; }
+  .bn.thanks .ic.round { width:9vw; height:9vw; }
+  .bn.thanks { animation:bn-in var(--ms,2.6s) cubic-bezier(.2,1.5,.4,1) both, thGold .4s ease-in-out infinite alternate; }
+  @keyframes thGold { from { border-color:#ffd84a; box-shadow:0 0 2vw #ffb300, 0 0 4vw #ff5a8a, 0 0.8vw 1.6vw #000a; } to { border-color:#fff6c2; box-shadow:0 0 6vw 1vw #ffd84a, 0 0 5vw #ff5a8a, 0 0.8vw 1.6vw #000a; } }
   .bn.gt1 { --gc:#d9a066; } .bn.gt2 { --gc:#cfd8e3; } .bn.gt3 { --gc:#ffd84a; } .bn.gt4 { --gc:#b66bff; box-shadow:0 0 7vw #b66bff, 0 0.8vw 1.6vw #000a; } .bn.gt5 { --gc:#ff4a8a; box-shadow:0 0 9vw #ff4a8a, 0 0 4vw #44aaff, 0 0.8vw 1.6vw #000a; }
   .bn.gt4, .bn.gt5 { border-color:#ffe98a; }
   .bn.double { top:66%; font-size:5.2vw; color:#fff; background:linear-gradient(90deg,#c8001e,#ff5a1a 50%,#c8001e); border-color:#ffd84a; text-shadow:0 0.3vw 0 #5a0000;
@@ -452,7 +455,7 @@ export function createRoundHud(hud) {
           const gi = document.createElement('span'); gi.className = 'gi'; gi.innerHTML = '<u>' + o.gift.emoji + '</u>';
           const n = 4 + o.gift.tier * 2;
           for (let i = 0; i < n; i++) { const s = document.createElement('i'); s.className = 'sp'; s.textContent = i % 2 ? '\u2726' : '\u2727'; s.style.setProperty('--a', (i * 360 / n) + 'deg'); s.style.setProperty('--d', (i * 0.13).toFixed(2) + 's'); gi.appendChild(s); }
-          b.appendChild(gi);
+          b._gi = gi;
         }
         if (o.rose) for (let i = 0; i < 5; i++) {      // five little roses bubble out of the small picture
           const z = document.createElement('i'); z.className = 'rz'; z.textContent = '\u{1F339}'; z.style.setProperty('--i', i); z.style.setProperty('--dx', ((i - 2) * 3.2 + (Math.random() - 0.5) * 2).toFixed(1) + 'vw'); z.style.setProperty('--rot', ((Math.random() - 0.5) * 70).toFixed(0) + 'deg'); ic.appendChild(z);
@@ -474,7 +477,7 @@ export function createRoundHud(hud) {
         if (o.gift.pts) { const l3 = document.createElement('div'); l3.className = 'gl3'; l3.textContent = o.gift.pts; t.appendChild(l3); }
       }
       else t.appendChild(document.createTextNode(o.text));
-      b.appendChild(t); hud.appendChild(b);
+      b.appendChild(t); if (b._gi) b.appendChild(b._gi);      // gift picture on the right, viewer on the left hud.appendChild(b);
       setTimeout(() => { b.remove(); if (bannerEl === b) bannerEl = null; }, (o.ms || 2600) + 50);
     },
     setDouble(on) { x2.classList.toggle('on', !!on); },
@@ -580,7 +583,7 @@ export function createRoundHud(hud) {
       hud.querySelectorAll('.lay-sample').forEach(e => e.remove());
       if (!scene) { hurry.classList.remove('on'); monEl.classList.remove('on'); return; }
       const mk = (cls, html, style) => { const e = document.createElement('div'); e.className = cls + ' lay-sample'; e.innerHTML = html; if (style) e.style.cssText = style; hud.appendChild(e); return e; };
-      if (scene === 'play') {
+      if (scene === 'play' || scene === 'all') {
         hurry.classList.add('on');
         mk('howto', HOWTO_HTML);
         mk('bn', '<div><small>NEW LEADER</small>Germany</div>', 'transform:translate(-50%,-50%)');
@@ -588,7 +591,8 @@ export function createRoundHud(hud) {
         mk('fx-pill country', '<span>Germany</span><small>DE</small><b>1,250 m</b>', 'left:50%;top:40%;transform:translate(-50%,-50%)');
         mk('fx-name', 'GERMANY', 'left:50%;top:60%;transform:translate(-50%,-50%);opacity:1');
         mk('bg-word', [..."LET'S GO!"].map((ch, i) => `<i style="color:${WORD_COLORS[i % WORD_COLORS.length]}">${ch}</i>`).join(''), 'transform:translateY(-50%)');
-      } else if (scene === 'events') {
+      }
+      if (scene === 'events' || scene === 'all') {
         const av = n => `<i style="background-image:url('${placeholderAvatar(n)}')"></i>`;
         mk('bn combo', `<div class="cbp">${av('Mia')}${av('Leon')}${av('Sofia')}</div><div class="cbt"><b>COMBO BREAKER</b><span>Germany  +20 m</span></div>`, 'transform:translate(-50%,-50%)');
         mk('bn thanks', `<span class="ic round" style="background-image:url('${placeholderAvatar('Mia')}')"></span><div><small>THANK YOU</small>Mia  \u{1F381} Rose</div>`, 'transform:translate(-50%,-50%)');
@@ -598,7 +602,8 @@ export function createRoundHud(hud) {
         mk('wh-intro', '<span style="font-size:20vw">\u{1F419}</span><b>KRAKEN</b>');
         monEl.classList.add('on'); paintMon(0.63, '63 / 100');
         const w = mk('wheel', '<div style="position:absolute;inset:0;border-radius:50%;background:conic-gradient(#7b2cbf,#c46a2c,#c4102e,#2a9df4,#ff5a1f,#5a6b8c,#16a05d,#7b2cbf);border:2vw solid #ffd84a;box-sizing:border-box"></div>');
-      } else mk('bg-num', '5', 'transform:translateY(-50%)');
+      }
+      if (scene === 'results' || scene === 'all') mk('bg-num', '5', 'transform:translateY(-50%)');
     },
     hideResults(animated) {
       rank.style.display = '';

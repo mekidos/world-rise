@@ -6,7 +6,7 @@ import { createGlobe } from './globe.js';
 import { createFx } from './fx.js';
 import { createRoundHud, HEADER_EFFECTS, TROPHY_POS, FLAG_POS } from './round.js';
 import { createHitFx } from './hitfx.js';
-import { createLayout } from './layout.js';
+import { createLayout, LAYOUT_ITEMS } from './layout.js';
 import { createWheel, WHEEL_ITEMS } from './wheel.js';
 import { giftEmoji, giftTier } from './giftart.js';
 import { sfx, setMusic, toggleMusic, setVolumes, currentLevel, audioState, setCustomSound } from './audio.js';
@@ -333,6 +333,7 @@ function results() {
     for (const [id, p] of u.by) if (p > best) { best = p; fav = id; }
     return { name: u.name, avatar: u.avatar, pts: u.pts, fav: fav && scores.get(fav) ? scores.get(fav).c.name : '' };
   });
+  hitFx.setFace(top.length && top[0].pts > 0 ? top[0].avatar : null);      // the best player of this round becomes the face of the astronaut
   // per country: the five players who gave it the most points
   const countries = ranked.slice(0, 10).map(s => ({ id: s.c.id, name: s.c.name, iso2: s.c.iso2, pts: s.pts, players: s.pl.size,
     top: [...users.values()].filter(u => u.by.get(s.c.id)).sort((a, b) => b.by.get(s.c.id) - a.by.get(s.c.id)).slice(0, 5).map(u => ({ name: u.name, avatar: u.avatar })) }));
@@ -526,8 +527,8 @@ const SAMPLE = ['DE', 'BR', 'JP', 'US', 'FR', 'IN', 'MX', 'IT', 'NG', 'PH'];
 function sampleScene(scene) {
   const cs = SAMPLE.map(k => byIso2.get(k)).filter(Boolean);
   hud.editSamples(null); globe.hideTrophy(); hud.hideResults();
-  if (scene === 'results') {
-    hud.setDuel(); hud.setDouble(false);
+  if (scene === 'results' || scene === 'all') {
+    if (scene === 'results') { hud.setDuel(); hud.setDouble(false); }
     const users = ['Mia', 'Leon', 'Sofia', 'Noah', 'Emma'].map((name, i) => ({ name, avatar: null, pts: 120 - i * 20 }));
     const c0 = cs[0];
     hud.showResults({ winner: { id: c0.id, name: c0.name, iso2: c0.iso2, capital: String(c0.capital || '').replace(/\s+/g, ' '), pts: 1250, players: 14, winsToday: 2 }, users,
@@ -535,11 +536,27 @@ function sampleScene(scene) {
     hud.setNext(9);
     const t = trophyAt(); globe.showTrophy(c0.id, t.y, t.size, t.x);
     setTimeout(() => { if (editing && layout.scene() === 'results') { const f = flagAt(); globe.showFlag(c0.id, f.x, f.y, f.w); } }, 400);
-  } else {      // 'play' and 'events' both show the playing screen behind the samples
+  }
+  if (scene !== 'results') {      // 'play' and 'events' both show the playing screen behind the samples
     const list = cs.map((c, i) => ({ id: c.id, name: c.name, iso2: c.iso2, code: codeOf(c), pts: 1250 - i * 110, players: 14 - i }));
     hud.setRanking(list); hud.setTimer(599); hud.setDouble(true); hud.setDuel(list[0], list[1]);
   }
   hud.editSamples(scene);
+}
+/** test tab: only the chosen overlays are shown (all of them at once, wherever they would normally come up); the game stands still */
+let previewing = false, lastHidden = {};
+function previewItems(keys) {
+  let st = document.getElementById('pvStyle');
+  if (!keys.length) { if (st) st.remove(); if (previewing) { previewing = false; setEditing(false); layout.setHidden(lastHidden); } return; }
+  if (!globe) return;
+  if (!st) { st = document.createElement('style'); st.id = 'pvStyle'; document.head.appendChild(st); }
+  previewing = true; $('hud').classList.remove('doomed'); layout.setHidden({});
+  if (!editing) { editing = true; editAt = performance.now(); fx.clear(); hitFx.clear(); }
+  sampleScene('all');
+  if (!keys.includes('trophy')) globe.hideTrophy();
+  const SEL = { banner: '.bn:not(.combo):not(.thanks):not(.double):not(.event)', whAlarm: '.wh-alarm' };
+  st.textContent = LAYOUT_ITEMS.filter(([k, sel]) => sel && !keys.includes(k)).map(([k, sel]) => `#hud ${SEL[k] || sel} { display:none !important; }`).join('\n')
+    + (keys.includes('monbar') ? '' : '\n#hud .monbar { display:none !important; }');
 }
 function setEditing(on, scene, only) {
   if (!globe) return;
@@ -724,9 +741,10 @@ api.onCtl(m => {
   else if (m.type === 'pause') { setPaused(m.on); if (layout && !editing) { if (m.on) layout.startLive(); else layout.stop(); } }      // the music plays on; while paused every visible text can be moved
   else if (!globe) return;
   else if (m.type === 'layout') layout.set(m.layout || {});
-  else if (m.type === 'layoutHidden') layout.setHidden(m.hidden || {});
+  else if (m.type === 'layoutHidden') { lastHidden = m.hidden || {}; if (!previewing) layout.setHidden(lastHidden); }
   else if (m.type === 'reloadExtras') hitFx.reloadExtras();
   else if (m.type === 'liveEdit') { if (!editing) { if (m.on === false || (m.on == null && layout.isLive())) layout.stop(); else layout.startLive(); } }
+  else if (m.type === 'previewItems') previewItems(Array.isArray(m.keys) ? m.keys : []);
   else if (m.type === 'layoutEdit') setEditing(m.on, m.scene === 'results' || m.scene === 'events' ? m.scene : 'play', m.only);
   else if (editing) return;      // no new round etc. while the texts are being moved
   else if (m.type === 'newRound') startRound();

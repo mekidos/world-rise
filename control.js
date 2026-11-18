@@ -13,7 +13,7 @@ const DEFAULT_TABS = [
   { id: 'layout', name: 'Einblendungen', blocks: ['layout'] },
   { id: 'chat', name: 'TikTok-Chat', blocks: ['chat'] },
   { id: 'round', name: 'Runde', blocks: ['round'] },
-  { id: 'test', name: 'Test', blocks: ['test'] },
+  { id: 'test', name: 'Test', blocks: ['showall', 'test'] },
   { id: 'audio', name: 'Musik und Ton', blocks: ['music', 'sounds', 'audioout'] },
   { id: 'look', name: 'Aussehen', blocks: ['hit', 'ideas', 'details', 'globeev', 'monsters', 'wheelfx', 'monbar', 'avatar', 'picedit', 'texts'] },
   { id: 'log', name: 'Chat-Protokoll', blocks: ['livestats', 'demoset', 'roses', 'chatlog'] }
@@ -62,7 +62,7 @@ function normalize(saved) {
   }
   if (!t.find(x => x.id === '__gear')) t.unshift({ id: '__gear', name: '\u2699', cols: [] });
   for (const d of DEFAULT_TABS) for (const b of d.blocks) if (!seen.has(b) && !HIDE.has(b)) {      // new blocks go to the tab where they belong by default, or the first tab
-    const x = t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
+    const x = (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
   }
   const gi = t.findIndex(x => x.id === '__gear'); if (gi > 0) t.unshift(...t.splice(gi, 1));
   t[0].name = '\u2699';
@@ -280,7 +280,7 @@ function setResult(id, status) {
   if (ok && chip) { const row = chip.parentElement; setTimeout(() => { if (row.isConnected && !row.classList.contains('gone')) dropEntry(row, 0); }, 75000); }      // safety net
 }
 function clearLog() {
-  $('chatLog').textContent = ''; entries.clear(); cRecv = cCmd = cGifts = 0; giftCount.clear(); drawGifts();
+  $('chatLog').textContent = ''; entries.clear(); cRecv = cCmd = cGifts = 0; giftCount.clear(); giftPts.clear(); drawGifts();
   ['cntRecv', 'cntCmd', 'cntGifts'].forEach(i => $(i).textContent = '0');
 }
 $('clearLog').onclick = clearLog;
@@ -299,14 +299,19 @@ $('sendBtn').onclick = sendTest;
 $('testMsg').addEventListener('keydown', e => { if (e.key === 'Enter') sendTest(); });
 api.onChat(m => { cRecv++; $('cntRecv').textContent = cRecv; addEntry(m.id, m.user, m.text, 'chat', m.delayMs); });
 const GIFT_ICON = { 'Rose': '\u{1F339}', 'TikTok': '\u{1F3B5}', 'Finger Heart': '\u{1FAF0}', 'Doughnut': '\u{1F369}', 'Confetti': '\u{1F38A}', 'Heart': '\u2764', 'Rocket': '\u{1F680}', 'Perfume': '\u{1F9F4}', 'Hand Heart': '\u{1FAF6}', 'Corgi': '\u{1F415}', 'Money Gun': '\u{1F4B8}', 'Swan': '\u{1F9A2}', 'Galaxy': '\u{1F30C}', 'Whale Diving': '\u{1F40B}', 'Sports Car': '\u{1F3CE}', 'Interstellar': '\u{1FA90}', 'Lion': '\u{1F981}' }, giftCount = new Map();
+const giftPts = new Map();      // points that each kind of gift has brought in this round
 function drawGifts() {
   const box = $('giftList'); box.textContent = '';
-  for (const [name, n] of giftCount) { const c = document.createElement('span'); c.className = 'gchip'; c.title = name; c.append((GIFT_ICON[name] || '\u{1F381}') + ' ', Object.assign(document.createElement('b'), { textContent: '\u00D7' + n })); box.appendChild(c); }
+  for (const [name, n] of giftCount) {
+    const c = document.createElement('span'); c.className = 'gchip'; c.title = name; c.style.cssText = 'display:inline-flex;flex-direction:column;align-items:center;line-height:1.15;padding:3px 8px';
+    c.append((GIFT_ICON[name] || '\u{1F381}') + ' ', Object.assign(document.createElement('b'), { textContent: '\u00D7' + n }), Object.assign(document.createElement('span'), { textContent: Math.round((giftPts.get(name) || 0) * (+$('rosePts').value || 1)).toLocaleString('de-DE') + ' Pkt', style: 'opacity:.8;font-size:.9em' }));
+    box.appendChild(c);
+  }
 }
 api.onGift(g => {
-  cGifts += g.count; $('cntGifts').textContent = cGifts; giftCount.set(g.gift, (giftCount.get(g.gift) || 0) + g.count); drawGifts();
+  cGifts += g.count; $('cntGifts').textContent = cGifts; giftCount.set(g.gift, (giftCount.get(g.gift) || 0) + g.count); giftPts.set(g.gift, (giftPts.get(g.gift) || 0) + (Number(g.diamonds) || 1) * (Number(g.count) || 1)); drawGifts();
   const el = addEntry(null, g.user, '\u{1F381} ' + g.gift + ' × ' + g.count, g.test ? 'test' : 'chat');
-  el.children[3].textContent = (g.diamonds * g.count) + ' Diamanten'; el.children[3].className = 'chip warn';
+  el.children[3].textContent = (g.diamonds * g.count) + ' Münzen'; el.children[3].className = 'chip warn';
   if ($('statsView').classList.contains('on')) refreshStats();
 });
 const DEMO_GIFTS = [['Rose', 1, 30], ['TikTok', 1, 14], ['Heart', 1, 10], ['Finger Heart', 5, 12], ['Rocket', 5, 6], ['Perfume', 20, 6], ['Doughnut', 30, 5], ['Hand Heart', 100, 4], ['Confetti', 100, 3], ['Corgi', 299, 2], ['Money Gun', 500, 1.5], ['Swan', 699, 1], ['Galaxy', 1000, 1], ['Whale Diving', 2150, 0.6], ['Sports Car', 7000, 0.4], ['Interstellar', 10000, 0.3], ['Lion', 29999, 0.1]];
@@ -627,21 +632,44 @@ for (const id of ['rate', 'currency']) $(id).onchange = () => { api.saveConfig({
 cfgReady.then(c => { if (c.diamondRate != null) $('rate').value = c.diamondRate; if (c.currency) $('currency').value = c.currency; });
 
 async function refreshStats() { days = await api.statsDays(); drawCalendar(); drawDay(); drawOverview(); }
-$('ovRefresh').onclick = () => drawOverview();
+$('ovRefresh').onclick = () => { drawOverview(); drawDayEval(); };
+function ovTab(day) { $('ovTabDay').classList.toggle('on', day); $('ovTabAll').classList.toggle('on', !day); $('ovDay').style.display = day ? '' : 'none'; $('overview').style.display = day ? 'none' : ''; }
+$('ovTabDay').onclick = () => ovTab(true); $('ovTabAll').onclick = () => ovTab(false);
+/** evaluation of the day that is clicked in the calendar */
+function drawDayEval() {
+  const box = $('ovDay'), sessions = ((dayData && dayData.sessions) || []).filter(s => !s.unsaved);
+  if (!sessions.length) { box.innerHTML = '<div class="empty">Für diesen Tag sind keine echten LIVE-Runden gespeichert.</div>'; return; }
+  const bars = (rows, fmt) => { const max = Math.max(1, ...rows.map(r => r[1])); return '<div class="bars">' + rows.map(r => '<div class="b"><span title="' + esc(r[0]) + '">' + esc(r[0]) + '</span><i style="width:' + Math.round(r[1] / max * 100) + '%"></i><em>' + fmt(r[1]) + '</em></div>').join('') + '</div>'; };
+  const empty = t => '<div class="empty">' + t + '</div>', top = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n);
+  const wins = {}, pop = {}, hrs = Array.from({ length: 24 }, () => ({ r: 0, p: 0, v: 0 })), ids = new Set();
+  for (const s of sessions) {
+    if (s.winner) wins[s.winner] = (wins[s.winner] || 0) + 1;
+    for (const [n, p] of Object.entries(s.popular || {})) pop[n] = (pop[n] || 0) + p;
+    const hh = new Date(s.start).getHours(); hrs[hh].r++; hrs[hh].p += s.players || 0; hrs[hh].v += s.viewersAvg || 0;
+    for (const id of s.playerIds || []) ids.add(id);
+  }
+  const hv = hrs.map((x, i) => [i, x]).filter(([, x]) => x.r);
+  box.innerHTML = '<p class="hint" style="margin:0 0 8px">' + num(sessions.length) + ' Runden, ' + num(ids.size) + ' verschiedene Spieler an diesem Tag.</p><div class="ovGrid"><div>'
+    + '<h4>Siegerländer (Siege, Top 20)</h4>' + (Object.keys(wins).length ? bars(top(wins, 20), v => num(v) + '×') : empty('Noch keine Sieger.'))
+    + '<h4>Höchste Plätze: Länder nach Punkten (Top 20)</h4>' + (Object.keys(pop).length ? bars(top(pop, 20), v => num(v) + ' m') : empty('Für diesen Tag nicht aufgezeichnet.'))
+    + '</div><div>'
+    + '<h4>Stoßzeiten: Ø Zuschauer pro Runde</h4>' + bars(hv.map(([i, x]) => [String(i).padStart(2, '0') + ':00 Uhr  (' + x.r + ' Runden)', Math.round(x.v / x.r)]), v => num(v))
+    + '<h4>Ø aktive Spieler pro Runde</h4>' + bars(hv.map(([i, x]) => [String(i).padStart(2, '0') + ':00 Uhr', Math.round(x.p / x.r * 10) / 10]), v => String(v).replace('.', ','))
+    + '</div></div>';
+}
 async function drawOverview() {
   const o = await api.statsOverview(), box = $('overview');
   if (!o || !o.rounds) { box.innerHTML = '<div class="empty">Noch keine gespeicherten LIVE-Runden. Die Auswertung füllt sich, sobald du live warst.</div>'; return; }
   const bars = (rows, fmt) => { const max = Math.max(1, ...rows.map(r => r[1])); return '<div class="bars">' + rows.map(r => '<div class="b"><span title="' + esc(r[0]) + '">' + esc(r[0]) + '</span><i style="width:' + Math.round(r[1] / max * 100) + '%"></i><em>' + fmt(r[1]) + '</em></div>').join('') + '</div>'; };
   const empty = t => '<div class="empty">' + t + '</div>';
-  const hours = o.hours.filter(h => h.rounds).map(h => [String(h.hour).padStart(2, '0') + ':00 Uhr', h.players]);
+  const hours = o.hours.filter(h => h.rounds).map(h => [String(h.hour).padStart(2, '0') + ':00 Uhr  (' + h.rounds + ' Runden)', h.viewers]), hoursP = o.hours.filter(h => h.rounds).map(h => [String(h.hour).padStart(2, '0') + ':00 Uhr', h.players]);
   const weekLabel = k => { const [y, m, d] = k.split('-'); return 'Woche ab ' + d + '.' + m + '.'; };
   box.innerHTML = '<p class="hint" style="margin:0 0 8px">' + num(o.rounds) + ' Runden an ' + num(o.days) + ' Tagen (nur echte LIVE-Runden).</p><div class="ovGrid"><div>'
     + '<h4>Siegerländer (Siege)</h4>' + (o.winners.length ? bars(o.winners, v => num(v) + '×') : empty('Noch keine Sieger.'))
     + '<h4>Beliebteste Länder (Punkte)</h4>' + (o.popular.length ? bars(o.popular, v => num(v) + ' m') : empty('Wird ab jetzt mitgeschrieben.'))
     + '<h4>Neue Spieler pro Tag</h4>' + (o.tracked ? bars(o.newPlayers.filter(x => x.fresh != null).slice(-14).map(x => [x.day.split('-').reverse().join('.'), x.fresh]), v => num(v)) : empty('Wird ab jetzt mitgeschrieben.'))
     + '</div><div>'
-    + '<h4>Stoßzeiten (Spieler nach Uhrzeit)</h4>' + (hours.length ? bars(hours, v => num(v)) : empty('Noch keine Daten.'))
-    + '<h4>Diamanten pro Woche</h4>' + (o.weeks.length ? bars(o.weeks.map(w => [weekLabel(w[0]), w[1]]), v => num(v) + ' \u{1F48E}') : empty('Noch keine Geschenke.'))
+    + '<h4>Stoßzeiten: Ø Zuschauer pro Runde nach Uhrzeit</h4>' + (hours.length ? bars(hours, v => num(v)) : empty('Noch keine Daten.')) + '<h4>Ø aktive Spieler pro Runde nach Uhrzeit</h4>' + (hoursP.length ? bars(hoursP, v => String(v).replace('.', ',')) : empty('Noch keine Daten.'))
     + '<h4>Geschenkgeber über alle Tage</h4>' + (o.givers.length ? bars(o.givers.map(g => [g.name, g.diamonds]), v => num(v) + ' \u{1F48E}') : empty('Noch keine Geschenke.'))
     + '</div></div>';
 }
@@ -678,18 +706,19 @@ async function drawDay() {
     }
   }
   const card = (n, t) => '<div class="stat"><div class="n">' + n + '</div><div class="t">' + t + '</div></div>';
-  $('daySum').innerHTML = card(num(gifts), 'Geschenke') + card(num(diamonds), 'Diamanten') + card(money(diamonds), 'Geschätzter Wert')
+  $('daySum').innerHTML = card(num(gifts), 'Geschenke') + card(num(diamonds), 'Münzen') + card(money(diamonds), 'Geschätzter Wert')
     + card(num(sessions.length), 'Runden' + (sessions.some(s => s.unsaved) ? ' (davon ' + sessions.filter(s => s.unsaved).length + ' Test)' : '')) + card(num(peak), 'Höchste Zuschauerzahl') + card(num(players), 'Aktive Spieler (alle Runden)');
   const table = (head, rows, empty) => rows.length ? '<table><tr>' + head.map(h => '<th' + (h[1] ? ' class="r"' : '') + '>' + h[0] + '</th>').join('') + '</tr>'
     + rows.map(r => '<tr>' + r.map((c, i) => '<td' + (head[i][1] ? ' class="r"' : '') + '>' + c + '</td>').join('') + '</tr>').join('') + '</table>' : '<div class="empty">' + empty + '</div>';
-  $('giftTable').innerHTML = table([['Geschenk'], ['Anzahl', 1], ['Diamanten', 1], ['Wert', 1]],
+  $('giftTable').innerHTML = table([['Geschenk'], ['Anzahl', 1], ['Münzen', 1], ['Wert', 1]],
     [...byGift].sort((a, b) => b[1].diamonds - a[1].diamonds).map(([name, a]) => [esc(name), num(a.count), num(a.diamonds), money(a.diamonds)]),
     'An diesem Tag gab es keine echten Geschenke.' + (testGifts ? ' (' + testGifts + ' Test-Geschenke werden nicht mitgerechnet und nicht gespeichert.)' : ''));
-  $('giverTable').innerHTML = table([['Zuschauer'], ['Geschenke', 1], ['Diamanten', 1], ['Wert', 1]],
+  drawDayEval();
+  $('giverTable').innerHTML = table([['Zuschauer'], ['Geschenke', 1], ['Münzen', 1], ['Wert', 1]],
     [...byUser.values()].sort((a, b) => b.diamonds - a.diamonds).map(a => [esc(a.name), num(a.count), num(a.diamonds), money(a.diamonds)]),
     'Niemand hat an diesem Tag geschenkt.');
   const time = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-  $('sessionTable').innerHTML = table([['Start'], ['Art'], ['Dauer', 1], ['Zuschauer Spitze', 1], ['Zuschauer Schnitt', 1], ['Aktive Spieler', 1], ['Nachrichten', 1], ['Siegerland'], ['Diamanten', 1]],
+  $('sessionTable').innerHTML = table([['Start'], ['Art'], ['Dauer', 1], ['Zuschauer Spitze', 1], ['Zuschauer Schnitt', 1], ['Aktive Spieler', 1], ['Nachrichten', 1], ['Siegerland'], ['Münzen', 1]],
     sessions.map(s => [time(s.start), s.unsaved ? '<span class="chip warn">Test, nicht gespeichert</span>' : s.live ? '<span class="chip ok">LIVE</span>' : '<span class="chip idle">ältere Aufzeichnung</span>', mmss(s.lengthSec), num(s.viewersPeak || 0), num(s.viewersAvg || 0), num(s.players || 0), num(s.messages || 0),
       esc(s.winner || '-'), num(s.gifts.reduce((a, g) => a + (g.test ? 0 : g.diamonds * g.count), 0))]),
     'Für diesen Tag sind keine Runden gespeichert.');
@@ -824,4 +853,22 @@ window.addEventListener('dragover', e => e.preventDefault()); window.addEventLis
 if ($('optQuality') && api.getQuality) {
   api.getQuality().then(q => { const o = [...$('optQuality').options].map(x => +x.value).reduce((a, v) => Math.abs(v - q) < Math.abs(a - q) ? v : a, 1); $('optQuality').value = String(o); });
   $('optQuality').onchange = async () => { await api.saveConfig({ quality: +$('optQuality').value }); api.reloadGame(); };
+}
+
+// ================= test tab: show chosen overlays =================
+{
+  const SA = [["head", "Text oben", "play"], ["timer", "Timer", "play"], ["hurry", "HURRY UP", "play"], ["rank", "Top Countries", "play"], ["x2", "Doppelte Punkte", "play"], ["duel", "Duell-Balken", "play"], ["howto", "How to Play", "play"], ["banner", "Einblendung (New Leader, Combo, Dank)", "play"], ["typenow", "Type your country now", "play"], ["fxName", "Ländername beim Anflug", "play"], ["fxPill", "Land-Schild mit Punkten", "play"], ["bnCombo", "Combo Breaker", "events"], ["bnThanks", "Dank für Geschenke", "events"], ["bnDouble", "Letzte 30 Sekunden", "events"], ["bnEvent", "Sonder-Einblendung", "events"], ["monbar", "MON-Balken", "events"], ["whAlarm", "WHEEL OF DOOM (Alarm)", "events"], ["whIntro", "Monster stellt sich vor", "events"], ["wheel", "Glücksrad", "events"], ["timerNext", "Timer nächste Runde", "results"], ["num", "Große Countdown-Zahl", "results"], ["rsTitle", "ROUND OVER", "results"], ["rsWinner", "Gewinner-Leiste", "results"], ["rsSub", "Überschrift der Liste", "results"], ["rsList", "Länderliste", "results"], ["pod", "Podest", "results"], ["rsChamp", "Sieger-Name unten", "results"], ["trophy", "3D-Land", "results"], ["flag", "Flagge", "results"]], SC = {"play": "Spielansicht", "events": "Einblendungen", "results": "Endbild"}, box = $('saList'), sel = new Set();
+  if (box) {
+    const send = () => api.ctl({ type: 'previewItems', keys: [...sel] });
+    for (const sc of ['play', 'events', 'results']) {
+      const h = document.createElement('h4'); h.textContent = SC[sc]; h.style.margin = '10px 0 4px'; box.appendChild(h);
+      for (const [k, label, s] of SA) if (s === sc) {
+        const l = document.createElement('label'); l.className = 'chk'; const i = document.createElement('input'); i.type = 'checkbox'; i.dataset.k = k;
+        i.onchange = () => { if (i.checked) sel.add(k); else sel.delete(k); send(); };
+        l.append(i, ' ' + label); box.appendChild(l);
+      }
+    }
+    const all = on => { box.querySelectorAll('input').forEach(i => { i.checked = on; if (on) sel.add(i.dataset.k); else sel.delete(i.dataset.k); }); send(); };
+    $('saAll').onclick = () => all(true); $('saNone').onclick = () => all(false);
+  }
 }

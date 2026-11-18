@@ -264,7 +264,7 @@ ipcMain.on('stats:roundEnd', (_e, d) => {
     countries: d.countries, winner: d.winner, winnerPts: d.winnerPts, playerIds: Array.isArray(d.playerIds) ? d.playerIds : [], popular: d.popular && typeof d.popular === 'object' ? d.popular : {} };
   const real = cur.gifts.filter(g => !g.test), tests = cur.gifts.filter(g => g.test);
   const realPlayers = d.realPlayers || 0, realMessages = d.realMessages || 0, testPlayers = Math.max(0, (d.players || 0) - realPlayers);
-  const live = cur.live && (realPlayers > 0 || real.length > 0);
+  const live = cur.live;      // every round of a real LIVE counts (also quiet ones: they show how many people watched)
   cur = null;
   saved = { key: null, base, mem: null };
   if (live) {
@@ -323,7 +323,7 @@ ipcMain.handle('stats:overview', () => {
     for (const s of day.sessions || []) {
       if (s.unsaved) continue; rounds++;
       if (s.winner) winners[s.winner] = (winners[s.winner] || 0) + 1;
-      const h = new Date(s.start).getHours(); hours[h].rounds++; hours[h].players += s.players || 0; hours[h].viewers += s.viewersAvg || 0;
+      const h = new Date(s.start).getHours(); hours[h].rounds++; hours[h].players += s.players || 0; hours[h].viewers += s.viewersAvg || 0; hours[h].peak = Math.max(hours[h].peak || 0, s.viewersPeak || 0);
       for (const g of s.gifts || []) if (!g.test) {
         const dia = g.diamonds * g.count, q = givers[g.uid] || (givers[g.uid] = { name: g.user, count: 0, diamonds: 0 }); q.name = g.user; q.count += g.count; q.diamonds += dia;
         const w = weekOf(key); weeks[w] = (weeks[w] || 0) + dia;
@@ -335,7 +335,7 @@ ipcMain.handle('stats:overview', () => {
   }
   const top = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n);
   return { rounds, days: days.length, tracked,
-    winners: top(winners, 15), hours: hours.map((h, i) => ({ hour: i, rounds: h.rounds, players: h.players, viewers: h.rounds ? Math.round(h.viewers / h.rounds) : 0 })),
+    winners: top(winners, 20), hours: hours.map((h, i) => ({ hour: i, rounds: h.rounds, players: h.rounds ? Math.round(h.players / h.rounds * 10) / 10 : 0, viewers: h.rounds ? Math.round(h.viewers / h.rounds) : 0, peak: h.peak || 0 })),
     givers: Object.values(givers).sort((a, b) => b.diamonds - a.diamonds).slice(0, 15),
     weeks: Object.entries(weeks).sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-10), newPlayers: newPer.slice(-30), popular: top(pop, 15) };
 });

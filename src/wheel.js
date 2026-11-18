@@ -20,7 +20,7 @@ const CSS = `
   .wh-beam { position:absolute; top:-6%; width:34vw; height:112%; z-index:3; pointer-events:none; transform-origin:50% 0; clip-path:polygon(46% 0, 54% 0, 100% 100%, 0 100%); background:linear-gradient(#fff8c8cc,#fff8c800 85%); mix-blend-mode:screen; }
   .wh-conf { position:absolute; top:-4vw; width:2vw; height:3.2vw; z-index:7; pointer-events:none; animation:whConf linear forwards; }
   @keyframes whConf { to { transform:translate(var(--dx),115vh) rotate(var(--rot)); } }
-  .wh-intro { position:absolute; left:0; right:0; top:50.5%; z-index:7; pointer-events:none; text-align:center; transform:translateY(-50%); }
+  .wh-intro { padding:3vw 0 2vw; background:linear-gradient(90deg,#0000,#000b 14%,#000b 86%,#0000); position:absolute; left:0; right:0; top:50.5%; z-index:7; pointer-events:none; text-align:center; transform:translateY(-50%); }
   .wh-intro span canvas { display:block; width:40vw; height:40vw; margin:0 auto; }
   .wh-intro span { display:block; font-size:34vw; line-height:1; filter:drop-shadow(0 1.4vw 2.4vw #000c); animation:whIntro .55s cubic-bezier(.2,1.4,.4,1) both, whRoar .22s linear .5s infinite alternate; }
   .wh-intro b { display:block; margin-top:1vw; font:900 11vw "Segoe UI",sans-serif; letter-spacing:.06em; color:#fff; -webkit-text-stroke:0.5vw #1a0a00; paint-order:stroke fill; text-shadow:0 1vw 0 #000a; animation:whIntro .55s .1s cubic-bezier(.2,1.4,.4,1) both; }
@@ -229,7 +229,7 @@ export function createWheel(hud) {
       if (fx.spot) beams.forEach((b, i) => { b.style.opacity = ts < -0.3 ? Math.min(1, (ti + 0) * 2) * 0.9 : 0.9; b.style.transform = `rotate(${Math.sin(t * 1.3 + i * 2.1) * 16}deg)`; });
       if (ts >= T_SPIN + 0.35 && !intro) {
         intro = add(document.createElement('div')); intro.className = 'wh-intro'; const [em, nm] = WHEEL_ITEMS[kinds[win]]; intro.innerHTML = '<span></span><b></b>'; intro.firstChild.appendChild(iconCanvas(kinds[win])); intro.lastChild.textContent = nm; if (nm.length > 9) intro.lastChild.style.fontSize = '8vw'; if (kinds[win] === 'frost') intro.firstChild.style.animation += ', whBlink .4s steps(2) infinite';
-        root.style.opacity = 0.35;
+        // (the wheel stays fully visible; the monster gets a dark, half-transparent backdrop instead)
       }
       const tr = ts - T_SPIN - T_HOLD;
       if (tr > 0) {      // it rolls out of the picture: the wheel turns with the distance it covers
