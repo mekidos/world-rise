@@ -8,7 +8,7 @@
   :root { --ok:#35d07f; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { margin:0; height:100%; background:#000; overflow:hidden; font-family:system-ui, "Segoe UI", Roboto, sans-serif; color:#fff; touch-action:manipulation; }
-  #phone { container-type:size; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:#05060f; overflow:hidden; }
+  #phone { container-type:size; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:#05060f; }
   #phone iframe { position:absolute; inset:0; width:100%; height:100%; border:0; background:#05060f; }
   /* ---- the surface of a TikTok LIVE, drawn over the game (switch on / off) ---- */
   #drag { position:absolute; inset:0; z-index:3; touch-action:none; }
@@ -23,19 +23,23 @@
   .ln { display:flex; align-items:center; gap:2.4cqw; font-size:3.7cqw; line-height:1.18; text-shadow:0 0 1cqw #000a; }
   .ln .dot { width:7.4cqw; height:7.4cqw; border-radius:50%; flex:none; display:flex; align-items:center; justify-content:center; background:#fff3; font-size:4cqw; }
   .ln b { color:#d7d7e0; font-weight:700; } .ln span { color:#fff; }
-  #msgRow { position:absolute; left:3.1cqw; width:58.2cqw; top:88.6%; height:4.7%; pointer-events:auto; display:flex; }
+  #msgRow { z-index:6; position:absolute; left:3.1cqw; width:58.2cqw; top:88.6%; height:4.7%; pointer-events:auto; display:flex; }
+  .gp { flex:none; width:9cqw; height:100%; min-height:9cqw; margin-right:1.4cqw; border-radius:99px; background:#2a2a2ccc; border:1px solid #fff4; display:flex; align-items:center; justify-content:center; font-size:5.4cqw; color:#fff; touch-action:none; user-select:none; -webkit-user-select:none; }
+  #qgrip { height:auto; align-self:stretch; }
   #msgIn { flex:1; min-width:0; height:100%; border:0; outline:0; border-radius:99px; background:#2a2a2ccc; color:#fff; font-size:5.3cqw; padding:0 4.4cqw; }
   #msgIn::placeholder { color:#ffffffb3; }
   #tt .cb { position:absolute; top:88.6%; width:9.6cqw; height:4.7%; border-radius:50%; background:#2a2a2ccc; display:flex; align-items:center; justify-content:center; font-size:5.4cqw; pointer-events:auto; border:0; color:#fff; padding:0; }
   /* ---- without the overlay the message row is only shown when asked for ---- */
   #msgRow.plain { top:auto; bottom:0.6%; height:5%; left:3cqw; width:94cqw; z-index:5; }
-  #quick { position:absolute; left:3cqw; right:3cqw; bottom:6.4%; display:flex; gap:1.8cqw; overflow-x:auto; z-index:6; pointer-events:auto; scrollbar-width:none; }
-  #quick::-webkit-scrollbar { display:none; }
+  #quick { position:absolute; left:3cqw; right:3cqw; bottom:6.4%; display:flex; z-index:6; pointer-events:auto; }
+  #qlist { flex:1; min-width:0; display:flex; gap:1.8cqw; overflow-x:auto; scrollbar-width:none; }
+  #qlist::-webkit-scrollbar { display:none; }
   #quick button, #quick input { flex:none; border:1px solid #ffffff55; border-radius:99px; background:#000c; color:#fff; font-size:4.2cqw; padding:1.2cqw 3.6cqw; }
   #quick input { background:#222; min-width:60cqw; }
   #phone.tt #quick { bottom:auto; top:84.4%; }
   #phone.noui #msgRow, #phone.noui #quick { display:none; }
   /* keyboard open: the lines sit right above it, the game stays where it is */
+  body.kb #msgRow, body.kb #quick { translate:none !important; }
   body.kb #msgRow { position:fixed; left:2vw; right:2vw; width:auto; top:auto; bottom:6px; height:48px; z-index:60; }
   body.kb #quick { position:fixed; left:2vw; right:2vw; top:auto; bottom:60px; z-index:60; }
   body.kb #msgIn { font-size:18px; }
@@ -75,8 +79,8 @@
     <div class="cb" style="left:75.3cqw" id="tGift">&#127873;</div>
     <div class="cb" style="left:87.2cqw;font-size:5cqw">&#10150;</div>
   </div>
-  <div id="quick"></div>
-  <div id="msgRow"><input id="msgIn" placeholder="Tippen …" autocomplete="off" enterkeyhint="send"></div>
+  <div id="quick"><div id="qgrip" class="gp" title="Ziehen: Schnellleiste verschieben (Doppeltippen: zurück)">&#10303;</div><div id="qlist"></div></div>
+  <div id="msgRow"><div id="grip" class="gp" title="Ziehen: Eingabezeile verschieben (Doppeltippen: zurück)">&#10303;</div><input id="msgIn" placeholder="Tippen …" autocomplete="off" enterkeyhint="send"></div>
 </div>
 
 <div id="bar">
@@ -95,11 +99,13 @@
   const $ = id => document.getElementById(id), HUB = window.HUB, phone = $('phone');
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
   // the picture is 9:16 (like a phone); on a tablet there are black bars at the sides
-  function fit() { if (document.body.classList.contains('kb')) return; const W = innerWidth, H = innerHeight, h = Math.min(H, W * 16 / 9), w = h * 9 / 16; phone.style.width = w + 'px'; phone.style.height = h + 'px'; }
+  let baseH = innerHeight;      // window height without keyboard
+  function fit() { if (document.body.classList.contains('kb') || innerHeight < baseH - 150) return; const W = innerWidth, H = innerHeight, h = Math.min(H, W * 16 / 9), w = h * 9 / 16; phone.style.width = w + 'px'; phone.style.height = h + 'px'; }
   addEventListener('resize', fit); fit();
   // ---- move the picture up or down: press and hold a finger on the game, then drag (double tap = back to the middle)
   let offY = +store('wr_y') || 0;
-  const applyY = () => { phone.style.top = 'calc(50% + ' + offY + 'px)'; };
+  let topPx = innerHeight / 2 + offY;
+  const applyY = () => { phone.style.top = 'calc(50% + ' + offY + 'px)'; topPx = innerHeight / 2 + offY; };
   applyY();
   { const drag = $('drag'); let st = null, lastY = 0;
     drag.addEventListener('pointerdown', e => {
@@ -116,6 +122,23 @@
     drag.addEventListener('pointerup', up); drag.addEventListener('pointercancel', up);
     drag.addEventListener('dblclick', () => { offY = 0; applyY(); store('wr_y', '0'); });
   }
+  // ---- the line to type in and the quick buttons can each be moved freely: drag the grip (the six dots) on the left; double tap = back
+  function movable(grip, target, key) {
+    let pos = { x: 0, y: 0 }; try { pos = JSON.parse(store(key)) || pos; } catch (e) { /* no saved place */ }
+    const apply = () => { target.style.translate = pos.x + 'px ' + pos.y + 'px'; };
+    // keep the whole thing on the screen: the allowed shift comes from where it would sit without any shift
+    const limits = () => { const r = target.getBoundingClientRect(), bx = r.left - pos.x, by = r.top - pos.y; return { x0: -bx, x1: innerWidth - (bx + r.width), y0: -by, y1: innerHeight - (by + r.height) }; };
+    apply();
+    let st = null;
+    grip.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { grip.setPointerCapture(e.pointerId); } catch (er) { /* no capture */ } st = { x: e.clientX, y: e.clientY, ox: pos.x, oy: pos.y, L: limits() }; });
+    grip.addEventListener('pointermove', e => { if (!st) return; pos = { x: Math.max(st.L.x0, Math.min(st.L.x1, st.ox + e.clientX - st.x)), y: Math.max(st.L.y0, Math.min(st.L.y1, st.oy + e.clientY - st.y)) }; apply(); });
+    const up = () => { if (st) { store(key, JSON.stringify(pos)); st = null; } };
+    grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+    grip.addEventListener('dblclick', () => { pos = { x: 0, y: 0 }; apply(); store(key, JSON.stringify(pos)); });
+    // a saved place that would lie outside the screen (other window size) is brought back
+    setTimeout(() => { const L = limits(); pos = { x: Math.max(L.x0, Math.min(L.x1, pos.x)), y: Math.max(L.y0, Math.min(L.y1, pos.y)) }; apply(); }, 800);
+  }
+  movable($('grip'), $('msgRow'), 'wr_inp2'); movable($('qgrip'), $('quick'), 'wr_q2');
   // ---- chat strip
   const box = $('chatBox'); let lines = 0;
   const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
@@ -153,14 +176,19 @@
   let ui = store('wr_ui') !== '0';
   const setUI = on => { ui = on; store('wr_ui', on ? '1' : '0'); phone.classList.toggle('noui', !on); $('bKey').classList.toggle('on', on); };
   setUI(ui); $('bKey').onclick = () => { setUI(!ui); if (ui) $('msgIn').focus(); };
-  const kbOn = () => { document.body.classList.add('kb'); const r = phone.getBoundingClientRect(); phone.style.top = (r.top + r.height / 2) + 'px'; };
+  // keyboard: it is recognised by the shrinking window (not by the focus, which stays after the keyboard was closed)
+  const kbOn = () => { document.body.classList.add('kb'); phone.style.top = topPx + 'px'; };
   const kbOff = () => { document.body.classList.remove('kb'); applyY(); fit(); };
-  $('msgIn').addEventListener('focus', kbOn); $('msgIn').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('msgIn') && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#quick'))) kbOff(); }, 150));
+  addEventListener('resize', () => {
+    const open = innerHeight < baseH - 150, was = document.body.classList.contains('kb');
+    if (open && !was) kbOn(); else if (!open && was) kbOff();
+    if (!open) baseH = innerHeight;
+  });
   // quick buttons: one tap sends (MON, countries ...); the pencil edits the list
   const DEF = ['MON', 'Germany', 'Brazil', 'Japan', 'USA', '\u{1F339}'];
   let quick = []; try { quick = JSON.parse(store('wr_quick')) || DEF; } catch (e) { quick = DEF; }
   function drawQuick(edit) {
-    const q = $('quick'); q.textContent = '';
+    const q = $('qlist'); q.textContent = '';
     if (edit) {
       const i = document.createElement('input'); i.value = quick.join(', '); i.placeholder = 'MON, Germany, ...';
       const ok = document.createElement('button'); ok.textContent = 'OK';
