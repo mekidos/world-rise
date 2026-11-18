@@ -125,8 +125,8 @@ const CSS = `
   @keyframes bn-in { 0% { transform:translate(-50%,-50%) scale(.2) rotate(-6deg); opacity:0; } 10% { transform:translate(-50%,-50%) scale(1.08); opacity:1; } 15%,88% { transform:translate(-50%,-50%) scale(1); opacity:1; }
     100% { transform:translate(-50%,-180%) scale(.8); opacity:0; } }
   @keyframes bn-pulse { from { filter:brightness(1); box-shadow:0 0 4vw #ff2a00, 0 0.8vw 1.6vw #000a; } to { filter:brightness(1.35); box-shadow:0 0 10vw #ffb300, 0 0.8vw 1.6vw #000a; } }
-  .monbar { position:absolute; left:50%; bottom:6.5%; width:64vw; transform:translateX(-50%); display:none; z-index:3; padding:1vw 2.2vw 1.4vw; border-radius:2.2vw; background:#0b1026ea; border:0.35vw solid #ffffff2e; box-shadow:0 0.8vw 1.6vw #000a; }
-  .monbar.on { display:block; }
+  .monbar { position:absolute; left:50%; bottom:6.5%; width:64vw; transform:translateX(-50%) translateY(4vw); display:block; opacity:0; visibility:hidden; transition:opacity .9s ease, transform .9s cubic-bezier(.2,.8,.3,1), visibility 0s .9s; z-index:3; padding:1vw 2.2vw 1.4vw; border-radius:2.2vw; background:#0b1026ea; border:0.35vw solid #ffffff2e; box-shadow:0 0.8vw 1.6vw #000a; }
+  .monbar.on { opacity:1; visibility:visible; transform:translateX(-50%); transition:opacity .9s ease, transform .9s cubic-bezier(.2,.8,.3,1), visibility 0s; }
   .monbar .mb-top { display:flex; justify-content:space-between; align-items:baseline; font:900 3vw "Segoe UI",sans-serif; color:#fff; letter-spacing:.04em; }
   .monbar .mb-top b { color:#ffd84a; } .monbar .mb-top span { font-size:2.1vw; color:#ff6a6a; letter-spacing:.18em; }
   .monbar .mb-track { position:relative; height:4.4vw; margin-top:0.8vw; border-radius:2.2vw; background:#1a1f38; overflow:hidden; border:0.25vw solid #ffffff22; }

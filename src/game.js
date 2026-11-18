@@ -64,7 +64,7 @@ function applyLook() {
 const mon = { n: 0, seen: new Map(), who: new Map() };      // who: viewers that typed MON (uid -> {name, avatar, real})      // the MON bar: how often the word was typed, and when each viewer typed it last
 let monUntil = 0;      // the MON bar is only there for 2 s: when somebody types MON, and once a minute as a reminder
 function monShow() { if (!hud) return; if (opts.flags.monBar && round.state === 'play' && !editing && !round.doomed && performance.now() < monUntil) hud.setMon(mon.n, opts.mon.need); else hud.setMon(null); }
-function monFlash() { monUntil = performance.now() + 2000; monShow(); setTimeout(monShow, 2050); }
+function monFlash() { monUntil = performance.now() + 2800; monShow(); setTimeout(monShow, 2850); }      // 2 s fully there + a soft fade in and out
 setInterval(() => { if (round.state === 'play' && !round.doomed && !(wheel && wheel.isBusy())) monFlash(); }, 60000);
 /** a viewer typed MON (or the test button adds some); at 100 % the wheel of fortune starts */
 function monAdd(k = 1, uid = null) {

@@ -317,6 +317,14 @@ function demoGiftSend(user) {
   api.testGift({ user: user || 'Test-Zuschauer ' + (1 + Math.floor(Math.random() * 3)), gift: pick[0], diamonds: pick[1], count });
 }
 $('giftBtn').onclick = () => demoGiftSend();
+{      // ten fixed test gifts, cheap to a little dearer: one click = exactly this gift
+  const T = [['Rose', 1, '\u{1F339}'], ['TikTok', 1, '\u{1F3B5}'], ['Heart', 1, '\u2764'], ['Ice Cream Cone', 1, '\u{1F366}'], ['Finger Heart', 5, '\u{1FAF0}'], ['Rocket', 5, '\u{1F680}'], ['Perfume', 20, '\u{1F9F4}'], ['Doughnut', 30, '\u{1F369}'], ['Hand Heart', 100, '\u{1FAF6}'], ['Corgi', 299, '\u{1F415}']];
+  for (const [gift, diamonds, ic] of T) {
+    const b = document.createElement('button'); b.className = 'sec'; b.textContent = ic + ' ' + gift + ' (' + diamonds + ')';
+    b.onclick = () => api.testGift({ user: 'Test-Zuschauer 1', gift, diamonds, count: 1 });
+    $('giftTests').appendChild(b);
+  }
+}
 
 // ================= chat connection (automatic) =================
 let chatOn = false, autoChat = false, retryTimer = null, connecting = false;
