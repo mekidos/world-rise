@@ -50,7 +50,7 @@ const CSS = `
 export function createLayout(hud, o) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const rules = document.createElement('style'); document.head.appendChild(rules);
-  let lay = {}, edit = null, scene = 'play', hid = {};
+  let lay = {}, edit = null, scene = 'play', hid = {}, onlyKeys = null;
   const get = k => lay[k] || { x: 0, y: 0, s: 1 };
   function apply() {
     let css = '';
@@ -58,7 +58,7 @@ export function createLayout(hud, o) {
       const v = lay[k]; if (!sel || !v) continue;
       css += `#hud ${sel} { translate:${v.x.toFixed(2)}vw ${v.y.toFixed(2)}vh; scale:${v.s.toFixed(3)}; }\n`;
     }
-    for (const [k, sel] of LAYOUT_ITEMS) if (sel && hid[k]) css += `#hud ${sel} { display:none !important; }\n`;
+    if (!edit) for (const [k, sel] of LAYOUT_ITEMS) if (sel && hid[k]) css += `#hud ${sel} { display:none !important; }\n`;
     rules.textContent = css;
   }
   /** items the user switched off: { key: true } */
@@ -84,15 +84,15 @@ export function createLayout(hud, o) {
   function frame() {
     if (!edit) return;
     for (const [k, sel, , sc] of LAYOUT_ITEMS) {
-      const box = edit.boxes[k], r = sc === scene ? rectOf(k, sel) : null;
+      const box = edit.boxes[k], r = sc === scene && (!onlyKeys || onlyKeys.includes(k)) ? rectOf(k, sel) : null;
       box.style.display = r ? '' : 'none';
       if (r) Object.assign(box.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
     }
-    requestAnimationFrame(frame);
+    edit.raf = requestAnimationFrame(frame);
   }
-  function start(sc) {
-    scene = sc || 'play';
-    if (edit) return;
+  function start(sc, only) {
+    scene = sc || 'play'; onlyKeys = Array.isArray(only) && only.length ? only : null;
+    if (edit) { cancelAnimationFrame(edit.raf); edit.root.remove(); edit = null; }      // restart with another selection
     hud.classList.add('lay-on');
     const root = document.createElement('div'); root.className = 'lay-edit';
     const help = document.createElement('div'); help.className = 'lay-help';
@@ -117,12 +117,12 @@ export function createLayout(hud, o) {
       box.addEventListener('dblclick', () => { put(k, { x: 0, y: 0, s: 1 }); o.changed(lay); });
       root.appendChild(box); edit.boxes[k] = box;
     }
-    hud.appendChild(root);
-    requestAnimationFrame(frame);
+    hud.appendChild(root); apply();
+    edit.raf = requestAnimationFrame(frame);
   }
   function stop() {
     if (!edit) return;
-    edit.root.remove(); edit = null; hud.classList.remove('lay-on');
+    cancelAnimationFrame(edit.raf); edit.root.remove(); edit = null; hud.classList.remove('lay-on'); apply();
   }
   return {
     set, setHidden, visible: k => !hid[k], get: () => JSON.parse(JSON.stringify(lay)), start, stop, isEditing: () => !!edit, scene: () => scene,

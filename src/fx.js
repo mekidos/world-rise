@@ -3,7 +3,7 @@
 
 const CSS = `
   .fx-layer { position:absolute; inset:0; overflow:hidden; }
-  .fx-avatar { position:absolute; left:0; top:0; width:17vw; height:17vw; margin:-8.5vw 0 0 -8.5vw; border-radius:50%;
+  .fx-avatar { position:absolute; left:0; top:0; width:15.3vw; height:15.3vw; margin:-7.65vw 0 0 -7.65vw; border-radius:50%;
     border:0.9vw solid #ffd84a; box-shadow:0 0 3vw #ffb300cc, 0 0.8vw 2vw #0009; background:#223 center/cover no-repeat; will-change:transform; }
   .fx-flame { position:absolute; right:-2.4vw; bottom:-1.2vw; display:flex; align-items:center; gap:0.2vw; padding:0.1vw 1vw 0.1vw 0.6vw; border-radius:3vw; background:#2a0a00ee; border:0.35vw solid #ff9d2e; font:900 4.2vw/1.1 "Segoe UI",sans-serif; color:#ffe14a; box-shadow:0 0 2vw #ff6a00; animation:fx-flame .5s ease-in-out infinite alternate; }
   .fx-flame span { font-size:5.2vw; }
@@ -89,7 +89,7 @@ export function createFx(hud, globe) {
     d.avatar.style.backgroundImage = pic;
     if (o.captain) { const cr = document.createElement('span'); cr.className = 'fx-crown'; cr.textContent = '\u{1F451}'; d.avatar.appendChild(cr); }   // best player of this country
     if (o.streak) { const fl = document.createElement('div'); fl.className = 'fx-flame'; fl.innerHTML = '<span>\u{1F525}</span>' + o.streak; d.avatar.appendChild(fl); }      // taking part for many rounds in a row
-    d.userPill = el('fx-pill'); d.userPill.textContent = String(o.user).slice(0, 18);
+    d.userPill = el('fx-pill'); d.userPill.textContent = String(o.user).slice(0, 8);
     for (let i = 0; i < COINS; i++) {
       const c = { el: el('fx-coin'), start: COIN_START + i * COIN_GAP, dx: (Math.random() - 0.5) * 0.10, dy: (Math.random() - 0.5) * 0.035, sx: (Math.random() - 0.5) * 0.05, landed: false };
       c.el.style.opacity = '0';

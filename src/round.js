@@ -510,7 +510,7 @@ export function createRoundHud(hud) {
           const b = el('p p' + (k + 1), pod);
           el('pa', b).style.backgroundImage = `url("${u.avatar || placeholderAvatar(u.name)}")`;
           if (k === 0) el('picon icw ic-' + iconName, b, rankIcon);      // the same moving icon as in the live ranking
-          el('pn', b, u.name); el('pp', b, fmt(u.pts) + ' m'); el('st', b, String(k + 1));
+          el('pn', b, String(u.name).slice(0, 8)); el('pp', b, fmt(u.pts) + ' m'); el('st', b, String(k + 1));
         }
       }
       if (res.winner) {

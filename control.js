@@ -10,13 +10,13 @@ const cfgReady = api.loadConfig().then(c => { cfg = c || {}; return cfg; });
 // Tabs can be renamed (double click) and moved. Columns and block heights are resized with the handles.
 const DEFAULT_TABS = [
   { id: '__gear', name: '\u2699', blocks: ['gear'] },
-  { id: 'layout', name: 'Einblendungen', blocks: ['layout', 'layvis'] },
+  { id: 'layout', name: 'Einblendungen', blocks: ['layout'] },
   { id: 'chat', name: 'TikTok-Chat', blocks: ['chat'] },
   { id: 'round', name: 'Runde', blocks: ['round'] },
   { id: 'test', name: 'Test', blocks: ['test'] },
   { id: 'audio', name: 'Musik und Ton', blocks: ['music', 'sounds', 'audioout'] },
   { id: 'look', name: 'Aussehen', blocks: ['hit', 'ideas', 'details', 'globeev', 'monsters', 'wheelfx', 'monbar', 'picedit', 'texts'] },
-  { id: 'log', name: 'Chat-Protokoll', blocks: ['livestats', 'chatlog'] }
+  { id: 'log', name: 'Chat-Protokoll', blocks: ['livestats', 'demoset', 'chatlog'] }
 ];
 const blockEls = new Map([...document.querySelectorAll('#store .blk')].map(e => [e.dataset.blk, e]));
 for (const [id, el] of blockEls) {      // header with a grip: the block is dragged by it
@@ -29,9 +29,12 @@ let tabs = [], activeTab = '', dragTab = null, heights = {}, widths = {};      /
 const tabbar = $('tabbar'), panes = $('panes');
 // the gear tab is an ordinary tab (always the first): its block holds search, round status, window size and the standard layout
 $('gearSearch').appendChild($('search')); $('gearStatus').appendChild($('topStatus'));
-$('winApply').onclick = () => { api.windowStdSize(Math.round(+$('winW').value) || 1350, Math.round(+$('winH').value) || 940); };
+$('winApply').onclick = async () => {
+  const r = await api.windowStdSize(Math.round(+$('winW').value) || 1350, Math.round(+$('winH').value) || 940), m = $('winMsg');
+  if (r) { m.style.display = ''; m.textContent = r.clamped ? 'Der Bildschirm lässt nur ' + r.w + ' × ' + r.h + ' Pixel zu (gewünscht: ' + r.wanted.w + ' × ' + r.wanted.h + ').' : 'Übernommen: ' + r.w + ' × ' + r.h + ' Pixel.'; }
+};
 cfgReady.then(c => { if (c.winStd) { $('winW').value = c.winStd.w; $('winH').value = c.winStd.h; } });
-setInterval(() => { const e = $('winSize'); if (e) e.textContent = 'Fenster ' + outerWidth + ' × ' + outerHeight + ' Pixel, Inhalt ' + innerWidth + ' × ' + innerHeight + ' Pixel'; }, 500);
+setInterval(async () => { const i = await api.windowInfo(), e = $('winSize'); if (i && e) e.textContent = 'Fenster ' + i.w + ' × ' + i.h + ' Pixel (nutzbarer Bildschirm ' + i.areaW + ' × ' + i.areaH + ', Skalierung ' + Math.round(i.scale * 100) + ' %)'; }, 700);
 const clone = o => JSON.parse(JSON.stringify(o));
 const blocksOf = t => t.cols.flatMap(c => c.b);
 const tabOf = id => tabs.find(t => blocksOf(t).includes(id));
@@ -100,7 +103,10 @@ function draw() {
     const b = document.createElement('button'); b.className = 'tb' + (isGear ? ' gear' : '') + (t.id === activeTab ? ' on' : ''); b.draggable = !isGear; b.dataset.tab = t.id;
     const nm = document.createElement('span'); nm.textContent = t.name; b.appendChild(nm);
     if (!blocksOf(t).length && tabs.length > 1 && !isGear) { const x = document.createElement('span'); x.className = 'x'; x.textContent = '✕'; x.title = 'Leeren Tab löschen'; x.onclick = e => { e.stopPropagation(); tabs = tabs.filter(q => q !== t); draw(); saveTabs(); }; b.appendChild(x); }
-    b.onclick = () => { activeTab = t.id; draw(); saveTabs(); };
+    b.onclick = () => {
+      if (activeTab === t.id) return;
+      activeTab = t.id; tabbar.querySelectorAll('.tb[data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === t.id)); panes.querySelectorAll('.pane').forEach(x => x.classList.toggle('on', x.dataset.tab === t.id)); saveTabs();
+    };
     b.title = isGear ? 'Einstellungen dieses Fensters: Größe, Suche, Standardaufbau' : 'Doppelklick zum Umbenennen, ziehen zum Verschieben';
     b.ondblclick = () => {
       if (isGear) return;
@@ -269,7 +275,7 @@ function setResult(id, status) {
   if (ok && chip) { const row = chip.parentElement; setTimeout(() => { if (row.isConnected && !row.classList.contains('gone')) dropEntry(row, 0); }, 75000); }      // safety net
 }
 function clearLog() {
-  $('chatLog').textContent = ''; entries.clear(); cRecv = cCmd = cGifts = 0;
+  $('chatLog').textContent = ''; entries.clear(); cRecv = cCmd = cGifts = 0; giftCount.clear(); drawGifts();
   ['cntRecv', 'cntCmd', 'cntGifts'].forEach(i => $(i).textContent = '0');
 }
 $('clearLog').onclick = clearLog;
@@ -287,17 +293,21 @@ function sendTest() {
 $('sendBtn').onclick = sendTest;
 $('testMsg').addEventListener('keydown', e => { if (e.key === 'Enter') sendTest(); });
 api.onChat(m => { cRecv++; $('cntRecv').textContent = cRecv; addEntry(m.id, m.user, m.text, 'chat', m.delayMs); });
+const GIFT_ICON = { 'Rose': '\u{1F339}', 'TikTok': '\u{1F3B5}', 'Finger Heart': '\u{1FAF0}', 'Doughnut': '\u{1F369}', 'Confetti': '\u{1F38A}' }, giftCount = new Map();
+function drawGifts() {
+  const box = $('giftList'); box.textContent = '';
+  for (const [name, n] of giftCount) { const c = document.createElement('span'); c.className = 'gchip'; c.title = name; c.append((GIFT_ICON[name] || '\u{1F381}') + ' ', Object.assign(document.createElement('b'), { textContent: '\u00D7' + n })); box.appendChild(c); }
+}
 api.onGift(g => {
-  cGifts += g.count; $('cntGifts').textContent = cGifts;
+  cGifts += g.count; $('cntGifts').textContent = cGifts; giftCount.set(g.gift, (giftCount.get(g.gift) || 0) + g.count); drawGifts();
   const el = addEntry(null, g.user, '\u{1F381} ' + g.gift + ' × ' + g.count, g.test ? 'test' : 'chat');
   el.children[3].textContent = (g.diamonds * g.count) + ' Diamanten'; el.children[3].className = 'chip warn';
   if ($('statsView').classList.contains('on')) refreshStats();
 });
-$('giftBtn').onclick = () => {
-  const gifts = [['Rose', 1], ['TikTok', 1], ['Finger Heart', 5], ['Doughnut', 30], ['Confetti', 100]];
-  const [gift, diamonds] = gifts[Math.floor(Math.random() * gifts.length)];
-  api.testGift({ user: 'Test-Zuschauer ' + (1 + Math.floor(Math.random() * 3)), gift, diamonds, count: 1 + Math.floor(Math.random() * 3) });
-};
+const DEMO_GIFTS = [['Rose', 1], ['TikTok', 1], ['Finger Heart', 5], ['Doughnut', 30], ['Confetti', 100]];
+let giftIx = 0;
+function demoGiftSend(user) { const [gift, diamonds] = DEMO_GIFTS[giftIx++ % DEMO_GIFTS.length]; api.testGift({ user: user || 'Test-Zuschauer ' + (1 + Math.floor(Math.random() * 3)), gift, diamonds, count: 1 }); }
+$('giftBtn').onclick = () => demoGiftSend();
 
 // ================= chat connection (automatic) =================
 let chatOn = false, autoChat = false, retryTimer = null, connecting = false;
@@ -343,9 +353,9 @@ const resultsSec = () => Math.max(5, parseInt($('resultsSec').value, 10) || 15);
 const flagBoxes = [...document.querySelectorAll('input.flag')];
 const flags = () => Object.fromEntries(flagBoxes.map(b => [b.dataset.flag, b.checked]));
 function setRoundFields(sec) { $('roundMin').value = Math.floor(sec / 60); $('roundSecs').value = sec % 60; }
-function sendOpts() { api.ctl({ type: 'opts', height: $('optHeight').value, cam: $('optCam').value, headerFx: $('optHeader').value, hitFx: $('optHit').value, clouds: $('optClouds').value, rankIcon: $('optIcon').value, labels: $('optLabels').checked, meteors: $('optMeteors').checked, flags: flags(), mon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, goOut: $('optGoOut').value, overOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() }); }
+function sendOpts() { api.ctl({ type: 'opts', height: $('optHeight').value, cam: $('optCam').value, headerFx: $('optHeader').value, hitFx: $('optHit').value, clouds: $('optClouds').value, cloudAmt: $('optCloudAmt').value / 100, shapeN: +$('optShapeN').value, rankIcon: $('optIcon').value, labels: $('optLabels').checked, meteors: $('optMeteors').checked, flags: flags(), mon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, goOut: $('optGoOut').value, overOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() }); }
 function saveOpts() {
-  api.saveConfig({ optHeight: $('optHeight').value, optCam: $('optCam').value, optHeader: $('optHeader').value, optHit: $('optHit').value, optClouds: $('optClouds').value, optIcon: $('optIcon').value, optLabels: $('optLabels').checked, optMeteors: $('optMeteors').checked, optFlags: flags(), optMon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, optGoOut: $('optGoOut').value, optOverOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() });
+  api.saveConfig({ optHeight: $('optHeight').value, optCam: $('optCam').value, optHeader: $('optHeader').value, optHit: $('optHit').value, optClouds: $('optClouds').value, optCloudAmt: $('optCloudAmt').value, optShapeN: $('optShapeN').value, optIcon: $('optIcon').value, optLabels: $('optLabels').checked, optMeteors: $('optMeteors').checked, optFlags: flags(), optMon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, optGoOut: $('optGoOut').value, optOverOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() });
   sendOpts();
 }
 cfgReady.then(c => {
@@ -357,6 +367,9 @@ cfgReady.then(c => {
   if (c.optFlags && !c.flagsV2) { c.optFlags.duel = true; c.optFlags.podium = true; c.optFlags.eye = false; api.saveConfig({ flagsV2: true, optFlags: c.optFlags }); }
   if (c.optFlags) for (const b of flagBoxes) if (c.optFlags[b.dataset.flag] != null) b.checked = !!c.optFlags[b.dataset.flag];
   if (c.optMon) { $('monNeed').value = c.optMon.need; $('monGap').value = c.optMon.gap; }
+  if (c.optCloudAmt) $('optCloudAmt').value = c.optCloudAmt;
+  if (c.optShapeN) $('optShapeN').value = c.optShapeN;
+  $('cloudAmtLbl').textContent = $('optCloudAmt').value; $('shapeNLbl').textContent = $('optShapeN').value;
   if (c.optIcon) { $('optIcon').value = c.optIcon; if (!$('optIcon').value) $('optIcon').value = 'crown'; }
   if (c.optGoOut) $('optGoOut').value = c.optGoOut;
   if (c.optOverOut) $('optOverOut').value = c.optOverOut;
@@ -366,7 +379,9 @@ cfgReady.then(c => {
   if (c.resultsSec) $('resultsSec').value = c.resultsSec;
   sendOpts();
 });
-for (const id of ['optHeight', 'optCam', 'optHeader', 'optHit', 'optClouds', 'optIcon', 'optGoOut', 'optOverOut', 'optLabels', 'optMeteors', 'roundMin', 'roundSecs', 'resultsSec', 'monNeed', 'monGap']) $(id).onchange = saveOpts;
+for (const id of ['optHeight', 'optCam', 'optHeader', 'optHit', 'optClouds', 'optIcon', 'optGoOut', 'optOverOut', 'optLabels', 'optMeteors', 'roundMin', 'roundSecs', 'resultsSec', 'monNeed', 'monGap', 'optCloudAmt', 'optShapeN']) $(id).onchange = saveOpts;
+$('optCloudAmt').oninput = () => { $('cloudAmtLbl').textContent = $('optCloudAmt').value; saveOpts(); };
+$('optShapeN').oninput = () => { $('shapeNLbl').textContent = $('optShapeN').value; saveOpts(); };
 for (const b of flagBoxes) b.onchange = () => { saveOpts(); drawDropdowns(); };
 // pull-down lists with check boxes: open with a click on the bar, close with a click anywhere else
 function drawDropdowns() { document.querySelectorAll('.dd').forEach(d => { const all = [...d.querySelectorAll('input')]; d.querySelector('.ddBtn b').textContent = all.filter(b => b.checked).length + ' von ' + all.length + ' an'; }); }
@@ -416,7 +431,8 @@ async function playTrack(i) {
   if (r !== false) { music.current = r; drawPlaylist(); }
 }
 api.musicList().then(m => { music = m; $('musicMode').value = m.mode; drawPlaylist(); });
-api.musicState().then(st => { $('musicVol').value = st.musicVol; $('sfxVol').value = st.sfxVol; });
+const pctLbl = () => { $('musicPct').textContent = Math.round($('musicVol').value * 100); $('sfxPct').textContent = Math.round($('sfxVol').value * 100); };
+api.musicState().then(st => { $('musicVol').value = st.musicVol; $('sfxVol').value = st.sfxVol; pctLbl(); });
 $('musicBtn').onclick = async () => {
   const had = music.files.length;
   music = { ...music, ...(await api.musicAdd()), mode: $('musicMode').value };
@@ -426,7 +442,7 @@ $('musicBtn').onclick = async () => {
 $('musicMode').onchange = () => { music.mode = $('musicMode').value; api.saveConfig({ musicMode: music.mode }); playTrack(music.current); };
 $('musicToggle').onclick = () => api.ctl({ type: 'musicToggle' });
 function sendVol() { api.setVolumes({ music: parseFloat($('musicVol').value), sfx: parseFloat($('sfxVol').value) }); }
-$('musicVol').oninput = sendVol; $('sfxVol').oninput = sendVol;
+$('musicVol').oninput = () => { pctLbl(); sendVol(); }; $('sfxVol').oninput = () => { pctLbl(); sendVol(); };
 
 // ================= messages from the game window =================
 let lastStatusAt = 0;
@@ -472,18 +488,24 @@ const DEMO_USERS = ['Mia', 'Leon', 'Sofia', 'Noah', 'Emma', 'Lukas', 'Aylin', 'M
 let demoTimer = null, demoLast = '';
 function demoTick() {
   // now and then a second viewer names the country that just came, so rankings and combos have something to show
-  const name = demoLast && Math.random() < 0.22 ? demoLast : nextDemoCountry();
-  demoLast = name;
-  sendToGame(DEMO_USERS[Math.floor(Math.random() * DEMO_USERS.length)], name, 'test');
+  const user = DEMO_USERS[Math.floor(Math.random() * DEMO_USERS.length)], r = Math.random() * 100, pc = id => Math.max(0, Math.min(100, +$(id).value || 0));
+  if ($('demoGift').checked && Math.random() * 100 < pc('demoGiftPct')) demoGiftSend(user);
+  if ($('demoMon').checked && r < pc('demoMonPct')) sendToGame(user, 'MON', 'test');
+  else {
+    const fav = $('demoFav').value.trim(), name = fav && Math.random() * 100 < pc('demoFavPct') ? fav : demoLast && Math.random() < 0.22 ? demoLast : nextDemoCountry();
+    demoLast = name; sendToGame(user, name, 'test');
+  }
   demoTimer = setTimeout(demoTick, parseFloat($('demoSpeed').value) * 1000 * (0.6 + Math.random() * 0.8));
 }
 $('demoBtn').onclick = () => {
   if (demoTimer) { clearTimeout(demoTimer); demoTimer = null; $('demoBtn').textContent = 'Demo starten'; }
   else { $('demoBtn').textContent = 'Demo stoppen'; demoTick(); }
 };
+$('demoWheel').onclick = () => api.ctl({ type: 'wheel' });
 $('demoSpeed').oninput = () => { $('demoLbl').textContent = parseFloat($('demoSpeed').value).toFixed(1); };
 
 // ================= own sounds =================
+for (const [k, t] of [['point', 'Punkt-Ton (Land bekommt Punkte)'],['whoosh', 'Rauschen (Flüge, Wechsel)'],['lead', 'Glanz (Führungswechsel, Gewinner)'],['win', 'Rundenende'],['cheer', 'Jubel im Endbild'],['tick', 'Tick (Countdown, Glücksrad)'],['charge', 'Aufladen (Waffe, Alarm)'],['laser', 'Laserstrahl'],['boom', 'Explosion des Globus'],['rebuild', 'Globus setzt sich zusammen'],['gong', 'Gong (Katze)'],['roar', 'Brüllen der Monster'],['punch', 'Faustschlag, Einschlag'],['squeeze', 'Zerdrücken (Kraken)'],['crack', 'Risse im Globus'],['drill', 'Bohren (Wurm)'],['suck', 'Einsaugen (Schlund, Wirbel)'],['chomp', 'Schmatzen'],['freeze', 'Einfrieren (Frost)'],['beam', 'Wegbeamen'],['kiss', 'Kuss (Schlund)'],['wave', 'Schallwelle'],]) { const d = document.createElement('div'); d.className = 'snd'; d.dataset.snd = k; d.innerHTML = '<span></span><b>eingebaut</b><button class="sec">Datei...</button><button class="sec">Zurück</button>'; d.children[0].textContent = t; $('sndList').appendChild(d); }
 function drawSounds(names) {
   document.querySelectorAll('.snd').forEach(row => { const n = (names || {})[row.dataset.snd]; row.children[1].textContent = n || 'eingebaut'; row.children[1].style.color = n ? 'var(--ok)' : ''; });
 }
@@ -627,11 +649,12 @@ async function drawDay() {
 let layEditing = false, layCur = {}, layPresets = [];
 function layOn(on) {
   layEditing = on; $('layBtn').textContent = on ? 'Fertig' : 'Verschieben starten';
-  api.ctl({ type: 'layoutEdit', on, scene: $('layScene').value });
+  api.ctl(editMsg(on));
 }
+function movList() { return LAY_ITEMS.filter(i => i[2] === lvScene && movSel[i[0]]).map(i => i[0]); }
+function editMsg(on) { return { type: 'layoutEdit', on, scene: $('layScene').value, only: movList() }; }
 $('layBtn').onclick = () => layOn(!layEditing);
-$('layScene').onchange = () => { if (layEditing) api.ctl({ type: 'layoutEdit', on: true, scene: $('layScene').value }); };
-function useLayout(l, info) { layCur = JSON.parse(JSON.stringify(l || {})); api.saveConfig({ layout: layCur }); api.ctl({ type: 'layout', layout: layCur }); $('layInfo').textContent = info; if (layEditing) api.ctl({ type: 'layoutEdit', on: true, scene: $('layScene').value }); }
+function useLayout(l, info) { layCur = JSON.parse(JSON.stringify(l || {})); api.saveConfig({ layout: layCur }); api.ctl({ type: 'layout', layout: layCur }); $('layInfo').textContent = info; if (layEditing) api.ctl(editMsg(true)); }
 $('layReset').onclick = () => { if (confirm('Alle Einblendungen an ihre ursprüngliche Stelle und Größe zurücksetzen?')) useLayout({}, 'Alles zurückgesetzt.'); };
 function drawPresets() {
   const box = $('layPresets'); box.textContent = '';
@@ -664,21 +687,27 @@ const LAY_ITEMS = [
   ['timerNext', 'Timer nächste Runde', 'results'], ['num', 'Große Countdown-Zahl', 'results'], ['rsTitle', 'ROUND OVER', 'results'], ['rsWinner', 'Gewinner-Leiste', 'results'], ['rsSub', 'Überschrift der Liste', 'results'],
   ['rsList', 'Länderliste', 'results'], ['pod', 'Podest', 'results'], ['rsChamp', 'Sieger-Name unten', 'results'], ['trophy', '3D-Land', 'results'], ['flag', 'Flagge', 'results']
 ];
-let layHidden = {}, lvScene = 'play';
+let layHidden = {}, lvScene = 'play', movSel = {};
 function drawLayVis() {
   const tabsEl = $('lvTabs'), list = $('lvList'); tabsEl.textContent = ''; list.textContent = '';
   for (const [sc, name] of LAY_SCENES) {
     const off = LAY_ITEMS.filter(i => i[2] === sc && layHidden[i[0]]).length;
     const b = document.createElement('button'); b.className = 'sec' + (sc === lvScene ? ' on' : ''); b.textContent = name + (off ? ' (' + off + ' aus)' : '');
-    b.onclick = () => { lvScene = sc; drawLayVis(); }; tabsEl.appendChild(b);
+    b.onclick = () => { lvScene = sc; $('layScene').value = sc; if (layEditing) api.ctl(editMsg(true)); drawLayVis(); }; tabsEl.appendChild(b);
   }
   for (const [k, name, sc] of LAY_ITEMS) {
     if (sc !== lvScene) continue;
-    const l = document.createElement('label'); l.className = 'chk'; const c = document.createElement('input'); c.type = 'checkbox'; c.checked = !layHidden[k];
+    const row = document.createElement('div'); row.className = 'lvRow';
+    const l1 = document.createElement('label'); l1.className = 'chk nm'; const c = document.createElement('input'); c.type = 'checkbox'; c.checked = !layHidden[k];
     c.onchange = () => { if (c.checked) delete layHidden[k]; else layHidden[k] = true; api.saveConfig({ layHidden }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); drawLayVis(); };
-    l.append(c, ' ' + name); list.appendChild(l);
+    l1.append(c, ' ' + name);
+    const l2 = document.createElement('label'); l2.className = 'mv'; const m = document.createElement('input'); m.type = 'checkbox'; m.checked = !!movSel[k];
+    m.onchange = () => { if (m.checked) movSel[k] = true; else delete movSel[k]; if (layEditing) api.ctl(editMsg(true)); };
+    l2.append(m, ' verschieben'); row.append(l1, l2); list.appendChild(row);
   }
 }
+$('lvAll').onclick = () => { for (const i of LAY_ITEMS) if (i[2] === lvScene) movSel[i[0]] = true; if (layEditing) api.ctl(editMsg(true)); drawLayVis(); };
+$('lvNone').onclick = () => { for (const i of LAY_ITEMS) if (i[2] === lvScene) delete movSel[i[0]]; if (layEditing) api.ctl(editMsg(true)); drawLayVis(); };
 cfgReady.then(c => { layHidden = c.layHidden && typeof c.layHidden === 'object' ? c.layHidden : {}; drawLayVis(); });
 drawLayVis();
 

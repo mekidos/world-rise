@@ -1030,14 +1030,16 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     return out;
   })();
   const shapeClouds = [];
-  for (let i = 0; i < 4; i++) {
+  let shapeActive = 4, cloudMul = 1;
+  for (let i = 0; i < 12; i++) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shapeTex[i % shapeTex.length], transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, color: 0xf2f7ff }));
     m.renderOrder = 4; m.visible = false; globeRoot.add(m); shapeClouds.push({ m, lng: Math.random() * 360, lat: -50 + Math.random() * 100, size: 0.5 + Math.random() * 0.2, tex: i % shapeTex.length, rot: (Math.random() - 0.5) * 0.7, t: Math.random() * 20 });
   }
   const upN = new THREE.Vector3(0, 1, 0);
   function updateShapeClouds(dt) {
     const zoom = Math.max(0, Math.min(1, (cam.h - 2.0) / 2.5));
-    for (const c of shapeClouds) {
+    for (const [ci, c] of shapeClouds.entries()) {
+      if (ci >= shapeActive) { c.m.visible = false; continue; }
       c.t += dt; c.lng += dt * 1.6;      // slow drift to the east
       const dir = unit(c.lng, c.lat), facing = dir.dot(tmp.copy(camera.position).normalize());
       const vis = shapeCloudsOn && zoom > 0.02 && facing > 0.25;
@@ -1537,6 +1539,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     if (u > 0.05 && !g.userData.beamed) { g.userData.beamed = true; cue('beam'); }
     return false;
   }
+  const leaveBy = (g, e) => { const L = (MON.hw + MON.hh) * 1.3; g.position.x += MON.ex * e * e * L; g.position.y += MON.ey * e * e * L; };
   const toGlobe = (from, r = 1, out = mB) => out.copy(from).sub(gL).normalize().multiplyScalar(r).add(gL);      // the place on the globe below "from"
 
   // ----- 1. KRAKEN: a whole eye in an iron cage, eight huge tentacles grab the globe and squeeze it until it breaks -----
@@ -1577,8 +1580,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     back.scale.set(1.3, 1.3, 0.9);
     const tentMat = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x553344, shininess: 40 });
     const tents = []; for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.BufferGeometry(), tentMat); m.frustumCulled = false; g.add(m); tents.push(m); }
-    return { g, reset() { g.rotation.z = 0; g.scale.set(1, 1, 1); }, update(t, dt, fire) {
-      const P = hover(t); g.position.copy(P);
+    return { g, reset() { g.rotation.z = 0; g.scale.set(1, 1, 1); tents.forEach(m => { m.visible = true; }); }, update(t, dt, fire) {
+      const P = hover(t); tents.forEach(m => { m.visible = fire; }); g.position.copy(P);
       ball.rotation.set(Math.sin(t * 0.9) * 0.15, Math.sin(t * 0.7) * 0.25, 0);
       eyeMat.uniforms.blink.value = (t % 3.1) < 0.2 ? Math.sin(Math.PI * (t % 3.1) / 0.2) : 0;
       let reach, squeeze = 0;
@@ -1592,14 +1595,14 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         if (MON.done) reach = 1 - 0.6 * ease3((t - 4.6) / 1.2);
         eyeMat.uniforms.charge.value = squeeze;
       } else {
-        reach = 0.55 * ease3((t - 1.1) / 1.2) * (1 - ease3((t - 4.6) / 1.0)) + 0.06 * Math.sin(t * 2.3) * ease3(t - 1.2);
+        reach = 0.03;      // a harmless visit: it only looks, the arms stay in
         if (t > 1.1 && !MON.c1) { MON.c1 = 1; cue('roar'); }
         eyeMat.uniforms.charge.value = 0.5 + 0.5 * Math.sin(t * 3);
       }
       // the tentacles: from the back of the monster, around the limb of the globe and behind it
       const cg = mC.copy(gL).sub(P);      // centre of the globe in the monster's frame
       MON.odd = !MON.odd;
-      for (let i = MON.odd ? 0 : 1; i < 8; i += 2) {
+      for (let i = MON.odd ? 0 : 1; fire && i < 8; i += 2) {
         const a = i / 8 * 6.283 + 0.3, th = a + (MON.side > 0 ? 0.15 : -0.15), wr = Math.sin(t * 2.2 + i * 1.7) * (1 - squeeze) * 0.12;
         // every tentacle runs down to the globe below the eye and then winds around it on its own great circle, close to the surface
         const R = 1.06 - squeeze * 0.04 + wr * 0.2, d0 = tV1.copy(P).sub(gL).normalize().clone(), ref = Math.abs(d0.y) < 0.9 ? YAX : tV2.set(1, 0, 0);
@@ -1609,7 +1612,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         for (let k = 0; k <= 12; k++) { const ph = 0.25 + k * 0.4; pts.push(cg.clone().addScaledVector(d0, Math.cos(ph) * R).addScaledVector(tang, Math.sin(ph) * R)); }
         const old = tents[i].geometry; tents[i].geometry = tentacleGeo(pts, reach, 0.036, cg); old.dispose();
       }
-      if (!fire && t > 5.0) { const e = (t - 5.0) / 1.1; g.rotation.z = e * 9; g.scale.setScalar(Math.max(0.001, 1 - e)); g.position.x += MON.side * e * e * 1.2; g.position.y += e * e * 1.0; return e >= 1; }      // it spins away and gets small
+      if (!fire && t > 3.8) { const e = (t - 3.8) / 1.5; leaveBy(g, e); return e >= 1; }      // it leaves the picture
       return false;
     } };
   })();
@@ -1692,10 +1695,11 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       }
     }
     const F = new THREE.Vector3(), hit = new THREE.Vector3();
-    return { g, reset() { rig.scale.set(1.0, 1.0, 1.0); }, update(t, dt, fire) {
-      F.copy(gL).add(tV3.set(0, 1.0, 0));                                  // the top of the globe, seen from the camera
-      const u = Math.max(0, Math.min(1, (t - 0.2) / 0.7));                 // lands: falls from above, faster and faster
-      g.position.copy(F); g.position.y += 0.95 * (1 - u * u);
+    return { g, reset() { rig.scale.set(1.0, 1.0, 1.0); g.rotation.z = 0; }, update(t, dt, fire) {
+      const sa = Math.sin(MON.ang), ca = Math.cos(MON.ang); g.rotation.z = -MON.ang;      // it lands on a different place of the rim each time
+      F.copy(gL).add(tV3.set(sa, ca, 0));
+      const u = Math.max(0, Math.min(1, (t - 0.2) / 0.7));                 // lands: falls from outside, faster and faster
+      g.position.copy(F); g.position.x += sa * 0.95 * (1 - u * u); g.position.y += ca * 0.95 * (1 - u * u);
       if (u >= 1 && !MON.land) { MON.land = true; wob(0.05); cue('punch'); hit.copy(F); flashAt(hit.set(F.x, F.y - 0.02, F.z + 0.05), 0.5); }
       const sq = MON.land ? Math.exp(-(t - 0.9) * 8) : 0;                  // squashes a little when the feet touch
       rig.scale.set(1.0 * (1 + 0.1 * sq), 1.0 * (1 - 0.16 * sq), 1.0 * (1 + 0.1 * sq));
@@ -1726,7 +1730,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         const pound = t > 1.6 && t < 3.2 ? Math.abs(Math.sin((t - 1.6) * 5.2)) : 0;
         for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; H[i] = lerp3(idle(s, t), chestPt(s), pound * (((Math.floor((t - 1.6) * 5.2 / Math.PI) + i) % 2) ? 1 : 0.15), new THREE.Vector3()); }
         if (pound > 0.95 && !MON.hit) { MON.hit = 1; cue('punch'); wob(0.02); } else if (pound < 0.3) MON.hit = 0;
-        if (t > 3.6) { const e = (t - 3.6) / 1.1; pose(H, 0, 0.6 * Math.min(1, e * 5)); g.position.y += 3.0 * e * e + 0.2 * Math.min(1, e * 6); rig.scale.multiplyScalar(Math.max(0.05, 1 - 0.9 * e)); return e >= 1; }      // it jumps off into space
+        if (t > 3.6) { const e = (t - 3.6) / 1.1; pose(H, 0, 0.6 * Math.min(1, e * 5)); g.position.x += sa * (3.0 * e * e + 0.2 * Math.min(1, e * 6)); g.position.y += ca * (3.0 * e * e + 0.2 * Math.min(1, e * 6)); rig.scale.multiplyScalar(Math.max(0.05, 1 - 0.9 * e)); return e >= 1; }      // it jumps off into space
       }
       pose(H, lean, crouch);
       for (const e of eyes) e.scale.setScalar(0.85 + 0.35 * (fire ? 1 : 0.5 + 0.5 * Math.sin(t * 4)));
@@ -1863,13 +1867,13 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
           const s = ease3((t - (hitT + 1.0)) / 2.0); open = Math.max(open, ease3((t - (hitT + 0.85)) / 0.4));
           rig.scale.setScalar(1 + 0.9 * s);                                          // the more it swallows, the fatter it gets
           const v = ease3((t - (hitT + 2.4)) / 0.8); if (v > 0) { rig.scale.multiplyScalar(1 + 0.06 * Math.sin(t * 70) * v); g.position.x += (Math.random() - 0.5) * 0.04 * v; g.position.y += (Math.random() - 0.5) * 0.04 * v; if (!MON.c1b) { MON.c1b = 1; cue('squeeze'); } }
-          if (t > hitT + 3.2 && !MON.done) { MON.done = true; origin.copy(g.getWorldPosition(mw2)); g.visible = false; explode({ origin }); cue('boom'); }      // it bursts like the globe did: nothing of it is left
+          if (t > hitT + 3.2 && !MON.done) { MON.done = true; origin.copy(g.getWorldPosition(mw2)); g.visible = false; breakApart(g, 1.6, 0.9); }      // it bursts like the globe did (only its own pieces; the globe is destroyed just once)
         }
         lips(Math.max(0, kiss * (1 - open)), open);
       } else {
         lips(kiss, 0);
         if (t > 1.3 && !MON.c1) { MON.c1 = 1; cue('roar'); }
-        if (t > 4.2) { const e = (t - 4.2) / 0.9; rig.scale.setScalar(Math.max(0.001, 1 - e)); rig.rotation.z = e * 10; return e >= 1; }      // it pulls itself into a point and is gone
+        if (t > 4.2) { const e = (t - 4.2) / 1.4; leaveBy(g, e); return e >= 1; }      // it leaves the picture
       }
       for (let i = 0; i < eyes.length; i++) eyes[i].scale.set(1, (t * 0.9 + i * 0.37) % 2.4 < 0.12 ? 0.12 : 1, 1);
       return false;
@@ -1924,8 +1928,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       // harmless visit: the crystals circle above the globe, then they shatter
       if (t > 1.9) cr.forEach((c, i) => { const a = (t - 1.9) * 1.3 + i * 1.256; c.position.copy(gL).add(tmp.set(Math.cos(a) * 1.5, 0.15 + Math.sin(a * 1.7 + i) * 0.4, Math.sin(a) * 1.3)); c.quaternion.setFromUnitVectors(YAX, tmp.normalize()); });
       if (t > 1.9 && !MON.c2) { MON.c2 = 1; cue('freeze'); }
-      if (t > 4.6 && !MON.shat) { MON.shat = true; breakApart(g, 0.9, 1.3); g.visible = false; }
-      return t > 6.0;
+      if (t > 4.2) { const e = (t - 4.2) / 1.5; cr.forEach(c => { c.position.x += MON.ex * e * e * (MON.hw + MON.hh) * 1.3; c.position.y += MON.ey * e * e * (MON.hw + MON.hh) * 1.3; }); return e >= 1; }      // they leave the picture
     } };
   })();
 
@@ -2060,7 +2063,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   function startMonster(kind, mode, cueFn) {
     if (!monsters[kind] || MON.kind || boom.t >= 0) return false;
     camera.updateMatrixWorld();
-    Object.assign(MON, { kind, mode, t: 0, done: false, cue: cueFn || null, side: Math.random() < 0.5 ? -1 : 1, hit: -1, c1: 0, c1b: 0, c2: 0, c3: 0, land: false, split: false, breakAt: 0, burst: false, shat: false, mset: false, stset: false, beamedAway: false });
+    Object.assign(MON, { kind, mode, t: 0, done: false, cue: cueFn || null, side: Math.random() < 0.5 ? -1 : 1, ang: [-1.0, -0.7, -0.35, 0, 0.35, 0.7, 1.0][Math.floor(Math.random() * 7)], ex: 0, ey: 0, hit: -1, c1: 0, c1b: 0, c2: 0, c3: 0, land: false, split: false, breakAt: 0, burst: false, shat: false, mset: false, stset: false, beamedAway: false });
+    { const q = Math.random() * 2 - 1, n = Math.hypot(0.5 + Math.random() * 0.5, q); MON.ex = -MON.side * (0.5 + Math.random() * 0.5) / n; MON.ey = q / n; }      // a harmless monster leaves the picture in a direction of its own
     clearDebris();
     MON.D = camera.position.length() - 0.95; MON.hh = Math.tan(FOV / 2 * DEG) * MON.D; MON.hw = MON.hh * RENDER_W / RENDER_H;
     const m = monsters[kind]; m.g.visible = true; m.g.scale.set(1, 1, 1); m.g.userData.beamed = false; if (m.reset) m.reset();
@@ -2212,7 +2216,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   const api = {
     renderer, scene, camera, byId,
     /** 0 = no clouds, 1 = veils, 2 = heap clouds, 3 = storm spirals, 4 = mixed */
-    setClouds(kind, shapes = false) { cloudU.kind.value = kind; shapeCloudsOn = !!shapes; },
+    /** kind: 0 none, 1 veils, 2 heaps, 3 storm spirals, 4 mixed; shapes: shape clouds on; amount 0.1..1 (how much sky is covered); n: how many shape clouds (1..12) */
+    setClouds(kind, shapes = false, amount = 1, n = 4) { cloudU.kind.value = kind; shapeCloudsOn = !!shapes; cloudMul = Math.max(0.05, Math.min(1.2, amount)); shapeActive = Math.max(0, Math.min(12, Math.round(n))); },
     setPulseMode(m) { pulseMode = m; },
     setLabels(on) { labelsOn = !!on; },
     setMeteors(on) { meteorsOn = !!on; },
@@ -2343,7 +2348,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       applyCamera();
       // clouds: full from far away, a clear window around the place the camera looks at, none in close-ups
       const sm = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
-      cloudU.amount.value = sm(0.45, 1.5, cam.h);
+      cloudU.amount.value = sm(0.45, 1.5, cam.h) * cloudMul;
       clouds.visible = cloudU.amount.value > 0.002 && cloudU.kind.value > 0.5;
       cloudU.clearDir.value.copy(cam.T); cloudU.clearR.value = 0.10 + 0.14 * cam.h; cloudU.clearAmt.value = 1 - sm(4.6, 6.2, cam.h);
       if (meteorsOn || meteor.visible || met.big) updateMeteor(dt);

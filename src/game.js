@@ -32,6 +32,7 @@ const opts = {
   headerFx: 'glow',    // 'off', one of the 5 effects, 'round' (new one each round) or 'cycle' (changes every 15 s)
   hitFx: 'mix',        // extra effect when a country scores: 'off', 'mix' or one of HIT_EFFECTS
   clouds: 'veil',      // 'off', 'veil', 'heap', 'storm' or 'mix'
+  cloudAmt: 0.8, shapeN: 4,      // how much sky the clouds cover (0.1..1) and how many shape clouds float around
   labels: true,        // country names on the globe
   meteors: true,       // shooting stars
   rankIcon: 'crown',   // icon of the leading country in the live ranking
@@ -40,23 +41,23 @@ const opts = {
     night: false, moon: true, sats: false, ships: false,
     ufo: true, meteor: true, astronaut: true, station: true, hero: true, santa: true, cat: true, invaders: true, cows: true,
     kraken: true, golem: true, worm: true, maw: true, frost: true, mypic: true,
-    monBar: true, monReset: true, wfx_alarm: true, wfx_drop: true, wfx_roll: true, wfx_portal: true, wfx_spot: true, wfx_avatars: true, wfx_intro: true },
+    monBar: true, monReset: true, wfx_alarm: true, wfx_drop: true, wfx_roll: true, wfx_portal: true, wfx_avatars: true, wfx_intro: true },
   mon: { need: 100, gap: 0 },      // the MON bar: how many times the word must be typed, and the pause (seconds) one viewer has to keep
   goOut: 'mix',        // how "LET'S GO!" leaves the picture
   overOut: 'mix'       // how "GAME OVER" leaves the picture
 };
-const CLOUD_KINDS = { off: 0, shapes: 0 };      // the veil and heap clouds are gone, only the shape clouds are left
+const CLOUD_KINDS = { off: 0, shapes: 0, veil: 1, heap: 2, storm: 3, mix: 4, veilshapes: 1 };      // the veil and heap clouds are gone, only the shape clouds are left
 const NAME_FIX = { CN: 'China' };     // the map data calls it "People's Republic of China"
 const TEST_BOOST = 5;    // a name typed into the test field of the settings window counts five times and is shown next
 function applyLook() {
   if (!globe) return;
-  globe.setClouds(CLOUD_KINDS[opts.clouds] ?? 1, opts.clouds === 'shapes'); globe.setLabels(opts.labels); globe.setMeteors(opts.meteors);
+  globe.setClouds(CLOUD_KINDS[opts.clouds] ?? 1, opts.clouds === 'shapes' || opts.clouds === 'veilshapes', opts.cloudAmt, opts.shapeN); globe.setLabels(opts.labels); globe.setMeteors(opts.meteors);
   const f = opts.flags;
   globe.setExtras({ night: f.night, moon: f.moon, sats: f.sats, ships: false, sun: false });
   if (!f.duel) hud.setDuel();
   hud.setRankIcon(opts.rankIcon === 'random' ? randIcon : opts.rankIcon);
 }
-const mon = { n: 0, seen: new Map() };      // the MON bar: how often the word was typed, and when each viewer typed it last
+const mon = { n: 0, seen: new Map(), who: new Map() };      // who: viewers that typed MON (uid -> {name, avatar, real})      // the MON bar: how often the word was typed, and when each viewer typed it last
 function monShow() { if (!hud) return; if (opts.flags.monBar && round.state === 'play' && !editing) hud.setMon(mon.n, opts.mon.need); else hud.setMon(null); }
 /** a viewer typed MON (or the test button adds some); at 100 % the wheel of fortune starts */
 function monAdd(k = 1, uid = null) {
@@ -212,7 +213,7 @@ async function play(ev, backlog) {
       lastActive = performance.now();
     }
   });
-  await sleep(rush ? 1100 : hurry ? 1500 : 3300);
+  await sleep(rush ? 2100 : hurry ? 2500 : 4300);
 }
 /** the player who gave a country the most points wears a crown (only when the country has several players) */
 function isCaptain(uid, id) {
@@ -234,7 +235,9 @@ async function handleMessage(m, real = false) {
     return;
   }
   if (opts.flags.monBar && /^\s*mon\s*$/i.test(String(m.text || ''))) {
-    const ok = monAdd(1, String(m.uid || m.user || '?')); report(m.id, ok ? 'accepted:MON ' + mon.n + ' / ' + opts.mon.need : 'cooldown'); return;
+    const mu = String(m.uid || m.user || '?'), ok = monAdd(1, mu);
+    if (ok) { const rec = mon.who.get(mu) || { name: m.user || 'Viewer', avatar: null, real }; mon.who.set(mu, rec); if (m.avatar && !rec.avatar) avatarFor(m).then(a => { if (a) rec.avatar = a; }).catch(() => {}); }
+    report(m.id, ok ? 'accepted:MON ' + mon.n + ' / ' + opts.mon.need : 'cooldown'); return;
   }
   const c = globe && findCountry(m.text);
   if (!c) { report(m.id, 'ignored'); return; }
@@ -298,7 +301,7 @@ function startRound() {
   round.state = 'play'; round.endsAt = performance.now() + hold + opts.roundSec * 1000; round.lastTick = -1;
   round.startedAt = performance.now(); round.msgs = 0; round.realMsgs = 0;
   round.double = false; round.leader = null; hud.setDouble(false); hud.setDuel(); combo = { id: null, uids: new Set() };
-  if (opts.flags.monReset) { mon.n = 0; mon.seen.clear(); } monShow();
+  if (opts.flags.monReset) { mon.n = 0; mon.seen.clear(); mon.who.clear(); } monShow();
   round.holdUntil = performance.now() + Math.max(hold, rebuilt ? 2900 : 0); round.showAt = performance.now() + (rebuilt ? 4200 : 1800); round.doomed = false;
   if (hold) hud.howTo();
   // countries typed by gift givers during the result screen come first
@@ -419,6 +422,7 @@ async function start() {
     if (editing) { globe.update(dt); hitFx.update(dt); fx.update(now); requestAnimationFrame(frame); return; }      // texts are being moved: the round stands still
     stats.frames++; stats.ms += dt * 1000; stats.worst = Math.max(stats.worst, dt * 1000);
     if (round.state === 'play') {
+      if (round.doomed) round.endsAt += dt * 1000;      // wheel, monster and globe explosion: the clock stands still, the round ends only with GAME OVER
       const left = (round.endsAt - now) / 1000;
       hud.setTimer(Math.min(left, opts.roundSec));
       const sec = Math.ceil(left);
@@ -475,11 +479,11 @@ function sampleScene(scene) {
   }
   hud.editSamples(scene);
 }
-function setEditing(on, scene) {
+function setEditing(on, scene, only) {
   if (!globe) return;
   if (on) {
     if (!editing) { editing = true; editAt = performance.now(); fx.clear(); hitFx.clear(); }
-    sampleScene(scene); layout.start(scene);
+    sampleScene(scene); layout.start(scene, only);
   } else if (editing) {
     const d = performance.now() - editAt; editing = false;
     round.endsAt += d; round.resultsUntil += d; round.holdUntil += d; round.showAt += d;
@@ -501,8 +505,11 @@ function startWheel(only = null) {
   const on = k => only ? only === k : opts.flags['wfx_' + k] !== false;
   const ents = ['drop', 'roll', 'portal'].filter(on), fx = { alarm: on('alarm'), spot: on('spot'), intro: on('intro'), entrance: ents.length ? ents[Math.floor(Math.random() * ents.length)] : 'pop' };
   if (on('avatars')) {
-    const list = [...users.values()].sort((a, b) => b.pts - a.pts).slice(0, 14).map(u => ({ name: u.name, avatar: u.avatar }));
-    fx.avatars = list.length ? list : (only === 'avatars' ? ['Mia', 'Leon', 'Sofia', 'Noah', 'Emma', 'Luca', 'Nora', 'Finn'].map(name => ({ name, avatar: null })) : null);
+    const FACES = ['\u{1F600}', '\u{1F60E}', '\u{1F929}', '\u{1F973}', '\u{1F47B}', '\u{1F984}', '\u{1F431}', '\u{1F436}', '\u{1F98A}', '\u{1F43C}', '\u{1F438}', '\u{1F435}'];
+    const face = (u, i) => u.real || u.avatar ? { name: u.name, avatar: u.avatar } : { name: u.name, avatar: null, emoji: FACES[i % FACES.length] };      // only demo viewers and tests get invented faces
+    let list = [...mon.who.values()].slice(0, 14).map(face);
+    if (!list.length && only === 'avatars') list = ['Mia', 'Leon', 'Sofia', 'Noah', 'Emma', 'Luca', 'Nora', 'Finn'].map((name, i) => face({ name, avatar: null, real: false }, i));
+    fx.avatars = list.length ? list : null;
   }
   round.doomed = true; focusId = null; globe.focus(null); globe.overview(0.8); queue.length = 0; hud.setMon(null);
   const no = round.no, win = Math.floor(Math.random() * kinds.length);
@@ -613,6 +620,8 @@ api.onCtl(m => {
     if (m.resultsSec) opts.resultsSec = Math.max(5, Math.min(300, m.resultsSec));
     if (m.hitFx) opts.hitFx = m.hitFx;
     if (m.clouds) opts.clouds = m.clouds;
+    if (m.cloudAmt != null) opts.cloudAmt = +m.cloudAmt;
+    if (m.shapeN != null) opts.shapeN = +m.shapeN;
     if (m.labels != null) opts.labels = !!m.labels;
     if (m.meteors != null) opts.meteors = !!m.meteors;
     if (m.rankIcon) opts.rankIcon = m.rankIcon;
@@ -630,7 +639,7 @@ api.onCtl(m => {
   else if (m.type === 'layout') layout.set(m.layout || {});
   else if (m.type === 'layoutHidden') layout.setHidden(m.hidden || {});
   else if (m.type === 'reloadExtras') hitFx.reloadExtras();
-  else if (m.type === 'layoutEdit') setEditing(m.on, m.scene === 'results' || m.scene === 'events' ? m.scene : 'play');
+  else if (m.type === 'layoutEdit') setEditing(m.on, m.scene === 'results' || m.scene === 'events' ? m.scene : 'play', m.only);
   else if (editing) return;      // no new round etc. while the texts are being moved
   else if (m.type === 'newRound') startRound();
   else if (m.type === 'wheel') startWheel(m.fx && m.fx !== 'all' ? m.fx : null);

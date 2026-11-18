@@ -108,7 +108,7 @@ export function createWheel(hud) {
         const a = -Math.PI / 2 + (i + 0.5) / M * TAU, x = 500 + Math.cos(a) * 472, y = 500 + Math.sin(a) * 472, R = 33;
         const ring = () => { wg.lineWidth = 7; wg.strokeStyle = '#fff3a8'; wg.beginPath(); wg.arc(x, y, R, 0, TAU); wg.stroke(); wg.lineWidth = 3; wg.strokeStyle = '#7a4d00'; wg.beginPath(); wg.arc(x, y, R + 4, 0, TAU); wg.stroke(); };
         wg.save(); wg.fillStyle = `hsl(${(i * 47) % 360} 55% 42%)`; wg.beginPath(); wg.arc(x, y, R, 0, TAU); wg.fill(); wg.fillStyle = '#fff'; wg.font = '900 36px "Segoe UI"'; wg.textAlign = 'center'; wg.textBaseline = 'middle';
-        wg.fillText(String(p.name || '?').slice(0, 1).toUpperCase(), x, y + 2); wg.restore(); ring();
+        if (p.emoji) { wg.font = '40px "Segoe UI Emoji"'; wg.fillText(p.emoji, x, y + 4); } else wg.fillText(String(p.name || '?').slice(0, 1).toUpperCase(), x, y + 2); wg.restore(); ring();
         if (p.avatar) { const im = new Image(); im.onload = () => { wg.save(); wg.beginPath(); wg.arc(x, y, R, 0, TAU); wg.clip(); wg.drawImage(im, x - R, y - R, R * 2, R * 2); wg.restore(); ring(); }; im.src = p.avatar; }
       });
     }
@@ -166,7 +166,7 @@ export function createWheel(hud) {
       const ts = ti - T_IN;
       if (ts >= 0 && ts < T_SPIN) theta = total * easeOutQuart(ts / T_SPIN);
       else if (ts >= T_SPIN) theta = total;
-      if (ts >= T_SPIN) { mode = 'win'; if (!stopped) { stopped = true; cb.onStop && cb.onStop(kinds[win]); if (fx.spot) { party(); cb.onCue && cb.onCue('fanfare'); } if (fx.intro) { cb.onCue && cb.onCue('intro'); } } }
+      if (ts >= T_SPIN) { mode = 'win'; if (!stopped) { stopped = true; cb.onStop && cb.onStop(kinds[win]); party(); cb.onCue && cb.onCue('fanfare'); if (fx.intro) { cb.onCue && cb.onCue('intro'); } } }
       if (fx.spot) beams.forEach((b, i) => { b.style.opacity = ts < -0.3 ? Math.min(1, (ti + 0) * 2) * 0.9 : 0.9; b.style.transform = `rotate(${Math.sin(t * 1.3 + i * 2.1) * 16}deg)`; });
       if (fx.intro && ts >= T_SPIN + 0.35 && !intro) {
         intro = add(document.createElement('div')); intro.className = 'wh-intro'; const [em, nm] = WHEEL_ITEMS[kinds[win]]; intro.innerHTML = '<span></span><b></b>'; intro.firstChild.textContent = em; intro.lastChild.textContent = nm;

@@ -63,7 +63,7 @@ function createWindows() {
   win.loadFile('game.html');
   win.webContents.once('did-finish-load', () => {
     const c = readCfg();
-    toGame('ctl', { type: 'vol', music: c.musicVol ?? 0.5, sfx: c.sfxVol ?? 0.8 });   // the settings window starts the music once the game is ready
+    toGame('ctl', { type: 'vol', music: 0.05, sfx: 0.05 });   // the settings window starts the music once the game is ready
   });
   win.on('close', () => { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.close(); });      // so the settings window stores its place as well
   win.on('closed', () => { win = null; app.quit(); });
@@ -97,15 +97,23 @@ function createWindows() {
 }
 
 // the orange button in the settings window: back to the standard size, keeping the place
-ipcMain.handle('window:stdSize', (_e, sz) => {
+ipcMain.handle('window:info', () => {
+  if (!ctlWin || ctlWin.isDestroyed()) return null;
+  const b = ctlWin.getBounds(), d = screen.getDisplayMatching(b);
+  return { w: b.width, h: b.height, scale: d.scaleFactor, areaW: d.workArea.width, areaH: d.workArea.height };
+});
+ipcMain.handle('window:stdSize', async (_e, sz) => {
   if (!ctlWin || ctlWin.isDestroyed()) return false;
   if (sz && sz.w && sz.h) { const c = readCfg(); c.winStd = { w: Math.max(900, Math.min(4000, Math.round(+sz.w))), h: Math.max(620, Math.min(3000, Math.round(+sz.h))) }; writeCfg(c); }
   const Z = (() => { const z = readCfg().winStd || {}; return { w: Math.max(900, Math.min(4000, +z.w || 1350)), h: Math.max(620, Math.min(3000, +z.h || 940)) }; })();
   if (ctlWin.isMaximized()) ctlWin.unmaximize();
   const b = ctlWin.getBounds(), a = screen.getDisplayMatching(b).workArea, w = Math.min(Z.w, a.width), h = process.env.WR_NOCLAMP ? Z.h : Math.min(Z.h, a.height);
   ctlWin.setBounds({ x: Math.max(a.x, Math.min(b.x, a.x + a.width - w)), y: Math.max(a.y, Math.min(b.y, a.y + a.height - h)), width: w, height: h });
-  setTimeout(() => { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.setSize(w, h); }, 250);
-  return true;
+  await new Promise(r => setTimeout(r, 300));
+  if (ctlWin && !ctlWin.isDestroyed()) ctlWin.setSize(w, h);
+  await new Promise(r => setTimeout(r, 150));
+  const nb = ctlWin.getBounds();
+  return { w: nb.width, h: nb.height, wanted: Z, clamped: Math.abs(nb.width - Z.w) > 3 || Math.abs(nb.height - Z.h) > 3 };
 });
 
 // Only one World Rise at a time: a second start just brings the existing windows to the front.
@@ -155,13 +163,13 @@ function sendSound(name) {
   try { toGame('ctl', { type: 'sound', name, data: f ? fs.readFileSync(f) : null }); } catch { toGame('ctl', { type: 'sound', name, data: null }); }
 }
 ipcMain.handle('sound:pick', async (_e, name) => {
-  const r = await dialog.showOpenDialog(ctlWin, { filters: [{ name: 'Audio', extensions: ['mp3', 'wav', 'ogg', 'm4a'] }], properties: ['openFile'] });
+  const r = await dialog.showOpenDialog(ctlWin, { filters: [{ name: 'Audio', extensions: ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac', 'opus'] }], properties: ['openFile'] });
   if (!r.canceled && r.filePaths[0]) { writeCfg({ sounds: { ...(readCfg().sounds || {}), [name]: r.filePaths[0] } }); sendSound(name); }
   return soundNames();
 });
 ipcMain.handle('sound:clear', (_e, name) => { const s = { ...(readCfg().sounds || {}) }; delete s[name]; writeCfg({ sounds: s }); sendSound(name); return soundNames(); });
 ipcMain.handle('sound:load', () => { for (const k of Object.keys(readCfg().sounds || {})) sendSound(k); return soundNames(); });
-ipcMain.handle('music:state', () => { const c = readCfg(); return { musicVol: c.musicVol ?? 0.5, sfxVol: c.sfxVol ?? 0.8 }; });
+ipcMain.handle('music:state', () => ({ musicVol: 0.05, sfxVol: 0.05 }));      // the game always starts quietly, at 5 %
 ipcMain.on('vol', (_e, v) => { writeCfg({ musicVol: v.music, sfxVol: v.sfx }); toGame('ctl', { type: 'vol', music: v.music, sfx: v.sfx }); });
 
 // ---------- Statistics: one file per calendar day in the folder "stats" ----------
