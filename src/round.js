@@ -111,6 +111,14 @@ const CSS = `
   @keyframes cb-pump { from { transform:scale(1) rotate(-2deg); } to { transform:scale(1.2) rotate(2deg); } }
   .bn.event { background:linear-gradient(90deg,#7a2cff,#e3c8ff 50%,#ff5ad0); box-shadow:0 0 4vw #b04dff, 0 0.8vw 1.6vw #000a; }
   .bn.thanks { background:linear-gradient(90deg,#ff5a8a,#ffe0ea 50%,#ff9d5a); box-shadow:0 0 4vw #ff5a8a, 0 0.8vw 1.6vw #000a; top:72%; }
+  .bn .gi { position:relative; width:11vw; height:11vw; flex:none; border-radius:50%; display:flex; align-items:center; justify-content:center; background:radial-gradient(circle at 35% 30%,#fff,var(--gc,#ffd84a) 70%); border:0.5vw solid #fff; box-shadow:0 0 2.4vw var(--gc,#ffd84a), inset 0 -1vw 1.6vw #0003; }
+  .bn .gi u { text-decoration:none; font-size:6.6vw; line-height:1; animation:giPop .9s ease-in-out infinite alternate; }
+  @keyframes giPop { from { transform:scale(.92) rotate(-6deg); } to { transform:scale(1.12) rotate(6deg); } }
+  .bn .gi .sp { position:absolute; left:50%; top:50%; font-style:normal; font-size:2.6vw; color:#fff; text-shadow:0 0 1vw var(--gc,#ffd84a); transform:rotate(var(--a)) translateY(-7.4vw); animation:spTw 1.1s ease-in-out infinite; animation-delay:var(--d); }
+  @keyframes spTw { 0%,100% { opacity:.15; } 50% { opacity:1; } }
+  .bn .gl1 { font-size:4.2vw; } .bn .gl2 { font-size:3.3vw; opacity:.85; } .bn .gl3 { font-size:2.8vw; letter-spacing:.06em; color:#7a1240; }
+  .bn.gt1 { --gc:#d9a066; } .bn.gt2 { --gc:#cfd8e3; } .bn.gt3 { --gc:#ffd84a; } .bn.gt4 { --gc:#b66bff; box-shadow:0 0 7vw #b66bff, 0 0.8vw 1.6vw #000a; } .bn.gt5 { --gc:#ff4a8a; box-shadow:0 0 9vw #ff4a8a, 0 0 4vw #44aaff, 0 0.8vw 1.6vw #000a; }
+  .bn.gt4, .bn.gt5 { border-color:#ffe98a; }
   .bn.double { top:66%; font-size:5.2vw; color:#fff; background:linear-gradient(90deg,#c8001e,#ff5a1a 50%,#c8001e); border-color:#ffd84a; text-shadow:0 0.3vw 0 #5a0000;
     box-shadow:0 0 6vw #ff2a00, 0 0.8vw 1.6vw #000a; flex-direction:column; gap:0; padding:1.4vw 4vw 1.8vw; animation:bn-in var(--ms,4.5s) cubic-bezier(.2,1.5,.4,1) both, bn-pulse .5s ease-in-out infinite alternate; }
   .bn.double b { font-size:7.4vw; color:#ffe14a; line-height:1.05; }
@@ -433,12 +441,19 @@ export function createRoundHud(hud) {
     banner(o) {
       if (bannerEl) bannerEl.remove();
       const b = bannerEl = document.createElement('div'); b.className = 'bn ' + (o.kind || ''); b.style.setProperty('--ms', (o.ms || 2600) + 'ms');
+      if (o.gift) b.classList.add('gt' + o.gift.tier);
       if (o.icon && !(o.kind === 'combo' && o.people)) {
         const ic = document.createElement('span'); ic.className = 'ic';
         if (typeof o.icon === 'string') ic.textContent = o.icon;
         else if (o.icon.avatar !== undefined) { ic.className = 'ic round'; ic.style.backgroundImage = `url("${o.icon.avatar || placeholderAvatar(o.icon.name)}")`; }
         else setFlag(ic, o.icon);
         b.appendChild(ic);
+        if (o.gift) {      // the gift itself: a picture in a ring that glows by coin value, with sparkles around it
+          const gi = document.createElement('span'); gi.className = 'gi'; gi.innerHTML = '<u>' + o.gift.emoji + '</u>';
+          const n = 4 + o.gift.tier * 2;
+          for (let i = 0; i < n; i++) { const s = document.createElement('i'); s.className = 'sp'; s.textContent = i % 2 ? '\u2726' : '\u2727'; s.style.setProperty('--a', (i * 360 / n) + 'deg'); s.style.setProperty('--d', (i * 0.13).toFixed(2) + 's'); gi.appendChild(s); }
+          b.appendChild(gi);
+        }
         if (o.rose) for (let i = 0; i < 5; i++) {      // five little roses bubble out of the small picture
           const z = document.createElement('i'); z.className = 'rz'; z.textContent = '\u{1F339}'; z.style.setProperty('--i', i); z.style.setProperty('--dx', ((i - 2) * 3.2 + (Math.random() - 0.5) * 2).toFixed(1) + 'vw'); z.style.setProperty('--rot', ((Math.random() - 0.5) * 70).toFixed(0) + 'deg'); ic.appendChild(z);
         }
@@ -453,6 +468,11 @@ export function createRoundHud(hud) {
       if (o.small && !(o.kind === 'combo' && o.people)) { const sm = document.createElement('small'); sm.textContent = o.small; t.appendChild(sm); }
       if (o.kind === 'combo' && o.people) { const big = document.createElement('b'); big.textContent = o.small; t.appendChild(big); const sp = document.createElement('span'); sp.textContent = o.text; t.appendChild(sp); }
       else if (o.kind === 'double') { t.appendChild(document.createTextNode(o.text)); const big = document.createElement('b'); big.textContent = o.big || ''; t.appendChild(document.createElement('br')); t.appendChild(big); t.style.textAlign = 'center'; }
+      else if (o.gift) {
+        const l1 = document.createElement('div'); l1.className = 'gl1'; l1.textContent = o.text; t.appendChild(l1);
+        const l2 = document.createElement('div'); l2.className = 'gl2'; l2.textContent = o.gift.line; t.appendChild(l2);
+        if (o.gift.pts) { const l3 = document.createElement('div'); l3.className = 'gl3'; l3.textContent = o.gift.pts; t.appendChild(l3); }
+      }
       else t.appendChild(document.createTextNode(o.text));
       b.appendChild(t); hud.appendChild(b);
       setTimeout(() => { b.remove(); if (bannerEl === b) bannerEl = null; }, (o.ms || 2600) + 50);

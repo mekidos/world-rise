@@ -8,6 +8,7 @@ import { createRoundHud, HEADER_EFFECTS, TROPHY_POS, FLAG_POS } from './round.js
 import { createHitFx } from './hitfx.js';
 import { createLayout } from './layout.js';
 import { createWheel, WHEEL_ITEMS } from './wheel.js';
+import { giftEmoji, giftTier } from './giftart.js';
 import { sfx, setMusic, toggleMusic, setVolumes, currentLevel, audioState, setCustomSound } from './audio.js';
 
 const api = window.api;
@@ -481,7 +482,9 @@ api.onGift(async g => {
   if (opts.flags.roseBonus && round.state === 'play') roseTo = awardRose(g);
   if (!hud || !opts.flags.thanks) return;
   const avatar = g.avatar ? await avatarFor({ avatar: g.avatar }) : null;
-  hud.banner({ kind: 'thanks', small: roseTo ? 'THANK YOU  \u2192  ' + roseTo : 'THANK YOU', text: String(g.user).slice(0, 16) + '  \u{1F381} ' + g.gift + (g.count > 1 ? ' \u00D7' + g.count : ''), icon: { avatar, name: g.user }, rose: isRose, ms: 3600 });
+  const coins = Math.max(1, (Number(g.diamonds) || 1) * Math.max(1, Number(g.count) || 1)), tier = giftTier(coins), gp = Math.round(coins * (opts.coinPts || 1)), cn = roseTo ? roseTo.split('  ')[0] : '';
+  hud.banner({ kind: 'thanks', small: cn ? 'THANK YOU  \u2192  ' + cn : 'THANK YOU', text: String(g.user).slice(0, 16), icon: { avatar, name: g.user }, rose: isRose,
+    gift: { emoji: giftEmoji(g.gift), tier, line: g.gift + (g.count > 1 ? ' \u00D7' + g.count : '') + '  \u00B7  ' + coins.toLocaleString('en') + ' coins', pts: opts.flags.roseBonus && round.state === 'play' ? '+' + gp + ' pts' + (cn ? ' \u2192 ' + cn : ' (waiting for a country)') : '' }, ms: tier >= 4 ? 5200 : 3800 });
 });
 
 /** a rose gives points to the country the giver named last; without one it waits for the next country. Returns the country name (or '') */

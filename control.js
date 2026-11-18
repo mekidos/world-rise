@@ -298,7 +298,7 @@ function sendTest() {
 $('sendBtn').onclick = sendTest;
 $('testMsg').addEventListener('keydown', e => { if (e.key === 'Enter') sendTest(); });
 api.onChat(m => { cRecv++; $('cntRecv').textContent = cRecv; addEntry(m.id, m.user, m.text, 'chat', m.delayMs); });
-const GIFT_ICON = { 'Rose': '\u{1F339}', 'TikTok': '\u{1F3B5}', 'Finger Heart': '\u{1FAF0}', 'Doughnut': '\u{1F369}', 'Confetti': '\u{1F38A}' }, giftCount = new Map();
+const GIFT_ICON = { 'Rose': '\u{1F339}', 'TikTok': '\u{1F3B5}', 'Finger Heart': '\u{1FAF0}', 'Doughnut': '\u{1F369}', 'Confetti': '\u{1F38A}', 'Heart': '\u2764', 'Rocket': '\u{1F680}', 'Perfume': '\u{1F9F4}', 'Hand Heart': '\u{1FAF6}', 'Corgi': '\u{1F415}', 'Money Gun': '\u{1F4B8}', 'Swan': '\u{1F9A2}', 'Galaxy': '\u{1F30C}', 'Whale Diving': '\u{1F40B}', 'Sports Car': '\u{1F3CE}', 'Interstellar': '\u{1FA90}', 'Lion': '\u{1F981}' }, giftCount = new Map();
 function drawGifts() {
   const box = $('giftList'); box.textContent = '';
   for (const [name, n] of giftCount) { const c = document.createElement('span'); c.className = 'gchip'; c.title = name; c.append((GIFT_ICON[name] || '\u{1F381}') + ' ', Object.assign(document.createElement('b'), { textContent: '\u00D7' + n })); box.appendChild(c); }
@@ -309,9 +309,13 @@ api.onGift(g => {
   el.children[3].textContent = (g.diamonds * g.count) + ' Diamanten'; el.children[3].className = 'chip warn';
   if ($('statsView').classList.contains('on')) refreshStats();
 });
-const DEMO_GIFTS = [['Rose', 1], ['TikTok', 1], ['Finger Heart', 5], ['Doughnut', 30], ['Confetti', 100]];
-let giftIx = 0;
-function demoGiftSend(user) { const [gift, diamonds] = DEMO_GIFTS[0]; api.testGift({ user: user || 'Test-Zuschauer ' + (1 + Math.floor(Math.random() * 3)), gift, diamonds, count: 1 }); }
+const DEMO_GIFTS = [['Rose', 1, 30], ['TikTok', 1, 14], ['Heart', 1, 10], ['Finger Heart', 5, 12], ['Rocket', 5, 6], ['Perfume', 20, 6], ['Doughnut', 30, 5], ['Hand Heart', 100, 4], ['Confetti', 100, 3], ['Corgi', 299, 2], ['Money Gun', 500, 1.5], ['Swan', 699, 1], ['Galaxy', 1000, 1], ['Whale Diving', 2150, 0.6], ['Sports Car', 7000, 0.4], ['Interstellar', 10000, 0.3], ['Lion', 29999, 0.1]];
+function demoGiftSend(user) {
+  let r = Math.random() * DEMO_GIFTS.reduce((a, g) => a + g[2], 0), pick = DEMO_GIFTS[0];
+  for (const g of DEMO_GIFTS) { r -= g[2]; if (r <= 0) { pick = g; break; } }
+  const count = pick[1] <= 5 && Math.random() < 0.35 ? 2 + Math.floor(Math.random() * 19) : 1;      // small gifts often come as a row
+  api.testGift({ user: user || 'Test-Zuschauer ' + (1 + Math.floor(Math.random() * 3)), gift: pick[0], diamonds: pick[1], count });
+}
 $('giftBtn').onclick = () => demoGiftSend();
 
 // ================= chat connection (automatic) =================
