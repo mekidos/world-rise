@@ -468,7 +468,9 @@ export function createRoundHud(hud) {
       }
       const list = document.createElement('ol'); list.className = 'rs-list'; r.appendChild(list);
       if (!res.countries.length) el('rs-empty', list, 'Nobody played this round. Comment a country name to score!');
-      res.countries.slice(0, podium ? 6 : 10).forEach((c, i) => {
+      const first = podium ? 3 : 0;      // the first three stand on the podium
+      res.countries.slice(first, 10).forEach((c, k) => {
+        const i = k + first;
         const row = document.createElement('li'); row.className = 'rs-row r' + (i + 1); row.style.animationDelay = (wait + i * 0.07) + 's';
         row.style.setProperty('--n', i); row.style.setProperty('--dir', (i % 2 ? 1 : -1) * 120 + 'vw'); row.style.setProperty('--rot', (i % 2 ? 1 : -1) * 8 + 'deg');
         if (i === 0 && iconName !== 'one') el('rk icw ic-' + iconName, row, rankIcon); else el('rk', row, String(i + 1));

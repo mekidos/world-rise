@@ -1544,7 +1544,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   const subC = new SubCurve();
   function tentacleGeo(points, reach, rad, center, segs = 26) {
     // the curve is sampled and every sample is pushed out of the globe (radius 1 plus the thickness of the tentacle plus a little air)
-    const base = new THREE.CatmullRomCurve3(points), samp = base.getSpacedPoints(48), RMIN = 1.0 + rad + 0.035;
+    const base = new THREE.CatmullRomCurve3(points), samp = base.getSpacedPoints(48), RMIN = 1.0 + rad * 0.55 + 0.01;
     for (const q of samp) { const dx = q.x - center.x, dy = q.y - center.y, dz = q.z - center.z, d = Math.hypot(dx, dy, dz); if (d < RMIN) { const k = RMIN / Math.max(d, 1e-4); q.set(center.x + dx * k, center.y + dy * k, center.z + dz * k); } }
     subC.c = new THREE.CatmullRomCurve3(samp); subC.r = Math.max(0.03, reach);
     const geo = new THREE.TubeGeometry(subC, segs, rad, 6, false), pos = geo.attributes.position, R = 7, col = new Float32Array(pos.count * 3);
@@ -1588,7 +1588,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         if (t > 2.6 && !MON.c2) { MON.c2 = 1; cue('squeeze'); }
         if (t > 3.3 && !MON.c3) { MON.c3 = 1; cue('crack'); }
         if (!MON.done) { setCracks(squeeze); wob(0.006 + 0.03 * squeeze); }
-        if (t > 4.5 && !MON.done) { MON.done = true; setCracks(0); explode(); cue('boom'); }
+        if (t > 4.5 && !MON.done) { MON.done = true; setCracks(0); explode(); cue('boom'); breakApart(g, 1.8, 0.8); g.visible = false; }      // the kraken is torn apart with the globe
         if (MON.done) reach = 1 - 0.6 * ease3((t - 4.6) / 1.2);
         eyeMat.uniforms.charge.value = squeeze;
       } else {
@@ -1601,16 +1601,13 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       MON.odd = !MON.odd;
       for (let i = MON.odd ? 0 : 1; i < 8; i += 2) {
         const a = i / 8 * 6.283 + 0.3, th = a + (MON.side > 0 ? 0.15 : -0.15), wr = Math.sin(t * 2.2 + i * 1.7) * (1 - squeeze) * 0.12;
-        const ca = Math.cos(th), sa = Math.sin(th), R = 1.02 - squeeze * 0.06;
-        const pts = [
-          new THREE.Vector3(Math.cos(a) * 0.12, Math.sin(a) * 0.12, -0.16),
-          new THREE.Vector3(Math.cos(a) * 0.42 + wr, Math.sin(a) * 0.36 - 0.12, 0.05 + wr),
-          new THREE.Vector3(cg.x + ca * (R + 0.35), cg.y + sa * (R + 0.35) + wr, cg.z + 0.75),
-          new THREE.Vector3(cg.x + ca * R * 0.82, cg.y + sa * R * 0.82, cg.z + R * 0.57),
-          new THREE.Vector3(cg.x + ca * R, cg.y + sa * R, cg.z + 0.04),
-          new THREE.Vector3(cg.x + ca * R * 0.7, cg.y + sa * R * 0.7, cg.z - R * 0.71)
-        ];
-        const old = tents[i].geometry; tents[i].geometry = tentacleGeo(pts, reach, 0.05, cg); old.dispose();
+        // every tentacle runs down to the globe below the eye and then winds around it on its own great circle, close to the surface
+        const R = 1.06 - squeeze * 0.04 + wr * 0.2, d0 = tV1.copy(P).sub(gL).normalize().clone(), ref = Math.abs(d0.y) < 0.9 ? YAX : tV2.set(1, 0, 0);
+        const t1 = new THREE.Vector3().crossVectors(d0, ref).normalize(), t2 = new THREE.Vector3().crossVectors(d0, t1), tau = i / 8 * Math.PI, sgn = i % 2 ? -1 : 1;
+        const tang = t1.multiplyScalar(Math.cos(tau)).addScaledVector(t2, Math.sin(tau)).multiplyScalar(sgn);
+        const pts = [new THREE.Vector3(Math.cos(a) * 0.12, Math.sin(a) * 0.12, -0.16), new THREE.Vector3(Math.cos(a) * 0.3, Math.sin(a) * 0.3 - 0.06, 0.05), cg.clone().addScaledVector(d0, 1.16)];
+        for (let k = 0; k <= 12; k++) { const ph = 0.25 + k * 0.4; pts.push(cg.clone().addScaledVector(d0, Math.cos(ph) * R).addScaledVector(tang, Math.sin(ph) * R)); }
+        const old = tents[i].geometry; tents[i].geometry = tentacleGeo(pts, reach, 0.036, cg); old.dispose();
       }
       if (!fire && t > 5.0) { const e = (t - 5.0) / 1.1; g.rotation.z = e * 9; g.scale.setScalar(Math.max(0.001, 1 - e)); g.position.x += MON.side * e * e * 1.2; g.position.y += e * e * 1.0; return e >= 1; }      // it spins away and gets small
       return false;
@@ -1936,7 +1933,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   monsters.meteor = (() => {
     const g = new THREE.Group(), tgt = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), nrm = new THREE.Vector3(), p0 = new THREE.Vector3(), p1 = new THREE.Vector3();
     const FL0 = 0.5, FL = 0.95;
-    return { g, reset() { cometTail.visible = cometHead.visible = cometFire.visible = false; MON.mset = false; }, update(t, dt, fire) {
+    return { g, reset() { if (MON.mode === 'fire') cometTail.visible = cometHead.visible = cometFire.visible = false; MON.mset = false; }, update(t, dt, fire) {
       if (!fire) { if (!MON.c1) { MON.c1 = 1; startComet(); } return t > 0.2; }      // a harmless visit: the comet with its tail passes by
       if (!MON.mset) {
         MON.mset = true; MON.hit = 0; const s = MON.side;
@@ -1967,17 +1964,110 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       return false;
     } };
   })();
+  // ----- 7. BATTLE STATION: the moon turns into it, it flies up in front of the globe (we see its back with the engines) and fires a hard laser beam -----
+  monsters.station = (() => {
+    const g = new THREE.Group(), U = { charge: { value: 0 }, lightDir, time: timeU };
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.18, 64, 48), new THREE.ShaderMaterial({ uniforms: U,
+      vertexShader: 'varying vec3 vP; varying vec3 vN; void main() { vP = position; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float charge; uniform vec3 lightDir; uniform float time; varying vec3 vP; varying vec3 vN;
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        void main() {
+          vec3 p = normalize(vP);
+          float lat = asin(clamp(p.y, -1.0, 1.0)), lng = atan(p.x, -p.z);
+          vec2 g = vec2(lng * 7.0, lat * 11.0); vec2 id = floor(g), f = fract(g);
+          float plate = 0.72 + 0.26 * hash(id), seam = smoothstep(0.0, 0.05, f.x) * smoothstep(0.0, 0.08, f.y);
+          vec3 c = vec3(0.60, 0.63, 0.72) * plate * (0.55 + 0.45 * seam);
+          vec2 wq = g * 5.0, wf = fract(wq);
+          float lit = step(0.9, hash(floor(wq) + 3.0)) * step(0.3, wf.x) * step(wf.x, 0.7) * step(0.3, wf.y) * step(wf.y, 0.7);
+          float tr = 1.0 - smoothstep(0.02, 0.05, abs(lat));
+          float run = tr * step(0.82, fract(lng * 5.0 - time * 0.7));
+          float a = acos(clamp(p.z, -1.0, 1.0)), bk = acos(clamp(-p.z, -1.0, 1.0));
+          float dish = 1.0 - smoothstep(0.42, 0.45, a);
+          float l = max(dot(normalize(vN), lightDir), 0.0); l = 0.5 + 0.6 * smoothstep(0.0, 0.6, l);
+          vec3 col = mix(c, vec3(0.07, 0.08, 0.11), tr) * l;
+          col = mix(col, vec3(0.05, 0.05, 0.08) + vec3(0.10, 0.11, 0.14) * a * 2.2 * l, dish);
+          col += vec3(1.0, 0.86, 0.5) * lit * 0.9 * (1.0 - dish) * (1.0 - tr) + vec3(1.0, 0.3, 0.15) * run;
+          // the back: a sunk engine bay with six nozzles around a big one
+          float bay = 1.0 - smoothstep(0.50, 0.55, bk);
+          vec2 q = p.xy; float eng = 0.0;
+          for (int k = 0; k < 6; k++) { float an = 6.2831853 * float(k) / 6.0 + 0.3; vec2 cc = vec2(cos(an), sin(an)) * 0.33; eng = max(eng, 1.0 - smoothstep(0.066, 0.088, length(q - cc))); }
+          eng = max(eng, 1.0 - smoothstep(0.12, 0.15, length(q)));
+          float rimB = 1.0 - smoothstep(0.012, 0.03, abs(bk - 0.52)), ringC = 1.0 - smoothstep(0.010, 0.026, abs(bk - 0.22));
+          col = mix(col, vec3(0.04, 0.05, 0.07) * (0.6 + l), bay * 0.85);
+          col += vec3(0.75, 0.8, 0.9) * rimB * l * 0.7 + vec3(1.0, 0.25, 0.2) * ringC * bay * 0.6;
+          vec3 engCol = vec3(0.35, 0.72, 1.0) * (1.5 + 0.5 * sin(time * 38.0 + bk * 22.0)) + vec3(0.5) * charge;
+          col = mix(col, engCol, eng * bay);
+          gl_FragColor = vec4(col, 1.0);
+        }` }));
+    g.add(body);
+    const eng = glowSprite(g2 => radial(g2, 64, 64, 64, [[0, 'rgba(210,235,255,1)'], [0.25, 'rgba(120,190,255,0.8)'], [0.6, 'rgba(60,120,255,0.25)'], [1, 'rgba(0,60,255,0)']]), 128, 128);
+    eng.visible = true; eng.position.set(0, 0, -0.24); g.add(eng);
+    // the laser: three layers, hard white core, a strong green glow around it
+    const beamG = new THREE.Group(); camera.add(beamG); beamG.visible = false;
+    const cyl = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true); cyl.translate(0, 0.5, 0);
+    const bm = (col, op) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const layers = [new THREE.Mesh(cyl, bm(0x20ff60, 0.28)), new THREE.Mesh(cyl, bm(0x7dffa0, 0.6)), new THREE.Mesh(cyl, bm(0xffffff, 1.0))];
+    for (const m of layers) { m.layers.enable(1); m.renderOrder = 9; m.frustumCulled = false; beamG.add(m); }
+    const spot = glowSprite(g2 => radial(g2, 64, 64, 64, [[0, '#ffffff'], [0.2, 'rgba(190,255,205,0.95)'], [0.5, 'rgba(60,255,110,0.5)'], [1, 'rgba(0,255,60,0)']]), 128, 128);
+    spot.renderOrder = 10; spot.visible = false; camera.add(spot);
+    const M = new THREE.Vector3(), L = new THREE.Vector3(), A = new THREE.Vector3(), dir = new THREE.Vector3(), mo = new THREE.Vector3(), tmpP = new THREE.Vector3();
+    return { g, reset() { beamG.visible = false; spot.visible = false; U.charge.value = 0; body.scale.setScalar(1); g.visible = true; MON.stset = false; moon.scale.setScalar(1); }, update(t, dt, fire) {
+      if (!MON.stset) {
+        MON.stset = true; const s = MON.side;
+        if (moon.visible) camera.worldToLocal(M.copy(moon.position)); else M.set(s * MON.hw * 0.45, MON.hh * 0.32, gL.z + 0.4);      // no moon in the picture: it comes into it right here
+        L.set(gL.x + s * 0.12, gL.y + 1.08, gL.z + 2.0); A.copy(gL).add(tmpP.set(0, 0.5, 0.86).normalize());
+        cue('whoosh');
+      }
+      // 1. the moon is transformed: it shrinks, the battle station grows out of it
+      const u = Math.min(1, t / 1.5), e = ease3(u);
+      moon.position.copy(M).applyMatrix4(camera.matrixWorld); moon.scale.setScalar(Math.max(0.01, 1 - 0.45 * e)); moon.visible = t < 1.2;
+      if (t > 0.55 && !MON.c1) { MON.c1 = 1; flashAt(M, 1.4); cue('lead'); }
+      const stScale = 0.1 + 0.9 * ease3((t - 0.4) / 1.1); body.scale.setScalar(Math.max(0.01, stScale)); if (!MON.done) g.visible = t > 0.4;
+      let P = M;
+      if (fire && t > 1.5) { P = tmpP.lerpVectors(M, L, ease3((t - 1.5) / 1.7)); }
+      g.position.copy(P);
+      g.lookAt(dir.copy(A).applyMatrix4(camera.matrixWorld));
+      // engines and the weapon
+      const chargeU = fire ? Math.max(0, Math.min(1, (t - 3.2) / 1.2)) : Math.max(0, Math.min(1, (t - 2.0) / 1.6));
+      U.charge.value = chargeU; eng.scale.setScalar(0.3 + 0.08 * Math.sin(t * 30) + chargeU * 0.3);
+      if (fire && t > 3.2 && !MON.c2) { MON.c2 = 1; cue('charge'); }
+      if (fire && t > 3.2 && t < 4.4) { P.x += (Math.random() - 0.5) * 0.006 * chargeU; P.y += (Math.random() - 0.5) * 0.006 * chargeU; g.position.copy(P); }
+      if (!fire) {
+        if (t > 2.0 && !MON.c2) { MON.c2 = 1; cue('charge'); }
+        if (t > 4.2) return beamAway(g, (t - 4.2) / 1.25);
+        return false;
+      }
+      // 2. the beam: first thin, then thicker, until it is wide enough to destroy the earth
+      const T_BEAM = 4.4;
+      if (t >= T_BEAM && !MON.done) {
+        if (!MON.c3) { MON.c3 = 1; cue('laser'); }
+        const s = Math.min(1, (t - T_BEAM) / 1.6), w = 0.004 + 0.12 * Math.pow(s, 1.6), grow = Math.min(1, (t - T_BEAM) / 0.14);
+        dir.copy(A).sub(g.position).normalize(); mo.copy(g.position).addScaledVector(dir, 0.19);
+        const len = mo.distanceTo(A) * grow;
+        beamG.visible = true; beamG.position.copy(mo); beamG.quaternion.setFromUnitVectors(YAX, dir);
+        const fl = 0.85 + 0.15 * Math.sin(t * 90);
+        layers[0].scale.set(w * 3.2 * fl, len, w * 3.2 * fl); layers[1].scale.set(w * 1.7, len, w * 1.7); layers[2].scale.set(w * 0.7, len, w * 0.7);
+        spot.visible = grow >= 1; spot.position.copy(A); spot.scale.setScalar(0.25 + 1.6 * s * fl);
+        wob(0.02 + 0.1 * s); setCracks(0.15 + 0.8 * s, 0x66ff88);
+        if (t > T_BEAM + 1.7) { MON.done = true; beamG.visible = false; spot.visible = false; setCracks(0); explode(); cue('boom'); MON.beamedAway = true; }
+      }
+      if (MON.done && t > T_BEAM + 2.2) { if (beamAway(g, (t - T_BEAM - 2.2) / 1.25)) g.visible = false; }      // it beams itself away after the explosion
+      return false;
+    } };
+  })();
+
   for (const m of Object.values(monsters)) { m.g.visible = false; m.g.traverse(o => { o.layers.enable(1); if (o.isMesh) o.renderOrder = Math.max(o.renderOrder, 6); }); camera.add(m.g); }
   function startMonster(kind, mode, cueFn) {
     if (!monsters[kind] || MON.kind || boom.t >= 0) return false;
     camera.updateMatrixWorld();
-    Object.assign(MON, { kind, mode, t: 0, done: false, cue: cueFn || null, side: Math.random() < 0.5 ? -1 : 1, hit: -1, c1: 0, c1b: 0, c2: 0, c3: 0, land: false, split: false, breakAt: 0, burst: false, shat: false, mset: false });
+    Object.assign(MON, { kind, mode, t: 0, done: false, cue: cueFn || null, side: Math.random() < 0.5 ? -1 : 1, hit: -1, c1: 0, c1b: 0, c2: 0, c3: 0, land: false, split: false, breakAt: 0, burst: false, shat: false, mset: false, stset: false, beamedAway: false });
     clearDebris();
     MON.D = camera.position.length() - 0.95; MON.hh = Math.tan(FOV / 2 * DEG) * MON.D; MON.hw = MON.hh * RENDER_W / RENDER_H;
     const m = monsters[kind]; m.g.visible = true; m.g.scale.set(1, 1, 1); m.g.userData.beamed = false; if (m.reset) m.reset();
     return true;
   }
   function endMonster() {
+    moon.scale.setScalar(1);
     if (MON.kind) { const m = monsters[MON.kind]; if (m.reset) m.reset(); m.g.visible = false; m.g.scale.set(1, 1, 1); }      // (reset first: it switches the monster on, the hiding must come last)
     MON.kind = ''; teleCol.visible = teleRing.visible = false;
     setCracks(0); for (const h of holes) h.visible = false; iceShell.visible = false; iceU.amt.value = iceU.crack.value = 0;
@@ -1995,10 +2085,15 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
 
   const mE = new THREE.Vector3(), mF = new THREE.Vector3(), mG = new THREE.Vector3();
   // ---------- the globe bursts into a thousand pieces ----------
-  const FR = 1000;
-  const frag = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ flatShading: true }), FR);
-  frag.visible = false; frag.frustumCulled = false; frag.layers.set(1); scene.add(frag);
-  const fr = Array.from({ length: FR }, () => ({ p: new THREE.Vector3(), p0: new THREE.Vector3(), p1: new THREE.Vector3(), v: new THREE.Vector3(), ax: new THREE.Vector3(), sp: 0, s: new THREE.Vector3() }));
+  const FR = 1000, NG = 130, NM = 210, NR = FR - NG - NM;
+  const gemMat = new THREE.MeshPhongMaterial({ flatShading: true, specular: 0xffffff, shininess: 150, emissive: 0x111111 }), metalMat = new THREE.MeshPhongMaterial({ flatShading: true, specular: 0xfff0b0, shininess: 100 });
+  const fragRock = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ flatShading: true }), NR);
+  const fragGem = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), gemMat, NG), fragMetal = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), metalMat, NM);
+  const fragMeshes = [fragRock, fragGem, fragMetal], frag = new THREE.Group();      // frag: the whole cloud of pieces (moves as one when the explosion is not in the middle)
+  for (const m of fragMeshes) { m.frustumCulled = false; m.layers.set(1); frag.add(m); }
+  frag.visible = false; scene.add(frag);
+  const touchFrags = () => { for (const m of fragMeshes) m.instanceMatrix.needsUpdate = true; };
+  const fr = Array.from({ length: FR }, (_, i) => ({ m: i < NR ? fragRock : i < NR + NG ? fragGem : fragMetal, j: i < NR ? i : i < NR + NG ? i - NR : i - NR - NG, p: new THREE.Vector3(), p0: new THREE.Vector3(), p1: new THREE.Vector3(), v: new THREE.Vector3(), ax: new THREE.Vector3(), sp: 0, s: new THREE.Vector3() }));
   const boomSprites = [
     glowSprite(g2 => radial(g2, 64, 64, 64, [[0, '#ffffff'], [0.3, 'rgba(255,245,210,0.9)'], [0.6, 'rgba(255,170,60,0.4)'], [1, 'rgba(255,90,0,0)']]), 128, 128),      // flash
     glowSprite(g2 => radial(g2, 128, 128, 128, [[0, 'rgba(255,255,255,0)'], [0.78, 'rgba(255,200,140,0)'], [0.9, 'rgba(255,230,190,0.9)'], [1, 'rgba(255,120,40,0)']]), 256, 256),      // shock wave
@@ -2006,24 +2101,28 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   ];
   for (const b of boomSprites) { b.layers.enable(1); b.renderOrder = 40; scene.add(b); }
   const boom = { t: -1, re: -1, post: -1 }, fq = new THREE.Quaternion(), fm = new THREE.Matrix4(), fc = new THREE.Color();
+  const GEMS = [0xe8fbff, 0x2ee06a, 0xe0243c, 0x2a66ff, 0xa04bff, 0xffc83a], METALS = [0xffd24a, 0xffc21a, 0xd8dde6, 0xc8743a, 0x8a8f98, 0x26262b];
   function explode(o = {}) {
     boom.pull = o.pull || null; const org = o.origin || tV3.set(0, 0, 0); frag.position.copy(org); for (const bb of boomSprites) bb.position.copy(org);
     for (let i = 0; i < FR; i++) {
-      const q = fr[i], core = i % 4 === 0, d = tmp.randomDirection();
+      const q = fr[i], kind = i < NR ? 0 : i < NR + NG ? 1 : 2, core = kind === 0 && i % 4 === 0, d = tmp.randomDirection();
       q.p.copy(d).multiplyScalar(core ? 0.2 + Math.random() * 0.65 : 0.96 + Math.random() * 0.05); q.p0.copy(q.p);
-      q.v.randomDirection().multiplyScalar(0.25).addScaledVector(d, core ? 0.25 + Math.random() * 1.1 : 0.45 + Math.random() * 1.8);
-      q.ax.randomDirection(); q.sp = 1 + Math.random() * 6;
-      const sz = core ? 0.025 + Math.random() * 0.05 : 0.028 + Math.random() * Math.random() * 0.12;
-      q.s.set(sz, sz * (core ? 1 : 0.45), sz * (0.7 + Math.random() * 0.6));
-      fr[i].k = 1;
-      if (o.ice) fc.setHSL(0.52 + Math.random() * 0.07, 0.45 + Math.random() * 0.4, 0.66 + Math.random() * 0.3);      // a frozen globe breaks into ice
+      q.v.randomDirection().multiplyScalar(0.2).addScaledVector(d, core ? 0.2 + Math.random() * 0.6 : 0.3 + Math.random() * 0.9);      // slow enough that the pieces stay in the picture
+      q.ax.randomDirection(); q.sp = 1 + Math.random() * 6; q.k = 1;
+      let sz;
+      if (kind === 1) { sz = 0.014 + Math.random() * 0.02; q.s.set(sz, sz * 1.5, sz); }                                    // gems: small and pointed
+      else if (kind === 2) { const coal = Math.random() < 0.25; sz = coal ? 0.026 + Math.random() * 0.026 : 0.012 + Math.random() * 0.026; q.s.set(sz, sz * 0.85, sz * 1.1); q.coal = coal; }      // ores: gold, silver, copper, iron, coal
+      else { sz = core ? 0.025 + Math.random() * 0.045 : 0.025 + Math.random() * Math.random() * 0.085; q.s.set(sz, sz * (core ? 1 : 0.45), sz * (0.7 + Math.random() * 0.6)); }
+      if (kind === 1) fc.set(o.ice ? 0xdff8ff : GEMS[Math.floor(Math.random() * GEMS.length)]);
+      else if (kind === 2) fc.set(q.coal ? 0x26262b : (o.ice ? 0xcfeaff : METALS[Math.floor(Math.random() * 4)]));
+      else if (o.ice) fc.setHSL(0.52 + Math.random() * 0.07, 0.45 + Math.random() * 0.4, 0.66 + Math.random() * 0.3);      // a frozen globe breaks into ice
       else if (core) fc.setHSL(0.02 + Math.random() * 0.09, 1, 0.5 + Math.random() * 0.2);                 // glowing inside of the earth
       else if (Math.abs(d.y) > 0.9) fc.setHSL(0.58, 0.2, 0.9);                                          // ice
       else if (isLand(d)) fc.setHSL(0.2 + Math.random() * 0.16, 0.5, 0.28 + Math.random() * 0.16);     // land
       else fc.setHSL(0.57 + Math.random() * 0.05, 0.8, 0.34 + Math.random() * 0.16);                    // sea
-      frag.setColorAt(i, fc);
+      q.m.setColorAt(q.j, fc);
     }
-    frag.instanceColor.needsUpdate = true;
+    for (const m of fragMeshes) m.instanceColor.needsUpdate = true;
     boom.t = 0; boom.re = boom.post = -1; frag.visible = true; for (const b of boomSprites) b.visible = true;
     camera.layers.set(1);       // from now on only stars, pieces and the station are drawn
     shakeAmp = 0.07; shakeLeft = 1.6;
@@ -2044,9 +2143,9 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       for (let i = 0; i < FR; i++) {
         const q = fr[i], sw = (1 - e) * (2.2 + (i % 5) * 0.5);
         q.p.lerpVectors(q.p1, q.p0, i % 3 ? e : near).applyAxisAngle(YAX, sw);
-        fm.compose(q.p, fq.setFromAxisAngle(q.ax, q.sp * (1 - e) * 3), q.s); frag.setMatrixAt(i, fm);
+        fm.compose(q.p, fq.setFromAxisAngle(q.ax, q.sp * (1 - e) * 3), q.s); q.m.setMatrixAt(q.j, fm);
       }
-      frag.instanceMatrix.needsUpdate = true;
+      touchFrags();
       core.visible = true; core.scale.setScalar(0.6 + e * 2.6 + 0.15 * Math.sin(timeU.value * 30)); core.material.opacity = Math.min(1, u * 1.6);
       flash.visible = u > 0.8; flash.scale.setScalar(0.5 + (u - 0.8) * 16); flash.material.opacity = Math.min(1, (u - 0.8) * 6);
       wave.visible = false;
@@ -2057,11 +2156,11 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     for (let i = 0; i < FR; i++) {
       const q = fr[i];
       if (pw && t > 0.3) { mF.copy(pw).sub(q.p); const d = mF.length(); q.v.multiplyScalar(kp).addScaledVector(mF.normalize(), dt * (4 + t * 7)); q.k = Math.min(q.k, Math.max(0, (d - 0.04) / 0.4)); }      // swallowed
-      else q.v.multiplyScalar(k);
+      else q.v.multiplyScalar(k).addScaledVector(q.p, -0.9 * dt);      // a soft pull towards the middle: the pieces float around it and stay in the picture
       q.p.addScaledVector(q.v, dt);
-      fm.compose(q.p, fq.setFromAxisAngle(q.ax, q.sp * t * (0.3 + 0.7 * k)), mG.copy(q.s).multiplyScalar(q.k)); frag.setMatrixAt(i, fm);
+      fm.compose(q.p, fq.setFromAxisAngle(q.ax, q.sp * t * (0.3 + 0.7 * k)), mG.copy(q.s).multiplyScalar(q.k)); q.m.setMatrixAt(q.j, fm);
     }
-    frag.instanceMatrix.needsUpdate = true;
+    touchFrags(); gemMat.emissive.setScalar(0.05 + 0.18 * Math.abs(Math.sin(timeU.value * 7)));      // the gems glint
     flash.scale.setScalar(1.5 + t * 11); flash.material.opacity = Math.max(0, 1 - t / 0.75); flash.visible = t < 0.75;
     wave.scale.setScalar(1.6 + t * 6.5); wave.material.opacity = Math.max(0, 1 - t / 1.6) * 0.85; wave.visible = t < 1.6;
     core.scale.setScalar(2.4 + t * 0.4); core.material.opacity = Math.max(0, 1 - t / 4) * 0.75; core.visible = t < 4;
@@ -2131,7 +2230,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     rebuild() {
       if (boom.t < 0 || boom.re >= 0) return boom.re >= 0;
       ST.mode = ''; station.visible = eye.visible = teleCol.visible = teleRing.visible = false; beam.visible = hit.visible = false; endHero(); endMonster(); boom.pull = null; clearDebris();
-      for (const q of fr) { q.p1.copy(q.p); q.k = 1; }
+      for (const q of fr) { q.p.add(frag.position); q.p1.copy(q.p); q.k = 1; }      // the globe always builds up in the middle, even when the explosion was somewhere else
+      frag.position.set(0, 0, 0); for (const bb of boomSprites) bb.position.set(0, 0, 0);
       boom.re = 0; return true;
     },
     /** puts the globe back at once */

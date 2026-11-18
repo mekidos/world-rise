@@ -26,6 +26,21 @@ for (const [id, el] of blockEls) {      // header with a grip: the block is drag
 }
 let tabs = [], activeTab = '', dragTab = null, heights = {}, widths = {};      // size of single blocks in pixels (missing = standard)
 const tabbar = $('tabbar'), panes = $('panes');
+// the gear tab: settings of this window itself (size, search, status, standard layout)
+const gearPane = document.createElement('div'); gearPane.className = 'pane'; gearPane.dataset.tab = '__gear';
+{
+  const blk = document.createElement('section'); blk.className = 'blk'; blk.style.width = '520px';
+  blk.innerHTML = '<div class="bh" style="cursor:default"><span class="grip">\u2699</span><h2>Einstellungen dieses Fensters</h2></div><div class="bb"><label>Fenstergröße jetzt</label><div class="status" id="winSize">-</div>'
+    + '<button id="gearSize" style="background:#ff8a1a;color:#2a1400;margin-top:8px">Auf 1350 × 940 setzen</button>'
+    + '<label style="margin-top:14px">Einstellung suchen</label><div id="gearSearch"></div><p class="hint">Zeigt bei den Tabs, in denen etwas gefunden wurde, eine Zahl. Die passenden Blöcke sind gelb umrandet.</p>'
+    + '<label style="margin-top:14px">Rundenstatus</label><div id="gearStatus"></div>'
+    + '<label style="margin-top:14px">Anordnung</label><button class="sec" id="gearReset" title="Alle Tabs und Blöcke wieder wie ursprünglich anordnen">Standardaufbau wiederherstellen</button></div>';
+  gearPane.appendChild(blk);
+  $('store').appendChild(gearPane);      // in the document from the start, so that its search field and status can be found
+  blk.querySelector('#gearSearch').appendChild($('search')); blk.querySelector('#gearStatus').appendChild($('topStatus'));
+  blk.querySelector('#gearSize').onclick = () => api.windowStdSize();
+  setInterval(() => { const e = $('winSize'); if (e) e.textContent = 'Fenster ' + outerWidth + ' × ' + outerHeight + ' Pixel, Inhalt ' + innerWidth + ' × ' + innerHeight + ' Pixel'; }, 500);
+}
 const clone = o => JSON.parse(JSON.stringify(o));
 const blocksOf = t => t.cols.flatMap(c => c.b);
 const tabOf = id => tabs.find(t => blocksOf(t).includes(id));
@@ -84,7 +99,9 @@ for (const el of blockEls.values()) { el.addEventListener('dragover', blockOver)
 
 function draw() {
   tabbar.textContent = ''; panes.textContent = '';
-  if (!tabs.find(t => t.id === activeTab)) activeTab = tabs[0].id;
+  if (activeTab !== '__gear' && !tabs.find(t => t.id === activeTab)) activeTab = tabs[0].id;
+  const gb = document.createElement('button'); gb.className = 'tb gear' + (activeTab === '__gear' ? ' on' : ''); gb.textContent = '\u2699'; gb.title = 'Einstellungen dieses Fensters: Größe, Suche, Standardaufbau';
+  gb.onclick = () => { activeTab = '__gear'; draw(); saveTabs(); }; tabbar.appendChild(gb);
   for (const t of tabs) {
     const b = document.createElement('button'); b.className = 'tb' + (t.id === activeTab ? ' on' : ''); b.draggable = true; b.dataset.tab = t.id;
     const nm = document.createElement('span'); nm.textContent = t.name; b.appendChild(nm);
@@ -131,6 +148,7 @@ function draw() {
     });
     panes.appendChild(pane);
   }
+  panes.appendChild(gearPane); gearPane.classList.toggle('on', activeTab === '__gear');
   const plus = document.createElement('button'); plus.className = 'tb plus'; plus.textContent = '+ Neuer Tab'; plus.title = 'Klicken: leeren Tab anlegen. Einen Block hierher ziehen: neuer Tab mit diesem Block';
   plus.onclick = () => { const n = newTab(); activeTab = n.id; draw(); saveTabs(); };
   const toEnd = el => {
@@ -143,9 +161,7 @@ function draw() {
   plus.addEventListener('drop', e => { e.preventDefault(); plus.classList.remove('over'); const v = e.dataTransfer.getData('text/plain'); if (v.startsWith('blk:')) { const n = newTab(); placeBlock(v.slice(4), n.id, { type: 'append' }); } });
   tabbar.appendChild(plus);
   const sp = document.createElement('span'); sp.className = 'sp'; tabbar.appendChild(sp); toEnd(sp);
-  const rs = document.createElement('button'); rs.className = 'tb mini'; rs.textContent = 'Standardaufbau'; rs.title = 'Alle Tabs und Blöcke wieder wie ursprünglich anordnen';
-  rs.onclick = () => { if (confirm('Alle Tabs, Blöcke und Größen wieder in den Standardaufbau zurücksetzen? Die Namen der Tabs gehen dabei verloren.')) { tabs = normalize(null); heights = {}; widths = {}; for (const id of blockEls.keys()) applySize(id); activeTab = tabs[0].id; draw(); saveTabs(); } };
-  tabbar.appendChild(rs);
+  $('gearReset').onclick = () => { if (confirm('Alle Tabs, Blöcke und Größen wieder in den Standardaufbau zurücksetzen? Die Namen der Tabs gehen dabei verloren.')) { tabs = normalize(null); heights = {}; widths = {}; for (const id of blockEls.keys()) applySize(id); activeTab = tabs[0].id; draw(); saveTabs(); } };
   applySearch(false);
 }
 function newTab() { let n = 1; while (tabs.find(t => t.id === 'n' + n)) n++; const t = { id: 'n' + n, name: 'Neu ' + n, cols: [] }; tabs.push(t); return t; }
@@ -209,7 +225,7 @@ function applySearch(jump = true) {
     b.classList.toggle('found', n > 0); b.querySelector('.cnt')?.remove();
     if (n) { const c = document.createElement('span'); c.className = 'cnt'; c.textContent = n; b.appendChild(c); if (!first) first = t; }
   });
-  if (jump && first && !blocksOf(tabs.find(x => x.id === activeTab)).some(id => blockEls.get(id).classList.contains('hit'))) { activeTab = first.id; draw(); }
+  if (jump && first && activeTab !== '__gear' && !blocksOf(tabs.find(x => x.id === activeTab)).some(id => blockEls.get(id).classList.contains('hit'))) { activeTab = first.id; draw(); }
 }
 $('search').addEventListener('input', () => applySearch(true));
 tabs = normalize(null); activeTab = tabs[0].id; draw();

@@ -476,7 +476,7 @@ function setEditing(on, scene) {
 let wheel = null;
 function startWheel() {
   if (!wheel || wheel.isBusy() || round.state !== 'play' || round.doomed) return;
-  const kinds = [...MONSTERS, 'station', 'hero'].filter(k => opts.flags[k] !== false && WHEEL_ITEMS[k]);
+  const kinds = [...MONSTERS, 'hero'].filter(k => opts.flags[k] !== false && WHEEL_ITEMS[k]);
   if (kinds.length < 2) return;
   round.doomed = true; focusId = null; globe.focus(null); globe.overview(0.8); queue.length = 0;
   const no = round.no, win = Math.floor(Math.random() * kinds.length);
@@ -508,12 +508,11 @@ const PLACES = {
 // Entertainment for the wide view: whenever the whole globe is in the picture and nobody is typing, one of the
 // events switched on in the settings plays, then the next one. [name, how long it takes in ms]
 const SHOWS = { ufo: 4200, astronaut: 11500, station: 8200, hero: 7600, santa: 7000, cat: 4800, invaders: 8500, cows: 6500, kraken: 7600, golem: 6200, worm: 6400, maw: 6600, frost: 6600, meteor: 8800 };
-const MONSTERS = ['kraken', 'golem', 'worm', 'maw', 'frost', 'meteor'];
-const THREATS = ['station', ...MONSTERS];      // they come when the whole globe is in view, but not in the first 15 seconds of a round
+const MONSTERS = ['kraken', 'golem', 'worm', 'maw', 'frost', 'meteor', 'station'];
+const THREATS = [...MONSTERS, 'hero', 'cat'];      // they come when the whole globe is in view, but not in the first 15 seconds of a round
 let showBag = [];
 function runShow(kind) {
-  if (kind === 'station') { globe.station('charge', kind); const no = round.no; setTimeout(() => { if (round.no === no && round.state === 'play' && !focusId) sfx('charge', 1); }, 1600); }
-  else if (kind === 'hero') { globe.hero(false); heroSounds(7); }
+  if (kind === 'hero') { globe.hero(false); heroSounds(7); }
   else if (MONSTERS.includes(kind)) { if (!globe.monster(kind, 'charge', n => sfx(n, n === 'roar' ? 0.8 + Math.random() * 0.4 : 1))) return false; }
   else if (kind === 'ufo') {
     for (let i = 0; i < 12; i++) { const p = PLACES[kind][Math.floor(Math.random() * PLACES[kind].length)]; if (hitFx.ambient(kind, p[0], p[1])) return true; }
@@ -527,8 +526,8 @@ function runShow(kind) {
 }
 function nextShow(now) {
   const f = opts.flags;
-  const ok = k => f[k] && (!THREATS.includes(k) || performance.now() - round.startedAt > 15000);      // the monsters and the battle station: not in the first 15 seconds
-  if (!showBag.some(ok)) { showBag = Object.keys(SHOWS).filter(k => f[k]); for (let i = showBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [showBag[i], showBag[j]] = [showBag[j], showBag[i]]; } }
+  const ok = k => (k === 'hero' || f[k]) && (!THREATS.includes(k) || performance.now() - round.startedAt > 15000);      // the monsters and the battle station: not in the first 15 seconds
+  if (!showBag.some(ok)) { showBag = Object.keys(SHOWS).filter(k => k === 'hero' || f[k]); for (let i = showBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [showBag[i], showBag[j]] = [showBag[j], showBag[i]]; } }
   const at = showBag.findIndex(ok);
   if (at < 0) { round.showAt = now + 4000; return; }
   const kind = showBag.splice(at, 1)[0];
@@ -569,7 +568,7 @@ function playExtras(now, left) {
     hud.banner({ kind: 'double', text: 'FINAL ' + span + ' SECONDS!', big: 'DOUBLE POINTS', ms: 4500 });
   }
   // in every round another destroyer has its turn (of those switched on)
-  const dk = ['station', 'hero', ...MONSTERS].filter(k => f[k]), dkind = dk[round.no % (dk.length || 1)], dat = dkind === 'hero' ? 6.9 : dkind === 'maw' ? 8.2 : dkind === 'worm' ? 7.6 : MONSTERS.includes(dkind) ? 6.8 : 5.2;
+  const dk = ['hero', ...MONSTERS].filter(k => k === 'hero' || f[k]), dkind = dk[round.no % (dk.length || 1)], dat = dkind === 'hero' ? 6.9 : dkind === 'station' ? 7.6 : dkind === 'maw' ? 8.2 : dkind === 'worm' ? 7.6 : MONSTERS.includes(dkind) ? 6.8 : 5.2;
   if (dkind && !round.doomed && round.msgs === 0 && left <= dat && left > dat - 1.2 && opts.roundSec >= 20) { doom(dkind); return; }
   // the whole globe is in view and nobody is typing: show something
   if (!round.doomed && !focusId && !busy && !queue.length && now > round.showAt && now > round.holdUntil - 2500 && left > 12 && !globe.isFlying()) nextShow(now);
@@ -604,6 +603,7 @@ api.onCtl(m => {
   else if (editing) return;      // no new round etc. while the texts are being moved
   else if (m.type === 'newRound') startRound();
   else if (m.type === 'wheel') startWheel();
+  else if (m.type === 'doom' && m.kind === 'cat') { if (round.state === 'play' && !round.doomed) { focusId = null; globe.focus(null); globe.overview(0.8); setTimeout(() => runShow('cat'), 900); } }      // the cat never destroys the globe
   else if (m.type === 'doom') { if (round.state === 'play' && !round.doomed) { focusId = null; globe.focus(null); globe.overview(0.8); setTimeout(() => { if (round.state === 'play' && !round.doomed) doom(m.kind); }, 900); } }      // test button in the settings window
   else if (m.type === 'show') { if (round.state === 'play' && !focusId && !round.doomed) { round.showAt = performance.now() + 9000; runShow(m.kind); } }      // test button in the settings window
   else if (m.type === 'endRound') endRound();

@@ -28,6 +28,26 @@ export function createHitFx(hud, globe) {
     }
     return c;
   }
+  // big pictures (the cat) come from a large canvas, so that they stay sharp
+  const bigCache = new Map();
+  function bigPic(ch) {
+    let c = bigCache.get(ch);
+    if (!c) { c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.font = '400px "Segoe UI Emoji"'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ch, 256, 274); bigCache.set(ch, c); }
+    return c;
+  }
+  function drawBig(ch, x, y, size, rot) {
+    const s = size * 1.26; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.drawImage(bigPic(ch), -s / 2, -s / 2, s, s); g.restore();
+  }
+  /** a cat's paw in the colour of the cat's head */
+  function drawPaw(x, y, size, rot) {
+    g.save(); g.translate(x, y); g.rotate(rot); g.scale(size / 100, size / 100); g.lineWidth = 6; g.lineJoin = 'round';
+    const blob = (cx, cy, rx, ry, r, fill) => { g.beginPath(); g.ellipse(cx, cy, rx, ry, r, 0, TAU); g.fillStyle = fill; g.fill(); g.strokeStyle = '#d9951a'; g.stroke(); };
+    blob(0, 20, 40, 32, 0, '#ffc83d');
+    for (const [cx, cy, r] of [[-44, -14, -0.35], [-16, -38, -0.1], [16, -38, 0.1], [44, -14, 0.35]]) blob(cx, cy, 17, 24, r, '#ffc83d');
+    blob(0, 24, 23, 17, 0, '#ffe08a');
+    g.restore();
+  }
   function drawEmoji(ch, x, y, size, rot) {
     const s = size * 1.26;
     if (rot) { g.save(); g.translate(x, y); g.rotate(rot); g.drawImage(emojiPic(ch), -s / 2, -s / 2, s, s); g.restore(); }
@@ -292,11 +312,11 @@ export function createHitFx(hud, globe) {
       const inn = Math.min(1, p.age / 0.9), out = Math.max(0, (p.age - 3.5) / 1.0), e = (1 - Math.pow(1 - inn, 3)) * (1 - out * out);
       const cx = W + 170 - e * 250, hit = Math.max(0, Math.min(1, (p.age - 1.15) / 0.38)), back = Math.max(0, Math.min(1, (p.age - 1.75) / 0.5));
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
-      drawEmoji('\u{1F431}', cx, p.y + Math.sin(p.age * 2.4) * 8, 300, -0.22 + Math.sin(p.age * 2) * 0.04);
+      drawBig('\u{1F431}', cx, p.y + Math.sin(p.age * 2.4) * 8, 300, -0.22 + Math.sin(p.age * 2) * 0.04);
       if (p.age > 1.0 && back < 1) {
         const k = hit * (1 - back), px = cx - 90 - k * 250, py = p.y + 150 - k * 130;
         g.globalAlpha = Math.min(1, (p.age - 1.0) * 8) * (1 - back);
-        drawEmoji('\u{1F43E}', px, py, 150, -0.9 - k * 0.5);
+        drawPaw(px, py, 150, -0.9 - k * 0.5);
         if (hit > 0.9 && !p.done) { p.done = true; flash(px - 40, py, 200, '#ffffff', 0.3); burst(px - 40, py, 16, 520, '#fff6c8', { g: 300, life: rnd(0.4, 0.8), size: rnd(3, 5) }); }
       }
     } else if (p.k === 'inv') {
