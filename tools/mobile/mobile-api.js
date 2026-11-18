@@ -87,7 +87,7 @@
           extraDel: async file => { cfg.customPics = (cfg.customPics || []).filter(x => x !== file); await delFile('c:' + file); const man = await manifest(); if (man.custom.includes(file)) cfg.customGone = [...(cfg.customGone || []), file]; saveCfg(); return true; },
           extraReplaceData: async () => false, extraAddData: async () => false,
           monstersList: async () => [], monstersAdd: async () => 0,
-          showFile: async () => true, openFolder: async () => true,
+          showFile: async () => true, openFolder: async () => true, perfSave: async () => '', perfOpen: async () => '',
           windowInfo: async () => null, windowStdSize: async () => false,
           statsRoundStart() {}, statsRoundEnd() {},
           statsDays: async () => [], statsDay: no, statsOverview: no, statsFolder: async () => '', statsOpenFolder: async () => '', statsDeleteDay: async () => false,

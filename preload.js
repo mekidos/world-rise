@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('api', {
   statsDays: () => ipcRenderer.invoke('stats:days'),
   statsDay: d => ipcRenderer.invoke('stats:day', d),
   statsOpenFolder: () => ipcRenderer.invoke('stats:openFolder'),
+  perfSave: (t, fresh) => ipcRenderer.invoke('perf:save', t, fresh), perfOpen: () => ipcRenderer.invoke('perf:open'),
   extraGet: n => ipcRenderer.invoke('extras:get', n),
   openFolder: n => ipcRenderer.invoke('folder:open', n),
   statsOverview: () => ipcRenderer.invoke('stats:overview'),

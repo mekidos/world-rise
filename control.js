@@ -512,6 +512,8 @@ api.onCtl(m => {
   else if (m.type === 'ready') gameReady();
   else if (m.type === 'roundStarted') clearLog();
   else if (m.type === 'giftWarn') { const el = addEntry(null, 'Geschenk', m.text, 'chat'); el.style.color = '#ff6a74'; el.style.fontWeight = '700'; }
+  else if (m.type === 'perfTick') { const e = $('perfLive'); e.textContent = m.fps + ' Bilder/s   schlechtester Frame: ' + m.worst + ' ms   Tätigkeit: ' + m.act; e.style.color = m.fps >= 55 ? '#4be08a' : m.fps >= 30 ? '#ffd84a' : '#ff6a74'; }
+  else if (m.type === 'perfReport') { api.perfSave(m.text, m.fresh).then(f => { if (f) $('perfLive').title = f; }); }
   else if (m.type === 'shown') { for (const id of m.ids || []) { const chip = entries.get(id); if (chip) { dropEntry(chip.parentElement, 1200); entries.delete(id); } } }
   else if (m.type === 'roundEnded') { if ($('statsView').classList.contains('on')) setTimeout(refreshStats, 300); }
   else if (m.type === 'status') {
@@ -877,5 +879,15 @@ if ($('optQuality') && api.getQuality) {
     $('saClean').checked = false; $('saSwT').textContent = 'AUS';      // the switch always starts OFF (red)
     $('saClean').onchange = () => { $('saSwT').textContent = $('saClean').checked ? 'AN' : 'AUS'; if ($('saClean').checked) { on = true; send(); } else { on = false; sel.clear(); box.querySelectorAll('input').forEach(i => { i.checked = false; }); clearTimeout(sendT); api.ctl({ type: 'previewItems', keys: [], clean: false }); } };      // the globe-only view starts at once, also without a ticked overlay
     $('saSave').onclick = () => { api.saveConfig({ layout: layCur, previewSel: [...sel] }); $('saInfo').textContent = 'Gespeichert (' + sel.size + ' Einblendungen, Positionen übernommen).'; setTimeout(() => { $('saInfo').textContent = ''; }, 4000); };
+  }
+}
+
+// ================= performance measurement switch =================
+{
+  const sw = $('perfOn'), t = $('perfT');
+  if (sw) {
+    sw.checked = false; t.textContent = 'AUS';      // always starts OFF
+    sw.onchange = () => { t.textContent = sw.checked ? 'AN' : 'AUS'; api.ctl({ type: 'perf', on: sw.checked }); if (!sw.checked) { $('perfLive').textContent = 'Aus. Der letzte Bericht liegt im Ordner „leistung“.'; $('perfLive').style.color = ''; } else $('perfLive').textContent = 'Messung läuft ...'; };
+    $('perfOpen').onclick = () => api.perfOpen();
   }
 }

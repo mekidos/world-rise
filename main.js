@@ -341,6 +341,15 @@ ipcMain.handle('stats:overview', () => {
 });
 ipcMain.handle('stats:openFolder', () => shell.openPath(statsDir()));
 ipcMain.handle('stats:folder', () => statsDir());
+// performance report (frame rate measurement, switched on in the settings): one text file per measurement run, in the folder "leistung" next to the program
+let perfFile = null;
+ipcMain.handle('perf:save', (_e, text, fresh) => {
+  try {
+    const dir = userDir('leistung'); if (fresh || !perfFile) { const d = new Date(), p = n => String(n).padStart(2, '0'); perfFile = path.join(dir, 'leistung-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '.txt'); }
+    fs.writeFileSync(perfFile, String(text || '')); return perfFile;
+  } catch (e) { return ''; }
+});
+ipcMain.handle('perf:open', () => { try { return shell.openPath(userDir('leistung')); } catch { return ''; } });
 /** deletes a whole day: its file and the test rounds of this program run */
 ipcMain.handle('stats:deleteDay', (_e, key) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(key))) return false;

@@ -53,6 +53,42 @@ const opts = {
 const CLOUD_KINDS = { off: 0, shapes: 0, veil: 1, heap: 2, storm: 3, mix: 4, veilshapes: 1 };      // the veil and heap clouds are gone, only the shape clouds are left
 const NAME_FIX = { CN: 'China' };     // the map data calls it "People's Republic of China"
 const TEST_BOOST = 5;    // a name typed into the test field of the settings window counts five times and is shown next
+// ---- frame rate measurement (switch in the settings, gear tab): which activity costs how much time ----
+const perf = { on: false, start: 0, tot: null, acts: new Map(), sec: { t0: 0, n: 0, ms: 0, worst: 0 }, slow: [], lastRep: 0 };
+function perfActivity() {
+  if (wheel && wheel.isBusy()) return 'Glücksrad';
+  if (round.doomed) return 'Zerstörung' + (globe && globe.monsterKind() ? ' (' + globe.monsterKind() + ')' : '');
+  if (globe && globe.monsterActive()) return 'Monster ' + globe.monsterKind();
+  if (round.state === 'results') return 'Endbild';
+  if (round.state !== 'play') return round.state;
+  if (hitFx && hitFx.count() > 40) return 'Effekte/Auftritte';
+  return busy ? 'Länder-Anflug' : 'Ruhig';
+}
+const perfNew = () => ({ n: 0, ms: 0, worst: 0, slow: 0, bad: 0 });
+function perfStart() {
+  perf.on = true; perf.start = performance.now(); perf.tot = perfNew(); perf.acts = new Map(); perf.slow = []; perf.sec = { t0: perf.start, n: 0, ms: 0, worst: 0 }; perf.lastRep = perf.start; perf.fresh = true;
+  const gl = (() => { try { const c = document.getElementById('globe'), x = c.getContext('webgl2') || c.getContext('webgl'), e = x.getExtension('WEBGL_debug_renderer_info'); return e ? x.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unbekannt'; } catch (e) { return 'unbekannt'; } })();
+  perf.sys = { gpu: gl, window: innerWidth + 'x' + innerHeight, dpr: devicePixelRatio, quality: window.WR_Q || new URLSearchParams(location.search).get('q') || '1', cores: navigator.hardwareConcurrency, mem: navigator.deviceMemory || '?' };
+}
+function perfFrame(raw, now) {
+  if (raw > 1500) return;      // window hidden / minimised: not a real frame
+  const a = perfActivity(); let s = perf.acts.get(a); if (!s) perf.acts.set(a, s = perfNew());
+  for (const q of [perf.tot, s]) { q.n++; q.ms += raw; if (raw > q.worst) q.worst = raw; if (raw > 33.4) q.slow++; if (raw > 50) q.bad++; }
+  if (raw > 50 && perf.slow.length < 60) perf.slow.push({ t: Math.round((now - perf.start) / 1000), ms: Math.round(raw), act: a, parts: hitFx ? hitFx.count() : 0, q: queue.length });
+  const c = perf.sec; c.n++; c.ms += raw; if (raw > c.worst) c.worst = raw;
+  if (now - c.t0 >= 1000) {
+    api.ctl({ type: 'perfTick', fps: Math.round(c.n * 1000 / (now - c.t0)), worst: Math.round(c.worst), act: a });
+    perf.sec = { t0: now, n: 0, ms: 0, worst: 0 };
+  }
+  if (now - perf.lastRep >= 5000) { perf.lastRep = now; api.ctl({ type: 'perfReport', text: perfText(now), fresh: !!perf.fresh }); perf.fresh = false; }
+}
+function perfText(now) {
+  const T = perf.tot, dur = Math.round((now - perf.start) / 1000), f = x => x.n ? (x.n * 1000 / x.ms).toFixed(1) : '-';
+  const rows = [...perf.acts].sort((a, b) => b[1].ms - a[1].ms).map(([k, x]) => `${k.padEnd(28)} ${String(Math.round(x.ms / 1000)).padStart(5)} s   ${f(x).padStart(6)} fps   schlechtester Frame ${String(Math.round(x.worst)).padStart(4)} ms   unter 30 fps: ${x.slow} Frames, ueber 50 ms: ${x.bad}`);
+  return ['WORLD RISE LEISTUNGSMESSUNG', 'Dauer: ' + dur + ' s   Gesamt: ' + f(T) + ' fps (Durchschnitt)   schlechtester Frame: ' + Math.round(T.worst) + ' ms   Frames unter 30 fps: ' + T.slow + ' von ' + T.n + ' (' + (T.n ? (T.slow * 100 / T.n).toFixed(1) : 0) + ' %)',
+    'System: ' + JSON.stringify(perf.sys), 'Runde: ' + round.state + ', Nachrichten dieser Runde: ' + round.msgs + ', Warteschlange: ' + queue.length, '',
+    'Nach Tätigkeit:', ...rows, '', 'Langsamste Momente (Frame über 50 ms): Sekunde / ms / Tätigkeit / Partikel / Warteschlange', ...perf.slow.map(s => `${s.t} s   ${s.ms} ms   ${s.act}   ${s.parts}   ${s.q}`)].join('\r\n');
+}
 function applyLook() {
   if (!globe) return;
   { const ck = [opts.flags.cl_veil && 1, opts.flags.cl_heap && 2, opts.flags.cl_storm && 3].filter(Boolean); globe.setClouds(ck.length === 0 ? 0 : ck.length === 1 ? ck[0] : 4, !!opts.flags.cl_shapes, opts.cloudAmt, opts.shapeN); } globe.setLabels(opts.labels); globe.setMeteors(opts.meteors);
@@ -437,6 +473,7 @@ async function start() {
   function frame() {
     const now = performance.now();      // the game's own clock: it stands still while the game is frozen
     if (isPaused()) { prev = now; requestAnimationFrame(frame); return; }
+    if (perf.on) perfFrame(now - prev, now);
     const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
     if (editing) { globe.update(dt); hitFx.update(dt); fx.update(now); requestAnimationFrame(frame); return; }      // texts are being moved: the round stands still
     if (round.doomed && round.state === 'play' && !wheel.isBusy() && !globe.monsterActive() && !globe.exploding()) {
@@ -764,6 +801,7 @@ api.onCtl(m => {
   else if (m.type === 'layoutHidden') { lastHidden = m.hidden || {}; if (!previewing) layout.setHidden(lastHidden); }
   else if (m.type === 'reloadExtras') hitFx.reloadExtras();
   else if (m.type === 'liveEdit') { if (!editing) { if (m.on === false || (m.on == null && layout.isLive())) layout.stop(); else layout.startLive(); } }
+  else if (m.type === 'perf') { if (m.on && !perf.on) perfStart(); else if (!m.on && perf.on) { api.ctl({ type: 'perfReport', text: perfText(performance.now()), fresh: false }); perf.on = false; } }
   else if (m.type === 'previewItems') previewItems(Array.isArray(m.keys) ? m.keys : [], !!m.clean);
   else if (m.type === 'layoutEdit') setEditing(m.on, m.scene === 'results' || m.scene === 'events' ? m.scene : 'play', m.only);
   else if (editing) return;      // no new round etc. while the texts are being moved
