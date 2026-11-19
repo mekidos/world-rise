@@ -512,7 +512,7 @@ function gameReady(m) {   // once per LOAD of the game page (also after the game
   const load = m && m.load; if (load && load === lastGameLoad) return; if (!load && musicStarted) return;
   lastGameLoad = load || lastGameLoad; musicStarted = true;
   api.soundLoad().then(drawSounds);
-  cfgReady.then(() => { sendOpts(); window.__xoPush && window.__xoPush(); api.ctl({ type: 'layout', layout: layCur }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); api.ctl({ type: 'reloadExtras' }); api.musicList().then(l => { music = l; $('musicMode').value = l.mode; drawPlaylist(); playTrack(l.current); }); });
+  cfgReady.then(() => { sendOpts(); window.__xoPush && window.__xoPush(); window.__sendCovers && window.__sendCovers(); api.ctl({ type: 'layout', layout: layCur }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); api.ctl({ type: 'reloadExtras' }); api.musicList().then(l => { music = l; $('musicMode').value = l.mode; drawPlaylist(); playTrack(l.current); }); });
 }
 api.onCtl(m => {
   if (m.type === 'musicState') $('musicToggle').textContent = m.on ? 'Musik pausieren' : 'Musik fortsetzen';
@@ -812,7 +812,7 @@ cfgReady.then(c => { layHidden = c.layHidden && typeof c.layHidden === 'object' 
 drawLayVis();
 
 // ================= editor for pictures and monster files =================
-const PIC_NAMES = [['astronaut', 'Astronaut mit Skelett'], ['cat_head', 'Katzenkopf'], ['cat_paw', 'Katzentatze'], ['alien', 'Alien (Reihe oben)'], ['invader', 'Pixel-Alien (Reihe unten)'], ['ufo', 'UFO (entführt die Kuh)'], ['ufo_drop', 'UFO (wirft die Kühe ab)'], ['cow', 'Kuh'], ['santa', 'Weihnachtsmann mit Schlitten'], ['satellite', 'Satellit (kreist um den Globus)'], ['title', 'Titelbild (Spielstart)'], ['ending', 'Abschlussbild (Spielende)']];
+const PIC_NAMES = [['astronaut', 'Astronaut mit Skelett'], ['cat_head', 'Katzenkopf'], ['cat_paw', 'Katzentatze'], ['alien', 'Alien (Reihe oben)'], ['invader', 'Pixel-Alien (Reihe unten)'], ['ufo', 'UFO (entführt die Kuh)'], ['ufo_drop', 'UFO (wirft die Kühe ab)'], ['cow', 'Kuh'], ['santa', 'Weihnachtsmann mit Schlitten'], ['satellite', 'Satellit (kreist um den Globus)'], ['hero', 'Superheld (Bild fliegt nach rechts, Faust vorn)'], ['title', 'Titelbild (Spielstart)'], ['ending', 'Abschlussbild (Spielende)']];
 let extraScale = {};      // size per picture in percent (100 = as before)
 const esFac = () => Object.fromEntries(Object.entries(extraScale).map(([k, v]) => [k, v / 100]));      // the game wants factors
 cfgReady.then(c => { extraScale = c.extraScale && typeof c.extraScale === 'object' ? c.extraScale : {}; api.ctl({ type: 'opts', extraScale: esFac() }); });
@@ -1014,4 +1014,38 @@ if ($('cvEditT')) {
     if (t0 != null) { const total = m && m.ms ? m.ms : Date.now() - t0; $('wbTime').textContent = fmt(total) + ' (fertig)'; $('warmLine').textContent = 'Optimierung fertig: ' + fmt(total); setTimeout(() => { if (t0 == null) $('warmLine').textContent = ''; }, 15000); }
     t0 = null; last = null;
   };
+}
+
+// ================= title and ending pictures: choose which ones are shown (several can be active, they take turns) =================
+{
+  const sel = { title: ['std'], ending: ['std'] };
+  const sendSel = async () => {
+    const m = { type: 'coverSel' };
+    for (const k of ['title', 'ending']) { m[k] = []; for (const id of sel[k]) { if (id === 'std') m[k].push('std'); else { const u = await api.coversGet(k, id); if (u) m[k].push(u); } } }
+    api.ctl(m);
+  };
+  const draw = async box => {
+    const kind = box.dataset.kind; box.textContent = '';
+    const list = await api.coversList(kind), ids = list.map(x => x.id);
+    sel[kind] = sel[kind].filter(id => ids.includes(id)); const act = () => (sel[kind].length ? sel[kind] : ['std']);
+    for (const it of list) {
+      const t = document.createElement('div'); t.className = 'cvt' + (act().includes(it.id) ? ' on' : ''); t.title = it.id === 'std' ? 'Das Standardbild (änderbar mit „Bild ersetzen“)' : it.file;
+      t.innerHTML = '<div class="im"></div><div class="ck">\u2713</div><span></span>'; t.querySelector('.im').style.backgroundImage = 'url("' + it.url + '")'; t.querySelector('span').textContent = it.id === 'std' ? 'Standard' : it.file.replace(/\.[^.]+$/, '');
+      if (it.id !== 'std') { const rm = document.createElement('div'); rm.className = 'rm'; rm.textContent = '\u2715'; rm.title = 'Dieses Bild entfernen'; rm.onclick = async e => { e.stopPropagation(); if (confirm('\u201E' + it.file + '\u201C aus dem Ordner entfernen?')) { await api.coversDel(kind, it.file); sel[kind] = sel[kind].filter(x => x !== it.id); save(); draw(box); sendSel(); } }; t.appendChild(rm); }
+      t.onclick = () => { const a = act().slice(), i = a.indexOf(it.id); if (i >= 0) a.splice(i, 1); else a.push(it.id); sel[kind] = a.length ? a.filter(x => ids.includes(x)) : []; if (!sel[kind].length) sel[kind] = ['std']; save(); draw(box); sendSel(); };
+      box.appendChild(t);
+    }
+    const add = document.createElement('div'); add.className = 'cva'; add.innerHTML = '<b>+</b>Bild hinzufügen'; add.onclick = async () => { if (await api.coversAdd(kind)) draw(box); }; box.appendChild(add);
+  };
+  const save = () => api.saveConfig({ coverSel: { title: sel.title, ending: sel.ending } });
+  const boxes = [...document.querySelectorAll('.cvg')];
+  if (!api.coversList) boxes.forEach(b => { b.style.display = 'none'; });
+  else {
+    for (const b of boxes) {
+      b.addEventListener('dragover', e => { e.preventDefault(); b.classList.add('drop'); }); b.addEventListener('dragleave', () => b.classList.remove('drop'));
+      b.addEventListener('drop', async e => { e.preventDefault(); e.stopPropagation(); b.classList.remove('drop'); let ok = 0; for (const f of [...e.dataTransfer.files]) { if (!/\.(svg|png|jpe?g|webp)$/i.test(f.name)) continue; if (await api.coversAddData(b.dataset.kind, f.name, new Uint8Array(await f.arrayBuffer()))) ok++; } if (ok) draw(b); });
+    }
+    cfgReady.then(async c => { const o = c.coverSel || {}; for (const k of ['title', 'ending']) if (Array.isArray(o[k]) && o[k].length) sel[k] = o[k]; for (const b of boxes) await draw(b); sendSel(); });
+      window.__sendCovers = sendSel;
+  }
 }

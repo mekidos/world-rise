@@ -41,7 +41,7 @@ function rememberBounds(w, key) {
   let timer = null;
   const store = () => { if (!w.isDestroyed() && !w.isMinimized() && !w.isMaximized() && !w.isFullScreen()) writeCfg({ [key]: w.getBounds() }); };
   const soon = () => { clearTimeout(timer); timer = setTimeout(store, 500); };
-  w.on('move', soon); w.on('resize', soon);
+  w.on('move', soon); w.on('resize', soon); setTimeout(store, 2500);      // (also stored once after the start, in case the program is ended without closing the window)
   w.on('close', () => { clearTimeout(timer); if (!w.isDestroyed()) writeCfg({ [key]: w.isMaximized() || w.isMinimized() ? { ...w.getNormalBounds(), maximized: w.isMaximized() } : w.getBounds() }); });
 }
 const GAME_MIN_W = 360;      // smallest width of the game picture (height = width x 16 / 9): the whole picture is always shown, nothing is cut off
@@ -78,18 +78,20 @@ function createWindows() {
   // The settings window always opens in the standard size 1350 x 940 (it can be made bigger afterwards). Only its place is remembered,
   // also on a second monitor. The size is set several times: with two monitors of different scaling Windows can change it while the window moves.
   const stdSz = () => { const z = readCfg().winStd || {}; return { w: Math.max(900, Math.min(4000, +z.w || 1350)), h: Math.max(620, Math.min(3000, +z.h || 940)) }; };
+  // the size the window had when it was closed last (the standard size only when nothing is saved yet or for the orange button)
+  const wantSz = () => { const cb = savedBounds('winSettings'); return cb ? { w: Math.max(900, Math.min(4000, Math.round(cb.width))), h: Math.max(620, Math.min(3000, Math.round(cb.height))) } : stdSz(); };
   const home = { x: wa.x + contentW + 40, y: wa.y + 5 };
   const place = () => {
     if (!ctlWin || ctlWin.isDestroyed()) return;
     const cb = savedBounds('winSettings'), at = cb ? { x: cb.x, y: cb.y } : home;
     const a = screen.getDisplayMatching({ x: at.x, y: at.y, width: 200, height: 200 }).workArea;
-    const Z = stdSz(), w = Math.min(Z.w, a.width), h = process.env.WR_NOCLAMP ? Z.h : Math.min(Z.h, a.height);      // a screen that is smaller cannot show more
+    const Z = wantSz(), w = Math.min(Z.w, a.width), h = process.env.WR_NOCLAMP ? Z.h : Math.min(Z.h, a.height);      // a screen that is smaller cannot show more
     if (ctlWin.isMaximized()) ctlWin.unmaximize();
     ctlWin.setBounds({ x: Math.max(a.x, Math.min(at.x, a.x + a.width - w)), y: Math.max(a.y, Math.min(at.y, a.y + a.height - h)), width: w, height: h });
   };
   place();
   ctlWin.once('ready-to-show', () => { place(); ctlWin.show(); });
-  for (const ms of [300, 900, 2000]) setTimeout(() => { if (ctlWin && !ctlWin.isDestroyed() && !ctlWin.userSized) { const [cw, ch] = ctlWin.getSize(), Z = stdSz(); if (cw !== Z.w || (ch !== Z.h && !(ch < Z.h))) place(); } }, ms);
+  for (const ms of [300, 900, 2000]) setTimeout(() => { if (ctlWin && !ctlWin.isDestroyed() && !ctlWin.userSized) { const [cw, ch] = ctlWin.getSize(), Z = wantSz(); if (cw !== Z.w || (ch !== Z.h && !(ch < Z.h))) place(); } }, ms);
   ctlWin.userSized = false;
   rememberBounds(ctlWin, 'winSettings');
   ctlWin.setMenuBarVisibility(false);
@@ -242,10 +244,30 @@ function optimizeExtras() {
 const putExtra = (name, bufIn, ext) => { const buf = shrinkBuf(bufIn, ext, maxHeightOf(name)); for (const e of EXT_ORDER) { try { fs.unlinkSync(path.join(userDir('extras'), name + '.' + e)); } catch { /* not there */ } } fs.writeFileSync(path.join(userDir('extras'), name + '.' + ext), buf); };
 ipcMain.handle('extras:get', (_e, name) => { try { const f = extraFile(cleanName(name)); return f ? dataUrl(f) : null; } catch { return null; } });
 // ---- editor for the pictures and monster files (settings window) ----
-const EXTRA_NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'ufo_drop', 'cow', 'santa', 'satellite', 'title', 'ending', 'w_kraken', 'w_golem', 'w_worm', 'w_maw', 'w_frost', 'w_meteor', 'w_station', 'w_hero', 'w_cat'];
+const EXTRA_NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'ufo_drop', 'cow', 'santa', 'satellite', 'hero', 'title', 'ending', 'w_kraken', 'w_golem', 'w_worm', 'w_maw', 'w_frost', 'w_meteor', 'w_station', 'w_hero', 'w_cat'];
 const IMG_EXT = /\.(svg|png|jpg|jpeg|webp)$/i, MIME = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
 const customDir = () => { const d = path.join(userDir('extras'), 'eigene'); fs.mkdirSync(d, { recursive: true }); return d; };
 const dataUrl = f => 'data:' + (MIME[path.extname(f).slice(1).toLowerCase()] || 'application/octet-stream') + ';base64,' + fs.readFileSync(f).toString('base64');
+// ---- several title / ending pictures: the standard picture (title.* / ending.*) and the files in the folders "titelbilder" / "abschlussbilder"; the settings choose which ones are shown ----
+const coverDir = kind => { const d = path.join(userDir('extras'), kind === 'ending' ? 'abschlussbilder' : 'titelbilder'); fs.mkdirSync(d, { recursive: true }); return d; };
+ipcMain.handle('covers:list', (_e, kind) => {
+  try {
+    const out = [], std = extraFile(kind === 'ending' ? 'ending' : 'title'); if (std) out.push({ id: 'std', file: 'Standardbild', url: dataUrl(std) });
+    for (const f of fs.readdirSync(coverDir(kind)).filter(f => IMG_EXT.test(f)).slice(0, 40)) out.push({ id: f, file: f, url: dataUrl(path.join(coverDir(kind), f)) });
+    return out;
+  } catch { return []; }
+});
+ipcMain.handle('covers:get', (_e, kind, id) => { try { return dataUrl(path.join(coverDir(kind), path.basename(String(id)))); } catch { return null; } });
+ipcMain.handle('covers:add', async (_e, kind) => {
+  const r = await dialog.showOpenDialog(ctlWin, { title: 'Bilder wählen', filters: [{ name: 'Bilder', extensions: ['jpg', 'jpeg', 'png', 'webp', 'svg'] }], properties: ['openFile', 'multiSelections'] });
+  if (r.canceled) return 0;
+  let n = 0; for (const f of r.filePaths) { fs.writeFileSync(path.join(coverDir(kind), path.basename(f)), shrinkBuf(fs.readFileSync(f), path.extname(f).slice(1).toLowerCase(), 1920)); n++; } return n;
+});
+ipcMain.handle('covers:addData', (_e, kind, file, bytes) => {
+  const f = path.basename(String(file)); if (!IMG_EXT.test(f) || !bytes || bytes.length > 12e6) return false;
+  fs.writeFileSync(path.join(coverDir(kind), f), shrinkBuf(Buffer.from(bytes), path.extname(f).slice(1).toLowerCase(), 1920)); return true;
+});
+ipcMain.handle('covers:del', (_e, kind, file) => { try { fs.unlinkSync(path.join(coverDir(kind), path.basename(String(file)))); return true; } catch { return false; } });
 ipcMain.handle('extras:custom', () => { try { return fs.readdirSync(customDir()).filter(f => IMG_EXT.test(f)).slice(0, 40).filter(f => fs.statSync(path.join(customDir(), f)).size < 4e6).map(f => ({ file: f, url: dataUrl(path.join(customDir(), f)) })); } catch { return []; } });
 ipcMain.handle('extras:replace', async (_e, name) => {
   if (!EXTRA_NAMES.includes(name)) return false;

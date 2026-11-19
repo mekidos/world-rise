@@ -352,7 +352,8 @@ function startRound() {
   if (round.no++) globe.overview(1.8);      // back to the whole globe after a result screen
   // the "how to play" card stands for five seconds; the clock of the round starts only after it
   roundsRun++; if (coverKind === 'ending') { hud.hideCover(); coverKind = ''; }
-  const everyT = Math.max(1, +opts.x.titleEvery || 1), showTitle = opts.x.titleOn !== false && !skipTitleOnce && (roundsRun === 1 || (roundsRun - 1) % everyT === 0), titleSec = Math.max(1, +opts.x.titleSec || 6);
+  const showTitle = opts.x.titleOn !== false && !skipTitleOnce && roundsRun === 1,      // (the title picture belongs to the start of the game only, never in between)
+     titleSec = Math.max(1, +opts.x.titleSec || 6);
   skipTitleOnce = false;
   if (showTitle) showCover('title', titleSec, roundsRun === 1);      // (the very first one without fading in)
   const hold = Math.max(opts.flags.howTo ? HOLD_MS : 0, showTitle ? titleSec * 1000 + 600 : 0);
@@ -758,7 +759,17 @@ function testShow(kind) {
 // ---- title picture (game start, now and then) and closing picture (the very last round) ----
 let roundsRun = 0, coverKind = '';
 const startedAt = Date.now();
-async function coverImage(kind) { try { return window.api && window.api.extraGet ? await window.api.extraGet(kind) : null; } catch (e) { return null; } }
+// the pictures chosen in the settings (several can be active: they take turns); 'std' = the standard picture
+const coverSel = { title: ['std'], ending: ['std'] }, coverNo = { title: 0, ending: 0 };
+async function coverImage(kind, peek) {
+  try {
+    const list = coverSel[kind] && coverSel[kind].length ? coverSel[kind] : ['std'];
+    let it = list[0];
+    if (list.length > 1) { it = opts.x.coverOrder === 'random' ? list[Math.floor(Math.random() * list.length)] : list[coverNo[kind] % list.length]; if (!peek) coverNo[kind]++; }
+    if (it !== 'std') return it;
+    return window.api && window.api.extraGet ? await window.api.extraGet(kind) : null;
+  } catch (e) { return null; }
+}
 function coverTexts() { if (!hud) return; if (coverKind === 'title') hud.setCoverTexts(opts.x.titleHead, opts.x.titleSub); else if (coverKind === 'ending') hud.setCoverTexts(opts.x.endHead, opts.x.endSub); }
 /** font, size, colour and place of the two texts of a cover (settings: Test tab, block "Titelbild und Abschlussbild") */
 const COVER_DEF = { title: { head: { x: 50, y: 12, size: 11.5, color: '#ffffff', bold: true }, sub: { x: 50, y: 90, size: 5.8, color: '#ffe14a', bold: true } }, end: { head: { x: 50, y: 12, size: 10, color: '#ffffff', bold: true }, sub: { x: 50, y: 90, size: 5.8, color: '#ffe14a', bold: true } } };
@@ -839,7 +850,7 @@ async function runWarmupInner(auto) {
   focusId = null; globe.focus(null); globe.overview(0.3);
   if (!flagsDone && alive()) { say(2, 'Flaggen werden fertig geladen ...', 58); await flagsP; }
   say(3, 'Eigene Bilder, Rad-Symbole, Titel- und Abschlussbild ...', 58);
-  if (alive()) { hitFx.reloadExtras(); await loadWheelIcons(); await coverImage('title'); await coverImage('ending'); }
+  if (alive()) { hitFx.reloadExtras(); await loadWheelIcons(); await coverImage('title', true); await coverImage('ending', true); }
   say(4, 'Treffer-Effekte werden einmal ausgelöst ...', 62);
   if (alive() && tour[0]) { for (const k of HIT_EFFECTS) { if (!alive()) break; try { hitFx.play(k, tour[0].id); } catch (e) { /* next */ } await wait(60); } }
   hitFx.clear();
@@ -976,7 +987,7 @@ api.onCtl(m => {
     if (m.meteors != null) opts.meteors = !!m.meteors;
     if (m.rankIcon) opts.rankIcon = m.rankIcon;
     if (m.flags) Object.assign(opts.flags, m.flags);
-    if (m.extraScale) hitFx.setScales(m.extraScale);
+    if (m.extraScale) { hitFx.setScales(m.extraScale); globe.setHeroScale && globe.setHeroScale(m.extraScale.hero || 1); }
     if (m.coinPts != null) opts.coinPts = Math.max(0.1, Math.min(1000, +m.coinPts || 1));
     if (m.rosePts != null) opts.rosePts = Math.max(1, Math.min(10000, +m.rosePts || 50));
     if (m.avatarPct != null) fx.setScale(Math.max(0.3, Math.min(2, (+m.avatarPct || 100) / 100)));
@@ -1001,6 +1012,7 @@ api.onCtl(m => {
   else if (m.type === 'coverEdit') setCoverEdit(m.on, m.kind);
   else if (m.type === 'warm') { if (m.on) runWarmup(); else if (warmMode) { warmToken++; warmMode = false; hud.warmPanel(null); hitFx.clear(); startRound(); api.ctl({ type: 'warmDone', ms: 0, cancelled: true }); } }
   else if (m.type === 'xopts') { Object.assign(opts.x, m.o || {}); if (!xoSeen) { xoSeen = true; if (opts.x.autoWarm && !warmMode && round.state === 'play') runWarmup(true); } if (hud && coverKind) { coverTexts(); applyCoverStyle(coverKind); } }
+  else if (m.type === 'coverSel') { for (const k of ['title', 'ending']) if (Array.isArray(m[k])) { coverSel[k] = m[k].filter(x => typeof x === 'string'); coverNo[k] = 0; } }
   else if (m.type === 'monPct') monAdd(Math.max(1, Math.round(opts.mon.need * (+m.pct || 25) / 100)));      // MON button of the phone: fills the MON bar by a part
   else if (m.type === 'previewItems') previewItems(Array.isArray(m.keys) ? m.keys : [], !!m.clean);
   else if (m.type === 'layoutEdit') setEditing(m.on, m.scene === 'results' || m.scene === 'events' ? m.scene : 'play', m.only);
@@ -1016,6 +1028,7 @@ api.onCtl(m => {
       const k = { astronaut: 'astronaut', cat_head: 'cat', cat_paw: 'cat', alien: 'invaders', invader: 'invaders', ufo: 'ufo', ufo_drop: 'cows', cow: 'cows', santa: 'santa' }[m.name];
       if (m.name === 'title' || m.name === 'ending') { showCover(m.name, m.name === 'title' ? Math.max(1, +opts.x.titleSec || 6) : Math.max(0, +opts.x.endSec || 0) || 8); return; }
       if (m.name === 'satellite') return;
+      if (m.name === 'hero') { setTimeout(() => globe.hero(false), 600); return; }
       setTimeout(() => { if (k) runShow(k); else hitFx.mypic(m.name); }, 600);
     }
   }

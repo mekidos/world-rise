@@ -295,11 +295,11 @@ export function createHitFx(hud, globe) {
   /** the magic trail behind the sleigh (as in the films): fine gold glitter, twinkling stars and a soft shimmering glow; everything stays where it was born and fades slowly while the sleigh flies on */
   const TRAIL_COL = ['#fff6c8', '#ffffff', '#ffd84a', '#ffe9a0', '#bfe4ff', '#ffc2ec'];
   function santaTrail(p, w, h, dt) {
-    const bb = picBox(p.pic), ox = p.x + (bb.x1 - 0.5) * w - w * 0.012, oy = p.y + (bb.ry - 0.5 + 0.05) * h;
+    const bb = picBox(p.pic), ox = p.x + (bb.x1 - 0.5) * w - w * 0.012, oy = p.y + (bb.ry - 0.5 + 0.1) * h;
     const on = Math.min(1, p.age * 2.5, (1 - p.age / p.life) * 5);      // (it starts a moment after the sleigh appeared and stops when the sleigh fades out)
     p.acc = (p.acc || 0) + dt * 230 * on;
     const moved = Math.abs(p.vx) * dt;
-    while (p.acc >= 1) { p.acc -= 1; sparkle(ox, oy, h, 0.06, moved); }
+    while (p.acc >= 1) { p.acc -= 1; sparkle(ox, oy, h, 0.045, moved); }
     // a lighter trail under each of the four reindeer (the same sparkle, about a third of the amount)
     p.acc2 = (p.acc2 || 0) + dt * 70 * on;
     while (p.acc2 >= 1) { p.acc2 -= 1; const r = bb.rear[Math.floor(Math.random() * bb.rear.length)]; sparkle(p.x + (r.x - 0.5) * w, p.y + (r.y - 0.5 + 0.03) * h, h, 0.03, moved); }
@@ -307,11 +307,18 @@ export function createHitFx(hud, globe) {
     if (!p.drops) { p.drops = [0.74, 0.62, 0.5, 0.38, 0.27].map(f => f * W + rnd(-0.02, 0.02) * W); }
     while (p.drops.length && p.x <= p.drops[0] && p.age > 0.6) { p.drops.shift(); gift(p.x + (bb.x1 - 0.5) * w * 0.8, p.y + (bb.ry - 0.5) * h - 0.08 * h, h); }
   }
+  const giftCache = new Map();
+  /** the present emoji in another colour: the same picture, the colour turned around (cached per colour) */
+  function giftPic(hue) {
+    let c = giftCache.get(hue);
+    if (!c) { c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); x.filter = 'hue-rotate(' + hue + 'deg) saturate(1.15)'; x.drawImage(emojiPic('\u{1F381}'), 0, 0); giftCache.set(hue, c); }
+    return c;
+  }
   const BALLOONS = ['#ff4a5a', '#ffd23a', '#3ad0ff', '#6be35a', '#d066ff', '#ff8a3a'];
   function gift(x, y, h) {
     if (parts.length >= MAX_PARTS - 10) return;
     const R = 0.41 * W, tx = Math.max(W / 2 - R * 0.8, Math.min(W / 2 + R * 0.8, x + rnd(-0.03, 0.03) * W)), dn = (tx - W / 2) / R, dy = Math.sqrt(Math.max(0.05, 1 - dn * dn)) * R * 0.7;
-    parts.push({ k: 'gift', x0: x, y0: y, tx, ty: 0.5 * H + rnd(-1, 1) * dy * 0.8, life: rnd(3.4, 4.2), age: 0, ph: rnd(0, TAU), cols: [pick(BALLOONS), pick(BALLOONS), pick(BALLOONS)], size: h / 170, landed: false });
+    parts.push({ k: 'gift', x0: x, y0: y, tx, ty: 0.5 * H + rnd(-1, 1) * dy * 0.8, life: rnd(3.4, 4.2), age: 0, ph: rnd(0, TAU), cols: [pick(BALLOONS), pick(BALLOONS), pick(BALLOONS)], size: 0.8 * h / 170, hue: pick([0, 40, 100, 170, 215, 265, 310]), landed: false });
   }
   const sky = {
     astronaut() {              // drifts slowly past, close to the viewer and always in front of the globe
@@ -375,7 +382,7 @@ export function createHitFx(hud, globe) {
         g.strokeStyle = '#ffffffaa'; g.lineWidth = Math.max(1, 1.5 * sc); g.beginPath(); g.moveTo(x, gy - 18 * sc); g.lineTo(bx, byy + r); g.stroke();
         if (r > 0.5) { const gr = g.createRadialGradient(bx - r * 0.35, byy - r * 0.35, r * 0.1, bx, byy, r * 1.05); gr.addColorStop(0, '#ffffffee'); gr.addColorStop(0.35, p.cols[j + 1]); gr.addColorStop(1, '#00000055'); g.fillStyle = gr; g.beginPath(); g.ellipse(bx, byy, r * 0.82, r, 0, 0, TAU); g.fill(); }
       }
-      drawEmoji('\u{1F381}', x, gy, 56 * sc, sw);
+      { const s = 56 * sc * 1.26, pic = giftPic(p.hue); g.save(); g.translate(x, gy); if (sw) g.rotate(sw); g.drawImage(pic, -s / 2, -s / 2, s, s); g.restore(); }
       if (!p.landed && u > 0.9) { p.landed = true; burst(x, gy, 14, 170, () => pick(TRAIL_COL), { g: 160, life: rnd(0.5, 1.0), size: rnd(1.8, 3.6) }); flash(x, gy, 54 * p.size, '#ffe9a0', 0.45); }
     } else if (p.k === 'twinkle') {      // a four-pointed star that glows and flickers
       p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
@@ -503,7 +510,16 @@ export function createHitFx(hud, globe) {
         if (hatch > 0) { const hx = mx + c.dx * 0.4; g.globalCompositeOperation = 'lighter'; g.globalAlpha = hatch * 0.7; g.fillStyle = '#b8ffd0'; g.beginPath(); g.moveTo(hx - 10, my + ms * 0.22); g.lineTo(hx + 10, my + ms * 0.22); g.lineTo(hx + 36, my + ms * 0.62); g.lineTo(hx - 36, my + ms * 0.62); g.closePath(); g.fill(); }
       }
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, p.age * 3);
-      if (!drawExtra('ufo_drop', mx, my, ms, Math.sin(p.age * 1.7) * 0.05) && !drawExtra('ufo', mx, my, ms, Math.sin(p.age * 1.7) * 0.05)) drawEmoji('\u{1F6F8}', mx, my, ms, Math.sin(p.age * 1.7) * 0.05);
+      // flying: it leans into the direction of travel, bobs up and down, shakes a little, glows under the hull and blows sparks out of its engines
+      const dmx = p.pmx == null ? 0 : mx - p.pmx; p.pmx = mx; p.lean = (p.lean || 0) + ((Math.max(-1, Math.min(1, dmx / (W * 0.012))) * 0.2) - (p.lean || 0)) * Math.min(1, dt * 6);
+      const bob = Math.sin(p.age * 3.1) * 0.011 * H, rot = p.lean + Math.sin(p.age * 2.3) * 0.045 + Math.sin(p.age * 17) * 0.006, my2 = my + bob, sq = 1 + Math.sin(p.age * 6.2) * 0.018;
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = (0.32 + 0.14 * Math.sin(p.age * 9)) * Math.min(1, p.age * 3);
+      { const gx = mx, gy = my2 + ms * 0.3, gr = g.createRadialGradient(gx, gy, 0, gx, gy, ms * 0.62); gr.addColorStop(0, '#b8ffd8'); gr.addColorStop(0.5, '#4bd6a0'); gr.addColorStop(1, '#0000'); g.fillStyle = gr; g.save(); g.translate(gx, gy); g.scale(1.4, 0.55); g.translate(-gx, -gy); g.beginPath(); g.arc(gx, gy, ms * 0.62, 0, TAU); g.fill(); g.restore(); }
+      if (Math.random() < 0.7) { const ex = mx - Math.sign(dmx || p.side) * ms * 0.42, sd = Math.sign(dmx || 0); spark(ex + rnd(-6, 6), my2 + ms * 0.22, -sd * rnd(30, 150), rnd(20, 120), { g: 120, drag: 1.4, life: rnd(0.35, 0.8), color: pick(['#b8ffd8', '#7affc0', '#ffffff', '#ffe14a']), size: rnd(2, 4), tail: 0.01 }); }
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, p.age * 3);
+      g.save(); g.translate(mx, my2); g.scale(1 / sq, sq); g.translate(-mx, -my2);
+      if (!drawExtra('ufo_drop', mx, my2, ms, rot) && !drawExtra('ufo', mx, my2, ms, rot)) drawEmoji('\u{1F6F8}', mx, my2, ms, rot);
+      g.restore();
     } else if (p.k === 'disco') {
       const dn = Math.min(1, p.age / 0.9), up = Math.max(0, (p.age - 5.7) / 0.9), e = (1 - Math.pow(1 - dn, 3)) - up * up;
       const bx = W / 2, by = -90 + e * (0.245 * H + 90), on = Math.max(0, Math.min(1, (p.age - 0.8) / 0.4)) * (1 - Math.min(1, up * 3));

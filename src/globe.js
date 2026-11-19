@@ -1461,6 +1461,17 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     g2.fillStyle = '#e3262e'; g2.fillRect(186, 37, 22, 7); g2.strokeRect(186, 37, 22, 7); g2.fillStyle = '#fff'; g2.fillRect(197, 38, 6, 5);      // mask
   }, 256, 128, false);
   hero.renderOrder = 8; scene.add(hero);
+  // the user's own picture for the superhero (flying to the right, fist ahead); without a file the drawn one stays
+  const heroMap0 = hero.material.map; let heroAsp = 2, heroSize = 1;
+  async function loadHero() {
+    try {
+      const u = window.api && window.api.extraGet ? await window.api.extraGet('hero') : null;
+      if (!u) { hero.material.map = heroMap0; heroAsp = 2; hero.material.needsUpdate = true; return; }
+      const im = new Image(); im.src = u; await im.decode(); const c = document.createElement('canvas'); c.height = 256; c.width = Math.max(64, Math.round(256 * im.naturalWidth / Math.max(1, im.naturalHeight))); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; heroAsp = c.width / c.height; hero.material.map = t; hero.material.needsUpdate = true;
+    } catch (e) { /* the drawn hero stays */ }
+  }
+  loadHero();
   for (const o of [station, eye]) o.traverse(m => { if (m.material) { for (const mt of [].concat(m.material)) mt.transparent = true; } m.renderOrder = 30; });      // battle station and eye: in front of the country names
   const heroTrail = glowSprite(g2 => { for (let y = 0; y < 64; y++) { const v = (y - 32) / 32, gr = g2.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, 'rgba(120,180,255,0)'); gr.addColorStop(1, `rgba(200,225,255,${0.85 * Math.exp(-v * v * 5)})`); g2.fillStyle = gr; g2.fillRect(0, y, 256, 1); } }, 256, 64);
   heroTrail.center.set(1, 0.5); heroTrail.renderOrder = 7; scene.add(heroTrail);
@@ -1480,8 +1491,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     hero.position.copy(hRight).multiplyScalar(sn * R).addScaledVector(hTo, cs * R).addScaledVector(camera.up, 0.16 * Math.sin(HERO.phi * 0.5 + 0.6));
     // he looks where he really moves in the picture
     const sx2 = tmp.copy(hero.position).project(camera).x; if (Math.abs(sx2 - HERO.px) > 1e-4) HERO.dir = sx2 > HERO.px ? 1 : -1; HERO.px = sx2;
-    const dir = HERO.dir, sz = 0.62;
-    hero.scale.set(sz, sz * 0.5, 1); hero.material.map.repeat.x = dir; hero.material.map.offset.x = dir < 0 ? 1 : 0;      // mirrored picture when he flies to the left (a sprite ignores a negative size)
+    const dir = HERO.dir, sz = 0.62 * heroSize;
+    hero.scale.set(sz * heroAsp / 2, sz * 0.5, 1); hero.material.map.repeat.x = dir; hero.material.map.offset.x = dir < 0 ? 1 : 0;      // mirrored picture when he flies to the left (a sprite ignores a negative size)
     heroTrail.position.copy(hero.position).addScaledVector(hRight, -dir * 0.12);
     heroTrail.material.rotation = dir > 0 ? 0 : Math.PI; heroTrail.scale.set(0.25 + om * 0.11, 0.1, 1); heroTrail.material.opacity = Math.min(0.9, om / 9);
     if (d && t >= 5 && !HERO.done) { HERO.done = true; const sp = spinOver; spinOver = null; spinBoost = sp; explode(); hero.visible = heroTrail.visible = false; }
@@ -2391,7 +2402,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       };
       step();
     },
-    reloadSat: () => loadSat(),
+    reloadSat: () => { loadSat(); loadHero(); },
+    setHeroScale(s) { heroSize = Math.max(0.2, Math.min(3, +s || 1)); },
     spinNow: () => (spinOver ?? (0.07 + spinBoost)),
     /** the globe bursts into pieces right now (e.g. after the paw of the cat) */
     blast(o) { explode(o || {}); },
