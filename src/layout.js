@@ -132,7 +132,8 @@ export function createLayout(hud, o) {
         const up = () => { box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', up); box.classList.remove('drag'); o.changed(lay); };
         box.addEventListener('pointermove', move); box.addEventListener('pointerup', up);
       });
-      box.addEventListener('wheel', ev => { ev.preventDefault(); const v = get(k); put(k, { ...v, s: Math.max(0.2, Math.min(4, v.s * (ev.deltaY < 0 ? 1.05 : 1 / 1.05))) }); clearTimeout(edit.wt); edit.wt = setTimeout(() => o.changed(lay), 300); }, { passive: false });
+      box.addEventListener('wheel', ev => { ev.preventDefault(); const v = get(k); put(k, { ...v, s: Math.max(0.2, Math.min(4, v.s * (ev.deltaY < 0 ? 1.05 : 1 / 1.05))) }); edit.wLast = Date.now(); edit.wDirty = true;      // saved a moment after the last turn of the wheel: with a real clock (the game clock stands still while the game is paused, the size would not be saved)
+        if (!edit.wIv) { const ed = edit; ed.wIv = setInterval(() => { if (ed.wDirty && Date.now() - ed.wLast > 300) { ed.wDirty = false; clearInterval(ed.wIv); ed.wIv = null; o.changed(lay); } }, 100); } }, { passive: false });
       box.addEventListener('dblclick', () => { put(k, { x: 0, y: 0, s: 1 }); o.changed(lay); });
       root.appendChild(box); edit.boxes[k] = box;
     }
@@ -143,6 +144,7 @@ export function createLayout(hud, o) {
   function startLive() { start('live', null); edit.live = true; apply(); }
   function stop() {
     if (!edit) return;
+    if (edit.wIv) { clearInterval(edit.wIv); if (edit.wDirty) o.changed(lay); }      // a size that was just turned is saved when the mode ends
     cancelAnimationFrame(edit.raf); edit.root.remove(); edit = null; hud.classList.remove('lay-on'); apply();
   }
   return {

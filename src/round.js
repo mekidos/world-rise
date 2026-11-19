@@ -291,6 +291,13 @@ const CSS = `
   .cv.edit { pointer-events:auto; } .cv.edit .cvh, .cv.edit .cvs { cursor:move; outline:0.4vw dashed #38ff5e; background:#38ff5e22; user-select:none; }
   .cv .cvh { line-height:1.05; letter-spacing:.03em; color:#fff; -webkit-text-stroke:0.5vw #0b1a3a; paint-order:stroke fill; text-shadow:0 0 5vw #4aa8ff, 0 1vw 1vw #000a; }
   .cv .cvs { line-height:1.2; color:#ffe14a; -webkit-text-stroke:0.35vw #2a1c00; paint-order:stroke fill; text-shadow:0 0 3vw #ff8a1a, 0 0.8vw 1vw #000a; }
+  .wp { width:78vw; padding:3vw 4vw; border-radius:3vw; background:#0a1030e8; border:0.4vw solid #ffffff33; box-shadow:0 0 6vw #000; color:#fff; font:700 3.6vw "Segoe UI",sans-serif; text-align:left; }
+  .wp.incv { position:absolute; left:50%; bottom:15%; transform:translateX(-50%); width:84vw; z-index:3; }
+  .wp .wpt { font:900 3.2vw "Segoe UI",sans-serif; letter-spacing:.22em; color:#ffd84a; margin-bottom:1.4vw; text-align:center; }
+  .wp ul { list-style:none; margin:0 0 1.6vw; padding:0; display:grid; grid-template-columns:1fr 1fr; gap:0.4vw 3vw; }
+  .wp li { color:#7d86a8; } .wp li::before { content:attr(data-m) " "; display:inline-block; width:4.2vw; } .wp li.run { color:#fff; } .wp li.run::before { color:#4be08a; } .wp li.done { color:#9fe8b4; }
+  .wp .wpd { color:#9fc0ff; font:600 3.3vw "Segoe UI",sans-serif; min-height:4.2vw; margin-bottom:1.2vw; text-align:center; }
+  .wp .bar { width:100%; height:2.6vw; border-radius:2vw; background:#1a1f38; overflow:hidden; border:0.3vw solid #ffffff33; } .wp .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,#7b2cbf,#4be08a); transition:width .2s; }
   .warm { position:absolute; inset:0; z-index:30; background:#02030aee; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3vw; color:#fff; font:800 5vw "Segoe UI",sans-serif; text-align:center; padding:0 8vw; }
   .warm small { font:600 3.4vw "Segoe UI",sans-serif; color:#9fc0ff; }
   .warm .bar { width:70vw; height:3vw; border-radius:2vw; background:#1a1f38; overflow:hidden; border:0.3vw solid #ffffff33; } .warm .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,#7b2cbf,#4be08a); transition:width .25s; }
@@ -527,12 +534,17 @@ export function createRoundHud(hud) {
     },
     /** name: one of HEADER_EFFECTS, or anything else for no effect */
     setHint,
-    /** the optimisation run: a dark screen with a text and a progress bar (null = remove) */
-    warm(text, sub, pct) {
-      let e = hud.querySelector('.warm');
-      if (text == null) { if (e) e.remove(); return; }
-      if (!e) { e = document.createElement('div'); e.className = 'warm'; e.innerHTML = '<div class="wt"></div><div class="bar"><i></i></div><small></small>'; hud.appendChild(e); }
-      e.querySelector('.wt').textContent = text; e.querySelector('small').textContent = sub || ''; e.querySelector('.bar i').style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
+    /** live display of the optimisation run: the list of steps (waiting / running / done), what is being done right now and a progress bar.
+     *  inCover = on the title picture (what the viewers see); otherwise on a dark screen of its own. steps = null removes it. */
+    warmPanel(steps, cur, detail, pct, inCover) {
+      let e = hud.querySelector('.wp');
+      if (!steps) { if (e) e.remove(); const o = hud.querySelector('.warm'); if (o) o.remove(); return; }
+      let host = hud;
+      if (inCover) host = hud.querySelector('.cv') || hud; else { let w = hud.querySelector('.warm'); if (!w) { w = document.createElement('div'); w.className = 'warm'; hud.appendChild(w); } host = w; }
+      if (!e || e.parentNode !== host) { if (e) e.remove(); e = document.createElement('div'); e.className = 'wp' + (inCover ? ' incv' : ''); e.innerHTML = '<div class="wpt">OPTIMIERUNG</div><ul></ul><div class="wpd"></div><div class="bar"><i></i></div>'; host.appendChild(e); }
+      const ul = e.querySelector('ul'); if (ul.children.length !== steps.length) { ul.textContent = ''; for (const s of steps) { const li = document.createElement('li'); li.textContent = s; ul.appendChild(li); } }
+      [...ul.children].forEach((li, i) => { li.className = i < cur ? 'done' : i === cur ? 'run' : ''; li.dataset.m = i < cur ? '\u2714' : i === cur ? '\u25B6' : '\u25CB'; });
+      e.querySelector('.wpd').textContent = detail || ''; e.querySelector('.bar i').style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
     },
     /** title / closing picture over the whole game picture */
     showCover(img, head, sub) {

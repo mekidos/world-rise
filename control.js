@@ -528,6 +528,7 @@ api.onCtl(m => {
   else if (m.type === 'ready') gameReady(m);
   else if (m.type === 'roundStarted') clearLog();
   else if (m.type === 'giftWarn') { const el = addEntry(null, 'Geschenk', m.text, 'chat'); el.style.color = '#ff6a74'; el.style.fontWeight = '700'; }
+  else if (m.type === 'warmProg') { window.__warmProg && window.__warmProg(m); }
   else if (m.type === 'warmDone') { window.__warmDone && window.__warmDone(m); }
   else if (m.type === 'wheelIcons') { WHEEL_PREV = m.icons || {}; drawWheelIcons(); }
   else if (m.type === 'coverPos') { window.__coverPos && window.__coverPos(m); }
@@ -987,4 +988,25 @@ if ($('cvEditT')) {
   };
   $('musicVol').addEventListener('input', upd); $('sfxVol').addEventListener('input', upd);
   cfgReady.then(c => { saved = c.volBeforeMute || null; }); api.musicState().then(() => setTimeout(upd, 50)); upd();
+}
+
+// ================= live display of the optimisation run (only here, never in the game picture) =================
+{
+  let t0 = null, iv = null, last = null;
+  const fmt = ms => (ms / 1000).toFixed(1).replace('.', ',') + ' s';
+  const tick = () => { if (t0 == null) return; const t = fmt(Date.now() - t0); $('wbTime').textContent = t; $('warmLine').textContent = 'Optimierung ' + t + (last && last.detail ? ' \u00B7 ' + last.detail : ''); };
+  window.__warmProg = m => {
+    last = m; if (t0 == null) { t0 = Date.now() - (m.ms || 0); iv = setInterval(tick, 100); }
+    const box = $('warmBox'); box.style.display = '';
+    const ul = $('wbSteps'); if (ul.children.length !== m.steps.length) { ul.textContent = ''; for (const s of m.steps) { const li = document.createElement('li'); li.textContent = s; ul.appendChild(li); } }
+    [...ul.children].forEach((li, i) => { li.style.color = i < m.cur ? '#9fe8b4' : i === m.cur ? '#fff' : '#7d86a8'; li.textContent = (i < m.cur ? '\u2714 ' : i === m.cur ? '\u25B6 ' : '\u25CB ') + m.steps[i]; });
+    $('wbDetail').textContent = m.detail || ''; $('wbBar').style.width = Math.max(0, Math.min(100, m.pct || 0)) + '%'; tick();
+  };
+  const done = window.__warmDone;
+  window.__warmDone = m => {
+    if (done) done(m);
+    if (iv) { clearInterval(iv); iv = null; }
+    if (t0 != null) { const total = m && m.ms ? m.ms : Date.now() - t0; $('wbTime').textContent = fmt(total) + ' (fertig)'; $('warmLine').textContent = 'Optimierung fertig: ' + fmt(total); setTimeout(() => { if (t0 == null) $('warmLine').textContent = ''; }, 15000); }
+    t0 = null; last = null;
+  };
 }

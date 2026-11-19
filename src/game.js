@@ -805,7 +805,7 @@ async function runWarmup(auto) {
   try { await runWarmupInner(auto); }
   catch (e) {
     console.error(e); api.ctl({ type: 'giftWarn', text: 'Fehler im Optimierungs-Lauf: ' + (e && e.message || e) });
-    if (warmMode) { warmMode = false; hud.warm(null); hitFx.clear(); fx.clear(); if (auto) { hud.hideCover(); coverKind = ''; } globe.restore(); globe.overview(0.3); skipTitleOnce = !!auto; startRound(); api.ctl({ type: 'warmDone', ms: 0, auto: !!auto, error: true }); }
+    if (warmMode) { warmMode = false; hud.warmPanel(null); hitFx.clear(); fx.clear(); if (auto) { hud.hideCover(); coverKind = ''; } globe.restore(); globe.overview(0.3); skipTitleOnce = !!auto; startRound(); api.ctl({ type: 'warmDone', ms: 0, auto: !!auto, error: true }); }
   }
 }
 async function runWarmupInner(auto) {
@@ -813,32 +813,34 @@ async function runWarmupInner(auto) {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   warmMode = true; fx.clear(); hitFx.clear(); queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.2);
   if (auto) await showCover('title', 0); else { hud.hideCover(); coverKind = ''; }
-  const say = (t, s, p) => { if (alive() && !auto) hud.warm(t, s, p); };
+  const STEPS = ['Shader vorbereiten', 'Flaggen laden', 'Kamera-Flüge', 'Bilder und Symbole', 'Treffer-Effekte', 'Monster-Proben', 'Glücksrad-Probe'];
+  // the live display: always in the settings window (only the user sees it); in the game picture only for a run the user started by hand (never for the viewers at the automatic start)
+  const say = (step, detail, p) => { if (!alive()) return; api.ctl({ type: 'warmProg', steps: STEPS, cur: step, detail, pct: p, ms: Math.round(performance.now() - t0), auto: !!auto }); if (!auto) hud.warmPanel(STEPS, step, detail, p, false); };
   const ovw = async () => { for (let k = 0; k < 150 && alive() && (globe.isFlying() || globe.camHeight() < 5.8); k++) await wait(40); };
-  say('Optimierung läuft', 'Shader werden vorbereitet ...', 2); await wait(300);
+  say(0, 'Programme für Monster, Kampfstation und Explosion werden übersetzt ...', 2); await wait(300);
   if (alive()) globe.warmShaders(); await wait(150);
-  say('Optimierung läuft', 'Flaggen aller Länder werden geladen ...', 6);
-  if (alive()) await globe.preloadFlagsNow((i, n) => say('Optimierung läuft', 'Flaggen ' + i + ' von ' + n, 6 + 24 * i / n));
+  say(1, 'Flaggen aller Länder werden geladen ...', 6);
+  if (alive()) await globe.preloadFlagsNow((i, n) => say(1, 'Flagge ' + i + ' von ' + n, 6 + 24 * i / n));
   // the 12 countries that won most rounds in the last 7 days (the stream's own favourites), filled up with well-known ones
   let names = []; try { names = (await window.api.warmCountries()) || []; } catch (e) { names = []; }
   const tour = [], all = [...byIso2.values()]; for (const n of names) { const c = all.find(x => x.name === n); if (c && !tour.includes(c)) tour.push(c); }
   for (const k of ['US', 'BR', 'DE', 'JP', 'AU', 'IN', 'EG', 'IS', 'MN', 'ZA', 'FR', 'NZ']) { const c = byIso2.get(k); if (c && tour.length < 12 && !tour.includes(c)) tour.push(c); }
   for (let i = 0; i < tour.length && alive() && !over(); i++) {      // a quick tour of close-ups: country, name, ground and light are used once
-    say('Optimierung läuft', 'Kamera-Flug ' + (i + 1) + ' von ' + tour.length, 30 + 25 * i / tour.length);
+    say(2, 'Flug nach ' + tour[i].name + '  (' + (i + 1) + ' von ' + tour.length + ')', 30 + 25 * i / tour.length);
     focusId = tour[i].id; globe.focus(tour[i].id); globe.flyTo(tour[i].id, 'country', 0.45); await wait(120);
     for (let k = 0; k < 120 && alive() && globe.isFlying(); k++) await wait(40);
     if (alive()) { globe.setPulseMode('pulse'); globe.pulse(tour[i].id, 0.02, 0.08); await wait(160); }
   }
   focusId = null; globe.focus(null); globe.overview(0.3);
-  say('Optimierung läuft', 'Bilder und Symbole werden geladen ...', 58);
+  say(3, 'Eigene Bilder, Rad-Symbole, Titel- und Abschlussbild ...', 58);
   if (alive()) { hitFx.reloadExtras(); await loadWheelIcons(); await coverImage('title'); await coverImage('ending'); }
-  say('Optimierung läuft', 'Effekte werden vorbereitet ...', 62);
+  say(4, 'Treffer-Effekte werden einmal ausgelöst ...', 62);
   if (alive() && tour[0]) { for (const k of HIT_EFFECTS) { if (!alive()) break; try { hitFx.play(k, tour[0].id); } catch (e) { /* next */ } await wait(60); } }
   hitFx.clear();
   // every monster destroys the globe once, in fast motion (the pictures behind it are used once, so nothing has to be prepared later)
   for (const k of [...MONSTERS, 'hero']) {
     if (!alive() || over()) break;
-    say('Optimierung läuft', 'Monster-Probe: ' + k, 66 + 26 * ([...MONSTERS, 'hero'].indexOf(k)) / (MONSTERS.length + 1));
+    say(5, 'Monster-Probe: ' + ({ kraken: 'Auge mit Tentakeln', golem: 'Golem', worm: 'Riesenwurm', maw: 'Schlund', frost: 'Frost-Kristallwesen', meteor: 'Meteor', station: 'Kampfstation (Death Star)', hero: 'Superheld' }[k] || k), 66 + 26 * ([...MONSTERS, 'hero'].indexOf(k)) / (MONSTERS.length + 1));
     await ovw(); if (!alive()) break;
     let started = true; if (k === 'hero') globe.hero(true); else started = globe.monster(k, 'fire', () => {});
     if (started === false) continue;
@@ -850,7 +852,7 @@ async function runWarmupInner(auto) {
   }
   // the wheel once, quick (its pictures are drawn once)
   if (alive() && !over() && wheel) {
-    say('Optimierung läuft', 'Glücksrad-Probe', 94);
+    say(6, 'Das Glücksrad dreht einmal', 94);
     const kinds = [...MONSTERS, 'hero', 'cat'].filter(k => WHEEL_ITEMS[k]);
     try { wheel.spin(kinds, 0, { onTick() {}, onStop() {}, onGone() {}, onCue() {} }, { dur: 2, entrance: 'pop', alarm: false, extras: [], avatars: null, intro: true }); } catch (e) { /* only a rehearsal */ }
     for (let k = 0; k < 400 && alive() && wheel.isBusy() && !over(); k++) await wait(40);
@@ -858,8 +860,8 @@ async function runWarmupInner(auto) {
   globe.overview(0.3);
   const ok = alive(), secs = ((performance.now() - t0) / 1000).toFixed(1);
   hitFx.clear(); fx.clear();
-  if (ok && !auto) { say('Fertig', 'Dauer ' + secs + ' Sekunden. Das Spiel startet neu.', 100); await wait(1400); }
-  hud.warm(null); warmMode = false;
+  if (ok) { say(STEPS.length, 'Fertig nach ' + secs + ' Sekunden', 100); if (!auto) await wait(1400); }
+  hud.warmPanel(null); warmMode = false;
   if (auto) { hud.hideCover(); coverKind = ''; }
   if (ok) { skipTitleOnce = auto; startRound(); api.ctl({ type: 'warmDone', ms: Math.round(performance.now() - t0), auto: !!auto, secs: +secs }); }
 }
@@ -986,7 +988,7 @@ api.onCtl(m => {
   else if (m.type === 'perf') { if (m.on && !perf.on) perfStart(); else if (!m.on && perf.on) { api.ctl({ type: 'perfReport', text: perfText(performance.now()), fresh: false }); perf.on = false; } }
   else if (m.type === 'cover') { if (m.kind === 'hide') { setCoverEdit(false); } else showCover(m.kind, m.kind === 'title' ? Math.max(1, +opts.x.titleSec || 6) : Math.max(0, +opts.x.endSec || 0)); }
   else if (m.type === 'coverEdit') setCoverEdit(m.on, m.kind);
-  else if (m.type === 'warm') { if (m.on) runWarmup(); else if (warmMode) { warmToken++; warmMode = false; hud.warm(null); hitFx.clear(); startRound(); api.ctl({ type: 'warmDone', ms: 0, cancelled: true }); } }
+  else if (m.type === 'warm') { if (m.on) runWarmup(); else if (warmMode) { warmToken++; warmMode = false; hud.warmPanel(null); hitFx.clear(); startRound(); api.ctl({ type: 'warmDone', ms: 0, cancelled: true }); } }
   else if (m.type === 'xopts') { Object.assign(opts.x, m.o || {}); if (!xoSeen) { xoSeen = true; if (opts.x.autoWarm && !warmMode && round.state === 'play') runWarmup(true); } if (hud && coverKind) { coverTexts(); applyCoverStyle(coverKind); } }
   else if (m.type === 'previewItems') previewItems(Array.isArray(m.keys) ? m.keys : [], !!m.clean);
   else if (m.type === 'layoutEdit') setEditing(m.on, m.scene === 'results' || m.scene === 'events' ? m.scene : 'play', m.only);

@@ -2049,21 +2049,31 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     // the satellites join the Death Star: they place themselves around the globe and fire the same green laser at the same spot
     const FN = 6, fleet = [], fbeams = [], dirS = new THREE.Vector3(), posS = new THREE.Vector3();
     for (let i = 0; i < FN; i++) {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: satTex, transparent: true, depthTest: false })); sp.renderOrder = 11; sp.visible = false; camera.add(sp); fleet.push(sp);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: satTex, transparent: true })); sp.renderOrder = 11; sp.visible = false; camera.add(sp); fleet.push(sp);
       const bg = new THREE.Group(); bg.visible = false; camera.add(bg);
       const ms = [bm(0x20ff60, 0.28), bm(0x7dffa0, 0.6), bm(0xffffff, 1.0)].map(mat => { const m = new THREE.Mesh(cyl, mat); m.layers.enable(1); m.renderOrder = 9; m.frustumCulled = false; bg.add(m); return m; });
       fbeams.push({ bg, ms });
     }
-    function fleetHide() { fleetActive = false; for (const s of fleet) s.visible = false; for (const b of fbeams) b.bg.visible = false; }
+    let fleetStart = null;
+    function fleetHide() { fleetActive = false; fleetStart = null; for (const s of fleet) s.visible = false; for (const b of fbeams) b.bg.visible = false; }
     function fleetUpdate(t, A, tBeam) {
-      if (!extras.sats || !orbiters.some(o => o.kind === 'sat' && o.on) || MON.done) { if (fleetActive) fleetHide(); return; }
-      const fu = Math.max(0, Math.min(1, (t - 0.8) / 1.6)), fe = ease3(fu); fleetActive = fu > 0;
+      const sats = orbiters.filter(o => o.kind === 'sat' && o.on);
+      if (!extras.sats || !sats.length || MON.done) { if (fleetActive) fleetHide(); return; }
+      const n = Math.min(FN, sats.length);
+      if (!fleetStart) {      // the satellites that are flying around the globe right now: remember where each one is
+        fleetStart = [];
+        for (let i = 0; i < n; i++) { const sp = sats[i].g.children[0] && sats[i].g.children[0].children[0]; if (sp) sp.getWorldPosition(posS); else posS.set(0, 0, 0); camera.worldToLocal(posS); fleetStart.push(posS.clone()); }
+      }
+      // they speed up and fly from where they are to their place on a ring around the globe (the top stays free for the station); at the latest at the shot they stand there
+      const fu = Math.max(0, Math.min(1, (t - 0.1) / 2.7)), fe = fu * fu * (3 - 2 * fu); fleetActive = t >= 0.1;
       const grow = Math.min(1, Math.max(0, (t - tBeam) / 0.14)), s = Math.min(1, Math.max(0, (t - tBeam) / 1.6)), w = 0.004 + 0.12 * Math.pow(s, 1.6) * 0.45, fl = 0.85 + 0.15 * Math.sin(t * 90);
       for (let i = 0; i < FN; i++) {
-        const th = Math.PI * 0.5 + 0.45 + i * (2 * Math.PI - 0.9) / (FN - 1), r = 3.2 + (1.5 - 3.2) * fe;      // flies in from outside to a ring around the globe (the top stays free for the station)
-        const sp = fleet[i]; if (satTex && sp.material.map !== satTex) { sp.material.map = satTex; sp.material.needsUpdate = true; }
-        sp.visible = fu > 0; posS.set(gL.x + Math.cos(th) * r, gL.y + Math.sin(th) * r * 0.95, gL.z + 0.3); sp.position.copy(posS); sp.scale.set(0.16 * satAsp, 0.16, 1);
-        const fb = fbeams[i];
+        const sp = fleet[i], fb = fbeams[i];
+        if (i >= n) { sp.visible = false; fb.bg.visible = false; continue; }
+        const th = Math.PI * 0.5 + 0.45 + i * (2 * Math.PI - 0.9) / Math.max(1, n - 1);
+        mvA.set(gL.x + Math.cos(th) * 1.5, gL.y + Math.sin(th) * 1.43, gL.z + 0.3);
+        if (satTex && sp.material.map !== satTex) { sp.material.map = satTex; sp.material.needsUpdate = true; }
+        posS.copy(fleetStart[i]).lerp(mvA, fe); sp.position.copy(posS); sp.visible = t >= 0.1; sp.scale.set(0.085 * satAsp * (1 + 0.9 * fe), 0.085 * (1 + 0.9 * fe), 1);
         if (t >= tBeam) {
           dirS.copy(A).sub(posS); const len = dirS.length() * grow; dirS.normalize();
           fb.bg.visible = true; fb.bg.position.copy(posS); fb.bg.quaternion.setFromUnitVectors(YAX, dirS);
