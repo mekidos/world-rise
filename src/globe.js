@@ -2301,7 +2301,6 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     camHeight: () => cam.h,
     reloadSat: () => loadSat(),
     spinNow: () => (spinOver ?? (0.07 + spinBoost)),
-    debugMon: () => ({ t: MON.t, done: MON.done, burst: MON.burst, kind: MON.kind, mode: MON.mode, boomT: boom.t, pull: !!boom.pull }),
     /** the globe bursts into pieces right now (e.g. after the paw of the cat) */
     blast(o) { explode(o || {}); },
     /** earthquake: the camera jolts for dur seconds */

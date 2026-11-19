@@ -164,7 +164,7 @@ const CSS = `
   .duel .mid::before { content:"VS"; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:5.6vw; height:5.6vw; line-height:5.6vw; text-align:center; border-radius:50%; font:900 2.5vw "Segoe UI",sans-serif; color:#3a1f00; background:radial-gradient(circle at 35% 30%,#fffbe0,#ffc21a 60%,#c77a00); border:0.35vw solid #fff; box-shadow:0 0 1.6vw #ffb300, 0 0.3vw 0.8vw #000a; letter-spacing:0; }
   .duel .t { position:absolute; top:0; bottom:0; display:flex; align-items:center; gap:1vw; white-space:nowrap; text-shadow:0 0.2vw 0.5vw #000, 0 0 0.8vw #0008; z-index:2; }
   #hud.monster > *:not(.wheel):not(.lay-edit):not([class^="wh-"]):not(.bn.thanks):not(.bg-word) { visibility:hidden !important; }
-  #hud.doomed .rd-timer:not(.next), #hud.doomed .rd-hurry, #hud.doomed .rd-x2, #hud.doomed .monbar, #hud.doomed .type-now { display:none !important; }
+  #hud.doomed .rd-timer:not(.next), #hud.doomed .rd-hurry, #hud.doomed .rd-x2, #hud.doomed .monbar { display:none !important; }
   .duel .t .crown { font-size:3.6vw; line-height:1; filter:drop-shadow(0 0.2vw 0.3vw #000); animation:rk-crown 1.6s ease-in-out infinite; }
   .duel .t.l { left:1.4vw; } .duel .t.r { right:1.4vw; }
   .duel .t em { font-style:normal; font-weight:900; letter-spacing:.08em; background:#0008; border-radius:0.7vw; padding:0 0.9vw; font-size:2.2vw; }
@@ -177,11 +177,6 @@ const CSS = `
   .howto small { display:block; margin-top:0.6vw; font:700 2.6vw "Segoe UI",sans-serif; color:#9fc0ff; text-align:center; } .howto small b { color:#7dff6b; letter-spacing:.06em; }
   @keyframes howto { 0% { transform:translateY(40vw); opacity:0; } 7%,93% { transform:none; opacity:1; } 100% { transform:translateY(40vw); opacity:0; } }
   /* "type now": comes when LET'S GO has left, pops up, zooms and pulses, gone after three seconds */
-  .type-now { position:absolute; left:0; right:0; top:55.2%; text-align:center; font:900 5.5vw/1.05 "Segoe UI",sans-serif; letter-spacing:.02em; color:#fff; z-index:6; white-space:nowrap;
-    -webkit-text-stroke:0.5vw #0b2a00; paint-order:stroke fill; text-shadow:0 0 2.4vw #38ff5e, 0 0 5vw #38ff5e, 0 0.5vw 1vw #000; animation:type-now 3s both; }
-  .type-now b { color:#ffe14a; } .type-now span { display:block; font-size:3.6vw; color:#7dff6b; margin-top:0.6vw; }
-  @keyframes type-now { 0% { transform:scale(0); opacity:0; } 7% { transform:scale(1.35); opacity:1; } 12% { transform:scale(1); }
-    22%,42%,62%,82% { transform:scale(1.09); filter:brightness(1.5); } 32%,52%,72% { transform:scale(1); filter:brightness(1); } 90% { transform:scale(1.08); opacity:1; } 100% { transform:scale(1.9); opacity:0; } }
   .rs-title.stop { color:#ff3b3b; text-shadow:0 0 2.5vw #ff2a2a, 0 0.4vw 0.8vw #000; animation:rs-pop .5s cubic-bezier(.2,1.6,.4,1) both, rs-stop 0.9s 0.5s ease-in-out infinite; }
   @keyframes rs-stop { 0%,100% { opacity:1; } 50% { opacity:.55; } }
   /* podium of the three best players on the result screen */
@@ -300,7 +295,6 @@ const CSS = `
 `;
 
 const HOWTO_HTML = '<h3>HOW TO PLAY</h3><div><em>1</em>Type a <b>country name</b> in the chat</div><div><em>2</em>Your country rises: <b>+10 m</b></div><div><em>3</em>The <b>highest country</b> wins the round</div><small>Short codes work too: <b>GER</b> \u00B7 <b>USA</b> \u00B7 <b>BRA</b> \u00B7 <b>JPN</b></small>';
-const TYPE_HTML = 'TYPE YOUR <b>COUNTRY</b> NOW!<span>\u2328\uFE0F in the chat \u2B07\uFE0F</span>';
 export const HEADER_EFFECTS = ['glow', 'rainbow', 'shine', 'wave', 'neon'];
 // ways the big words leave the picture (chosen in the settings window)
 export const GO_OUT = ['fly', 'zoom', 'drop', 'spin', 'rocket', 'slide', 'flip', 'pop'];

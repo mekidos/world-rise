@@ -57,7 +57,7 @@ function createWindows() {
   });
   const [fw, fh] = win.getSize(), [cw, ch] = win.getContentSize();
   win.setAspectRatio(9 / 16, { width: fw - cw, height: fh - ch });
-  win.setMinimumSize(fw - cw + GAME_MIN_W, fh - ch + Math.round(GAME_MIN_W * 16 / 9));      // never smaller than the whole picture needs
+  win.setMinimumSize(GAME_MIN_W, Math.round(GAME_MIN_W * 16 / 9));      // never smaller than the whole picture needs
   const gb = savedBounds('winGame'); if (gb) win.setBounds({ x: gb.x, y: gb.y, width: gb.width, height: gb.height });
   rememberBounds(win, 'winGame');
   win.on('page-title-updated', e => e.preventDefault()); // keep the title stable for LIVE Studio

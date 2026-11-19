@@ -433,7 +433,7 @@ $('monDoom').onclick = () => api.ctl({ type: 'doom', kind: $('monSel').value });
   document.querySelectorAll('[data-dpick]').forEach(b => { b.onclick = () => go(b.dataset.dpick, b.dataset.destroy === '1'); });
   $('doomRand').onclick = () => go(null, false); $('doomRandD').onclick = () => go(null, true);
   const boxes = () => [...document.querySelectorAll('input[data-flag^="wh_"]')];
-  const count = () => { const n = boxes().filter(b => b.checked).length; const e = $('doomCount'); e.textContent = n + ' von ' + boxes().length + ' Monstern sind auf dem Rad' + (n < 2 ? ' (mindestens 2 nötig, sonst dreht das Rad nicht!)' : ''); e.style.color = n < 2 ? '#ff6a74' : ''; };
+  const count = () => { const n = boxes().filter(b => b.checked).length; const e = $('doomCount'); e.textContent = n + ' von ' + boxes().length + ' Monstern sind auf dem Rad' + (n < 2 ? ' (weniger als 2: dann nimmt das Rad alle Monster)' : ''); e.style.color = n < 2 ? '#ff6a74' : ''; };
   const setAll = on => { boxes().forEach(b => { b.checked = on; }); boxes()[0] && boxes()[0].dispatchEvent(new Event('change')); count(); };
   boxes().forEach(b => b.addEventListener('change', count));
   $('doomAllOn').onclick = () => setAll(true); $('doomAllOff').onclick = () => setAll(false);
@@ -507,9 +507,10 @@ $('musicVol').oninput = () => { pctLbl(); sendVol(); }; $('sfxVol').oninput = ()
 
 // ================= messages from the game window =================
 let lastStatusAt = 0;
-function gameReady() {   // once per start: hand over the options and start the music
-  if (musicStarted) return;
-  musicStarted = true;
+let lastGameLoad = null;
+function gameReady(m) {   // once per LOAD of the game page (also after the game window was reloaded): hand over ALL options again and start the music
+  const load = m && m.load; if (load && load === lastGameLoad) return; if (!load && musicStarted) return;
+  lastGameLoad = load || lastGameLoad; musicStarted = true;
   api.soundLoad().then(drawSounds);
   cfgReady.then(() => { sendOpts(); window.__xoPush && window.__xoPush(); api.ctl({ type: 'layout', layout: layCur }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); api.ctl({ type: 'reloadExtras' }); api.musicList().then(l => { music = l; $('musicMode').value = l.mode; drawPlaylist(); playTrack(l.current); }); });
 }
@@ -524,7 +525,7 @@ api.onCtl(m => {
     drawPicEdit().then(() => { document.querySelectorAll('.pic.found').forEach(e => e.classList.remove('found')); const card = [...document.querySelectorAll('.pic')].find(e => e.dataset.name === m.name || e.dataset.name === m.name + '.svg'); if (card) { card.classList.add('found'); card.scrollIntoView({ block: 'center' }); } });
   }
   else if (m.type === 'layoutChanged') { layCur = m.layout || {}; api.saveConfig({ layout: layCur }); $('layInfo').textContent = 'Änderung gespeichert (noch in keinem Preset).'; }
-  else if (m.type === 'ready') gameReady();
+  else if (m.type === 'ready') gameReady(m);
   else if (m.type === 'roundStarted') clearLog();
   else if (m.type === 'giftWarn') { const el = addEntry(null, 'Geschenk', m.text, 'chat'); el.style.color = '#ff6a74'; el.style.fontWeight = '700'; }
   else if (m.type === 'perfTick') { const e = $('perfLive'); e.textContent = m.fps + ' Bilder/s   schlechtester Frame: ' + m.worst + ' ms   Tätigkeit: ' + m.act; e.style.color = m.fps >= 55 ? '#4be08a' : m.fps >= 30 ? '#ffd84a' : '#ff6a74'; }

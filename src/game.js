@@ -272,7 +272,6 @@ function isCaptain(uid, id) {
 }
 function leaderId() { let best = null; for (const s of scores.values()) if (!best || s.pts > best.pts || (s.pts === best.pts && s.at < best.at)) best = s; return best ? best.c.id : null; }
 
-const roseGiven = new Set();      // viewers whose rose bonus was used in this round (it counts only once per round)
 const roseBank = new Map();      // roses of viewers who have not named a country yet: key -> points
 async function handleMessage(m, real = false) {
   if (isPaused() || editing) { report(m.id, 'paused'); return; }
@@ -357,7 +356,7 @@ function startRound() {
   const hold = Math.max(opts.flags.howTo ? HOLD_MS : 0, showTitle ? titleSec * 1000 + 600 : 0);
   round.state = 'play'; round.endsAt = performance.now() + hold + opts.roundSec * 1000; round.lastTick = -1;
   round.startedAt = performance.now(); round.msgs = 0; round.realMsgs = 0;
-  round.double = false; round.leader = null; fx.leader = null; round.wheelDoom = false; roseGiven.clear(); roseBank.clear(); hud.setDouble(false); hud.setDuel(); combo = { id: null, uids: new Set() };
+  round.double = false; round.leader = null; fx.leader = null; round.wheelDoom = false; roseBank.clear(); hud.setDouble(false); hud.setDuel(); combo = { id: null, uids: new Set() };
   if (opts.flags.monReset) { mon.n = 0; mon.seen.clear(); mon.who.clear(); } monShow();
   round.holdUntil = performance.now() + Math.max(hold, rebuilt ? 2900 : 0); round.showAt = performance.now() + (rebuilt ? 4200 : 1800); round.doomed = false;
   if (hold) hud.howTo();
@@ -524,7 +523,7 @@ async function start() {
     fx.update(now);
   }
   requestAnimationFrame(frame);
-  api.ctl({ type: 'ready' });
+  api.ctl({ type: 'ready', load: Math.round(performance.timeOrigin) });      // (the number tells the settings window which load of the game page this is)
 }
 
 api.onChat(m => handleMessage(m, true));
@@ -656,8 +655,11 @@ function setEditing(on, scene, only) {
 let wheel = null;
 function startWheel(only = null, pick = null, test = false) {
   if (!wheel || wheel.isBusy() || round.state !== 'play' || round.doomed) return;
-  const kinds = [...MONSTERS, 'hero', 'cat'].filter(k => (k === pick || (opts.flags[k] !== false && opts.flags['wh_' + k] !== false)) && WHEEL_ITEMS[k]);      // (wh_xxx: the switch of the DOOM tab: may the wheel choose it?)
-  if (kinds.length < 2) return;
+  let kinds = [...MONSTERS, 'hero', 'cat'].filter(k => (k === pick || (opts.flags[k] !== false && opts.flags['wh_' + k] !== false)) && WHEEL_ITEMS[k]);      // (wh_xxx: the switch of the DOOM tab: may the wheel choose it?)
+  if (kinds.length < 2) {      // fewer than two monsters switched on for the wheel: it would never start (and the MON counter would be used up for nothing), so all monsters that are allowed at all are taken
+    kinds = [...MONSTERS, 'hero', 'cat'].filter(k => opts.flags[k] !== false && WHEEL_ITEMS[k]);
+    if (kinds.length < 2) return;
+  }
   // how the wheel appears: every switched-on extra is used; of the three entrances (falls, rolls, portal) one is picked. `only` = test of a single one
   const on = k => only ? only === k : opts.flags['wfx_' + k] !== false;
   const ents = !only && opts.flags.wfx_random ? ['drop', 'roll', 'portal', 'pop'] : ['drop', 'roll', 'portal'].filter(on).concat(!only && opts.flags.wfx_pop ? ['pop'] : []), fx = { dur: opts.x.wheelSpin, extras: ['ring', 'stars', 'sparks', 'flash', 'skulls'].filter(k => opts.flags['wx_' + k]), alarm: on('alarm'), spot: false, intro: true, entrance: ents.length ? ents[Math.floor(Math.random() * ents.length)] : 'pop' };
