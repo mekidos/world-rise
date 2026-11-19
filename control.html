@@ -484,6 +484,21 @@
       <label class="sw" style="margin-top:8px"><input type="checkbox" id="xoWheelSound" data-xo="wheelSound" checked><span class="tr"><i></i></span><em>Ton des Rads (Ticken und Fanfare); aus = das Rad dreht stumm</em></label>
       <p class="hint">Das Monster stellt sich immer vor (Bild zoomt groß, Brüllen), sobald das Rad bei ihm stoppt.</p>
 </div></section>
+<section class="blk " data-blk="blackfx" data-title="Glücksrad: schwarzer Übergang"><div class="bb">
+      <p class="hint">Während das Rad da ist, ist das Bild schwarz. Hier legst du fest, was auf dem Schwarz passiert. Grün = an, rot = aus. „Testen“ spielt genau diesen Effekt mit einem Test-Rad ab (es wird nichts zerstört).</p>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="bf_pkg" checked><span class="tr"><i></i></span><em><b>Show-Paket</b> (Empfehlung): Lichtstrahlen + Hyperraum-Sterne + Lauflichter, zeitlich abgestimmt: Sterne rasen am Anfang, die Strahlen kommen mit dem Rad, beim Stopp blitzen Strahlen und Lampen auf</em></label><button class="sec" data-bftest="pkg">Testen</button></div>
+      <label style="margin-top:10px">Einzelne Effekte (laufen die ganze Zeit; mehrere zusammen sind möglich)</label>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="bf_rays"><span class="tr"><i></i></span><em>1 Kreisende Lichtstrahlen hinter dem Rad</em></label><button class="sec" data-bftest="rays">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="bf_warp"><span class="tr"><i></i></span><em>2 Hyperraum-Sterne: Streifen ziehen auf das Rad zu, schneller mit der Drehung</em></label><button class="sec" data-bftest="warp">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="bf_spot"><span class="tr"><i></i></span><em>3 Scheinwerferkegel von oben, pulsiert im Takt der Ticks</em></label><button class="sec" data-bftest="spot">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="bf_lights"><span class="tr"><i></i></span><em>4 Lauflichter am Bildrand (Casino), blinken beim Stopp</em></label><button class="sec" data-bftest="lights">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="bf_rings"><span class="tr"><i></i></span><em>5 Schockwellenringe: bei jedem Tick läuft ein Ring nach außen</em></label><button class="sec" data-bftest="rings">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="bf_embers"><span class="tr"><i></i></span><em>6 Glutfunken steigen vom Boden auf</em></label><button class="sec" data-bftest="embers">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="bf_storm"><span class="tr"><i></i></span><em>7 Wetterleuchten: Blitze hinter dunklen Wolken am Rand</em></label><button class="sec" data-bftest="storm">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="bf_rim"><span class="tr"><i></i></span><em>8 Schimmernder Globus-Umriss (nur ein Lichtrand)</em></label><button class="sec" data-bftest="rim">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="bf_names"><span class="tr"><i></i></span><em>9 Schwebende Zuschauernamen</em></label><button class="sec" data-bftest="names">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="bf_haze"><span class="tr"><i></i></span><em>10 Farbiger Atem: dunkler Nebel, der die Farbe wechselt</em></label><button class="sec" data-bftest="haze">Testen</button></div>
+</div></section>
 <section class="blk " data-blk="wheelicons" data-title="Glücksrad-Symbole austauschen"><div class="bb">
       <p class="hint">Hier tauschst du die Symbole auf dem Rad (und das große Bild beim Auftritt des Monsters) gegen eigene Bilder (SVG, PNG, WebP, JPG, am besten mit durchsichtigem Hintergrund). „Original“ bringt das gezeichnete Symbol zurück.</p>
       <div id="wiGrid" class="pics"></div>
@@ -512,18 +527,11 @@
       <p class="hint">Hier siehst du alle Bilder, die im Spiel durchs Bild fliegen. „Ersetzen“ kopiert dein SVG in den richtigen Ordner unter den richtigen Namen, „Original“ holt das mitgelieferte Bild zurück. Das Spiel übernimmt Änderungen sofort.</p>
       <label class="chk"><input type="checkbox" class="flag" data-flag="mypic" checked> Eigene Bilder fliegen ab und zu durchs Bild</label>
       <div id="picBuilt"></div>
-      <label style="margin-top:12px">Schlund-Kopf (Film)</label>
-      <div class="pic" id="mawHead" style="width:auto;max-width:520px">
-        <div class="th" style="height:150px"><img id="mawPrev" style="max-height:150px"></div>
-        <div class="hint" id="mawInfo">-</div>
-        <div class="row" style="flex-wrap:wrap;gap:6px;align-items:center">
-          <button class="sec" id="mawPick" style="margin:0">Film wählen...</button><button class="sec" id="mawOrig" style="margin:0">Original</button><button class="sec" id="mawShow" style="margin:0">Im Spiel zeigen</button>
-          <span>Bilder pro Sekunde</span><input type="number" id="mawFps" min="1" max="60" value="24" style="width:60px">
-          <span>größte Bildseite</span><select id="mawSize" style="width:auto"><option value="512">512 (scharf)</option><option value="384">384</option><option value="256">256 (spart Speicher)</option></select>
-        </div>
-        <p class="hint">Entweder <b>alle Einzelbilder</b> (PNG oder WebP mit durchsichtigem Hintergrund, nummeriert, zum Beispiel Frame-01 bis Frame-60) auf einmal wählen, oder <b>eine animierte Datei</b> (WebP, APNG oder GIF). Das Programm setzt daraus einen Bilderbogen zusammen. Ist das letzte Bild gleich dem ersten, wird es weggelassen. Weniger Bilder und eine kleinere Bildseite sparen Speicher.</p>
-        <input type="file" id="mawFiles" accept="image/png,image/webp,image/gif" multiple style="display:none">
-      </div>
+      <label style="margin-top:12px">Schlund-Kopf (drei Filme)</label>
+      <p class="hint">Der Kopf des Schlunds besteht aus drei kurzen Filmen: <b>Lauern</b> (ruhige Schleife bei der Ankunft), <b>Fauchen</b> (einmal, endet mit weit offenem Maul, läuft kurz vor der Schockwelle) und <b>Saugen</b> (Schleife, wenn der Globus eingesogen wird). Jeder lässt sich ersetzen: entweder <b>alle Einzelbilder</b> (PNG oder WebP mit durchsichtigem Hintergrund, nummeriert) auf einmal wählen oder <b>eine animierte Datei</b> (WebP, APNG, GIF). Das Programm setzt daraus einen Bilderbogen zusammen. Weniger Bilder und eine kleinere Bildseite sparen Speicher.</p>
+      <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><span>größte Bildseite</span><select id="mawSize" style="width:auto"><option value="512">512 (scharf)</option><option value="384" selected>384</option><option value="256">256 (spart Speicher)</option></select></div>
+      <div class="pics" id="mawClips"></div>
+      <input type="file" id="mawFiles" accept="image/png,image/webp,image/gif" multiple style="display:none">
       <label>Eigene Bilder (SVG, PNG, JPG)</label>
       <div class="pics" id="picCustom"></div>
       <div class="row"><button class="sec" id="picAdd" style="margin:0">Bild hinzufügen...</button><button class="sec" id="picOpenCustom" style="margin:0">Ordner öffnen</button></div>

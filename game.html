@@ -10,6 +10,7 @@
   canvas#globe { display:block; width:100%; height:100%; }
   #front { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
   #blackout { position:absolute; inset:0; background:#000; opacity:0; pointer-events:none; transition:opacity .9s ease-in-out; }
+  #bfx { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; opacity:0; transition:opacity .9s ease-in-out; }
   #hud { position:absolute; inset:0; pointer-events:none; font-family:"Segoe UI", sans-serif; color:#fff; }
   #loading { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font:600 4vw "Segoe UI", sans-serif; color:#9fb4ff; }
 </style>
@@ -18,6 +19,7 @@
 <div id="stage">
   <canvas id="globe"></canvas>
   <div id="blackout"></div>
+  <canvas id="bfx"></canvas>
   <div id="hud"></div>
   <canvas id="front"></canvas>
   <div id="loading">Loading world...</div>

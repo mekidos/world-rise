@@ -19,7 +19,7 @@ contextBridge.exposeInMainWorld('api', {
   warmCountries: () => ipcRenderer.invoke('warm:countries'),
   perfSave: (t, fresh) => ipcRenderer.invoke('perf:save', t, fresh), perfOpen: () => ipcRenderer.invoke('perf:open'),
   extraGet: n => ipcRenderer.invoke('extras:get', n),
-  mawGet: () => ipcRenderer.invoke('maw:get'), mawSet: (b, m) => ipcRenderer.invoke('maw:set', b, m), mawRestore: () => ipcRenderer.invoke('maw:restore'),
+  mawGet: c => ipcRenderer.invoke('maw:get', c), mawSet: (c, b, m) => ipcRenderer.invoke('maw:set', c, b, m), mawRestore: c => ipcRenderer.invoke('maw:restore', c),
   coversList: k => ipcRenderer.invoke('covers:list', k), coversGet: (k, id) => ipcRenderer.invoke('covers:get', k, id), coversAdd: k => ipcRenderer.invoke('covers:add', k), coversAddData: (k, f, b) => ipcRenderer.invoke('covers:addData', k, f, b), coversDel: (k, f) => ipcRenderer.invoke('covers:del', k, f),
   openFolder: n => ipcRenderer.invoke('folder:open', n),
   statsOverview: () => ipcRenderer.invoke('stats:overview'),

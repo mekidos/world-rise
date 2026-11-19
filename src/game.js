@@ -9,6 +9,7 @@ import { createHitFx, HIT_EFFECTS } from './hitfx.js';
 import { createLayout, LAYOUT_ITEMS } from './layout.js';
 import { createWheel, WHEEL_ITEMS, setWheelIcons, drawnIconURL } from './wheel.js';
 import { giftEmoji, giftTier } from './giftart.js';
+import { blackfx, BF_LIST } from './blackfx.js';
 import { sfx, setMusic, toggleMusic, setVolumes, currentLevel, audioState, setCustomSound } from './audio.js';
 
 const api = window.api;
@@ -40,6 +41,7 @@ const opts = {
   // switches from the settings window ("Aussehen des Spiels")
   flags: { newLeader: true, howTo: true, thanks: true, lastMinute: true, captain: true, combo: true, duel: true, podium: true,
     night: false, planes: true, cl_veil: true, cl_heap: false, cl_storm: false, cl_shapes: true, moon: true, sats: false,
+    bf_pkg: true, bf_rays: false, bf_warp: false, bf_spot: false, bf_lights: false, bf_rings: false, bf_embers: false, bf_storm: false, bf_rim: false, bf_names: false, bf_haze: false,
     ufo: true, meteor: true, astronaut: true, station: true, hero: true, santa: true, cat: true, invaders: true, cows: true,
     kraken: true, golem: true, worm: true, maw: true, frost: true, mypic: true,
     roseBonus: true, wfx_pop: false, monBar: true, monReset: true, wfx_alarm: true, wfx_drop: true, wfx_roll: true, wfx_portal: true, wfx_avatars: true, wfx_intro: true },
@@ -673,7 +675,7 @@ function setEditing(on, scene, only) {
 let wheel = null;
 /** the black veil between the globe and the wheel: fades in / out softly (sec) */
 function black(on, sec) { const el = document.getElementById('blackout'); if (!el) return; el.style.transitionDuration = (sec || 0.9) + 's'; el.style.opacity = on ? '1' : '0'; }
-function startWheel(only = null, pick = null, test = false) {
+function startWheel(only = null, pick = null, test = false, bf = null) {
   if (!wheel || wheel.isBusy() || round.state !== 'play' || round.doomed) return;
   let kinds = [...MONSTERS, 'hero', 'cat'].filter(k => (k === pick || (opts.flags[k] !== false && opts.flags['wh_' + k] !== false)) && WHEEL_ITEMS[k]);      // (wh_xxx: the switch of the DOOM tab: may the wheel choose it?)
   if (kinds.length < 2) {      // fewer than two monsters switched on for the wheel: it would never start (and the MON counter would be used up for nothing), so all monsters that are allowed at all are taken
@@ -693,13 +695,14 @@ function startWheel(only = null, pick = null, test = false) {
   round.showAt = performance.now() + 1e9;      // no other show while the wheel is there
   round.doomed = true; round.wheelDoom = !only && !test; focusId = null; globe.focus(null); globe.overview(0.8); queue.length = 0; hud.setMon(null);
   const no = round.no, win = pick && kinds.includes(pick) ? kinds.indexOf(pick) : Math.floor(Math.random() * kinds.length);
+  { const list = bf ? [bf] : [...BF_LIST.map(x => x[0]).filter(k => opts.flags['bf_' + k] === true), ...(opts.flags.bf_pkg !== false ? ['pkg'] : [])]; blackfx.start(list, { names: [...mon.who.values()].map(u => u.name).filter(Boolean).slice(0, 16), spin: +opts.x.wheelSpin || 5 }); }      // the effects on the black screen (settings: DOOM tab)
   black(true, 0.9);      // the picture fades to black for the wheel (for every wheel, so nobody can guess the monster); the icon of the winner fades it back in
   if (kinds[win] === 'maw') setTimeout(() => { if (round.no === no && round.doomed) globe.clearStage(true); }, 1100);      // the winner is the maw: while the screen is black, planes, satellites and the moon disappear
-  const cue = name => { if (name === 'alarm') { sfx('charge'); globe.shake(0.02, 1.8); } else if (name === 'impact') { sfx('boom'); globe.shake(0.05, 0.6); } else if (name === 'portal') sfx('suck'); else if (name === 'fanfare') sfx('cheer'); else if (name === 'intro') { black(false, 1.4); sfx('roar', 0.8); globe.shake(0.03, 0.8); } };
+  const cue = name => { if (name === 'alarm') { sfx('charge'); globe.shake(0.02, 1.8); } else if (name === 'impact') { sfx('boom'); globe.shake(0.05, 0.6); } else if (name === 'portal') sfx('suck'); else if (name === 'fanfare') sfx('cheer'); else if (name === 'intro') { black(false, 1.4); blackfx.end(1.4); sfx('roar', 0.8); globe.shake(0.03, 0.8); } };
   setTimeout(() => {
-    if (round.no !== no) { round.doomed = false; globe.clearStage(false); black(false, 0.3); return; }
+    if (round.no !== no) { round.doomed = false; globe.clearStage(false); black(false, 0.3); blackfx.off(); return; }
     sfx('whoosh');
-    wheel.spin(kinds, win, { onTick: sp => { if (opts.x.wheelSound !== false) sfx('tick', sp); }, onStop: () => { if (opts.x.wheelSound !== false) sfx('lead'); }, onCue: cue, onGone: kind => { sfx('whoosh'); black(false, 0.3); if (round.no !== no || round.state !== 'play') { globe.clearStage(false); return; } round.doomed = false; if (only || test) { globe.clearStage(false); round.wheelDoom = false; monShow(); round.showAt = performance.now() + 15000; if (test) showWhenFree(kind, no); return; } doom(kind); } }, fx);   // the cat and every test only show the animation; nothing is destroyed
+    wheel.spin(kinds, win, { onTick: sp => { blackfx.tick(sp); if (opts.x.wheelSound !== false) sfx('tick', sp); }, onStop: () => { blackfx.stop(); if (opts.x.wheelSound !== false) sfx('lead'); }, onCue: cue, onGone: kind => { sfx('whoosh'); black(false, 0.3); blackfx.off(); if (round.no !== no || round.state !== 'play') { globe.clearStage(false); return; } round.doomed = false; if (only || test) { globe.clearStage(false); round.wheelDoom = false; monShow(); round.showAt = performance.now() + 15000; if (test) showWhenFree(kind, no); return; } doom(kind); } }, fx);   // the cat and every test only show the animation; nothing is destroyed
   }, fx.alarm ? 100 : 900);
 }
 /** shows exactly this monster (or the cat) as soon as the stage is free */
@@ -1032,7 +1035,7 @@ api.onCtl(m => {
   else if (m.type === 'layoutEdit') setEditing(m.on, m.scene === 'results' || m.scene === 'events' ? m.scene : 'play', m.only);
   else if (editing) return;      // no new round etc. while the texts are being moved
   else if (m.type === 'newRound') startRound();
-  else if (m.type === 'wheel') startWheel(m.fx && m.fx !== 'all' ? m.fx : null, m.pick || null, !!m.test);
+  else if (m.type === 'wheel') startWheel(m.fx && m.fx !== 'all' ? m.fx : null, m.pick || null, !!m.test, m.bf || null);
   else if (m.type === 'monAdd') { if (m.full) monAdd(opts.mon.need); else monAdd(+m.n || 1); }
   else if (m.type === 'monReset') { mon.n = 0; mon.seen.clear(); monShow(); }
   else if (m.type === 'doom') { if (round.state === 'play' && !round.doomed) { const no = round.no; round.doomed = true; queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8); setTimeout(() => { if (round.state === 'play' && round.no === no) doom(m.kind); }, 900); } }      // test button in the settings window

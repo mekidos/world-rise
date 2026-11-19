@@ -1889,29 +1889,45 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     const mawTentMat = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x553038, shininess: 35 }), mawTents = [];
     for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.BufferGeometry(), mawTentMat); m.frustumCulled = false; m.visible = false; g.add(m); mawTents.push(m); }
     // the head is a film: 59 pictures (assets/models/maw_head.webp: 8 x 8 sheet of 512 px pictures, made in Moho / by the user) on a plane that always faces the camera
-    let lastOpen = 0, lastKiss = 0, modelOn = false, headM = null, headN = 40, headCols = 7, headRows = 6, headFps = 20;
+    let lastOpen = 0, lastKiss = 0, modelOn = false, headM = null, clipNow = 'lauern', clipT0 = 0;
     const HEAD_S = 0.95;      // the picture is HEAD_S big in the world (the globe is 2 big)
-    async function loadHead() {
+    // three films (sheets of pictures, 7 x 6 of 384 px): lauern = quiet loop, fauchen = roars once (ends with the mouth wide open), saugen = loop while it sucks the globe in. The user can replace each one in the editor.
+    const CLIPS = { lauern: { url: 'assets/models/maw_head.webp', n: 40, cols: 7, rows: 6, fps: 20, loop: true }, fauchen: { url: 'assets/models/maw_fauchen.webp', n: 40, cols: 7, rows: 6, fps: 20, loop: false }, saugen: { url: 'assets/models/maw_saugen.webp', n: 40, cols: 7, rows: 6, fps: 20, loop: true } };
+    async function loadClip(name) {
+      const c = CLIPS[name]; let url = c.url, meta = { n: c.n, cols: c.cols, rows: c.rows, fps: c.fps };
       try {
-        let url = 'assets/models/maw_head.webp', meta = { n: 40, cols: 7, rows: 6, fps: 20 };
-        const own = window.api && window.api.mawGet ? await window.api.mawGet() : null;
-        if (own && own.url) { url = own.url; meta = own; }
+        const own = window.api && window.api.mawGet ? await window.api.mawGet(name) : null; if (own && own.url) { url = own.url; meta = own; }
         const tex = await new THREE.TextureLoader().loadAsync(url);
         tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter;
-        headN = meta.n; headCols = meta.cols; headRows = meta.rows; headFps = meta.fps || 24; tex.repeat.set(1 / headCols, 1 / headRows);
-        const fa = (tex.image.width / headCols) / (tex.image.height / headRows);
-        if (!headM) {
-          // drawn after everything that flies around (satellites, moon ...), so they pass BEHIND the head and never through it
-          headM = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, alphaTest: 0.02 }));
-          headM.position.set(0, -0.02, 0.2); headM.frustumCulled = false; headM.renderOrder = 45;
-          for (const c of rig.children.slice()) if (c !== mouth) c.visible = false;
-          lipG.visible = false; inner.visible = false; vortex.visible = false;
-          rig.add(headM); modelOn = true;
-        } else { const old = headM.material.map; headM.material.map = tex; headM.material.needsUpdate = true; if (old) old.dispose(); }
-        headM.userData.base = fa >= 1 ? [HEAD_S, HEAD_S / fa] : [HEAD_S * fa, HEAD_S]; headM.scale.set(headM.userData.base[0], headM.userData.base[1], 1);
-      } catch (e) { /* the old drawn monster stays */ }
+        const old = c.tex; Object.assign(c, { tex, n: meta.n, cols: meta.cols, rows: meta.rows, fps: meta.fps || 20, fa: (tex.image.width / meta.cols) / (tex.image.height / meta.rows) });
+        if (old && old !== tex) { if (headM && headM.material.map === old) headM.material.map = tex; old.dispose(); }
+        return true;
+      } catch (e) { return false; }
+    }
+    async function loadHead() {
+      const ok = await loadClip('lauern'); loadClip('fauchen'); loadClip('saugen');
+      if (!ok || headM) { if (headM && CLIPS.lauern.tex) headM.userData.fa = CLIPS.lauern.fa; return; }
+      const c = CLIPS.lauern, fa = c.fa;
+      // drawn after everything that flies around (satellites, moon ...), so they pass BEHIND the head and never through it
+      headM = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: c.tex, transparent: true, depthTest: false, depthWrite: false, alphaTest: 0.02 }));
+      headM.position.set(0, -0.02, 0.2); headM.frustumCulled = false; headM.renderOrder = 45;
+      headM.userData.base = fa >= 1 ? [HEAD_S, HEAD_S / fa] : [HEAD_S * fa, HEAD_S];
+      for (const ch of rig.children.slice()) if (ch !== mouth) ch.visible = false;
+      lipG.visible = false; inner.visible = false; vortex.visible = false;
+      rig.add(headM); modelOn = true;
     }
     mawReload = loadHead; loadHead();
+    /** which film runs now: t = time of the monster, fire = it destroys the globe */
+    function headFrame(t, fire) {
+      let name = 'lauern', t0 = 0;
+      if (fire && MON.burst) { name = 'saugen'; t0 = MON.burstT || 0; }
+      else if (fire && t >= 1.3) { name = 'fauchen'; t0 = 1.3; }
+      if (!CLIPS[name].tex) name = 'lauern';
+      const c = CLIPS[name]; if (name !== clipNow) { clipNow = name; headM.material.map = c.tex; headM.material.needsUpdate = true; }
+      const u = Math.max(0, (name === 'lauern' ? timeU.value : t - t0)) * c.fps, fi = c.loop ? Math.floor(u) % c.n : Math.min(c.n - 1, Math.floor(u));
+      c.tex.repeat.set(1 / c.cols, 1 / c.rows); c.tex.offset.set((fi % c.cols) / c.cols, 1 - (Math.floor(fi / c.cols) + 1) / c.rows);
+      const bs = headM.userData.base, k = c.fa ? CLIPS.lauern.fa / c.fa : 1; return bs;
+    }
     return { g, reset() { g.visible = true; rig.scale.setScalar(1); rig.rotation.z = 0; for (const w of waves) w.visible = false; }, update(t, dt, fire) {
       P0.copy(hover(t, 1.2, 0.32, 0.5)); g.position.copy(P0);
       mouth.lookAt(mw.copy(gL).add(tV3.set(0, 0, 3)).applyMatrix4(camera.matrixWorld)); mouth.position.set(modelOn ? -0.02 : 0, modelOn ? -0.04 : -0.06, modelOn ? 0.2 : 0.19);
@@ -1932,7 +1948,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
           if (!MON.c2) { MON.c2 = 1; cue('crack'); }
         }
         if (t > hitT + 1.0 && !MON.burst) {                                      // the globe bursts, its pieces are pulled into the mouth
-          MON.burst = true; setCracks(0); explode({ pull: mouth }); cue('bang'); cue('suck');      // (the end of the globe is only reported with the second burst, when the pieces are set free)
+          MON.burst = true; MON.burstT = t; setCracks(0); explode({ pull: mouth }); cue('bang'); cue('suck');      // (the end of the globe is only reported with the second burst, when the pieces are set free)
         }
         if (MON.burst) {
           const s = ease3((t - (hitT + 1.0)) / 2.0); open = Math.max(open, ease3((t - (hitT + 0.85)) / 0.4));
@@ -1948,9 +1964,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       }
       for (let i = 0; i < eyes.length; i++) eyes[i].scale.set(1, (t * 0.9 + i * 0.37) % 2.4 < 0.12 ? 0.12 : 1, 1);
       if (modelOn) {      // the film runs (the last picture equals the first one, so it is left out), the head swells with the open mouth
-        const tt = timeU.value, fi = Math.floor(timeU.value * headFps) % headN, tx = headM.material.map, bs = headM.userData.base || [HEAD_S, HEAD_S];
-        tx.offset.set((fi % headCols) / headCols, 1 - (Math.floor(fi / headCols) + 1) / headRows);
-        headM.scale.set(bs[0] * (1 + 0.04 * lastOpen), bs[1] * (1 + 0.08 * lastOpen), 1);
+        const tt = timeU.value, bs = headFrame(t, fire) || [HEAD_S, HEAD_S];
+        headM.scale.set(bs[0], bs[1], 1);
         // eight arms: out of the sides of the body, down to the globe, then each one winds round it on its own great circle; while the globe cracks they tighten
         const hitT = 2.9, rel = fire && MON.burst ? ease3((t - (hitT + 1.0)) / 0.7) : 0;
         const reach = Math.max(0.04, (fire ? ease3((t - 0.5) / 1.5) : 0.6 * ease3((t - 0.9) / 1.6)) * (1 - 0.95 * rel)), squeeze = fire ? ease3((t - 1.8) / 1.2) * (1 - rel) : 0;
@@ -2272,7 +2287,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     boom.pull = o.pull || null; const org = o.origin || tV3.set(0, 0, 0); frag.position.copy(org); for (const bb of boomSprites) bb.position.copy(org);
     for (let i = 0; i < FR; i++) {
       const q = fr[i], kind = i < NR ? 0 : i < NR + NG ? 1 : 2, d = tmp.randomDirection();
-      q.p.copy(d).multiplyScalar(0.2 + Math.pow(Math.random(), 0.5) * 0.85); q.p0.copy(q.p);
+      q.p.copy(d).multiplyScalar(1.0 + Math.random() * 0.03); q.p0.copy(q.p);      // the pieces start on the surface of the globe: they are the globe, and when they fly back they form it again (a shell of stones), then the real globe appears
       q.v.randomDirection().multiplyScalar(0.25).addScaledVector(d, 0.2 + Math.random() * 0.95);      // spread over the whole picture, but slow enough to stay in it
       q.ax.randomDirection(); q.sp = 1 + Math.random() * 6; q.k = 1;
       let sz;

@@ -16,7 +16,7 @@ const DEFAULT_TABS = [
   { id: 'test', name: 'Test', blocks: ['showall', 'covers', 'test'] },
   { id: 'audio', name: 'Musik und Ton', blocks: ['music', 'sounds', 'audioout'] },
   { id: 'look', name: 'Aussehen', blocks: ['hit', 'ideas', 'details', 'globeev', 'monsters', 'wheelfx', 'monbar', 'avatar', 'picedit', 'texts'] },
-  { id: 'doomtab', name: 'DOOM', blocks: ['doom', 'wheelfx', 'wheelicons', 'monbar'] },
+  { id: 'doomtab', name: 'DOOM', blocks: ['doom', 'wheelfx', 'blackfx', 'wheelicons', 'monbar'] },
   { id: 'log', name: 'Chat-Protokoll', blocks: ['livestats', 'demoset', 'roses', 'chatlog'] }
 ];
 const folded = {};      // blocks the user folded up: { blockId: true }
@@ -247,6 +247,13 @@ cfgReady.then(c => {
       const have = new Set(dt.cols.flatMap(col => col.b)); for (const b of ['doom', 'wheelfx', 'wheelicons', 'monbar']) if (!have.has(b)) dt.cols[0].b.push(b);
       api.saveConfig({ doomMoved: true }); setTimeout(saveTabs, 300);
     } }
+  { const dt = tabs.find(q => /^doom$/i.test(q.name));      // the block for the black screen of the wheel belongs to the DOOM tab (moved in once)
+    if (dt && !c.bfMoved) {
+      for (const q of tabs) if (q !== dt) for (const col of q.cols) col.b = col.b.filter(b => b !== 'blackfx');
+      if (!dt.cols.length) dt.cols.push({ b: [], w: null });
+      if (!dt.cols.some(col => col.b.includes('blackfx'))) { const wc = dt.cols.find(col => col.b.includes('wheelfx')) || dt.cols[0]; const ix = wc.b.indexOf('wheelfx'); wc.b.splice(ix >= 0 ? ix + 1 : wc.b.length, 0, 'blackfx'); }
+      api.saveConfig({ bfMoved: true }); setTimeout(saveTabs, 300);
+    } }
   { const lt = tabs.find(q => /^aussehen$/i.test(q.name));      // the title / ending picture block belongs to the tab "Aussehen" (moved once, then it can be moved around freely)
     if (lt && !c.coversMoved) {
       for (const q of tabs) if (q !== lt) for (const col of q.cols) col.b = col.b.filter(b => b !== 'covers');
@@ -449,6 +456,7 @@ $('monDoom').onclick = () => api.ctl({ type: 'doom', kind: $('monSel').value });
   cfgReady.then(() => setTimeout(count, 200));
 }
 $('wheelBtn') && ($('wheelBtn').onclick = () => api.ctl({ type: 'wheel' }));
+document.querySelectorAll('[data-bftest]').forEach(b => { b.onclick = () => api.ctl({ type: 'wheel', fx: 'drop', test: true, bf: b.dataset.bftest }); });
 document.querySelectorAll('[data-wtest]').forEach(b => { b.onclick = () => api.ctl({ type: 'wheel', fx: b.dataset.wtest }); });
 document.querySelectorAll('[data-monadd]').forEach(b => { b.onclick = () => api.ctl(b.dataset.monadd === 'full' ? { type: 'monAdd', full: true } : { type: 'monAdd', n: +b.dataset.monadd }); });
 $('monReset').onclick = () => api.ctl({ type: 'monReset' });
@@ -870,10 +878,24 @@ $('monAddFile').onclick = async () => { if (await api.monstersAdd()) drawPicEdit
 $('monOpenFolder').onclick = () => api.openFolder('monsters');
 drawPicEdit(); drawWheelIcons();
 
-// ---- the film of the maw's head: single pictures or one animated file become one sheet of pictures (webp with alpha) that the game cuts up ----
+// ---- the three films of the maw's head: single pictures or one animated file become one sheet of pictures (webp with alpha) that the game cuts up ----
 (() => {
-  const info = $('mawInfo'); if (!info || !api.mawGet) return;
-  const show = async () => { const m = await api.mawGet(); $('mawPrev').src = m ? m.url : 'assets/models/maw_head.webp'; info.textContent = m ? 'Eigener Film: ' + m.n + ' Bilder, ' + m.fps + ' pro Sekunde (Bogen ' + m.cols + ' × ' + m.rows + ')' : 'Original-Film des Programms: 40 Bilder, 20 pro Sekunde'; if (m) $('mawFps').value = m.fps; };
+  const box = $('mawClips'); if (!box || !api.mawGet) return;
+  const CL = [['lauern', 'Lauern (Schleife)', 'Original: 40 Bilder, 20 pro Sekunde'], ['fauchen', 'Fauchen (einmal)', 'Original: 40 Bilder, 20 pro Sekunde'], ['saugen', 'Saugen (Schleife)', 'Original: 40 Bilder, 20 pro Sekunde']];
+  const DEF = { lauern: 'assets/models/maw_head.webp', fauchen: 'assets/models/maw_fauchen.webp', saugen: 'assets/models/maw_saugen.webp' };
+  let pickFor = '';
+  const cards = {};
+  for (const [id, title, orig] of CL) {
+    const c = document.createElement('div'); c.className = 'pic'; c.style.width = '230px';
+    c.innerHTML = '<div class="th" style="height:120px"><img style="max-height:120px"></div><b></b><br><span class="hint inf"></span><br><button class="sec">Film wählen...</button><button class="sec">Original</button><button class="sec">Im Spiel zeigen</button><div style="margin-top:4px">Bilder pro Sekunde <input type="number" min="1" max="60" value="20" style="width:56px"></div>';
+    c.querySelector('b').textContent = title; box.appendChild(c); cards[id] = { c, img: c.querySelector('img'), inf: c.querySelector('.inf'), fps: c.querySelector('input'), orig };
+    const [pb, ob, sb] = c.querySelectorAll('button');
+    pb.onclick = () => { pickFor = id; $('mawFiles').click(); };
+    ob.onclick = async () => { await api.mawRestore(id); api.ctl({ type: 'reloadExtras' }); show(id); };
+    sb.onclick = () => api.ctl({ type: 'doom', kind: 'maw' });
+    cards[id].fps.onchange = async () => { const m = await api.mawGet(id); if (!m) return; const fps = Math.max(1, Math.min(60, +cards[id].fps.value || 20)); const r = await fetch(m.url); await api.mawSet(id, new Uint8Array(await (await r.blob()).arrayBuffer()), { n: m.n, cols: m.cols, rows: m.rows, fps }); api.ctl({ type: 'reloadExtras' }); show(id); };
+  }
+  const show = async id => { const k = cards[id], m = await api.mawGet(id); k.img.src = m ? m.url : DEF[id]; k.inf.textContent = m ? 'Eigener Film: ' + m.n + ' Bilder, ' + m.fps + ' pro Sekunde' : k.orig; if (m) k.fps.value = m.fps; };
   const same = (a, b) => { let d = 0; for (let i = 0; i < a.length; i += 4) d += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) + Math.abs(a[i + 3] - b[i + 3]); return d / (a.length / 4) < 0.5; };
   async function frames(files) {
     const out = []; const one = files.length === 1 ? files[0] : null;
@@ -886,32 +908,27 @@ drawPicEdit(); drawWheelIcons();
     const sorted = [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     for (const f of sorted) out.push(await createImageBitmap(f)); out.fps = 0; return out;
   }
-  $('mawPick').onclick = () => $('mawFiles').click();
   $('mawFiles').onchange = async () => {
-    const files = [...$('mawFiles').files]; $('mawFiles').value = ''; if (!files.length) return;
-    info.textContent = 'Bilder werden zusammengesetzt ...';
+    const id = pickFor, files = [...$('mawFiles').files]; $('mawFiles').value = ''; if (!files.length || !cards[id]) return;
+    const info = cards[id].inf; info.textContent = 'Bilder werden zusammengesetzt ...';
     try {
-      let fr = await frames(files); if (fr.length < 2) { info.textContent = 'Das sind zu wenige Bilder: für einen Film braucht es mindestens zwei.'; return; }
+      let fr = await frames(files); if (fr.length < 2) { info.textContent = 'Zu wenige Bilder: für einen Film braucht es mindestens zwei.'; return; }
       if (fr.length > 200) fr = fr.slice(0, 200);
-      const W0 = fr[0].width, H0 = fr[0].height, mx = +$('mawSize').value || 512, k = Math.min(1, mx / Math.max(W0, H0));
+      const W0 = fr[0].width, H0 = fr[0].height, mx = +$('mawSize').value || 384, k = Math.min(1, mx / Math.max(W0, H0));
       let fw = Math.max(16, Math.round(W0 * k)), fh = Math.max(16, Math.round(H0 * k));
-      const grid = n => { let c = Math.ceil(Math.sqrt(n * fh / fw)); c = Math.max(1, c); return [c, Math.ceil(n / c)]; };
-      // last picture like the first one: leave it out (the loop would stand still for a moment)
-      const probe = fr.slice(0, 1).concat(fr.slice(-1)).map(b => { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0, 64, 64); return x.getImageData(0, 0, 64, 64).data; });
-      if (same(probe[0], probe[1])) fr.pop();
+      const grid = n => { const c = Math.max(1, Math.ceil(Math.sqrt(n * fh / fw))); return [c, Math.ceil(n / c)]; };
+      // a loop whose last picture equals the first one would stand still for a moment: that picture is left out (only for the loops)
+      if (id !== 'fauchen') { const probe = fr.slice(0, 1).concat(fr.slice(-1)).map(b => { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0, 64, 64); return x.getImageData(0, 0, 64, 64).data; }); if (same(probe[0], probe[1])) fr.pop(); }
       let [cols, rows] = grid(fr.length); while (cols * fw > 4096 || rows * fh > 4096) { fw = Math.floor(fw * 0.9); fh = Math.floor(fh * 0.9); [cols, rows] = grid(fr.length); }
       const cv = document.createElement('canvas'); cv.width = cols * fw; cv.height = rows * fh; const cx = cv.getContext('2d'); cx.imageSmoothingQuality = 'high';
       fr.forEach((b, i) => cx.drawImage(b, (i % cols) * fw, Math.floor(i / cols) * fh, fw, fh));
       const blob = await new Promise(r => cv.toBlob(r, 'image/webp', 0.9)); if (!blob) throw new Error('webp');
-      const fps = fr.fps || +$('mawFps').value || 24; if (fr.fps) $('mawFps').value = fps;
-      if (await api.mawSet(new Uint8Array(await blob.arrayBuffer()), { n: fr.length, cols, rows, fps })) { api.ctl({ type: 'reloadExtras' }); }
-      await show(); info.textContent += ' · ' + fw + ' × ' + fh + ' pro Bild, ' + Math.round(blob.size / 1024) + ' KB';
+      const fps = fr.fps || +cards[id].fps.value || 20; if (fr.fps) cards[id].fps.value = fps;
+      if (await api.mawSet(id, new Uint8Array(await blob.arrayBuffer()), { n: fr.length, cols, rows, fps })) api.ctl({ type: 'reloadExtras' });
+      await show(id); info.textContent += ' · ' + fw + ' × ' + fh + ' pro Bild, ' + Math.round(blob.size / 1024) + ' KB';
     } catch (e) { info.textContent = 'Das hat nicht geklappt (' + (e && e.message || e) + '). Bitte PNG- oder WebP-Bilder mit Alpha verwenden.'; }
   };
-  $('mawFps').onchange = async () => { const m = await api.mawGet(); if (!m) return; const fps = Math.max(1, Math.min(60, +$('mawFps').value || 24)); const r = await fetch(m.url); await api.mawSet(new Uint8Array(await (await r.blob()).arrayBuffer()), { n: m.n, cols: m.cols, rows: m.rows, fps }); api.ctl({ type: 'reloadExtras' }); show(); };
-  $('mawOrig').onclick = async () => { await api.mawRestore(); api.ctl({ type: 'reloadExtras' }); show(); };
-  $('mawShow').onclick = () => api.ctl({ type: 'doom', kind: 'maw' });
-  show();
+  for (const [id] of CL) show(id);
 })();
 
 // ---- drag a picture onto the window: onto a card = replaces that picture, anywhere else in the editor = new own picture ----
