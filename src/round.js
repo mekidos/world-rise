@@ -185,6 +185,7 @@ const CSS = `
   .pod .pa { width:7.4vw; height:7.4vw; border-radius:50%; margin:0 auto; background:#223 center/cover no-repeat; border:0.4vw solid #ffd84a; box-shadow:0 0 2vw #ffb300aa; }
   .pod .p1 .pa { width:9.4vw; height:9.4vw; }
   .pod .pn { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:0.3vw; text-shadow:0 0.2vw 0.4vw #000; }
+  .pod .pc { color:#7dffb0; font-size:1.9vw; text-shadow:0 0.2vw 0.4vw #000; white-space:nowrap; }
   .pod .pp { color:#fff27a; font-size:2vw; text-shadow:0 0.2vw 0.4vw #000; }
   .pod .st { margin-top:0.4vw; border-radius:0.8vw 0.8vw 0 0; font:900 3.6vw/1 "Segoe UI",sans-serif; color:#2a1c00; padding-top:0.6vw; }
   .pod .p1 .st { height:7vw; background:linear-gradient(#fff3a8,#ffb300); } .pod .p2 .st { height:5vw; background:linear-gradient(#f4f7fb,#9aa7b8); } .pod .p3 .st { height:3.6vw; background:linear-gradient(#f0c39a,#b86a2c); }
@@ -582,7 +583,7 @@ export function createRoundHud(hud) {
           const b = el('p p' + (k + 1), pod);
           el('pa', b).style.backgroundImage = `url("${u.avatar || placeholderAvatar(u.name)}")`;
           if (k === 0) el('picon icw ic-' + iconName, b, rankIcon);      // the same moving icon as in the live ranking
-          el('pn', b, String(u.name).slice(0, 8)); el('pp', b, fmt(u.pts) + ' m'); el('st', b, String(k + 1));
+          el('pn', b, String(u.name).slice(0, 8)); el('pp', b, fmt(u.pts) + ' m'); if (u.acct > 0) el('pc', b, '\u{1F4B0} ' + fmt(u.acct)); el('st', b, String(k + 1));
         }
       }
       if (res.winner) {

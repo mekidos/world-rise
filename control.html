@@ -230,6 +230,8 @@
       </div>
       <label>Dauer des Endbilds, bevor die nächste Runde startet</label>
       <div class="row"><input type="number" id="resultsSec" min="5" max="300" value="15" style="width:70px"> <span>Sek</span></div>
+      <label>Zusätzlich länger stehen lassen (damit man das Geschenk-Konto der besten Spieler auf dem Podest lesen kann)</label>
+      <div class="row"><input type="number" data-xo="resultsExtra" min="0" max="60" value="5" style="width:70px"> <span>Sek (0 = aus)</span></div>
       <label>Wie viele Sekunden nach der Explosion sich der Globus wieder zusammensetzt (danach kommt die Rangliste)</label>
       <div class="row"><input type="number" id="doomSec" min="1" max="60" value="3" style="width:70px"> <span>Sek (GAME OVER erscheint bei der Explosion und geht nach etwa 2 Sekunden wieder)</span></div>
       <button id="newRoundBtn">Neue Runde starten</button><button class="sec" id="endRoundBtn">Runde jetzt beenden</button><button class="sec" id="pauseBtn">Spiel einfrieren</button>
@@ -525,7 +527,7 @@
       <div class="row"><input type="number" id="rosePts" min="0.1" max="1000" value="1" step="0.1" style="width:90px"> <span>m pro Münze</span></div>
       <label>Danke-Banner erst ab so vielen Münzen</label>
       <div class="row"><input type="number" data-xo="thanksMin" min="1" max="100000" value="2" style="width:90px"> <span>Münzen (1 = jedes Geschenk bekommt ein Banner; Punkte gibt es immer)</span></div>
-      <p class="hint">Eine Rose = 1 Münze, ein Löwe = 29.999. Reihen von Geschenken werden erst nach dem Ende der Reihe addiert. Hat der Spender noch kein Land genannt, wartet das Guthaben und zählt bei seinem nächsten Land mit. Bei der Danksagung sprudeln fünf kleine Rosen aus seinem Profilbild.</p>
+      <p class="hint">Eine Rose = 1 Münze, ein Löwe = 29.999. Reihen von Geschenken werden erst nach dem Ende der Reihe addiert. Das Guthaben jedes Spenders bleibt über alle Runden stehen, bis er ein Land tippt (dann geht es an dieses Land), oder bis das Spiel neu gestartet wird. Geschenke im Endbild zählen für die nächste Runde. Tippen allein bringt nichts aufs Konto. Bei der Danksagung sprudeln fünf kleine Rosen aus seinem Profilbild.</p>
 </div></section>
 <section class="blk " data-blk="demoset" data-title="Demo-Einstellungen"><div class="bb">
       <p class="hint">Gilt nur für die Demo („Demo starten“ im Tab Test), nicht für den echten TikTok-Chat.</p>

@@ -44,7 +44,7 @@ const opts = {
     kraken: true, golem: true, worm: true, maw: true, frost: true, mypic: true,
     roseBonus: true, wfx_pop: false, monBar: true, monReset: true, wfx_alarm: true, wfx_drop: true, wfx_roll: true, wfx_portal: true, wfx_avatars: true, wfx_intro: true },
   coinPts: 1,      // points per coin of a gift
-  x: { thanksMin: 2, wheelSpin: 5, wheelSound: true, titleOn: true, titleEvery: 5, titleSec: 6, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
+  x: { thanksMin: 2, wheelSpin: 5, wheelSound: true, titleOn: true, titleEvery: 5, titleSec: 6, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
   rosePts: 50,
   doomSec: 3,      // seconds between the bursting of the globe and its rebuilding (then the result screen follows)
   mon: { need: 100, gap: 0 },      // the MON bar: how many times the word must be typed, and the pause (seconds) one viewer has to keep
@@ -272,7 +272,8 @@ function isCaptain(uid, id) {
 }
 function leaderId() { let best = null; for (const s of scores.values()) if (!best || s.pts > best.pts || (s.pts === best.pts && s.at < best.at)) best = s; return best ? best.c.id : null; }
 
-const roseBank = new Map();      // roses of viewers who have not named a country yet: key -> points
+const giftTotal = new Map();      // all gift points of every viewer since the game was started (never reduced; shown on the podium)
+const roseBank = new Map();      // the points account of every viewer (gifts not yet used for a country): key -> points. It stays over the rounds until it is used, or until the game is started anew
 async function handleMessage(m, real = false) {
   if (isPaused() || editing) { report(m.id, 'paused'); return; }
   if (round.state !== 'play' || round.doomed) {
@@ -356,7 +357,7 @@ function startRound() {
   const hold = Math.max(opts.flags.howTo ? HOLD_MS : 0, showTitle ? titleSec * 1000 + 600 : 0);
   round.state = 'play'; round.endsAt = performance.now() + hold + opts.roundSec * 1000; round.lastTick = -1;
   round.startedAt = performance.now(); round.msgs = 0; round.realMsgs = 0;
-  round.double = false; round.leader = null; fx.leader = null; round.wheelDoom = false; roseBank.clear(); hud.setDouble(false); hud.setDuel(); combo = { id: null, uids: new Set() };
+  round.double = false; round.leader = null; fx.leader = null; round.wheelDoom = false; hud.setDouble(false); hud.setDuel(); combo = { id: null, uids: new Set() };
   if (opts.flags.monReset) { mon.n = 0; mon.seen.clear(); mon.who.clear(); } monShow();
   round.holdUntil = performance.now() + Math.max(hold, rebuilt ? 2900 : 0); round.showAt = performance.now() + (rebuilt ? 4200 : 1800); round.doomed = false;
   if (hold) hud.howTo();
@@ -384,7 +385,8 @@ function results() {
   // the three best players of the round: they stand on the podium and carry a star in the next round
   const best = [...users.entries()].sort((a, b) => b[1].pts - a[1].pts).slice(0, 3);
   stars = new Set(opts.flags.podium ? best.map(e => e[0]) : []);
-  const podium = opts.flags.podium ? best.map(([, u]) => ({ name: u.name, avatar: u.avatar, pts: u.pts })) : null;
+  const podium = opts.flags.podium ? best.map(([k, u]) => ({ name: u.name, avatar: u.avatar, pts: u.pts, acct: giftTotal.get(k) || giftTotal.get('n:' + u.name) || 0 })) : null;      // acct: all gift points this player has collected since the game started
+
   return { winner: w ? { id: w.c.id, name: w.c.name, iso2: w.c.iso2, capital: String(w.c.capital || '').replace(/\s+/g, ' '), pts: w.pts, players: w.pl.size, winsToday: winsToday(w.c.id)[w.c.id] } : null, users: top, countries, podium };
 }
 /** the clock has run out: "GAME OVER" stands on the screen for a moment, then the result screen comes */
@@ -400,7 +402,7 @@ function timeUp() {
 function endRound() {
   if (round.state !== 'play' && round.state !== 'over') return;
   round.lastTick = -1;
-  round.state = 'results'; round.resultsUntil = performance.now() + opts.resultsSec * 1000;
+  round.state = 'results'; round.resultsUntil = performance.now() + (opts.resultsSec + Math.max(0, +opts.x.resultsExtra || 0)) * 1000;      // (resultsExtra: a few seconds more, so the gift accounts on the podium can be read)
   flushQueue(); fx.clear();
   focusId = null; globe.focus(null);
   const res = results(), no = round.no;
@@ -540,14 +542,14 @@ async function onGiftInner(g) {
   if (g.uid && g.uid !== 'test') gifters.add(String(g.uid)); if (g.user) gifters.add('n:' + g.user);
   const isRose = /rose/i.test(String(g.gift || ''));
   let roseTo = '';
-  lastAward = null; if (opts.flags.roseBonus && round.state === 'play') roseTo = awardRose(g);
+  lastAward = null; if (opts.flags.roseBonus) roseTo = awardRose(g);      // (in every state: outside a running round the points go into the account for the next round)
   const coins0 = Math.max(1, (Number(g.diamonds) || 1) * Math.max(1, Number(g.count) || 1));
   if (lastAward && coins0 <= 10 && hud) { const id = lastAward.id; setTimeout(() => { if (round.state === 'play') hud.rankFly(id, giftEmoji(g.gift)); }, 250); }      // small gift: a little picture flies into the points of the country in the list
   if (!hud || !opts.flags.thanks || coins0 < (opts.x.thanksMin ?? 2)) return;      // (a one-coin gift gets no banner, so many roses do not flood the picture)
   const avatar = g.avatar ? await avatarFor({ avatar: g.avatar }) : null;
   const coins = Math.max(1, (Number(g.diamonds) || 1) * Math.max(1, Number(g.count) || 1)), tier = giftTier(coins), gp = Math.round(coins * (opts.coinPts || 1)), cn = roseTo ? roseTo.split('  ')[0] : '';
   hud.banner({ kind: 'thanks', small: cn ? 'THANK YOU  \u2192  ' + cn : 'THANK YOU', text: String(g.user).slice(0, 16), icon: { avatar, name: g.user }, rose: isRose,
-    gift: { emoji: giftEmoji(g.gift), tier, line: g.gift + (g.count > 1 ? ' \u00D7' + g.count : '') + '  \u00B7  ' + coins.toLocaleString('en') + ' coins', pts: opts.flags.roseBonus && round.state === 'play' ? '+' + gp + ' pts' + (cn ? ' \u2192 ' + cn : ' (waiting for a country)') : '' }, ms: tier >= 4 ? 5200 : 3800 });
+    gift: { emoji: giftEmoji(g.gift), tier, line: g.gift + (g.count > 1 ? ' \u00D7' + g.count : '') + '  \u00B7  ' + coins.toLocaleString('en') + ' coins', pts: opts.flags.roseBonus ? '+' + gp + ' pts' + (round.state !== 'play' ? ' (saved for the next round)' : cn ? ' \u2192 ' + cn : ' (waiting for a country)') : '' }, ms: tier >= 4 ? 5200 : 3800 });
 }
 
 /** a rose gives points to the country the giver named last; without one it waits for the next country. Returns the country name (or '') */
@@ -555,6 +557,8 @@ function awardRose(gf) {
   // every gift counts: coins x points per coin (a row of roses arrives as one total, main.js waits for the end of the row)
   const coins = Math.max(1, (Number(gf.diamonds) || 1) * Math.max(1, Number(gf.count) || 1)), pts = Math.max(1, Math.round(coins * (opts.coinPts || 1)));
   const who = gf.uid && gf.uid !== 'test' ? String(gf.uid) : 'n:' + gf.user;
+  giftTotal.set(who, (giftTotal.get(who) || 0) + pts);
+  if (round.state !== 'play') { roseBank.set(who, (roseBank.get(who) || 0) + pts); lastAward = null; return ''; }      // result screen / game over: the gift is kept for the next round
   let key = gf.uid && gf.uid !== 'test' && users.has(String(gf.uid)) ? String(gf.uid) : null;
   if (!key) for (const [k, q] of users) if (q.name === gf.user) { key = k; break; }
   const u = key && users.get(key), s = u && u.lastC && scores.get(u.lastC);

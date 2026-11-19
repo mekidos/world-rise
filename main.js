@@ -407,7 +407,7 @@ async function startChat(username) {
     const gift = d.gift || {}, combo = gift.combo || gift.type === 1;
     if (combo && !Number(d.repeatEnd)) return;
     const u = d.user || {};
-    recordGift({ t: Date.now(), uid: String(u.id || u.displayId || u.nickname || '?'), user: u.nickname || u.displayId || '?', avatar: u.avatarThumb?.urlList?.[0] || null,
+    recordGift({ t: Date.now(), uid: String(u.id || u.idStr || u.displayId || u.uniqueId || u.nickname || '?'), user: u.nickname || u.displayId || '?', avatar: u.avatarThumb?.urlList?.[0] || null,
       gift: gift.name || ('Gift ' + d.giftId), giftId: String(d.giftId || ''), count: Math.max(1, Number(d.repeatCount) || 1), diamonds: Number(gift.diamondCount) || 0 });
   });
   const state = await tiktok.connect();
