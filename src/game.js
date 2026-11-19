@@ -212,7 +212,7 @@ async function avatarFor(m) {
 const queue = [];
 let busy = false;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-let playingNow = false, lastDm = false;
+let playingNow = false, lastDm = false, lastTestUid = '';
 async function pump() {
   if (busy) return;
   busy = true;
@@ -296,7 +296,9 @@ async function handleMessage(m, real = false) {
   u.last = now; u.name = m.user || u.name;
   // count the points at once
   let gain = POINTS * (m.boost ? TEST_BOOST : 1) * (round.double ? 2 : 1);
-  for (const k of [uid, 'n:' + (m.user || '')]) { const rb = roseBank.get(k); if (rb) { gain += rb; roseBank.delete(k); } }      // waiting roses count with the first country
+  const isTestUid = /^(manual|test)-/.test(uid);
+  for (const k of [uid, 'n:' + (m.user || ''), isTestUid ? 'test-any' : '']) { const rb = k && roseBank.get(k); if (rb) { gain += rb; roseBank.delete(k); } }      // waiting gifts count with the first country (a test gift waits for whoever types in the test field)
+  if (isTestUid) lastTestUid = uid;
   u.lastC = c.id;
   // combo: three different viewers name the same country one after the other -> this message counts double
   if (combo.id !== c.id) combo = { id: c.id, uids: new Set() };
@@ -547,8 +549,9 @@ function awardRose(gf) {
   const who = gf.uid && gf.uid !== 'test' ? String(gf.uid) : 'n:' + gf.user;
   let key = gf.uid && gf.uid !== 'test' && users.has(String(gf.uid)) ? String(gf.uid) : null;
   if (!key) for (const [k, q] of users) if (q.name === gf.user) { key = k; break; }
+  if (!key && gf.uid === 'test' && lastTestUid && users.has(lastTestUid)) key = lastTestUid;      // a test gift belongs to the viewer who typed last in the test field, like a real gift belongs to its giver
   const u = key && users.get(key), s = u && u.lastC && scores.get(u.lastC);
-  if (!s) { roseBank.set(who, (roseBank.get(who) || 0) + pts); return ''; }
+  if (!s) { const bk = gf.uid === 'test' ? 'test-any' : who; roseBank.set(bk, (roseBank.get(bk) || 0) + pts); return ''; }
   u.pts += pts; u.by.set(s.c.id, (u.by.get(s.c.id) || 0) + pts); s.pts += pts; s.at = performance.now(); s.pl.add(key); rankDirty = true;
   const lead = leaderId(), toFirst = lead !== round.leader && lead === s.c.id && !!round.leader;
   if (lead !== round.leader) { round.leader = lead; fx.leader = lead; }
@@ -644,7 +647,7 @@ function setEditing(on, scene, only) {
 let wheel = null;
 function startWheel(only = null, pick = null, test = false) {
   if (!wheel || wheel.isBusy() || round.state !== 'play' || round.doomed) return;
-  const kinds = [...MONSTERS, 'hero', 'cat'].filter(k => opts.flags[k] !== false && WHEEL_ITEMS[k]);
+  const kinds = [...MONSTERS, 'hero', 'cat'].filter(k => (k === pick || (opts.flags[k] !== false && opts.flags['wh_' + k] !== false)) && WHEEL_ITEMS[k]);      // (wh_xxx: the switch of the DOOM tab: may the wheel choose it?)
   if (kinds.length < 2) return;
   // how the wheel appears: every switched-on extra is used; of the three entrances (falls, rolls, portal) one is picked. `only` = test of a single one
   const on = k => only ? only === k : opts.flags['wfx_' + k] !== false;
@@ -846,7 +849,7 @@ api.onCtl(m => {
   else if (m.type === 'showExtra') {
     if (round.state === 'play' && !round.doomed) {
       focusId = null; globe.focus(null); globe.overview(0.5); round.showAt = performance.now() + 12000;
-      const k = { astronaut: 'astronaut', cat_head: 'cat', cat_paw: 'cat', alien: 'invaders', invader: 'invaders', ufo: 'ufo', cow: 'cows' }[m.name];
+      const k = { astronaut: 'astronaut', cat_head: 'cat', cat_paw: 'cat', alien: 'invaders', invader: 'invaders', ufo: 'ufo', cow: 'cows', santa: 'santa' }[m.name];
       setTimeout(() => { if (k) runShow(k); else hitFx.mypic(m.name); }, 600);
     }
   }

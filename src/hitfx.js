@@ -19,7 +19,7 @@ export function createHitFx(hud, globe) {
   let dirty = false, mixIndex = Math.floor(Math.random() * HIT_EFFECTS.length);
 
   // pictures from the "extras" folder (SVG files the user can change); without a file the built-in drawing is used
-  const extras = {}, EXTRA_NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'cow'];
+  const extras = {}, EXTRA_NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'cow', 'santa'];
   async function loadExtras() {
     if (!window.api || !window.api.extraGet) return;
     for (const name of EXTRA_NAMES) {
@@ -261,6 +261,7 @@ export function createHitFx(hud, globe) {
     },
     santa() {                  // a sleigh with reindeer crosses the sky and leaves a trail of glitter
       const y = rnd(0.27, 0.36) * H, o = { vx: -235, vy: 14, drag: 0, wave: 34, ph: 0, life: 5.3, glitter: true };
+      if (extras.santa) { parts.push({ k: 'pic', pic: extras.santa, x: W + 280, y, vx: -235, vy: 6, rot: 0, vr: 0, size: 170, life: 6.4, age: 0 }); return; }      // the picture file of the sleigh (changeable in the settings)
       for (let i = 0; i < 3; i++) emoji('\u{1F98C}', W + 60 + i * 64, y, { ...o, size: 56, glitter: i === 2 });
       emoji('\u{1F6F7}', W + 60 + 3 * 64 + 14, y + 8, { ...o, size: 62 });
       emoji('\u{1F6F7}', W + 60 + 3 * 64 + 40, y + 14, { ...o, size: 1 });      // a second source of glitter at the back of the sleigh

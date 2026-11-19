@@ -116,9 +116,9 @@ const FRAG_LAND = /* glsl */`
       float fp = max(length(fwidth(n)), 1e-6), cl = clamp(log2(0.0007 / fp) * 0.6, 0.0, 1.0);
       if (cl > 0.002) {
         float L = clamp(log2(1.0 / fp) - 1.6, 8.0, 13.5), fl = floor(L), fr = L - fl, f1 = exp2(fl), f2 = f1 * 2.0;
-        float d1 = mix(fbm(n * f1), fbm(n * f2), fr), d2 = mix(fbm(n * f1 * 0.25), fbm(n * f2 * 0.25), fr);
-        float lit = mix(fbm(n * f1 + lightDir * 0.7), fbm(n * f2 + lightDir * 0.7), fr) - d1;
-        c *= 1.0 + cl * ((d1 - 0.5) * 0.40 + (d2 - 0.5) * 0.30 + clamp(lit * 2.0, -0.22, 0.22));
+        float d1 = mix(fbm(n * f1), fbm(n * f2), fr), d2 = vnoise(n * f1 * 0.25);      // (kept cheap: two noise sums and one single noise; the hill shading comes from the screen derivatives)
+        float lit = clamp((dFdx(d1) + dFdy(d1)) * 14.0, -0.22, 0.22);
+        c *= 1.0 + cl * ((d1 - 0.5) * 0.40 + (d2 - 0.5) * 0.30 + lit);
       }
     }
     if (grain > 0.0) {
@@ -1101,6 +1101,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     const have = orbiters.filter(o => o.kind === kind);
     if (on && !have.length) for (let i = 0; i < count; i++) {
       const g = make(), q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 6.3, Math.random() * 6.3, Math.random() * 6.3));
+      g.traverse(m => { if (m.material) { for (const mt of [].concat(m.material)) mt.transparent = true; } m.renderOrder = 30; });      // drawn after the country names: a name never shines through a plane, ship or satellite
       scene.add(g); orbiters.push({ kind, on: true, g, q0, a: Math.random() * 6.3, sp: speed * (0.7 + Math.random() * 0.6) * (Math.random() < 0.5 ? 1 : 1) });
     }
     for (const o of orbiters) if (o.kind === kind) o.on = on;
@@ -1147,6 +1148,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     sp.position.set(-2.95, 4.35, -30); sp.scale.set(5.2, 5.2, 1); sp.visible = false; camera.add(sp);
     return sp;
   })();
+  for (const o of [moon, sunDisc]) o.traverse(m => { if (m.material) { for (const mt of [].concat(m.material)) mt.transparent = true; } m.renderOrder = 30; });      // moon and sun too
   // a comet: the head glows like fire, a long white tail follows and sparks fall behind
   const glowSprite = (draw, w, h, add = true) => {
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'));
@@ -1439,6 +1441,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     g2.fillStyle = '#e3262e'; g2.fillRect(186, 37, 22, 7); g2.strokeRect(186, 37, 22, 7); g2.fillStyle = '#fff'; g2.fillRect(197, 38, 6, 5);      // mask
   }, 256, 128, false);
   hero.renderOrder = 8; scene.add(hero);
+  for (const o of [station, eye]) o.traverse(m => { if (m.material) { for (const mt of [].concat(m.material)) mt.transparent = true; } m.renderOrder = 30; });      // battle station and eye: in front of the country names
   const heroTrail = glowSprite(g2 => { for (let y = 0; y < 64; y++) { const v = (y - 32) / 32, gr = g2.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, 'rgba(120,180,255,0)'); gr.addColorStop(1, `rgba(200,225,255,${0.85 * Math.exp(-v * v * 5)})`); g2.fillStyle = gr; g2.fillRect(0, y, 256, 1); } }, 256, 64);
   heroTrail.center.set(1, 0.5); heroTrail.renderOrder = 7; scene.add(heroTrail);
   const HERO = { t: -1, phi: 0, destroy: false, done: false, px: 0, dir: -1 }, hRight = new THREE.Vector3(), hTo = new THREE.Vector3();
@@ -2224,7 +2227,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     nightAmt.value += ((nightOn ? 1 : 0) - nightAmt.value) * Math.min(1, dt * 0.22);
     if (nightAmt.value > 0.001) { nightAng += dt * 0.012; nightSun.value.set(Math.cos(nightAng), 0.22, Math.sin(nightAng)).normalize(); }
     sparkleU.value = extras.sparkle ? 1 : 0;
-    const far = cam.h > 6.25 && !fly;        // moon, planes, ships, satellites and the sun belong to the wide view only: they vanish the moment the camera starts to zoom
+    const far = cam.h > 5.6;        // moon, planes, ships, satellites and the sun belong to the wide view only: they vanish the moment the camera starts to zoom
     moon.visible = extras.moon && far;
     sunDisc.visible = extras.sun && far;
     if (moon.visible) { const a = t * 0.06, R = 2.3, tl = 0.32; moon.position.set(Math.cos(a) * R, Math.sin(a) * R * Math.sin(tl), Math.sin(a) * R * Math.cos(tl)); moon.rotation.y = -a; }      // an even circle, a little tilted

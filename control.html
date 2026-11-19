@@ -102,6 +102,7 @@
   .sw input:checked + .tr i { left:31px; }
   .sw b { flex:none; width:34px; font-size:13px; letter-spacing:.06em; color:#ff6a74; } .sw input:checked ~ b { color:#4be08a; }
   .sw em { font-style:normal; font-size:13px; opacity:.85; }
+  .dm { display:flex; align-items:center; gap:10px; margin:5px 0; } .dm .dmn { flex:1; font-weight:600; } .dm .sw { margin:0; }
   .mtabs button.on { background:#ff2d6f; color:#fff; }
   .snd { display:flex; align-items:center; gap:6px; margin-top:6px; } .snd span { width:110px; color:var(--muted); font-size:12px; }
   .snd b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; } .snd button { margin:0; padding:3px 8px; }
@@ -383,6 +384,21 @@
         </div>
       </div>
       <p class="hint">Die Monster tauchen auf, wenn der ganze Globus zu sehen ist, aber nicht in den ersten 15 Sekunden einer Runde. Jedes verschwindet auf seine eigene Art (nur der DeathStar beamt sich weg). Tippt eine ganze Runde lang niemand, zerstört am Ende eines von ihnen oder der Superheld den Globus. Danach folgt nach 5 Sekunden GAME OVER, und zur nächsten Runde setzt sich der Globus wieder zusammen.</p>
+</div></section>
+<section class="blk " data-blk="doom" data-title="Glücksrad beschwören: Monster auswählen"><div class="bb">
+      <label class="sw" id="doomSw"><input type="checkbox" id="doomReal"><span class="tr"><i></i></span><b id="doomRealT">AUS</b><em>Mit Zerstörung: das Monster zerstört den Globus wirklich (AUS = nur Rad und Auftritt ansehen)</em></label>
+      <p class="hint">Pro Monster: Schalter rechts = darf vom Glücksrad gewählt werden (grün) oder nicht (rot). „Beschwören“ startet das Rad und lässt es genau bei diesem Monster stehen bleiben.</p>
+      <div class="dm"><span class="dmn">🐙 Auge mit Tentakeln</span><label class="sw" title="Dieses Monster kann vom Glücksrad gewählt werden"><input type="checkbox" class="flag" data-flag="wh_kraken" checked><span class="tr"><i></i></span></label><button class="sec" data-dpick="kraken" style="margin:0">Beschwören</button></div>
+      <div class="dm"><span class="dmn">🗿 Golem</span><label class="sw" title="Dieses Monster kann vom Glücksrad gewählt werden"><input type="checkbox" class="flag" data-flag="wh_golem" checked><span class="tr"><i></i></span></label><button class="sec" data-dpick="golem" style="margin:0">Beschwören</button></div>
+      <div class="dm"><span class="dmn">🪱 Riesenwurm</span><label class="sw" title="Dieses Monster kann vom Glücksrad gewählt werden"><input type="checkbox" class="flag" data-flag="wh_worm" checked><span class="tr"><i></i></span></label><button class="sec" data-dpick="worm" style="margin:0">Beschwören</button></div>
+      <div class="dm"><span class="dmn">👄 Schlund</span><label class="sw" title="Dieses Monster kann vom Glücksrad gewählt werden"><input type="checkbox" class="flag" data-flag="wh_maw" checked><span class="tr"><i></i></span></label><button class="sec" data-dpick="maw" style="margin:0">Beschwören</button></div>
+      <div class="dm"><span class="dmn">🧊 Frost-Kristallwesen</span><label class="sw" title="Dieses Monster kann vom Glücksrad gewählt werden"><input type="checkbox" class="flag" data-flag="wh_frost" checked><span class="tr"><i></i></span></label><button class="sec" data-dpick="frost" style="margin:0">Beschwören</button></div>
+      <div class="dm"><span class="dmn">☄️ Meteor</span><label class="sw" title="Dieses Monster kann vom Glücksrad gewählt werden"><input type="checkbox" class="flag" data-flag="wh_meteor" checked><span class="tr"><i></i></span></label><button class="sec" data-dpick="meteor" style="margin:0">Beschwören</button></div>
+      <div class="dm"><span class="dmn">🛰️ Death Star</span><label class="sw" title="Dieses Monster kann vom Glücksrad gewählt werden"><input type="checkbox" class="flag" data-flag="wh_station" checked><span class="tr"><i></i></span></label><button class="sec" data-dpick="station" style="margin:0">Beschwören</button></div>
+      <div class="dm"><span class="dmn">🦸 Superheld</span><label class="sw" title="Dieses Monster kann vom Glücksrad gewählt werden"><input type="checkbox" class="flag" data-flag="wh_hero" checked><span class="tr"><i></i></span></label><button class="sec" data-dpick="hero" style="margin:0">Beschwören</button></div>
+      <div class="dm"><span class="dmn">🐱 Lucky Cat</span><label class="sw" title="Dieses Monster kann vom Glücksrad gewählt werden"><input type="checkbox" class="flag" data-flag="wh_cat" checked><span class="tr"><i></i></span></label><button class="sec" data-dpick="cat" style="margin:0">Beschwören</button></div>
+      <div class="row" style="margin-top:10px"><button id="doomRand" style="margin:0;background:#ff8a1a;color:#2a1400">Rad zufällig beschwören</button></div>
+      <p class="hint">Die Einfahrt des Rads (fällt, rollt, Wirbel, springt auf, zufällig gemischt) stellst du im Block „Glücksrad-Auftritt“ darunter ein. Der MON-Balken (wie oft getippt werden muss) steht ebenfalls in diesem Tab.</p>
 </div></section>
 <section class="blk " data-blk="wheelfx" data-title="Glücksrad-Auftritt"><div class="bb">
       <p class="hint">So kann das Glücksrad erscheinen. Jeder Auftritt lässt sich einzeln ausprobieren („Testen“: das Rad dreht, zerstört aber nichts). Eingeschaltete Auftritte werden zusammen benutzt. Konfetti-Kanonen gibt es immer, sobald das Rad stoppt. Von den Einfahrten (fällt, rollt, Wirbel) wird jedes Mal eine gewählt.</p>

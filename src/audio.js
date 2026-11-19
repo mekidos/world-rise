@@ -30,7 +30,7 @@ const bus = buildBus(actx);
 const analyser = actx.createAnalyser();
 analyser.fftSize = 1024;
 bus.out.connect(actx.destination); bus.out.connect(analyser);
-bus.musicGain.gain.value = 0.5; bus.sfxGain.gain.value = 0.8;
+bus.musicGain.gain.value = 0; bus.sfxGain.gain.value = 0;      // silent until the saved volumes arrive: at 0 % nothing may be heard, not even for a moment at the start
 
 const levelBuf = new Float32Array(analyser.fftSize);
 export function currentLevel() {
@@ -208,4 +208,4 @@ export async function setMusic(bytes, loop = true, onEnded = null) {
     playMusic(true);
   } catch (e) { console.error('Music decode failed', e); }
 }
-export function setVolumes(music, effects) { bus.musicGain.gain.value = music; bus.sfxGain.gain.value = effects; }
+export function setVolumes(music, effects) { const m = Math.max(0, Math.min(1, +music || 0)), e = Math.max(0, Math.min(1, +effects || 0)); bus.musicGain.gain.cancelScheduledValues(0); bus.sfxGain.gain.cancelScheduledValues(0); bus.musicGain.gain.value = m; bus.sfxGain.gain.value = e; }

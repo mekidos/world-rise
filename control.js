@@ -16,6 +16,7 @@ const DEFAULT_TABS = [
   { id: 'test', name: 'Test', blocks: ['showall', 'test'] },
   { id: 'audio', name: 'Musik und Ton', blocks: ['music', 'sounds', 'audioout'] },
   { id: 'look', name: 'Aussehen', blocks: ['hit', 'ideas', 'details', 'globeev', 'monsters', 'wheelfx', 'monbar', 'avatar', 'picedit', 'texts'] },
+  { id: 'doomtab', name: 'DOOM', blocks: ['doom', 'wheelfx', 'monbar'] },
   { id: 'log', name: 'Chat-Protokoll', blocks: ['livestats', 'demoset', 'roses', 'chatlog'] }
 ];
 const folded = {};      // blocks the user folded up: { blockId: true }
@@ -62,7 +63,7 @@ function normalize(saved) {
   }
   if (!t.find(x => x.id === '__gear')) t.unshift({ id: '__gear', name: '\u2699', cols: [] });
   for (const d of DEFAULT_TABS) for (const b of d.blocks) if (!seen.has(b) && !HIDE.has(b)) {      // new blocks go to the tab where they belong by default, or the first tab
-    const x = (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
+    const x = (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (b === 'doom' && t.find(q => /^doom$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
   }
   const gi = t.findIndex(x => x.id === '__gear'); if (gi > 0) t.unshift(...t.splice(gi, 1));
   t[0].name = '\u2699';
@@ -238,6 +239,14 @@ cfgReady.then(c => {
   const sv = c.tabsLayout;
   if (!sv) return;
   tabs = normalize(sv);
+  { const dt = tabs.find(q => /^doom$/i.test(q.name));      // the user's DOOM tab: the wheel blocks move in once (then they can be moved around freely)
+    if (dt && !c.doomMoved) {
+      for (const q of tabs) if (q !== dt) for (const col of q.cols) col.b = col.b.filter(b => !['wheelfx', 'monbar'].includes(b));
+      for (const q of tabs) q.cols = q.cols.filter(col => col.b.length || q === dt);
+      if (!dt.cols.length) dt.cols.push({ b: [], w: null });
+      const have = new Set(dt.cols.flatMap(col => col.b)); for (const b of ['doom', 'wheelfx', 'monbar']) if (!have.has(b)) dt.cols[0].b.push(b);
+      api.saveConfig({ doomMoved: true }); setTimeout(saveTabs, 300);
+    } }
   heights = (sv.heights && typeof sv.heights === 'object') ? sv.heights : {};
   widths = (sv.widths && typeof sv.widths === 'object') ? sv.widths : {};
   if (!sv.heights && sv.sizes) for (const [id, z] of Object.entries(sv.sizes)) if (z && z.h) heights[id] = z.h;      // sizes of the earlier version: only the heights are kept
@@ -420,6 +429,12 @@ cfgReady.then(() => setTimeout(drawDropdowns, 0));
 $('monTest').onclick = () => api.ctl({ type: 'show', kind: $('monSel').value });
 $('monDoom').onclick = () => api.ctl({ type: 'doom', kind: $('monSel').value });
 $('wheelBtn').onclick = () => api.ctl({ type: 'wheel' });
+{      // DOOM tab: summon a certain monster
+  const sw = $('doomReal'), t = $('doomRealT'); sw.checked = false; t.textContent = 'AUS';      // starts OFF (red): nothing is destroyed
+  sw.onchange = () => { t.textContent = sw.checked ? 'AN' : 'AUS'; };
+  document.querySelectorAll('[data-dpick]').forEach(b => { b.onclick = () => api.ctl({ type: 'wheel', fx: 'all', pick: b.dataset.dpick, test: !sw.checked }); });
+  $('doomRand').onclick = () => api.ctl({ type: 'wheel', fx: 'all', test: !sw.checked });
+}
 $('wheelAll').onclick = () => api.ctl({ type: 'wheel', fx: 'all', test: true });
 $('wheelReal').onclick = () => api.ctl({ type: 'wheel', fx: 'all' });
 for (const [k, t] of [['kraken', 'Auge'], ['golem', 'Golem'], ['worm', 'Wurm'], ['maw', 'Schlund'], ['frost', 'Frost'], ['meteor', 'Meteor'], ['station', 'DeathStar'], ['hero', 'Superheld'], ['cat', 'Lucky Cat']]) {
@@ -792,7 +807,7 @@ cfgReady.then(c => { layHidden = c.layHidden && typeof c.layHidden === 'object' 
 drawLayVis();
 
 // ================= editor for pictures and monster files =================
-const PIC_NAMES = [['astronaut', 'Astronaut mit Skelett'], ['cat_head', 'Katzenkopf'], ['cat_paw', 'Katzentatze'], ['alien', 'Alien (Reihe oben)'], ['invader', 'Pixel-Alien (Reihe unten)'], ['ufo', 'UFO'], ['cow', 'Kuh']];
+const PIC_NAMES = [['astronaut', 'Astronaut mit Skelett'], ['cat_head', 'Katzenkopf'], ['cat_paw', 'Katzentatze'], ['alien', 'Alien (Reihe oben)'], ['invader', 'Pixel-Alien (Reihe unten)'], ['ufo', 'UFO'], ['cow', 'Kuh'], ['santa', 'Weihnachtsmann mit Schlitten']];
 let extraScale = {};      // size per picture in percent (100 = as before)
 const esFac = () => Object.fromEntries(Object.entries(extraScale).map(([k, v]) => [k, v / 100]));      // the game wants factors
 cfgReady.then(c => { extraScale = c.extraScale && typeof c.extraScale === 'object' ? c.extraScale : {}; api.ctl({ type: 'opts', extraScale: esFac() }); });
