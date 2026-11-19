@@ -1914,6 +1914,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       headM.userData.base = fa >= 1 ? [HEAD_S, HEAD_S / fa] : [HEAD_S * fa, HEAD_S];
       for (const ch of rig.children.slice()) if (ch !== mouth) ch.visible = false;
       lipG.visible = false; inner.visible = false; vortex.visible = false;
+      headM.layers.enable(1);      // (the layer that stays when the globe bursts: without it the head would vanish exactly when it sucks)
       rig.add(headM); modelOn = true;
     }
     mawReload = loadHead; loadHead();
@@ -1976,7 +1977,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
           mawTents[i].visible = true;
           const a = i / 8 * 6.283 + 0.4, sgn = i % 2 ? -1 : 1, tau = i / 8 * Math.PI, wr = Math.sin(tt * 2.2 + i * 1.7) * (1 - squeeze) * 0.1;
           const R = 1.05 - squeeze * 0.035 + wr * 0.2, tang = t1.clone().multiplyScalar(Math.cos(tau)).addScaledVector(t2, Math.sin(tau)).multiplyScalar(sgn);
-          const r0 = new THREE.Vector3(Math.cos(a) * 0.27, -0.3 + Math.sin(a) * 0.08, 0.0);
+          const r0 = new THREE.Vector3(Math.cos(a) * 0.13, -0.12 + Math.sin(a) * 0.05, 0.0);      // the arms start in the middle of the head (it is drawn over them), so no thick stumps stick out beside it
           const pts = [r0.clone(), r0.clone().addScaledVector(dG, 0.18).add(new THREE.Vector3(Math.cos(a) * 0.1, 0, 0.04)), r0.clone().lerp(cg.clone().addScaledVector(d0, 1.16), 0.55).add(new THREE.Vector3(Math.cos(a) * 0.12, 0, 0.05)), cg.clone().addScaledVector(d0, 1.14)];
           for (let k = 0; k <= 12; k++) { const ph = 0.25 + k * 0.4; pts.push(cg.clone().addScaledVector(d0, Math.cos(ph) * R).addScaledVector(tang, Math.sin(ph) * R)); }
           const old = mawTents[i].geometry; mawTents[i].geometry = tentacleGeo(pts, reach, 0.085, cg, 26, [0.42, 0.02, 0.07, 0.72, 0.16, 0.26]); old.dispose();
