@@ -1118,6 +1118,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   }
   const qy = new THREE.Quaternion(), YAX = new THREE.Vector3(0, 1, 0);
   // the moon's orbit (one place for it: the moon and the Death Star that is made out of it both use it)
+  let stageClear = false, stageK = 1;      // the maw is a big head in front of the globe: before it comes, the moon, satellites, planes and ships shrink away; they come back when it is gone
   let moonAng = 0, moonSpeed = 1, moonWait = null, fleetActive = false;      // fleetActive: the satellites stand around the globe for the Death Star
   const moonPos = (out, a = moonAng) => out.set(Math.cos(a) * 1.4, 0.8 + 0.22 * Math.sin(a * 0.6), Math.sin(a) * 1.9);
   const mvA = new THREE.Vector3(), mvB = new THREE.Vector3(), mvC = new THREE.Vector3();
@@ -2210,10 +2211,11 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     clearDebris();
     MON.D = camera.position.length() - 0.95; MON.hh = Math.tan(FOV / 2 * DEG) * MON.D; MON.hw = MON.hh * RENDER_W / RENDER_H;
     const m = monsters[kind]; m.g.visible = true; m.g.scale.set(1, 1, 1); m.g.userData.beamed = false; if (m.reset) m.reset();
+    if (kind === 'maw') stageClear = true;
     return true;
   }
   function endMonster() {
-    moon.scale.setScalar(1);
+    stageClear = false; if (stageK >= 1) moon.scale.setScalar(1);
     if (MON.kind) { const m = monsters[MON.kind]; if (m.reset) m.reset(); m.g.visible = false; m.g.scale.set(1, 1, 1); }      // (reset first: it switches the monster on, the hiding must come last)
     MON.kind = ''; teleCol.visible = teleRing.visible = false;
     setCracks(0); for (const h of holes) h.visible = false; iceShell.visible = false; iceU.amt.value = iceU.crack.value = 0;
@@ -2366,6 +2368,11 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       o.g.visible = vis && !(fleetActive && o.kind === 'sat');
       if (vis) o.g.quaternion.copy(o.q0).multiply(qy.setFromAxisAngle(YAX, o.a));
     }
+    stageK += ((stageClear ? 0 : 1) - stageK) * Math.min(1, dt * 3.2); if (!stageClear && stageK > 0.995) stageK = 1; if (stageClear && stageK < 0.01) stageK = 0;
+    if (stageK < 1 || stageClear) {
+      if (moon.visible) { if (stageK < 0.02) moon.visible = false; else moon.scale.setScalar(stageK); }
+      for (const o of orbiters) { if (stageK < 0.02) o.g.visible = false; o.g.scale.setScalar(Math.max(0.001, stageK)); }
+    } else if (stageK === 1) { for (const o of orbiters) if (o.g.scale.x !== 1) o.g.scale.setScalar(1); if (moon.visible && !MON.kind && !ST.mode) moon.scale.setScalar(1); }
     updateComet(dt); updateStation(dt); updateHero(dt); updateMonster(dt); updateBoom(dt); updateShapeClouds(dt); updateWobble(dt); updateDebris(dt);
   }
   let meteorsOn = true;
@@ -2407,6 +2414,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       if (kind === 'station' && !moonWait && !MON.kind && boom.t < 0 && extras.moon && cam.h > 5.6 && !moonInView()) { moonWait = { kind, mode, cueFn, t: 0 }; moonSpeed = 14; return true; }      // the real moon is out of sight: it speeds up first
       return startMonster(kind, mode, cueFn);
     },
+    /** on = the stage is cleared (moon, satellites, planes, ships shrink away) because the maw will come; off = they come back */
+    clearStage(on) { stageClear = !!on; },
     hero(destroy = false) { if (HERO.t >= 0 || boom.t >= 0 || MON.kind) return; HERO.t = 0; HERO.phi = Math.PI / 2; HERO.px = 9; HERO.dir = -1; HERO.destroy = destroy; HERO.done = false; hero.visible = heroTrail.visible = true; },
     /** after the globe was destroyed: the pieces fly back together (about 2.4 s). Returns false when there is nothing to rebuild. */
     rebuild() {

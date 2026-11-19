@@ -691,11 +691,12 @@ function startWheel(only = null, pick = null, test = false) {
   round.showAt = performance.now() + 1e9;      // no other show while the wheel is there
   round.doomed = true; round.wheelDoom = !only && !test; focusId = null; globe.focus(null); globe.overview(0.8); queue.length = 0; hud.setMon(null);
   const no = round.no, win = pick && kinds.includes(pick) ? kinds.indexOf(pick) : Math.floor(Math.random() * kinds.length);
+  if (kinds[win] === 'maw') globe.clearStage(true);      // the winner is known: moon, satellites and the like leave the picture before the big head comes
   const cue = name => { if (name === 'alarm') { sfx('charge'); globe.shake(0.02, 1.8); } else if (name === 'impact') { sfx('boom'); globe.shake(0.05, 0.6); } else if (name === 'portal') sfx('suck'); else if (name === 'fanfare') sfx('cheer'); else if (name === 'intro') { sfx('roar', 0.8); globe.shake(0.03, 0.8); } };
   setTimeout(() => {
-    if (round.no !== no) { round.doomed = false; return; }
+    if (round.no !== no) { round.doomed = false; globe.clearStage(false); return; }
     sfx('whoosh');
-    wheel.spin(kinds, win, { onTick: sp => { if (opts.x.wheelSound !== false) sfx('tick', sp); }, onStop: () => { if (opts.x.wheelSound !== false) sfx('lead'); }, onCue: cue, onGone: kind => { sfx('whoosh'); if (round.no !== no || round.state !== 'play') return; round.doomed = false; if (only || test) { round.wheelDoom = false; monShow(); round.showAt = performance.now() + 15000; if (test) showWhenFree(kind, no); return; } doom(kind); } }, fx);   // the cat and every test only show the animation; nothing is destroyed
+    wheel.spin(kinds, win, { onTick: sp => { if (opts.x.wheelSound !== false) sfx('tick', sp); }, onStop: () => { if (opts.x.wheelSound !== false) sfx('lead'); }, onCue: cue, onGone: kind => { sfx('whoosh'); if (round.no !== no || round.state !== 'play') { globe.clearStage(false); return; } round.doomed = false; if (only || test) { globe.clearStage(false); round.wheelDoom = false; monShow(); round.showAt = performance.now() + 15000; if (test) showWhenFree(kind, no); return; } doom(kind); } }, fx);   // the cat and every test only show the animation; nothing is destroyed
   }, fx.alarm ? 100 : 900);
 }
 /** shows exactly this monster (or the cat) as soon as the stage is free */
