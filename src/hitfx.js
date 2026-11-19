@@ -282,7 +282,8 @@ export function createHitFx(hud, globe) {
     let x0 = 0; for (let xx = 0; xx < Wd; xx++) { let hit = false; for (let yy = 0; yy < H; yy++) if (d[(yy * Wd + xx) * 4 + 3] > 40) { hit = true; break; } if (hit) { x0 = xx; break; } }
     // the rear ends of the four reindeer (fractions of the picture width): the height is the middle of the picture pixels in that column
     const rear = [0.27, 0.34, 0.5, 0.65].map(f => { const xx = Math.min(Wd - 1, Math.round(x0 + f * (x1 - x0))); let s2 = 0, n2 = 0; for (let yy = 0; yy < H; yy++) if (d[(yy * Wd + xx) * 4 + 3] > 40) { s2 += yy; n2++; } return { x: (xx + 1) / Wd, y: n2 ? s2 / n2 / H : 0.5 }; });
-    return (c.bb = { x1: (x1 + 1) / Wd, ry: n ? sy / n / H : 0.5, rear });
+    let y0 = H, y1 = 0; for (let yy = 0; yy < H; yy++) for (let xx = x0; xx <= x1; xx++) if (d[(yy * Wd + xx) * 4 + 3] > 40) { if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; break; }
+    return (c.bb = { x0: x0 / Wd, x1: (x1 + 1) / Wd, y0: y0 / H, y1: (y1 + 1) / H, ry: n ? sy / n / H : 0.5, rear });
   }
   /** one little sparkle of the trail (glitter, star or glow): the same look behind the sleigh and under the reindeer; k = strength 0..1 */
   function sparkle(x, y, h, spread, mv) {
@@ -313,6 +314,25 @@ export function createHitFx(hud, globe) {
     let c = giftCache.get(hue);
     if (!c) { c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); x.filter = 'hue-rotate(' + hue + 'deg) saturate(1.15)'; x.drawImage(emojiPic('\u{1F381}'), 0, 0); giftCache.set(hue, c); }
     return c;
+  }
+  /** the sleigh picture: the sleigh stays as it is, the reindeer run: every reindeer bobs and its legs swing to and fro (the picture is cut into strips, the lower part of each strip is pushed sideways) */
+  function drawSanta(p, w, h) {
+    const c = p.pic, bb = picBox(c), cw = c.width, ch = c.height, bx0 = bb.x0 * cw, bx1 = bb.x1 * cw, by0 = bb.y0 * ch, by1 = bb.y1 * ch;
+    const deerEnd = bx0 + (bx1 - bx0) * 0.7, legTop = by0 + (by1 - by0) * 0.58, k = w / cw, kh = h / ch, N = 36, sw = (deerEnd - bx0) / N, t = p.age * 11;
+    // everything except the reindeer: drawn as it is (the strip area is cut out by clipping)
+    g.save(); g.beginPath(); g.rect(-w / 2 + deerEnd * k, -h / 2, w - deerEnd * k, h); g.rect(-w / 2, -h / 2, bx0 * k, h); g.clip(); g.drawImage(c, -w / 2, -h / 2, w, h); g.restore();
+    for (let i = 0; i < N; i++) {
+      const sx = bx0 + i * sw, ph = t + (sx - bx0) / (deerEnd - bx0) * 5.2 + Math.floor((sx - bx0) / ((deerEnd - bx0) / 4)) * 1.3;
+      const bob = Math.sin(ph) * 2.2 * kh * ch / 170 * 0.9, dx = -w / 2 + sx * k;
+      // body and head
+      g.drawImage(c, sx, 0, sw + 1, legTop, dx, -h / 2 + bob, sw * k + 1, legTop * kh);
+      // legs in four bands: the lower, the farther they swing; the feet lift when they swing forward
+      const bands = 5, bh = (ch - legTop) / bands;
+      for (let b = 0; b < bands; b++) {
+        const f = (b + 1) / bands, sh = Math.sin(ph) * 15 * f * k * ch / 170 * 0.6, lift = Math.max(0, Math.cos(ph)) * 7 * f * f * kh * ch / 170 * 0.6;
+        g.drawImage(c, sx, legTop + b * bh, sw + 1, bh + 1, dx + sh, -h / 2 + (legTop + b * bh) * kh + bob * (1 - f * 0.6) - lift, sw * k + 1, bh * kh + 1);
+      }
+    }
   }
   const BALLOONS = ['#ff4a5a', '#ffd23a', '#3ad0ff', '#6be35a', '#d066ff', '#ff8a3a'];
   function gift(x, y, h) {
@@ -458,7 +478,7 @@ export function createHitFx(hud, globe) {
       if (p.pic.file === 'santa') santaTrail(p, w, h, dt);      // (drawn before the picture: the sparkles sit behind the sleigh)
       g.save(); g.translate(p.x, p.y); g.rotate(p.rot);
       const ar = p.pic.width / p.pic.height;
-      if (p.pic.file === 'astronaut' && ar > 0.74 && ar < 0.78) drawAstronaut(p, w, h); else g.drawImage(p.pic, -w / 2, -h / 2, w, h);
+      if (p.pic.file === 'astronaut' && ar > 0.74 && ar < 0.78) drawAstronaut(p, w, h); else if (p.pic.file === 'santa') drawSanta(p, w, h); else g.drawImage(p.pic, -w / 2, -h / 2, w, h);
       g.restore(); drawn.push({ name: p.pic.file, x: p.x, y: p.y, w, h });
     } else if (p.k === 'cat') {
       // the head comes in from the right edge, a paw strikes at the globe, the head leaves again

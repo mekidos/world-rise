@@ -63,7 +63,7 @@ function normalize(saved) {
   }
   if (!t.find(x => x.id === '__gear')) t.unshift({ id: '__gear', name: '\u2699', cols: [] });
   for (const d of DEFAULT_TABS) for (const b of d.blocks) if (!seen.has(b) && !HIDE.has(b)) {      // new blocks go to the tab where they belong by default, or the first tab
-    const x = (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (['doom', 'wheelicons'].includes(b) && t.find(q => /^doom$/i.test(q.name))) || (b === 'covers' && t.find(q => /^test$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
+    const x = (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (['doom', 'wheelicons'].includes(b) && t.find(q => /^doom$/i.test(q.name))) || (b === 'covers' && t.find(q => /^aussehen$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
   }
   const gi = t.findIndex(x => x.id === '__gear'); if (gi > 0) t.unshift(...t.splice(gi, 1));
   t[0].name = '\u2699';
@@ -246,6 +246,14 @@ cfgReady.then(c => {
       if (!dt.cols.length) dt.cols.push({ b: [], w: null });
       const have = new Set(dt.cols.flatMap(col => col.b)); for (const b of ['doom', 'wheelfx', 'wheelicons', 'monbar']) if (!have.has(b)) dt.cols[0].b.push(b);
       api.saveConfig({ doomMoved: true }); setTimeout(saveTabs, 300);
+    } }
+  { const lt = tabs.find(q => /^aussehen$/i.test(q.name));      // the title / ending picture block belongs to the tab "Aussehen" (moved once, then it can be moved around freely)
+    if (lt && !c.coversMoved) {
+      for (const q of tabs) if (q !== lt) for (const col of q.cols) col.b = col.b.filter(b => b !== 'covers');
+      for (const q of tabs) q.cols = q.cols.filter(col => col.b.length || q === lt);
+      if (!lt.cols.length) lt.cols.push({ b: [], w: null });
+      if (!lt.cols.some(col => col.b.includes('covers'))) lt.cols[lt.cols.length - 1].b.push('covers');
+      api.saveConfig({ coversMoved: true }); setTimeout(saveTabs, 300);
     } }
   heights = (sv.heights && typeof sv.heights === 'object') ? sv.heights : {};
   widths = (sv.widths && typeof sv.widths === 'object') ? sv.widths : {};
