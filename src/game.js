@@ -7,7 +7,7 @@ import { createFx } from './fx.js';
 import { createRoundHud, HEADER_EFFECTS, TROPHY_POS, FLAG_POS } from './round.js';
 import { createHitFx } from './hitfx.js';
 import { createLayout, LAYOUT_ITEMS } from './layout.js';
-import { createWheel, WHEEL_ITEMS } from './wheel.js';
+import { createWheel, WHEEL_ITEMS, setWheelIcons } from './wheel.js';
 import { giftEmoji, giftTier } from './giftart.js';
 import { sfx, setMusic, toggleMusic, setVolumes, currentLevel, audioState, setCustomSound } from './audio.js';
 
@@ -44,6 +44,7 @@ const opts = {
     kraken: true, golem: true, worm: true, maw: true, frost: true, mypic: true,
     roseBonus: true, wfx_pop: false, monBar: true, monReset: true, wfx_alarm: true, wfx_drop: true, wfx_roll: true, wfx_portal: true, wfx_avatars: true, wfx_intro: true },
   coinPts: 1,      // points per coin of a gift
+  x: { thanksMin: 2, wheelSpin: 5, wheelSound: true, titleOn: true, titleEvery: 5, titleSec: 6, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
   rosePts: 50,
   doomSec: 3,      // seconds between the bursting of the globe and its rebuilding (then the result screen follows)
   mon: { need: 100, gap: 0 },      // the MON bar: how many times the word must be typed, and the pause (seconds) one viewer has to keep
@@ -212,7 +213,7 @@ async function avatarFor(m) {
 const queue = [];
 let busy = false;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-let playingNow = false, lastDm = false, lastTestUid = '';
+let playingNow = false, lastDm = false, lastAward = null;
 async function pump() {
   if (busy) return;
   busy = true;
@@ -296,9 +297,10 @@ async function handleMessage(m, real = false) {
   u.last = now; u.name = m.user || u.name;
   // count the points at once
   let gain = POINTS * (m.boost ? TEST_BOOST : 1) * (round.double ? 2 : 1);
-  const isTestUid = /^(manual|test)-/.test(uid);
-  for (const k of [uid, 'n:' + (m.user || ''), isTestUid ? 'test-any' : '']) { const rb = k && roseBank.get(k); if (rb) { gain += rb; roseBank.delete(k); } }      // waiting gifts count with the first country (a test gift waits for whoever types in the test field)
-  if (isTestUid) lastTestUid = uid;
+  let bonus = 0;
+  for (const k of [uid, 'n:' + (m.user || '')]) { const rb = roseBank.get(k); if (rb) { bonus += rb; roseBank.delete(k); } }      // the points account of this viewer (gifts given before the country was typed) goes to this country
+  gain += bonus;
+  if (bonus) setTimeout(() => { if (round.state === 'play') hud.banner({ kind: 'event', small: 'GIFT POINTS  \u2192  ' + c.name, text: (m.user || 'Viewer').slice(0, 14) + '   +' + bonus + ' m', icon: { id: c.id, iso2: c.iso2 }, ms: 2800 }); }, 700);
   u.lastC = c.id;
   // combo: three different viewers name the same country one after the other -> this message counts double
   if (combo.id !== c.id) combo = { id: c.id, uids: new Set() };
@@ -349,7 +351,10 @@ function startRound() {
   focusId = null; globe.focus(null);
   if (round.no++) globe.overview(1.8);      // back to the whole globe after a result screen
   // the "how to play" card stands for five seconds; the clock of the round starts only after it
-  const hold = opts.flags.howTo ? HOLD_MS : 0;
+  roundsRun++; if (coverKind === 'ending') { hud.hideCover(); coverKind = ''; }
+  const everyT = Math.max(1, +opts.x.titleEvery || 1), showTitle = opts.x.titleOn !== false && (roundsRun === 1 || (roundsRun - 1) % everyT === 0), titleSec = Math.max(2, +opts.x.titleSec || 6);
+  if (showTitle) showCover('title', titleSec);
+  const hold = Math.max(opts.flags.howTo ? HOLD_MS : 0, showTitle ? titleSec * 1000 + 600 : 0);
   round.state = 'play'; round.endsAt = performance.now() + hold + opts.roundSec * 1000; round.lastTick = -1;
   round.startedAt = performance.now(); round.msgs = 0; round.realMsgs = 0;
   round.double = false; round.leader = null; fx.leader = null; round.wheelDoom = false; roseGiven.clear(); roseBank.clear(); hud.setDouble(false); hud.setDuel(); combo = { id: null, uids: new Set() };
@@ -471,6 +476,7 @@ async function start() {
     globe, fx, hud, hitFx, countries, scores, users, opts, round, handleMessage, stats, queue, loadMs, MONSTERS, startRound, endRound, findCountry, applyLook, runShow, doom, setPaused,
     snap: (q = 0.9) => { globe.update(0); return $('globe').toDataURL('image/jpeg', q); }
   };
+  loadWheelIcons();
   startRound();
 
   let prev = performance.now();
@@ -509,9 +515,10 @@ async function start() {
       hud.setNext(left);
       const sec = Math.ceil(left);      // the last five seconds are counted down in huge numbers
       if (sec <= 5 && sec >= 1 && sec !== round.lastTick) { round.lastTick = sec; hud.bigNumber(sec); sfx('tick'); }
-      if (left <= 0) startRound();
+      if (left <= 0) { if (shouldEnd()) endGame(); else startRound(); }
     }
     if (rankDirty && now - rankAt > 220 && round.state === 'play') drawRanking();
+    hitFx.setSpeed(globe.monsterKind() === 'hero' ? globe.spinNow() : 0);      // the speed streaks while the hero makes the globe spin faster
     globe.update(dt);
     hitFx.update(dt);
     fx.update(now);
@@ -534,8 +541,10 @@ async function onGiftInner(g) {
   if (g.uid && g.uid !== 'test') gifters.add(String(g.uid)); if (g.user) gifters.add('n:' + g.user);
   const isRose = /rose/i.test(String(g.gift || ''));
   let roseTo = '';
-  if (opts.flags.roseBonus && round.state === 'play') roseTo = awardRose(g);
-  if (!hud || !opts.flags.thanks) return;
+  lastAward = null; if (opts.flags.roseBonus && round.state === 'play') roseTo = awardRose(g);
+  const coins0 = Math.max(1, (Number(g.diamonds) || 1) * Math.max(1, Number(g.count) || 1));
+  if (lastAward && coins0 <= 10 && hud) { const id = lastAward.id; setTimeout(() => { if (round.state === 'play') hud.rankFly(id, giftEmoji(g.gift)); }, 250); }      // small gift: a little picture flies into the points of the country in the list
+  if (!hud || !opts.flags.thanks || coins0 < (opts.x.thanksMin ?? 2)) return;      // (a one-coin gift gets no banner, so many roses do not flood the picture)
   const avatar = g.avatar ? await avatarFor({ avatar: g.avatar }) : null;
   const coins = Math.max(1, (Number(g.diamonds) || 1) * Math.max(1, Number(g.count) || 1)), tier = giftTier(coins), gp = Math.round(coins * (opts.coinPts || 1)), cn = roseTo ? roseTo.split('  ')[0] : '';
   hud.banner({ kind: 'thanks', small: cn ? 'THANK YOU  \u2192  ' + cn : 'THANK YOU', text: String(g.user).slice(0, 16), icon: { avatar, name: g.user }, rose: isRose,
@@ -549,9 +558,9 @@ function awardRose(gf) {
   const who = gf.uid && gf.uid !== 'test' ? String(gf.uid) : 'n:' + gf.user;
   let key = gf.uid && gf.uid !== 'test' && users.has(String(gf.uid)) ? String(gf.uid) : null;
   if (!key) for (const [k, q] of users) if (q.name === gf.user) { key = k; break; }
-  if (!key && gf.uid === 'test' && lastTestUid && users.has(lastTestUid)) key = lastTestUid;      // a test gift belongs to the viewer who typed last in the test field, like a real gift belongs to its giver
   const u = key && users.get(key), s = u && u.lastC && scores.get(u.lastC);
-  if (!s) { const bk = gf.uid === 'test' ? 'test-any' : who; roseBank.set(bk, (roseBank.get(bk) || 0) + pts); return ''; }
+  if (!s) { roseBank.set(who, (roseBank.get(who) || 0) + pts); lastAward = null; return ''; }
+  lastAward = { id: s.c.id };
   u.pts += pts; u.by.set(s.c.id, (u.by.get(s.c.id) || 0) + pts); s.pts += pts; s.at = performance.now(); s.pl.add(key); rankDirty = true;
   const lead = leaderId(), toFirst = lead !== round.leader && lead === s.c.id && !!round.leader;
   if (lead !== round.leader) { round.leader = lead; fx.leader = lead; }
@@ -651,7 +660,7 @@ function startWheel(only = null, pick = null, test = false) {
   if (kinds.length < 2) return;
   // how the wheel appears: every switched-on extra is used; of the three entrances (falls, rolls, portal) one is picked. `only` = test of a single one
   const on = k => only ? only === k : opts.flags['wfx_' + k] !== false;
-  const ents = ['drop', 'roll', 'portal'].filter(on).concat(!only && opts.flags.wfx_pop ? ['pop'] : []), fx = { alarm: on('alarm'), spot: false, intro: true, entrance: ents.length ? ents[Math.floor(Math.random() * ents.length)] : 'pop' };
+  const ents = !only && opts.flags.wfx_random ? ['drop', 'roll', 'portal', 'pop'] : ['drop', 'roll', 'portal'].filter(on).concat(!only && opts.flags.wfx_pop ? ['pop'] : []), fx = { dur: opts.x.wheelSpin, extras: ['ring', 'stars', 'sparks', 'flash', 'skulls'].filter(k => opts.flags['wx_' + k]), alarm: on('alarm'), spot: false, intro: true, entrance: ents.length ? ents[Math.floor(Math.random() * ents.length)] : 'pop' };
   if (on('avatars')) {
     const FACES = ['\u{1F600}', '\u{1F60E}', '\u{1F929}', '\u{1F973}', '\u{1F47B}', '\u{1F984}', '\u{1F431}', '\u{1F436}', '\u{1F98A}', '\u{1F43C}', '\u{1F438}', '\u{1F435}'];
     const face = (u, i) => u.real || u.avatar ? { name: u.name, avatar: u.avatar } : { name: u.name, avatar: null, emoji: FACES[i % FACES.length] };      // only demo viewers and tests get invented faces
@@ -666,7 +675,7 @@ function startWheel(only = null, pick = null, test = false) {
   setTimeout(() => {
     if (round.no !== no) { round.doomed = false; return; }
     sfx('whoosh');
-    wheel.spin(kinds, win, { onTick: sp => sfx('tick', sp), onStop: () => sfx('lead'), onCue: cue, onGone: kind => { sfx('whoosh'); if (round.no !== no || round.state !== 'play') return; round.doomed = false; if (only || test) { round.wheelDoom = false; monShow(); round.showAt = performance.now() + 15000; if (test) showWhenFree(kind, no); return; } doom(kind); } }, fx);   // the cat and every test only show the animation; nothing is destroyed
+    wheel.spin(kinds, win, { onTick: sp => { if (opts.x.wheelSound !== false) sfx('tick', sp); }, onStop: () => { if (opts.x.wheelSound !== false) sfx('lead'); }, onCue: cue, onGone: kind => { sfx('whoosh'); if (round.no !== no || round.state !== 'play') return; round.doomed = false; if (only || test) { round.wheelDoom = false; monShow(); round.showAt = performance.now() + 15000; if (test) showWhenFree(kind, no); return; } doom(kind); } }, fx);   // the cat and every test only show the animation; nothing is destroyed
   }, fx.alarm ? 100 : 900);
 }
 /** shows exactly this monster (or the cat) as soon as the stage is free */
@@ -726,6 +735,36 @@ function testShow(kind) {
     if ((!playingNow && !globe.isFlying() && globe.camHeight() > 5.8) || performance.now() - t0 > 12000) { if (!runShow(kind)) round.showAt = performance.now() + 400; } else setTimeout(go, 150);
   };
   setTimeout(go, 400);
+}
+// ---- title picture (game start, now and then) and closing picture (the very last round) ----
+let roundsRun = 0, coverKind = '';
+const startedAt = Date.now();
+async function coverImage(kind) { try { return window.api && window.api.extraGet ? await window.api.extraGet(kind) : null; } catch (e) { return null; } }
+function coverTexts() { if (!hud) return; if (coverKind === 'title') hud.setCoverTexts(opts.x.titleHead, opts.x.titleSub); else if (coverKind === 'ending') hud.setCoverTexts(opts.x.endHead, opts.x.endSub); }
+async function showCover(kind, sec) {
+  coverKind = kind; const img = await coverImage(kind);
+  hud.showCover(img, kind === 'title' ? opts.x.titleHead : opts.x.endHead, kind === 'title' ? opts.x.titleSub : opts.x.endSub);
+  if (sec > 0) { const k = kind; setTimeout(() => { if (coverKind === k) { hud.hideCover(); coverKind = ''; } }, sec * 1000); }
+}
+/** the last round is over: the game ends for good (by number of rounds or by time of day) */
+function shouldEnd() {
+  const x = opts.x;
+  if (x.endMode === 'rounds') return roundsRun >= Math.max(1, +x.endRounds || 1);
+  if (x.endMode === 'time') { const [hh, mm] = String(x.endTime || '23:00').split(':').map(Number), t = new Date(startedAt); t.setHours(hh || 0, mm || 0, 0, 0); if (t.getTime() <= startedAt) t.setDate(t.getDate() + 1); return Date.now() >= t.getTime(); }
+  return false;
+}
+function endGame() {
+  round.state = 'ended'; hud.hideResults(true); globe.hideTrophy(true); hud.setRanking([]); hud.setTimer(0); hud.setHint('type');
+  showCover('ending', 0);
+}
+/** the user's own pictures for the wheel icons (DOOM tab) */
+async function loadWheelIcons() {
+  if (!window.api || !window.api.extraGet) return;
+  const map = {};
+  for (const k of [...MONSTERS, 'hero', 'cat']) {
+    try { const u = await window.api.extraGet('w_' + k); if (!u) continue; const im = new Image(); im.src = u; await im.decode(); const c = document.createElement('canvas'), H = 512; c.height = H; c.width = Math.max(64, Math.round(H * im.naturalWidth / Math.max(1, im.naturalHeight))); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); map[k] = c; } catch (e) { /* no picture: the drawn icon stays */ }
+  }
+  setWheelIcons(map);
 }
 function nextShow(now) {
   const f = opts.flags;
@@ -835,9 +874,11 @@ api.onCtl(m => {
   else if (!globe) return;
   else if (m.type === 'layout') layout.set(m.layout || {});
   else if (m.type === 'layoutHidden') { lastHidden = m.hidden || {}; if (!previewing) layout.setHidden(lastHidden); }
-  else if (m.type === 'reloadExtras') hitFx.reloadExtras();
+  else if (m.type === 'reloadExtras') { hitFx.reloadExtras(); loadWheelIcons(); globe.reloadSat && globe.reloadSat(); }
   else if (m.type === 'liveEdit') { if (!editing) { if (m.on === false || (m.on == null && layout.isLive())) layout.stop(); else layout.startLive(); } }
   else if (m.type === 'perf') { if (m.on && !perf.on) perfStart(); else if (!m.on && perf.on) { api.ctl({ type: 'perfReport', text: perfText(performance.now()), fresh: false }); perf.on = false; } }
+  else if (m.type === 'cover') { if (m.kind === 'hide') { hud.hideCover(); coverKind = ''; } else showCover(m.kind, m.kind === 'title' ? Math.max(2, +opts.x.titleSec || 6) : 0); }
+  else if (m.type === 'xopts') { Object.assign(opts.x, m.o || {}); if (hud && m.o && m.o.titleHead != null) coverTexts(); }
   else if (m.type === 'previewItems') previewItems(Array.isArray(m.keys) ? m.keys : [], !!m.clean);
   else if (m.type === 'layoutEdit') setEditing(m.on, m.scene === 'results' || m.scene === 'events' ? m.scene : 'play', m.only);
   else if (editing) return;      // no new round etc. while the texts are being moved
@@ -850,6 +891,8 @@ api.onCtl(m => {
     if (round.state === 'play' && !round.doomed) {
       focusId = null; globe.focus(null); globe.overview(0.5); round.showAt = performance.now() + 12000;
       const k = { astronaut: 'astronaut', cat_head: 'cat', cat_paw: 'cat', alien: 'invaders', invader: 'invaders', ufo: 'ufo', cow: 'cows', santa: 'santa' }[m.name];
+      if (m.name === 'title' || m.name === 'ending') { showCover(m.name, m.name === 'title' ? 6 : 8); return; }
+      if (m.name === 'satellite') return;
       setTimeout(() => { if (k) runShow(k); else hitFx.mypic(m.name); }, 600);
     }
   }

@@ -88,7 +88,7 @@
           extraReplaceData: async () => false, extraAddData: async () => false,
           monstersList: async () => [], monstersAdd: async () => 0,
           showFile: async () => true, openFolder: async () => true, perfSave: async () => '', perfOpen: async () => '',
-          windowInfo: async () => null, windowStdSize: async () => false,
+          windowInfo: async () => null, gameWinInfo: async () => null, gameWinSet: async () => null, windowStdSize: async () => false,
           statsRoundStart() {}, statsRoundEnd() {},
           statsDays: async () => [], statsDay: no, statsOverview: no, statsFolder: async () => '', statsOpenFolder: async () => '', statsDeleteDay: async () => false,
           testGift: g => { const x = GIFT(g); for (const cb of subs.gift.slice()) later(() => cb(x)); spies.forEach(fn => fn('gift', r, x)); },

@@ -181,6 +181,21 @@ export function createHitFx(hud, globe) {
     }
   };
   // ---- things in the sky (no place on the globe needed) ----
+  // speed streaks over the globe while it spins up (the hero circles it faster and faster)
+  let speedA = 0, speedTarget = 0, speedT = 0;
+  function setSpeed(v) { speedTarget = Math.max(0, Math.min(1, (v - 0.45) / 2.2)); }
+  function drawSpeed(dt) {
+    speedT += dt * (0.8 + speedA * 3.2);
+    const cx = W / 2, cy = H * 0.5, R = W * 0.43;
+    g.save(); g.beginPath(); g.arc(cx, cy, R * 1.04, 0, TAU); g.clip(); g.lineCap = 'round'; g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 26; i++) {
+      const yy = ((i * 0.6180339) % 1), y = cy - R + yy * 2 * R, ph = (i * 0.37) % 1, sp = 0.6 + ((i * 7) % 5) * 0.18;
+      const x = cx - R * 1.3 + (((speedT * sp * 0.5 + ph) % 1) * 2.6 * R), len = (90 + (i % 4) * 60) * (0.5 + speedA * 1.4);
+      g.strokeStyle = `rgba(255,255,255,${(0.55 * speedA * (1 - Math.abs(y - cy) / R * 0.55)).toFixed(3)})`; g.lineWidth = 2.5 + (i % 3) * 1.5;
+      g.beginPath(); g.moveTo(x - len, y); g.lineTo(x, y); g.stroke();
+    }
+    g.restore();
+  }
   // the astronaut of the picture file: the raised hand waves, and behind the visor sits the face of the best player of the last round
   let face = null;
   function setFace(url) { if (!url) { face = null; return; } const im = new Image(); im.onload = () => { face = im; }; im.onerror = () => { face = null; }; im.src = url; }
@@ -261,11 +276,8 @@ export function createHitFx(hud, globe) {
     },
     santa() {                  // a sleigh with reindeer crosses the sky and leaves a trail of glitter
       const y = rnd(0.27, 0.36) * H, o = { vx: -235, vy: 14, drag: 0, wave: 34, ph: 0, life: 5.3, glitter: true };
-      if (extras.santa) { parts.push({ k: 'pic', pic: extras.santa, x: W + 280, y, vx: -235, vy: 6, rot: 0, vr: 0, size: 170, life: 6.4, age: 0 }); return; }      // the picture file of the sleigh (changeable in the settings)
-      for (let i = 0; i < 3; i++) emoji('\u{1F98C}', W + 60 + i * 64, y, { ...o, size: 56, glitter: i === 2 });
-      emoji('\u{1F6F7}', W + 60 + 3 * 64 + 14, y + 8, { ...o, size: 62 });
-      emoji('\u{1F6F7}', W + 60 + 3 * 64 + 40, y + 14, { ...o, size: 1 });      // a second source of glitter at the back of the sleigh
-      emoji('\u{1F385}', W + 60 + 3 * 64 + 20, y - 22, { ...o, size: 46, glitter: false });
+      if (!extras.santa) return;      // only the picture file (changeable in the settings)
+      parts.push({ k: 'pic', pic: extras.santa, x: W + 280, y, vx: -235, vy: 6, rot: 0, vr: 0, size: 170, life: 6.4, age: 0 });
     },
     mypic(file) {                  // one of the user's own pictures drifts past (a certain one when a file name is given)
       if (!custom.length) return;
@@ -473,7 +485,7 @@ export function createHitFx(hud, globe) {
     hasCustom: () => custom.length > 0,
     setScale(n, s) { scales[n] = s; if (Math.abs(s - 1) < 0.01) delete scales[n]; },
     getScale: n => scales[n] || 1,
-    setFace,
+    setFace, setSpeed,
     setScales(o) { scales = o && typeof o === 'object' ? o : {}; },
     /** the special pictures that are on the screen now, in pixels of the picture shown in the window (for the red frames) */
     extraBoxes() { const k = hud.clientWidth / W; return drawn.map(d => ({ name: d.name, left: (d.x - d.w / 2) * k, top: (d.y - d.h / 2) * k, width: d.w * k, height: d.h * k })); },
@@ -491,8 +503,10 @@ export function createHitFx(hud, globe) {
     update(dt) {
       const now = performance.now();
       for (let i = timers.length - 1; i >= 0; i--) if (timers[i].at <= now) { const t = timers[i]; timers.splice(i, 1); t.fn(); }
-      if (!parts.length) { if (dirty) { g.clearRect(0, 0, W, H); dirty = false; drawn.length = 0; } return; }
+      speedA += ((speedTarget) - speedA) * Math.min(1, dt * 3);      // the speed streaks fade in while the globe gets faster and fade out when it slows down
+      if (!parts.length && speedA < 0.02) { if (dirty) { g.clearRect(0, 0, W, H); dirty = false; drawn.length = 0; } return; }
       g.clearRect(0, 0, W, H); dirty = true; drawn.length = 0;
+      if (speedA >= 0.02) drawSpeed(dt);
       for (let i = parts.length - 1; i >= 0; i--) {
         const p = parts[i]; p.age += dt;
         const u = p.age / p.life;

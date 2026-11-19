@@ -1087,14 +1087,21 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     g.add(new THREE.Mesh(trail, trailMat), new THREE.Mesh(body, planeMat));
     return g;
   }
+  // satellites: the picture "satellite" (changeable in the settings) as a little sprite that always faces the camera
+  let satTex = null, satAsp = 2; const satSprites = [];
+  async function loadSat() {
+    try {
+      const u = window.api && window.api.extraGet ? await window.api.extraGet('satellite') : null; if (!u) return;
+      const im = new Image(); im.src = u; await im.decode(); const c = document.createElement('canvas'); c.height = 256; c.width = Math.max(64, Math.round(256 * im.naturalWidth / Math.max(1, im.naturalHeight))); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      satAsp = c.width / c.height; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; satTex = t;
+      for (const s of satSprites) { s.material.map = t; s.material.needsUpdate = true; s.scale.set(0.085 * satAsp / 2 * 2, 0.085, 1); s.visible = true; }
+    } catch (e) { /* no picture: the satellites stay invisible */ }
+  }
+  loadSat();
   function makeSat() {
     const g = new THREE.Group(), R = 1.13 + Math.random() * 0.13, m = new THREE.Group();
-    m.scale.setScalar(1.7);
-    const panel = new THREE.MeshBasicMaterial({ color: 0x3b7bff, side: THREE.DoubleSide }), bodyM = new THREE.MeshBasicMaterial({ color: 0xe8e8f0 });
-    m.add(new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.018), bodyM));
-    for (const sgn of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.012), panel); p.position.y = sgn * 0.022; p.rotation.y = Math.PI / 2; p.rotation.x = 0.3; m.add(p); }
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: satTex, transparent: true, depthWrite: false })); sp.scale.set(0.085 * satAsp, 0.085, 1); sp.visible = !!satTex; satSprites.push(sp); m.add(sp);
     m.position.x = R; g.add(m);
-    m.traverse(o => { if (o.material) { o.material.transparent = true; o.renderOrder = 30; } });      // drawn after the country labels: a satellite passes in front of the flags
     return g;
   }
   function setOrbiters(kind, on, count, make, speed) {
@@ -2230,7 +2237,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     const far = cam.h > 5.6;        // moon, planes, ships, satellites and the sun belong to the wide view only: they vanish the moment the camera starts to zoom
     moon.visible = extras.moon && far;
     sunDisc.visible = extras.sun && far;
-    if (moon.visible) { const a = t * 0.06, R = 2.3, tl = 0.32; moon.position.set(Math.cos(a) * R, Math.sin(a) * R * Math.sin(tl), Math.sin(a) * R * Math.cos(tl)); moon.rotation.y = -a; }      // an even circle, a little tilted
+    if (moon.visible) { const a = t * 0.06; moon.position.set(Math.cos(a) * 1.4, 0.8 + 0.22 * Math.sin(a * 0.6), Math.sin(a) * 1.9); moon.rotation.y = -a; }      // an orbit closer to the middle of the picture: the moon stays longer and more often in view      // an even circle, a little tilted
     for (const o of orbiters) {
       o.a += o.sp * dt;
       let vis = o.on && far;
@@ -2292,6 +2299,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     /** a push: the globe spins fast for a moment (only in the wide view) */
     spin(v = 2.5) { spinBoost = v; },
     camHeight: () => cam.h,
+    reloadSat: () => loadSat(),
+    spinNow: () => (spinOver ?? (0.07 + spinBoost)),
     debugMon: () => ({ t: MON.t, done: MON.done, burst: MON.burst, kind: MON.kind, mode: MON.mode, boomT: boom.t, pull: !!boom.pull }),
     /** the globe bursts into pieces right now (e.g. after the paw of the cat) */
     blast(o) { explode(o || {}); },

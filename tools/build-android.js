@@ -13,7 +13,7 @@ copyDir(path.join(SRC, 'assets'), path.join(OUT, 'assets'), s => /countries\.jso
 copyDir(path.join(SRC, 'node_modules', 'flag-icons', 'flags', '4x3'), path.join(OUT, 'node_modules', 'flag-icons', 'flags', '4x3'));
 // the pictures the user changed on the PC (extras folder) go along: built-in ones that were replaced (PNG, WebP, JPG, SVG) and the own pictures
 {
-  const NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'cow', 'santa'], IMG = /\.(svg|png|jpe?g|webp)$/i, man = { builtin: {}, custom: [] }, ex = path.join(SRC, 'extras');
+  const NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'cow', 'santa', 'satellite', 'title', 'ending', 'w_kraken', 'w_golem', 'w_worm', 'w_maw', 'w_frost', 'w_meteor', 'w_station', 'w_hero', 'w_cat'], IMG = /\.(svg|png|jpe?g|webp)$/i, man = { builtin: {}, custom: [] }, ex = path.join(SRC, 'extras');
   if (fs.existsSync(ex)) {
     for (const n of NAMES) { const f = fs.readdirSync(ex).find(x => x.toLowerCase().startsWith(n + '.') && IMG.test(x)); if (f && !(f.endsWith('.svg') && fs.readFileSync(path.join(ex, f)).equals(fs.readFileSync(path.join(SRC, 'assets', 'extras-default', n + '.svg'))))) { cp(path.join(ex, f), path.join(OUT, 'extras-user', f)); man.builtin[n] = f; } }
     const cu = path.join(ex, 'eigene'); if (fs.existsSync(cu)) for (const f of fs.readdirSync(cu)) if (IMG.test(f) && fs.statSync(path.join(cu, f)).size < 4e6) { cp(path.join(cu, f), path.join(OUT, 'extras-user', 'eigene', f)); man.custom.push(f); }

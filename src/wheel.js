@@ -18,6 +18,18 @@ const CSS = `
   .wh-portal { position:absolute; left:50%; top:50.5%; width:104vw; height:104vw; margin:-52vw 0 0 -52vw; z-index:4; pointer-events:none; border-radius:50%;
     background:conic-gradient(from 0deg,#7b2cbf,#00c2ff,#ff5ad0,#ffd84a,#7b2cbf); -webkit-mask:radial-gradient(circle closest-side,#0000 50%,#000 64%,#0000 97%); mask:radial-gradient(circle closest-side,#0000 50%,#000 64%,#0000 97%); filter:blur(0.4vw) drop-shadow(0 0 3vw #b04dff); }
   .wh-beam { position:absolute; top:-6%; width:34vw; height:112%; z-index:3; pointer-events:none; transform-origin:50% 0; clip-path:polygon(46% 0, 54% 0, 100% 100%, 0 100%); background:linear-gradient(#fff8c8cc,#fff8c800 85%); mix-blend-mode:screen; }
+  .wh-ring { position:absolute; left:50%; top:50%; width:20vw; height:20vw; margin:-10vw 0 0 -10vw; border-radius:50%; border:1.2vw solid #ffd84a; z-index:7; pointer-events:none; opacity:0; animation:whRing 1.6s ease-out forwards; }
+  @keyframes whRing { 0% { transform:scale(.3); opacity:.95; } 100% { transform:scale(5.2); opacity:0; } }
+  .wh-star { position:absolute; top:-8vw; z-index:7; pointer-events:none; animation:whStar linear forwards; }
+  @keyframes whStar { to { transform:translateY(115vh) rotate(300deg); } }
+  .wh-spark { position:absolute; bottom:0; width:1vw; height:1vw; border-radius:50%; background:#ffb347; box-shadow:0 0 1.4vw #ff7a00; z-index:7; pointer-events:none; animation:whSpark 1.8s ease-out forwards; }
+  @keyframes whSpark { 0% { transform:translate(0,0); opacity:1; } 100% { transform:translate(var(--dx),calc(var(--dy) * -1)); opacity:0; } }
+  .wh-flash { position:absolute; inset:0; background:#fff; z-index:8; pointer-events:none; animation:whFlash .8s ease-out forwards; }
+  @keyframes whFlash { 0% { opacity:.9; } 100% { opacity:0; } }
+  .wh-bolt { position:absolute; top:12%; font-size:12vw; z-index:8; pointer-events:none; opacity:0; animation:whBolt .5s linear forwards; text-shadow:0 0 3vw #7ff6ff; }
+  @keyframes whBolt { 0%,100% { opacity:0; } 20%,60% { opacity:1; } }
+  .wh-skull { position:absolute; bottom:-10vw; z-index:7; pointer-events:none; animation:whSkull 3.4s ease-out forwards; }
+  @keyframes whSkull { 0% { transform:translateY(0) rotate(-12deg); opacity:0; } 15% { opacity:1; } 100% { transform:translateY(-95vh) rotate(18deg); opacity:0; } }
   .wh-conf { position:absolute; top:-4vw; width:2vw; height:3.2vw; z-index:7; pointer-events:none; animation:whConf linear forwards; }
   @keyframes whConf { to { transform:translate(var(--dx),115vh) rotate(var(--rot)); } }
   .wh-intro { padding:3vw 0 2vw; background:linear-gradient(90deg,#0000,#000b 14%,#000b 86%,#0000); position:absolute; left:0; right:0; top:50.5%; z-index:7; pointer-events:none; text-align:center; transform:translateY(-50%); }
@@ -33,7 +45,11 @@ const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = v => Math.
 
 
 /** drawn pictures of the monsters (they look like the real ones); the box is 100 x 100, the middle is (0,0) */
+const customIcons = {};      // kind -> picture (canvas) the user put in instead of the drawn icon (settings: DOOM tab)
+export function setWheelIcons(map) { for (const k of Object.keys(customIcons)) delete customIcons[k]; Object.assign(customIcons, map || {}); }
 function drawIcon(kind, g, S) {
+  const ci = customIcons[kind];
+  if (ci) { const k = Math.min(S / ci.width, S / ci.height); g.drawImage(ci, -ci.width * k / 2, -ci.height * k / 2, ci.width * k, ci.height * k); return; }
   g.save(); g.scale(S / 100, S / 100); g.lineJoin = g.lineCap = 'round';
   const ell = (x, y, rx, ry, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill(); };
   if (kind === 'kraken') {      // one big eye with tentacles
@@ -178,7 +194,7 @@ export function createWheel(hud) {
     if (fx.alarm) { alarmEl = add(document.createElement('div')); alarmEl.className = 'wh-alarm'; alarmEl.innerHTML = '<b>WHEEL OF DOOM</b><i>THE CHAT HAS SPOKEN</i>'; }
     let portalEl = null;
     if (ent === 'portal') { portalEl = add(document.createElement('div')); portalEl.className = 'wh-portal'; portalEl.style.opacity = 0; }
-    const T_PRE = fx.alarm ? 2.1 : 0, T_IN = { pop: 0.7, drop: 1.05, roll: 1.4, portal: 1.3 }[ent], T_SPIN = 5.0, T_HOLD = 2.6, T_OUT = 1.4;
+    const T_PRE = fx.alarm ? 2.1 : 0, T_IN = { pop: 0.7, drop: 1.05, roll: 1.4, portal: 1.3 }[ent], T_SPIN = Math.max(2, Math.min(15, +fx.dur || 5.0)), T_HOLD = 2.6, T_OUT = 1.4;
     let t0 = performance.now(), last = t0, theta = 0, ticks = 0, flick = 0, stopped = false, rolled = 0, inDir = Math.random() < 0.5 ? -1 : 1, impacted = false, cued = false, pcued = false, intro = null, confetti = false;
     const bulbs = (t, mode) => {
       og.clearRect(0, 0, 1000, 1000);
@@ -196,14 +212,14 @@ export function createWheel(hud) {
         og.strokeStyle = `rgba(255,240,160,${0.7 + 0.3 * p})`; og.lineWidth = 12; og.shadowColor = '#fff3a8'; og.shadowBlur = 36; og.stroke(); og.restore();
       }
     };
+    /** the extras when the wheel has stopped: only the ones the user switched on (names: ring, stars, sparks, flash, skulls) */
     function party() {
-      for (let i = 0; i < 70; i++) {
-        const c = document.createElement('div'); c.className = 'wh-conf'; const side = i % 2 ? 1 : 0;
-        c.style.left = (side ? 100 - Math.random() * 14 : Math.random() * 14) + '%'; c.style.background = `hsl(${Math.floor(Math.random() * 360)} 90% 58%)`;
-        c.style.setProperty('--dx', ((side ? -1 : 1) * (10 + Math.random() * 40)) + 'vw'); c.style.setProperty('--rot', (Math.random() * 1080 - 540) + 'deg');
-        c.style.animationDuration = (2.2 + Math.random() * 2.2) + 's'; c.style.animationDelay = (Math.random() * 0.5) + 's'; add(c);
-        setTimeout(() => c.remove(), 5200);
-      }
+      const ex = fx.extras || [], rnd = (a, b) => a + Math.random() * (b - a), mk = (cls, css, life) => { const e = document.createElement('div'); e.className = cls; if (css) e.style.cssText = css; add(e); setTimeout(() => e.remove(), life || 3000); return e; };
+      if (ex.includes('ring')) for (let i = 0; i < 4; i++) mk('wh-ring', 'animation-delay:' + (i * 0.28) + 's', 2600);
+      if (ex.includes('stars')) for (let i = 0; i < 34; i++) mk('wh-star', 'left:' + rnd(2, 96) + '%;animation-delay:' + rnd(0, 1.2) + 's;animation-duration:' + rnd(1.8, 3.2) + 's;font-size:' + rnd(3, 6) + 'vw', 4800).textContent = i % 3 ? '\u2B50' : '\u2728';
+      if (ex.includes('sparks')) for (let i = 0; i < 46; i++) mk('wh-spark', 'left:' + rnd(30, 70) + '%;--dx:' + rnd(-30, 30) + 'vw;--dy:' + rnd(35, 80) + 'vw;animation-delay:' + rnd(0, 0.6) + 's', 3000);
+      if (ex.includes('flash')) { mk('wh-flash', '', 900); for (let i = 0; i < 5; i++) mk('wh-bolt', 'left:' + rnd(8, 88) + '%;animation-delay:' + (0.1 + i * 0.16) + 's', 1800).textContent = '\u26A1'; }
+      if (ex.includes('skulls')) for (let i = 0; i < 9; i++) mk('wh-skull', 'left:' + rnd(6, 92) + '%;animation-delay:' + rnd(0, 1.2) + 's;font-size:' + rnd(5, 9) + 'vw', 4200).textContent = '\u{1F480}';
     }
     function frame() {
       if (!root) return;

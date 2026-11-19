@@ -44,6 +44,7 @@ function rememberBounds(w, key) {
   w.on('move', soon); w.on('resize', soon);
   w.on('close', () => { clearTimeout(timer); if (!w.isDestroyed()) writeCfg({ [key]: w.isMaximized() || w.isMinimized() ? { ...w.getNormalBounds(), maximized: w.isMaximized() } : w.getBounds() }); });
 }
+const GAME_MIN_W = 360;      // smallest width of the game picture (height = width x 16 / 9): the whole picture is always shown, nothing is cut off
 function createWindows() {
   importOldConfig(); ensureUserFolders();
   const prefs = { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' };
@@ -56,6 +57,7 @@ function createWindows() {
   });
   const [fw, fh] = win.getSize(), [cw, ch] = win.getContentSize();
   win.setAspectRatio(9 / 16, { width: fw - cw, height: fh - ch });
+  win.setMinimumSize(fw - cw + GAME_MIN_W, fh - ch + Math.round(GAME_MIN_W * 16 / 9));      // never smaller than the whole picture needs
   const gb = savedBounds('winGame'); if (gb) win.setBounds({ x: gb.x, y: gb.y, width: gb.width, height: gb.height });
   rememberBounds(win, 'winGame');
   win.on('page-title-updated', e => e.preventDefault()); // keep the title stable for LIVE Studio
@@ -97,6 +99,18 @@ function createWindows() {
 }
 
 // the orange button in the settings window: back to the standard size, keeping the place
+// the game window: width of the picture in pixels (the height always follows: 9:16, so the whole picture is visible)
+ipcMain.handle('gamewin:info', () => { if (!win || win.isDestroyed()) return null; const [w, h] = win.getContentSize(), a = screen.getDisplayMatching(win.getBounds()).workArea; return { w, h, minW: GAME_MIN_W, maxW: Math.floor((a.height - (win.getSize()[1] - h)) * 9 / 16) }; });
+ipcMain.handle('gamewin:set', (_e, w) => {
+  if (!win || win.isDestroyed()) return null;
+  if (win.isMaximized()) win.unmaximize(); if (win.isFullScreen()) win.setFullScreen(false);
+  const a = screen.getDisplayMatching(win.getBounds()).workArea, [, fh] = win.getSize(), [, ch] = win.getContentSize(), frameH = fh - ch;
+  const maxW = process.env.WR_NOCLAMP ? 4000 : Math.floor((a.height - frameH) * 9 / 16);      // a screen cannot show a taller window
+  w = Math.max(GAME_MIN_W, Math.min(maxW, Math.round(+w || GAME_MIN_W))); const h = Math.round(w * 16 / 9);
+  win.setContentSize(w, h); const b = win.getBounds();
+  win.setBounds({ x: Math.max(a.x, Math.min(b.x, a.x + a.width - b.width)), y: Math.max(a.y, Math.min(b.y, a.y + a.height - b.height)), width: b.width, height: b.height });
+  const [nw, nh] = win.getContentSize(); return { w: nw, h: nh, minW: GAME_MIN_W, maxW };
+});
 ipcMain.handle('window:info', () => {
   if (!ctlWin || ctlWin.isDestroyed()) return null;
   const b = ctlWin.getBounds(), d = screen.getDisplayMatching(b);
@@ -208,7 +222,7 @@ const extraFile = name => { for (const e of EXT_ORDER) { const f = path.join(use
 const putExtra = (name, buf, ext) => { for (const e of EXT_ORDER) { try { fs.unlinkSync(path.join(userDir('extras'), name + '.' + e)); } catch { /* not there */ } } fs.writeFileSync(path.join(userDir('extras'), name + '.' + ext), buf); };
 ipcMain.handle('extras:get', (_e, name) => { try { const f = extraFile(cleanName(name)); return f ? dataUrl(f) : null; } catch { return null; } });
 // ---- editor for the pictures and monster files (settings window) ----
-const EXTRA_NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'cow', 'santa'];
+const EXTRA_NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'cow', 'santa', 'satellite', 'title', 'ending', 'w_kraken', 'w_golem', 'w_worm', 'w_maw', 'w_frost', 'w_meteor', 'w_station', 'w_hero', 'w_cat'];
 const IMG_EXT = /\.(svg|png|jpg|jpeg|webp)$/i, MIME = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
 const customDir = () => { const d = path.join(userDir('extras'), 'eigene'); fs.mkdirSync(d, { recursive: true }); return d; };
 const dataUrl = f => 'data:' + (MIME[path.extname(f).slice(1).toLowerCase()] || 'application/octet-stream') + ';base64,' + fs.readFileSync(f).toString('base64');
@@ -227,7 +241,12 @@ ipcMain.handle('extras:addData', (_e, file, bytes) => {
   const f = path.basename(String(file)); if (!IMG_EXT.test(f) || !bytes || bytes.length > 4e6) return false;
   fs.writeFileSync(path.join(customDir(), f), Buffer.from(bytes)); return true;
 });
-ipcMain.handle('extras:restore', (_e, name) => { if (!EXTRA_NAMES.includes(name)) return false; putExtra(name, fs.readFileSync(path.join(__dirname, 'assets', 'extras-default', name + '.svg')), 'svg'); return true; });
+ipcMain.handle('extras:restore', (_e, name) => {      // back to the original: the default picture of the program, or (wheel icons) the drawn one
+  if (!EXTRA_NAMES.includes(name)) return false;
+  const dd = path.join(__dirname, 'assets', 'extras-default'), f = EXT_ORDER.map(e => path.join(dd, name + '.' + e)).find(x => fs.existsSync(x));
+  if (f) putExtra(name, fs.readFileSync(f), path.extname(f).slice(1)); else for (const e of EXT_ORDER) { try { fs.unlinkSync(path.join(userDir('extras'), name + '.' + e)); } catch { /* not there */ } }
+  return true;
+});
 ipcMain.handle('extras:add', async () => {
   const r = await dialog.showOpenDialog(ctlWin, { title: 'Eigene Bilder wählen', filters: [{ name: 'Bilder', extensions: ['svg', 'png', 'jpg', 'jpeg', 'webp'] }], properties: ['openFile', 'multiSelections'] });
   if (r.canceled) return 0;

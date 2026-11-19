@@ -288,6 +288,13 @@ const CSS = `
   .rk-row .pl { color:#9fc0ff; font-size:1.8vw; font-weight:600; white-space:nowrap; flex:none; }
   .rk-row .pt { color:#fff27a; font-weight:800; white-space:nowrap; flex:none; min-width:6.4vw; text-align:right; font-variant-numeric:tabular-nums; }
   .rk-row.hit .pt { animation:rk-hit .7s; }
+  .cv { position:absolute; inset:0; z-index:20; opacity:0; pointer-events:none; transition:opacity .9s ease; background:#03040c; }
+  .cv.on { opacity:1; }
+  .cv .cvbg { position:absolute; inset:0; background:center/cover no-repeat; }
+  .cv .cvh { position:absolute; left:3%; right:3%; top:7%; text-align:center; font:900 11.5vw/1.05 "Segoe UI",sans-serif; letter-spacing:.03em; color:#fff; -webkit-text-stroke:0.5vw #0b1a3a; paint-order:stroke fill; text-shadow:0 0 5vw #4aa8ff, 0 1vw 1vw #000a; }
+  .cv .cvs { position:absolute; left:5%; right:5%; bottom:8%; text-align:center; font:800 5.8vw/1.2 "Segoe UI",sans-serif; color:#ffe14a; -webkit-text-stroke:0.35vw #2a1c00; paint-order:stroke fill; text-shadow:0 0 3vw #ff8a1a, 0 0.8vw 1vw #000a; }
+  .rkfly { position:absolute; z-index:6; font-style:normal; font-size:3.4vw; line-height:1; margin:-1.7vw 0 0 -1.7vw; pointer-events:none; animation:rkfly 1s ease-in forwards; text-shadow:0 0 1.2vw #ffd84a; }
+  @keyframes rkfly { 0% { transform:translate(var(--dx),var(--dy)) scale(.5); opacity:0; } 25% { opacity:1; } 100% { transform:translate(0,0) scale(1.15); opacity:0; } }
   @keyframes rk-in { from { opacity:0; } to { opacity:1; } }
   @keyframes rk-hit { 0% { transform:scale(1.45); color:#fff; text-shadow:0 0 1.5vw #ffb300; } 100% { transform:none; } }
 `;
@@ -520,6 +527,23 @@ export function createRoundHud(hud) {
     },
     /** name: one of HEADER_EFFECTS, or anything else for no effect */
     setHint,
+    /** title / closing picture over the whole game picture */
+    showCover(img, head, sub) {
+      let e = hud.querySelector('.cv'); if (!e) { e = document.createElement('div'); e.className = 'cv'; e.innerHTML = '<div class="cvbg"></div><div class="cvh"></div><div class="cvs"></div>'; hud.appendChild(e); }
+      hud.appendChild(e); if (img) e.querySelector('.cvbg').style.backgroundImage = 'url("' + img + '")';
+      e.querySelector('.cvh').textContent = head || ''; e.querySelector('.cvs').textContent = sub || ''; void e.offsetWidth; e.classList.add('on');
+    },
+    setCoverTexts(head, sub) { const e = hud.querySelector('.cv'); if (e) { e.querySelector('.cvh').textContent = head || ''; e.querySelector('.cvs').textContent = sub || ''; } },
+    hideCover() { const e = hud.querySelector('.cv'); if (e) e.classList.remove('on'); },
+    /** a small gift: a little picture flies into the points of this country in the Top Countries list (nothing happens when the country is not listed) */
+    rankFly(id, emoji) {
+      const q = rankEls.get(id); if (!q || !q.row.isConnected || rank.classList.contains('empty')) return false;
+      const H = hud.getBoundingClientRect(), R = q.row.getBoundingClientRect(); if (!R.width) return false;
+      const e = document.createElement('i'); e.className = 'rkfly'; e.textContent = emoji || '\u{1F381}';
+      e.style.left = (R.right - H.left - R.width * 0.1) + 'px'; e.style.top = (R.top - H.top + R.height / 2) + 'px';
+      e.style.setProperty('--dx', (-H.width * 0.2) + 'px'); e.style.setProperty('--dy', (H.height * 0.12) + 'px');
+      hud.appendChild(e); setTimeout(() => e.remove(), 1100); return true;
+    },
     setHeaderFx(name) { head.className = 'rd-head' + (HEADER_EFFECTS.includes(name) ? ' fx-' + name : ''); },
     /** res: { winner: {id, name, iso2, pts, capital} | null, countries: [{id, name, iso2, pts, players, top: [{name, avatar}]}] } */
     showResults(res) {

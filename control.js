@@ -13,10 +13,10 @@ const DEFAULT_TABS = [
   { id: 'layout', name: 'Einblendungen', blocks: ['layout'] },
   { id: 'chat', name: 'TikTok-Chat', blocks: ['chat'] },
   { id: 'round', name: 'Runde', blocks: ['round'] },
-  { id: 'test', name: 'Test', blocks: ['showall', 'test'] },
+  { id: 'test', name: 'Test', blocks: ['showall', 'covers', 'test'] },
   { id: 'audio', name: 'Musik und Ton', blocks: ['music', 'sounds', 'audioout'] },
   { id: 'look', name: 'Aussehen', blocks: ['hit', 'ideas', 'details', 'globeev', 'monsters', 'wheelfx', 'monbar', 'avatar', 'picedit', 'texts'] },
-  { id: 'doomtab', name: 'DOOM', blocks: ['doom', 'wheelfx', 'monbar'] },
+  { id: 'doomtab', name: 'DOOM', blocks: ['doom', 'wheelfx', 'wheelicons', 'monbar'] },
   { id: 'log', name: 'Chat-Protokoll', blocks: ['livestats', 'demoset', 'roses', 'chatlog'] }
 ];
 const folded = {};      // blocks the user folded up: { blockId: true }
@@ -63,7 +63,7 @@ function normalize(saved) {
   }
   if (!t.find(x => x.id === '__gear')) t.unshift({ id: '__gear', name: '\u2699', cols: [] });
   for (const d of DEFAULT_TABS) for (const b of d.blocks) if (!seen.has(b) && !HIDE.has(b)) {      // new blocks go to the tab where they belong by default, or the first tab
-    const x = (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (b === 'doom' && t.find(q => /^doom$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
+    const x = (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (['doom', 'wheelicons'].includes(b) && t.find(q => /^doom$/i.test(q.name))) || (b === 'covers' && t.find(q => /^test$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
   }
   const gi = t.findIndex(x => x.id === '__gear'); if (gi > 0) t.unshift(...t.splice(gi, 1));
   t[0].name = '\u2699';
@@ -241,10 +241,10 @@ cfgReady.then(c => {
   tabs = normalize(sv);
   { const dt = tabs.find(q => /^doom$/i.test(q.name));      // the user's DOOM tab: the wheel blocks move in once (then they can be moved around freely)
     if (dt && !c.doomMoved) {
-      for (const q of tabs) if (q !== dt) for (const col of q.cols) col.b = col.b.filter(b => !['wheelfx', 'monbar'].includes(b));
+      for (const q of tabs) if (q !== dt) for (const col of q.cols) col.b = col.b.filter(b => !['wheelfx', 'monbar', 'wheelicons'].includes(b));
       for (const q of tabs) q.cols = q.cols.filter(col => col.b.length || q === dt);
       if (!dt.cols.length) dt.cols.push({ b: [], w: null });
-      const have = new Set(dt.cols.flatMap(col => col.b)); for (const b of ['doom', 'wheelfx', 'monbar']) if (!have.has(b)) dt.cols[0].b.push(b);
+      const have = new Set(dt.cols.flatMap(col => col.b)); for (const b of ['doom', 'wheelfx', 'wheelicons', 'monbar']) if (!have.has(b)) dt.cols[0].b.push(b);
       api.saveConfig({ doomMoved: true }); setTimeout(saveTabs, 300);
     } }
   heights = (sv.heights && typeof sv.heights === 'object') ? sv.heights : {};
@@ -328,14 +328,14 @@ function demoGiftSend(user) {
   let r = Math.random() * DEMO_GIFTS.reduce((a, g) => a + g[2], 0), pick = DEMO_GIFTS[0];
   for (const g of DEMO_GIFTS) { r -= g[2]; if (r <= 0) { pick = g; break; } }
   const count = pick[1] <= 5 && Math.random() < 0.35 ? 2 + Math.floor(Math.random() * 19) : 1;      // small gifts often come as a row
-  api.testGift({ user: user || 'Test-Zuschauer ' + (1 + Math.floor(Math.random() * 3)), gift: pick[0], diamonds: pick[1], count });
+  api.testGift({ user: user || 'Du', gift: pick[0], diamonds: pick[1], count });
 }
 $('giftBtn').onclick = () => demoGiftSend();
 {      // ten fixed test gifts, cheap to a little dearer: one click = exactly this gift
   const T = [['Rose', 1, '\u{1F339}'], ['TikTok', 1, '\u{1F3B5}'], ['Heart', 1, '\u2764'], ['Ice Cream Cone', 1, '\u{1F366}'], ['Finger Heart', 5, '\u{1FAF0}'], ['Rocket', 5, '\u{1F680}'], ['Perfume', 20, '\u{1F9F4}'], ['Doughnut', 30, '\u{1F369}'], ['Hand Heart', 100, '\u{1FAF6}'], ['Corgi', 299, '\u{1F415}']];
   for (const [gift, diamonds, ic] of T) {
     const b = document.createElement('button'); b.className = 'sec'; b.textContent = ic + ' ' + gift + ' (' + diamonds + ')';
-    b.onclick = () => api.testGift({ user: 'Test-Zuschauer 1', gift, diamonds, count: 1 });
+    b.onclick = () => api.testGift({ user: 'Du', gift, diamonds, count: 1 });      // the same viewer as in the test field: his points account
     $('giftTests').appendChild(b);
   }
 }
@@ -428,19 +428,19 @@ cfgReady.then(() => setTimeout(drawDropdowns, 0));
 // freeze: everything in the game window stands still until the button is pressed again
 $('monTest').onclick = () => api.ctl({ type: 'show', kind: $('monSel').value });
 $('monDoom').onclick = () => api.ctl({ type: 'doom', kind: $('monSel').value });
-$('wheelBtn').onclick = () => api.ctl({ type: 'wheel' });
-{      // DOOM tab: summon a certain monster
-  const sw = $('doomReal'), t = $('doomRealT'); sw.checked = false; t.textContent = 'AUS';      // starts OFF (red): nothing is destroyed
-  sw.onchange = () => { t.textContent = sw.checked ? 'AN' : 'AUS'; };
-  document.querySelectorAll('[data-dpick]').forEach(b => { b.onclick = () => api.ctl({ type: 'wheel', fx: 'all', pick: b.dataset.dpick, test: !sw.checked }); });
-  $('doomRand').onclick = () => api.ctl({ type: 'wheel', fx: 'all', test: !sw.checked });
+{      // DOOM tab: summon a certain monster (the wheel always comes first)
+  const go = (pick, destroy) => api.ctl({ type: 'wheel', fx: 'all', pick, test: !destroy });
+  document.querySelectorAll('[data-dpick]').forEach(b => { b.onclick = () => go(b.dataset.dpick, b.dataset.destroy === '1'); });
+  $('doomRand').onclick = () => go(null, false); $('doomRandD').onclick = () => go(null, true);
+  const boxes = () => [...document.querySelectorAll('input[data-flag^="wh_"]')];
+  const count = () => { const n = boxes().filter(b => b.checked).length; const e = $('doomCount'); e.textContent = n + ' von ' + boxes().length + ' Monstern sind auf dem Rad' + (n < 2 ? ' (mindestens 2 nötig, sonst dreht das Rad nicht!)' : ''); e.style.color = n < 2 ? '#ff6a74' : ''; };
+  const setAll = on => { boxes().forEach(b => { b.checked = on; }); boxes()[0] && boxes()[0].dispatchEvent(new Event('change')); count(); };
+  boxes().forEach(b => b.addEventListener('change', count));
+  $('doomAllOn').onclick = () => setAll(true); $('doomAllOff').onclick = () => setAll(false);
+  $('doomThree').onclick = () => { const l = boxes().sort(() => Math.random() - 0.5); l.forEach((b, i) => { b.checked = i < 3; }); l[0].dispatchEvent(new Event('change')); count(); };
+  cfgReady.then(() => setTimeout(count, 200));
 }
-$('wheelAll').onclick = () => api.ctl({ type: 'wheel', fx: 'all', test: true });
-$('wheelReal').onclick = () => api.ctl({ type: 'wheel', fx: 'all' });
-for (const [k, t] of [['kraken', 'Auge'], ['golem', 'Golem'], ['worm', 'Wurm'], ['maw', 'Schlund'], ['frost', 'Frost'], ['meteor', 'Meteor'], ['station', 'DeathStar'], ['hero', 'Superheld'], ['cat', 'Lucky Cat']]) {
-  const b = document.createElement('button'); b.className = 'sec'; b.style.margin = '0'; b.textContent = t; b.title = 'Das Rad dreht sich und bleibt hier stehen; danach zeigt das Spiel den Auftritt (nichts wird zerstört)';
-  b.onclick = () => api.ctl({ type: 'wheel', fx: 'all', pick: k, test: true }); $('wheelPick').appendChild(b);
-}
+$('wheelBtn') && ($('wheelBtn').onclick = () => api.ctl({ type: 'wheel' }));
 document.querySelectorAll('[data-wtest]').forEach(b => { b.onclick = () => api.ctl({ type: 'wheel', fx: b.dataset.wtest }); });
 document.querySelectorAll('[data-monadd]').forEach(b => { b.onclick = () => api.ctl(b.dataset.monadd === 'full' ? { type: 'monAdd', full: true } : { type: 'monAdd', n: +b.dataset.monadd }); });
 $('monReset').onclick = () => api.ctl({ type: 'monReset' });
@@ -511,7 +511,7 @@ function gameReady() {   // once per start: hand over the options and start the 
   if (musicStarted) return;
   musicStarted = true;
   api.soundLoad().then(drawSounds);
-  cfgReady.then(() => { sendOpts(); api.ctl({ type: 'layout', layout: layCur }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); api.ctl({ type: 'reloadExtras' }); api.musicList().then(l => { music = l; $('musicMode').value = l.mode; drawPlaylist(); playTrack(l.current); }); });
+  cfgReady.then(() => { sendOpts(); window.__xoPush && window.__xoPush(); api.ctl({ type: 'layout', layout: layCur }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); api.ctl({ type: 'reloadExtras' }); api.musicList().then(l => { music = l; $('musicMode').value = l.mode; drawPlaylist(); playTrack(l.current); }); });
 }
 api.onCtl(m => {
   if (m.type === 'musicState') $('musicToggle').textContent = m.on ? 'Musik pausieren' : 'Musik fortsetzen';
@@ -807,7 +807,7 @@ cfgReady.then(c => { layHidden = c.layHidden && typeof c.layHidden === 'object' 
 drawLayVis();
 
 // ================= editor for pictures and monster files =================
-const PIC_NAMES = [['astronaut', 'Astronaut mit Skelett'], ['cat_head', 'Katzenkopf'], ['cat_paw', 'Katzentatze'], ['alien', 'Alien (Reihe oben)'], ['invader', 'Pixel-Alien (Reihe unten)'], ['ufo', 'UFO'], ['cow', 'Kuh'], ['santa', 'Weihnachtsmann mit Schlitten']];
+const PIC_NAMES = [['astronaut', 'Astronaut mit Skelett'], ['cat_head', 'Katzenkopf'], ['cat_paw', 'Katzentatze'], ['alien', 'Alien (Reihe oben)'], ['invader', 'Pixel-Alien (Reihe unten)'], ['ufo', 'UFO'], ['cow', 'Kuh'], ['santa', 'Weihnachtsmann mit Schlitten'], ['satellite', 'Satellit (kreist um den Globus)'], ['title', 'Titelbild (Spielstart)'], ['ending', 'Abschlussbild (Spielende)']];
 let extraScale = {};      // size per picture in percent (100 = as before)
 const esFac = () => Object.fromEntries(Object.entries(extraScale).map(([k, v]) => [k, v / 100]));      // the game wants factors
 cfgReady.then(c => { extraScale = c.extraScale && typeof c.extraScale === 'object' ? c.extraScale : {}; api.ctl({ type: 'opts', extraScale: esFac() }); });
@@ -818,18 +818,24 @@ function scaleRow(card, key) {
   r.oninput = () => { upd(); extraScale[key] = +r.value; if (extraScale[key] === 100) delete extraScale[key]; api.saveConfig({ extraScale }); api.ctl({ type: 'opts', extraScale: esFac() }); };
   card.appendChild(w);
 }
-async function drawPicEdit() {
-  const built = $('picBuilt'); built.textContent = ''; const grid = document.createElement('div'); grid.className = 'pics'; built.appendChild(grid);
-  for (const [name, title] of PIC_NAMES) {
+/** cards with picture, Replace / Original / Folder (and the size slider): used for the game pictures and for the wheel icons */
+async function fillCards(grid, names, o = {}) {
+  for (const [name, title] of names) {
     const svg = await api.extraGet(name), card = document.createElement('div'); card.className = 'pic';
-    card.innerHTML = '<div class="th"></div><b></b><br><button class="sec">Ersetzen...</button><button class="sec">Original</button><button class="sec">Ordner</button><button class="sec">Im Spiel zeigen</button>'; card.dataset.name = name;
+    card.innerHTML = '<div class="th"></div><b></b><br><button class="sec">Ersetzen...</button><button class="sec">Original</button><button class="sec">Ordner</button>' + (o.show ? '<button class="sec">Im Spiel zeigen</button>' : ''); card.dataset.name = name;
     card.querySelector('b').textContent = title;
-    if (svg) { const im = document.createElement('img'); im.src = svg; card.querySelector('.th').appendChild(im); } else card.querySelector('.th').textContent = 'kein Bild';
-    const [rb, ob, fb, sb] = card.querySelectorAll('button'); fb.classList.add('ord'); fb.onclick = () => api.showFile('builtin', name); sb.onclick = () => api.ctl({ type: 'showExtra', name }); scaleRow(card, name);
-    rb.onclick = async () => { if (await api.extraReplace(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
-    ob.onclick = async () => { if (await api.extraRestore(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
+    if (svg) { const im = document.createElement('img'); im.src = svg; card.querySelector('.th').appendChild(im); } else card.querySelector('.th').textContent = o.none || 'kein Bild';
+    const [rb, ob, fb, sb] = card.querySelectorAll('button'); fb.classList.add('ord'); fb.onclick = () => api.showFile('builtin', name); if (sb) sb.onclick = () => api.ctl({ type: 'showExtra', name }); if (o.scale) scaleRow(card, name);
+    rb.onclick = async () => { if (await api.extraReplace(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); drawWheelIcons(); } };
+    ob.onclick = async () => { if (await api.extraRestore(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); drawWheelIcons(); } };
     grid.appendChild(card);
   }
+}
+const WHEEL_PICS = [['w_kraken', 'Auge mit Tentakeln'], ['w_golem', 'Golem'], ['w_worm', 'Riesenwurm'], ['w_maw', 'Schlund'], ['w_frost', 'Frost-Kristallwesen'], ['w_meteor', 'Meteor'], ['w_station', 'Death Star'], ['w_hero', 'Superheld'], ['w_cat', 'Lucky Cat']];
+async function drawWheelIcons() { const g = $('wiGrid'); if (!g) return; g.textContent = ''; await fillCards(g, WHEEL_PICS, { none: 'gezeichnetes Symbol' }); }
+async function drawPicEdit() {
+  const built = $('picBuilt'); built.textContent = ''; const grid = document.createElement('div'); grid.className = 'pics'; built.appendChild(grid);
+  await fillCards(grid, PIC_NAMES, { show: true, scale: true, none: 'kein Bild' });
   const cu = $('picCustom'); cu.textContent = ''; const list = await api.extraCustom();
   if (!list.length) cu.innerHTML = '<span class="hint">Noch keine eigenen Bilder.</span>';
   for (const it of list) {
@@ -845,7 +851,7 @@ $('picAdd').onclick = async () => { if (await api.extraAdd()) { api.ctl({ type: 
 $('picOpenCustom').onclick = () => api.openFolder('custom');
 $('monAddFile').onclick = async () => { if (await api.monstersAdd()) drawPicEdit(); };
 $('monOpenFolder').onclick = () => api.openFolder('monsters');
-drawPicEdit();
+drawPicEdit(); drawWheelIcons();
 
 // ---- drag a picture onto the window: onto a card = replaces that picture, anywhere else in the editor = new own picture ----
 window.addEventListener('dragover', e => e.preventDefault()); window.addEventListener('drop', e => e.preventDefault());
@@ -905,4 +911,34 @@ if ($('optQuality') && api.getQuality) {
     sw.onchange = () => { t.textContent = sw.checked ? 'AN' : 'AUS'; api.ctl({ type: 'perf', on: sw.checked }); if (!sw.checked) { $('perfLive').textContent = 'Aus. Der letzte Bericht liegt im Ordner „leistung“.'; $('perfLive').style.color = ''; } else $('perfLive').textContent = 'Messung läuft ...'; };
     $('perfOpen').onclick = () => api.perfOpen();
   }
+}
+
+// ================= extra settings sent to the game (fields with data-xo) =================
+{
+  const fields = [...document.querySelectorAll('[data-xo]')];
+  const val = f => f.type === 'checkbox' ? f.checked : f.type === 'number' ? (f.value === '' ? undefined : +f.value) : f.value;
+  const collect = () => { const o = {}; for (const f of fields) { const v = val(f); if (v !== undefined) o[f.dataset.xo] = v; } return o; };
+  const push = () => { const o = collect(); api.saveConfig({ xopts: o }); api.ctl({ type: 'xopts', o }); };
+  for (const f of fields) f.addEventListener('change', push);
+  window.__xoPush = () => api.ctl({ type: 'xopts', o: collect() });
+  cfgReady.then(c => { const o = c.xopts || {}; for (const f of fields) if (o[f.dataset.xo] !== undefined) { if (f.type === 'checkbox') f.checked = !!o[f.dataset.xo]; else f.value = o[f.dataset.xo]; } window.__xoPush(); });
+}
+
+// ================= game window size =================
+{
+  const show = i => { if (i) $('gwSize').textContent = 'Spielbild jetzt ' + i.w + ' × ' + i.h + ' Pixel (zulässig: ' + i.minW + ' bis ' + i.maxW + ' Pixel Breite auf diesem Bildschirm)'; };
+  const set = async w => { const i = await api.gameWinSet(w); if (i) { show(i); $('gwW').value = i.w; } };
+  if ($('gwApply')) {
+    $('gwApply').onclick = () => set(+$('gwW').value);
+    document.querySelectorAll('[data-gw]').forEach(b => { b.onclick = () => set(+b.dataset.gw); });
+    setInterval(async () => { const i = await api.gameWinInfo(); if (i) show(i); }, 2000);
+    api.gameWinInfo().then(i => { if (i) { show(i); $('gwW').value = i.w; $('gwW').max = i.maxW; } });
+  }
+}
+
+// ================= title and closing picture =================
+if ($('cvTitleShow')) {
+  const rl = async (name, orig) => { if (orig ? await api.extraRestore(name) : await api.extraReplace(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
+  $('cvTitleShow').onclick = () => api.ctl({ type: 'cover', kind: 'title' }); $('cvEndShow').onclick = () => api.ctl({ type: 'cover', kind: 'ending' }); $('cvHide').onclick = () => api.ctl({ type: 'cover', kind: 'hide' });
+  $('cvTitleImg').onclick = () => rl('title', false); $('cvTitleOrig').onclick = () => rl('title', true); $('cvEndImg').onclick = () => rl('ending', false); $('cvEndOrig').onclick = () => rl('ending', true);
 }
