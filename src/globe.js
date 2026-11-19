@@ -322,7 +322,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   const politic = { value: 0 };
   const timeU = { value: 0 }, liteU = { value: 0 };      // liteU: light mode (adaptive quality)
   const nightSun = { value: new THREE.Vector3(1, 0.25, 0).normalize() }, nightAmt = { value: 0 }, sparkleU = { value: 0 };
-  const extras = { night: false, moon: false, sats: false, ships: false, sun: false };
+  const extras = { night: false, moon: false, sats: false, sun: false };
   const aniso = renderer.capabilities.getMaxAnisotropy();
   const [earthTex, coastTex, reliefTex, waterTex, floorTex] = await Promise.all([
     loadTexture('assets/earth.jpg', { anisotropy: aniso }),
@@ -1118,7 +1118,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   }
   const qy = new THREE.Quaternion(), YAX = new THREE.Vector3(0, 1, 0);
   // the moon's orbit (one place for it: the moon and the Death Star that is made out of it both use it)
-  let stageClear = false, stageK = 1;      // the maw is a big head in front of the globe: before it comes, the moon, satellites, planes and ships shrink away; they come back when it is gone
+  let stageClear = false;      // the maw is a big head in front of the globe: planes and satellites are switched off at once (the wheel hides the globe then), the moon runs out of the picture and stays away; all come back when the maw is gone
   let moonAng = 0, moonSpeed = 1, moonWait = null, fleetActive = false;      // fleetActive: the satellites stand around the globe for the Death Star
   const moonPos = (out, a = moonAng) => out.set(Math.cos(a) * 1.4, 0.8 + 0.22 * Math.sin(a * 0.6), Math.sin(a) * 1.9);
   const mvA = new THREE.Vector3(), mvB = new THREE.Vector3(), mvC = new THREE.Vector3();
@@ -1149,14 +1149,6 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     return m;
   });
   let nightOn = false, nightWait = 50 + Math.random() * 50, nightAng = 0;
-  // land test for the ships: a small copy of the coast map
-  let landMap = null;
-  function isLand(d) {
-    if (!landMap) { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const g2 = cv.getContext('2d'); g2.drawImage(coastTex.image, 0, 0, 1024, 512); landMap = g2.getImageData(0, 0, 1024, 512).data; }
-    const u = Math.atan2(d.x, d.z) / (Math.PI * 2) + 0.5, v = 0.5 - Math.asin(Math.max(-1, Math.min(1, d.y / d.length()))) / Math.PI;
-    const x = Math.min(1023, Math.floor(u * 1024)), y = Math.min(511, Math.floor(v * 512)), o = (y * 1024 + x) * 4;
-    return landMap[o] > 60 || landMap[o + 1] > 150;      // land itself or very close to the coast
-  }
   // the sun, far away in the sky
   const sunDisc = (() => {
     const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g2 = cv.getContext('2d');
@@ -2215,7 +2207,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     return true;
   }
   function endMonster() {
-    stageClear = false; if (stageK >= 1) moon.scale.setScalar(1);
+    if (stageClear) { stageClear = false; if (!moonWait) moonSpeed = 1; }
+    moon.scale.setScalar(1);
     if (MON.kind) { const m = monsters[MON.kind]; if (m.reset) m.reset(); m.g.visible = false; m.g.scale.set(1, 1, 1); }      // (reset first: it switches the monster on, the hiding must come last)
     MON.kind = ''; teleCol.visible = teleRing.visible = false;
     setCracks(0); for (const h of holes) h.visible = false; iceShell.visible = false; iceU.amt.value = iceU.crack.value = 0;
@@ -2348,7 +2341,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     nightAmt.value += ((nightOn ? 1 : 0) - nightAmt.value) * Math.min(1, dt * 0.22);
     if (nightAmt.value > 0.001) { nightAng += dt * 0.012; nightSun.value.set(Math.cos(nightAng), 0.22, Math.sin(nightAng)).normalize(); }
     sparkleU.value = extras.sparkle ? 1 : 0;
-    const far = cam.h > 5.6;        // moon, planes, ships, satellites and the sun belong to the wide view only: they vanish the moment the camera starts to zoom
+    const far = cam.h > 5.6;        // moon, planes, satellites and the sun belong to the wide view only: they vanish the moment the camera starts to zoom
     moon.visible = extras.moon && far;
     sunDisc.visible = extras.sun && far;
     moonAng += dt * 0.06 * moonSpeed;
@@ -2357,22 +2350,18 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       if (cam.h <= 5.6) { moonWait = null; moonSpeed = 1; }
       else if (moonInView() || moonWait.t > 2.5) { const w = moonWait; moonWait = null; moonSpeed = 1; startMonster(w.kind, w.mode, w.cueFn); }
     }
+    if (stageClear && !moonWait && !moonInView()) moon.visible = false;
     if (moon.visible) { moonPos(moon.position); moon.rotation.y = -moonAng; }      // an orbit closer to the middle of the picture: the moon stays longer and more often in view      // an even circle, a little tilted
     for (const o of orbiters) {
       o.a += o.sp * dt;
       let vis = o.on && far;
-      if (vis && o.kind === 'ship') {      // ships exist only on water
-        tmp.set(Math.cos(o.a) * 1, 0, -Math.sin(o.a)).applyQuaternion(o.q0);
-        vis = !isLand(tmp);
-      }
       o.g.visible = vis && !(fleetActive && o.kind === 'sat');
       if (vis) o.g.quaternion.copy(o.q0).multiply(qy.setFromAxisAngle(YAX, o.a));
     }
-    stageK += ((stageClear ? 0 : 1) - stageK) * Math.min(1, dt * 3.2); if (!stageClear && stageK > 0.995) stageK = 1; if (stageClear && stageK < 0.01) stageK = 0;
-    if (stageK < 1 || stageClear) {
-      if (moon.visible) { if (stageK < 0.02) moon.visible = false; else moon.scale.setScalar(stageK); }
-      for (const o of orbiters) { if (stageK < 0.02) o.g.visible = false; o.g.scale.setScalar(Math.max(0.001, stageK)); }
-    } else if (stageK === 1) { for (const o of orbiters) if (o.g.scale.x !== 1) o.g.scale.setScalar(1); if (moon.visible && !MON.kind && !ST.mode) moon.scale.setScalar(1); }
+    if (stageClear) {
+      for (const o of orbiters) o.g.visible = false;
+      if (moon.visible && !moonWait) { if (moonInView()) moonSpeed = 9; else { moon.visible = false; moonSpeed = 1; } }      // the moon is hurried out of the picture; once it is out it stays away
+    }
     updateComet(dt); updateStation(dt); updateHero(dt); updateMonster(dt); updateBoom(dt); updateShapeClouds(dt); updateWobble(dt); updateDebris(dt);
   }
   let meteorsOn = true;
@@ -2391,7 +2380,6 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       Object.assign(extras, o);
       setOrbiters('sat', extras.sats, 6, makeSat, 0.2);
       if (o.planes != null) setOrbiters('plane', !!o.planes, 24, makePlane, 0.045);
-      setOrbiters('ship', extras.ships, 32, () => makePlane(1.0012, 0.011, 0.085, 0.0052), 0.011);
     },
     /** a comet flies past the earth */
     comet() { if (comet.t < 0) startComet(); },
@@ -2414,8 +2402,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       if (kind === 'station' && !moonWait && !MON.kind && boom.t < 0 && extras.moon && cam.h > 5.6 && !moonInView()) { moonWait = { kind, mode, cueFn, t: 0 }; moonSpeed = 14; return true; }      // the real moon is out of sight: it speeds up first
       return startMonster(kind, mode, cueFn);
     },
-    /** on = the stage is cleared (moon, satellites, planes, ships shrink away) because the maw will come; off = they come back */
-    clearStage(on) { stageClear = !!on; },
+    /** on = the stage is cleared (planes and satellites off, the moon runs out of the picture) because the maw will come; off = they come back */
+    clearStage(on) { const w = stageClear; stageClear = !!on; if (w && !stageClear && !moonWait) moonSpeed = 1; },
     hero(destroy = false) { if (HERO.t >= 0 || boom.t >= 0 || MON.kind) return; HERO.t = 0; HERO.phi = Math.PI / 2; HERO.px = 9; HERO.dir = -1; HERO.destroy = destroy; HERO.done = false; hero.visible = heroTrail.visible = true; },
     /** after the globe was destroyed: the pieces fly back together (about 2.4 s). Returns false when there is nothing to rebuild. */
     rebuild() {

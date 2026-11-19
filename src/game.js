@@ -1,4 +1,4 @@
-// World Rise - game window. A message with a country name gives that country points: the camera flies
+﻿// World Rise - game window. A message with a country name gives that country points: the camera flies
 // there, the viewer's picture appears, small pictures drip into the country and the country pulses.
 // Rounds have a set length; at the end the result screen shows the winning country and the top 10 players.
 import { isPaused, setPaused } from './clock.js';      // must stay the first import
@@ -39,7 +39,7 @@ const opts = {
   rankIcon: 'crown',   // icon of the leading country in the live ranking
   // switches from the settings window ("Aussehen des Spiels")
   flags: { newLeader: true, howTo: true, thanks: true, lastMinute: true, captain: true, combo: true, duel: true, podium: true,
-    night: false, planes: true, cl_veil: true, cl_heap: false, cl_storm: false, cl_shapes: true, moon: true, sats: false, ships: false,
+    night: false, planes: true, cl_veil: true, cl_heap: false, cl_storm: false, cl_shapes: true, moon: true, sats: false,
     ufo: true, meteor: true, astronaut: true, station: true, hero: true, santa: true, cat: true, invaders: true, cows: true,
     kraken: true, golem: true, worm: true, maw: true, frost: true, mypic: true,
     roseBonus: true, wfx_pop: false, monBar: true, monReset: true, wfx_alarm: true, wfx_drop: true, wfx_roll: true, wfx_portal: true, wfx_avatars: true, wfx_intro: true },
@@ -57,13 +57,13 @@ const TEST_BOOST = 5;    // a name typed into the test field of the settings win
 // ---- frame rate measurement (switch in the settings, gear tab): which activity costs how much time ----
 const perf = { on: false, start: 0, tot: null, acts: new Map(), sec: { t0: 0, n: 0, ms: 0, worst: 0 }, slow: [], lastRep: 0 };
 function perfActivity() {
-  if (wheel && wheel.isBusy()) return 'Glücksrad';
-  if (round.doomed) return 'Zerstörung' + (globe && globe.monsterKind() ? ' (' + globe.monsterKind() + ')' : '');
+  if (wheel && wheel.isBusy()) return 'GlÃ¼cksrad';
+  if (round.doomed) return 'ZerstÃ¶rung' + (globe && globe.monsterKind() ? ' (' + globe.monsterKind() + ')' : '');
   if (globe && globe.monsterActive()) return 'Monster ' + globe.monsterKind();
   if (round.state === 'results') return 'Endbild';
   if (round.state !== 'play') return round.state;
   if (hitFx && hitFx.count() > 40) return 'Effekte/Auftritte';
-  return busy ? 'Länder-Anflug' : 'Ruhig';
+  return busy ? 'LÃ¤nder-Anflug' : 'Ruhig';
 }
 const perfNew = () => ({ n: 0, ms: 0, worst: 0, slow: 0, bad: 0 });
 function perfStart() {
@@ -88,13 +88,13 @@ function perfText(now) {
   const rows = [...perf.acts].sort((a, b) => b[1].ms - a[1].ms).map(([k, x]) => `${k.padEnd(28)} ${String(Math.round(x.ms / 1000)).padStart(5)} s   ${f(x).padStart(6)} fps   schlechtester Frame ${String(Math.round(x.worst)).padStart(4)} ms   unter 30 fps: ${x.slow} Frames, ueber 50 ms: ${x.bad}`);
   return ['WORLD RISE LEISTUNGSMESSUNG', 'Dauer: ' + dur + ' s   Gesamt: ' + f(T) + ' fps (Durchschnitt)   schlechtester Frame: ' + Math.round(T.worst) + ' ms   Frames unter 30 fps: ' + T.slow + ' von ' + T.n + ' (' + (T.n ? (T.slow * 100 / T.n).toFixed(1) : 0) + ' %)',
     'System: ' + JSON.stringify(perf.sys), 'Runde: ' + round.state + ', Nachrichten dieser Runde: ' + round.msgs + ', Warteschlange: ' + queue.length, '',
-    'Nach Tätigkeit:', ...rows, '', 'Langsamste Momente (Frame über 50 ms): Sekunde / ms / Tätigkeit / Partikel / Warteschlange', ...perf.slow.map(s => `${s.t} s   ${s.ms} ms   ${s.act}   ${s.parts}   ${s.q}`)].join('\r\n');
+    'Nach TÃ¤tigkeit:', ...rows, '', 'Langsamste Momente (Frame Ã¼ber 50 ms): Sekunde / ms / TÃ¤tigkeit / Partikel / Warteschlange', ...perf.slow.map(s => `${s.t} s   ${s.ms} ms   ${s.act}   ${s.parts}   ${s.q}`)].join('\r\n');
 }
 function applyLook() {
   if (!globe) return;
   { const ck = [opts.flags.cl_veil && 1, opts.flags.cl_heap && 2, opts.flags.cl_storm && 3].filter(Boolean); globe.setClouds(ck.length === 0 ? 0 : ck.length === 1 ? ck[0] : 4, !!opts.flags.cl_shapes, opts.cloudAmt, opts.shapeN); } globe.setLabels(opts.labels); globe.setMeteors(opts.meteors);
   const f = opts.flags;
-  globe.setExtras({ night: false, planes: f.planes !== false, moon: f.moon, sats: f.sats, ships: false, sun: false });
+  globe.setExtras({ night: false, planes: f.planes !== false, moon: f.moon, sats: f.sats, sun: false });
   if (!f.duel) hud.setDuel();
   hud.setRankIcon(opts.rankIcon === 'random' ? randIcon : opts.rankIcon);
 }
@@ -168,7 +168,7 @@ const CODE3_BLOCK = new Set(['and', 'are']);     // normal English words that ar
 const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
 const FLAG_EMOJI = /[\u{1F1E6}-\u{1F1FF}]{2}/u;
 const EXTRA_NAMES = { usa: 'US', america: 'US', 'united states': 'US', uk: 'GB', england: 'GB', 'great britain': 'GB', britain: 'GB',
-  deutschland: 'DE', holland: 'NL', russia: 'RU', 'south korea': 'KR', korea: 'KR', turkey: 'TR', 'türkiye': 'TR', turkiye: 'TR', uae: 'AE', czechia: 'CZ' };
+  deutschland: 'DE', holland: 'NL', russia: 'RU', 'south korea': 'KR', korea: 'KR', turkey: 'TR', 'tÃ¼rkiye': 'TR', turkiye: 'TR', uae: 'AE', czechia: 'CZ' };
 
 function norm(s) { return String(s || '').toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim(); }
 function findCountry(text) {
@@ -551,7 +551,7 @@ window.addEventListener('keydown', e => { if (e.key === 'Escape' && layout && la
 // safety net: a gift whose thank-you banner does not come up is reported to the settings window (red entry in the protocol), never silently lost
 api.onGift(async g => {
   try { await onGiftInner(g); } catch (e) { console.error(e); api.ctl({ type: 'giftWarn', text: 'Fehler bei Geschenk ' + g.gift + ': ' + (e && e.message || e) }); return; }
-  if (opts.flags.thanks && hud && !editing) setTimeout(() => { if (!document.querySelector('#hud .bn.thanks')) api.ctl({ type: 'giftWarn', text: 'Geschenk ' + g.gift + ' von ' + g.user + ' angekommen, aber das Danke-Banner ist nicht zu sehen (Einblendung „Dank für Geschenke“ ausgeschaltet?).' }); }, 500);
+  if (opts.flags.thanks && hud && !editing) setTimeout(() => { if (!document.querySelector('#hud .bn.thanks')) api.ctl({ type: 'giftWarn', text: 'Geschenk ' + g.gift + ' von ' + g.user + ' angekommen, aber das Danke-Banner ist nicht zu sehen (Einblendung â€žDank fÃ¼r Geschenkeâ€œ ausgeschaltet?).' }); }, 500);
 });
 async function onGiftInner(g) {
   if (g.uid && g.uid !== 'test') gifters.add(String(g.uid)); if (g.user) gifters.add('n:' + g.user);
@@ -638,7 +638,7 @@ function previewItems(keys, clean) {
   if (!st) { st = document.createElement('style'); st.id = 'pvStyle'; document.head.appendChild(st); }
   previewing = true; $('hud').classList.remove('doomed'); layout.setHidden({});      // what the user switched off in the list does not matter here
   if (!editing) { editing = true; editAt = performance.now(); fx.clear(); hitFx.clear(); }
-  if (clean && !cleanMode) { cleanMode = true; if (!pvSaved) pvSaved = { ex: { moon: !!opts.flags.moon, sats: !!opts.flags.sats, planes: opts.flags.planes !== false, ships: false, sun: false } }; globe.setExtras({ night: false, moon: false, sats: false, planes: false, ships: false, sun: false, comet: false, aurora: false, sparkle: false }); globe.setLabels(false); globe.setMeteors(false); globe.setClouds(0, false, 0.05, 0); queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8); fx.clear(); hitFx.clear(); }
+  if (clean && !cleanMode) { cleanMode = true; if (!pvSaved) pvSaved = { ex: { moon: !!opts.flags.moon, sats: !!opts.flags.sats, planes: opts.flags.planes !== false, sun: false } }; globe.setExtras({ night: false, moon: false, sats: false, planes: false, sun: false, comet: false, aurora: false, sparkle: false }); globe.setLabels(false); globe.setMeteors(false); globe.setClouds(0, false, 0.05, 0); queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8); fx.clear(); hitFx.clear(); }
   if (!clean && cleanMode) { cleanMode = false; pvSaved = null; applyLook(); }
   pvKeys = keys;
   pvWantRes = LAYOUT_ITEMS.some(([k, , , sc]) => sc === 'results' && keys.includes(k));
@@ -691,7 +691,7 @@ function startWheel(only = null, pick = null, test = false) {
   round.showAt = performance.now() + 1e9;      // no other show while the wheel is there
   round.doomed = true; round.wheelDoom = !only && !test; focusId = null; globe.focus(null); globe.overview(0.8); queue.length = 0; hud.setMon(null);
   const no = round.no, win = pick && kinds.includes(pick) ? kinds.indexOf(pick) : Math.floor(Math.random() * kinds.length);
-  if (kinds[win] === 'maw') globe.clearStage(true);      // the winner is known: moon, satellites and the like leave the picture before the big head comes
+  if (kinds[win] === 'maw') setTimeout(() => { if (round.no === no && round.doomed) globe.clearStage(true); }, fx.alarm ? 1300 : 2200);      // the winner is known: while the wheel hides the globe, planes and satellites are switched off and the moon is sent away
   const cue = name => { if (name === 'alarm') { sfx('charge'); globe.shake(0.02, 1.8); } else if (name === 'impact') { sfx('boom'); globe.shake(0.05, 0.6); } else if (name === 'portal') sfx('suck'); else if (name === 'fanfare') sfx('cheer'); else if (name === 'intro') { sfx('roar', 0.8); globe.shake(0.03, 0.8); } };
   setTimeout(() => {
     if (round.no !== no) { round.doomed = false; globe.clearStage(false); return; }
@@ -836,16 +836,16 @@ async function runWarmupInner(auto) {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   warmMode = true; fx.clear(); hitFx.clear(); queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.2);
   if (auto) await showCover('title', 0); else { hud.hideCover(); coverKind = ''; }
-  const STEPS = ['Shader vorbereiten', 'Flaggen laden', 'Kamera-Flüge', 'Bilder und Symbole', 'Treffer-Effekte', 'Monster-Proben', 'Glücksrad-Probe'];
+  const STEPS = ['Shader vorbereiten', 'Flaggen laden', 'Kamera-FlÃ¼ge', 'Bilder und Symbole', 'Treffer-Effekte', 'Monster-Proben', 'GlÃ¼cksrad-Probe'];
   // the live display: always in the settings window (only the user sees it); in the game picture only for a run the user started by hand (never for the viewers at the automatic start)
   const lap = []; let lapStep = -1, lapT = t0, lastSay = -1, lastSayT = 0;      // how long each step took (shown in the settings: where did the time go?)
   const say = (step, detail, p) => { if (!alive()) return; if (step !== lapStep) { const now = performance.now(); if (lapStep >= 0) lap.push(STEPS[lapStep] + ' ' + ((now - lapT) / 1000).toFixed(1) + ' s'); lapStep = step; lapT = now; }
     // (not for every one of the 250 flags: each message makes the settings window redraw its list, that alone cost seconds)
     const nowT = performance.now(); if (step === lastSay && p < 99 && nowT - lastSayT < 160) return; lastSay = step; lastSayT = nowT; api.ctl({ type: 'warmProg', steps: STEPS, cur: step, detail, pct: p, ms: Math.round(performance.now() - t0), auto: !!auto }); if (!auto) hud.warmPanel(STEPS, step, detail, p, false); };
   const ovw = async () => { for (let k = 0; k < 150 && alive() && (globe.isFlying() || globe.camHeight() < 5.8); k++) await wait(40); };
-  say(0, 'Programme für Monster, Kampfstation und Explosion werden übersetzt ...', 2); await wait(300);
+  say(0, 'Programme fÃ¼r Monster, Kampfstation und Explosion werden Ã¼bersetzt ...', 2); await wait(300);
   if (alive()) globe.warmShaders(); await wait(150);
-  say(1, 'Flaggen aller Länder werden geladen ...', 6);
+  say(1, 'Flaggen aller LÃ¤nder werden geladen ...', 6);
   // the flags load while the camera tour runs (both took about 8 seconds, one after the other)
   let flagsDone = false; const flagsP = alive() ? globe.preloadFlagsNow((i, n) => { if (i === n) flagsDone = true; }) : Promise.resolve();
   // the 12 countries that won most rounds in the last 7 days (the stream's own favourites), filled up with well-known ones
@@ -853,7 +853,7 @@ async function runWarmupInner(auto) {
   const tour = [], all = [...byIso2.values()]; for (const n of names) { const c = all.find(x => x.name === n); if (c && !tour.includes(c)) tour.push(c); }
   for (const k of ['US', 'BR', 'DE', 'JP', 'AU', 'IN', 'EG', 'IS', 'MN', 'ZA', 'FR', 'NZ']) { const c = byIso2.get(k); if (c && tour.length < 12 && !tour.includes(c)) tour.push(c); }
   for (let i = 0; i < tour.length && alive() && !over(); i++) {      // a quick tour of close-ups: country, name, ground and light are used once
-    say(2, 'Flug nach ' + tour[i].name + '  (' + (i + 1) + ' von ' + tour.length + ')  · Flaggen laden nebenbei', 8 + 50 * i / tour.length);
+    say(2, 'Flug nach ' + tour[i].name + '  (' + (i + 1) + ' von ' + tour.length + ')  Â· Flaggen laden nebenbei', 8 + 50 * i / tour.length);
     focusId = tour[i].id; globe.focus(tour[i].id); globe.flyTo(tour[i].id, 'country', 0.45); await wait(120);
     for (let k = 0; k < 120 && alive() && globe.isFlying(); k++) await wait(40);
     if (alive()) { globe.setPulseMode('pulse'); globe.pulse(tour[i].id, 0.02, 0.08); await wait(160); }
@@ -862,7 +862,7 @@ async function runWarmupInner(auto) {
   if (!flagsDone && alive()) { say(2, 'Flaggen werden fertig geladen ...', 58); await flagsP; }
   say(3, 'Eigene Bilder, Rad-Symbole, Titel- und Abschlussbild ...', 58);
   if (alive()) { hitFx.reloadExtras(); await loadWheelIcons(); await coverImage('title', true); await coverImage('ending', true); }
-  say(4, 'Treffer-Effekte werden einmal ausgelöst ...', 62);
+  say(4, 'Treffer-Effekte werden einmal ausgelÃ¶st ...', 62);
   if (alive() && tour[0]) { for (const k of HIT_EFFECTS) { if (!alive()) break; try { hitFx.play(k, tour[0].id); } catch (e) { /* next */ } await wait(60); } }
   hitFx.clear();
   // every monster destroys the globe once, in fast motion (the pictures behind it are used once, so nothing has to be prepared later)
@@ -884,7 +884,7 @@ async function runWarmupInner(auto) {
   }
   // the wheel once, quick (its pictures are drawn once)
   if (alive() && !over() && wheel) {
-    say(6, 'Das Glücksrad dreht einmal', 94);
+    say(6, 'Das GlÃ¼cksrad dreht einmal', 94);
     const kinds = [...MONSTERS, 'hero', 'cat'].filter(k => WHEEL_ITEMS[k]);
     try { wheel.spin(kinds, 0, { onTick() {}, onStop() {}, onGone() {}, onCue() {} }, { dur: 2, entrance: 'pop', alarm: false, extras: [], avatars: null, intro: true }); } catch (e) { /* only a rehearsal */ }
     for (let k = 0; k < 400 && alive() && wheel.isBusy() && !over() && k < 85; k++) await wait(40);      // (once the winner is announced, everything has been drawn: the rest of the roll-out is not needed)
