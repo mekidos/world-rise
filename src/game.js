@@ -671,6 +671,8 @@ function setEditing(on, scene, only) {
 
 // ---- wheel of fortune: it picks the monster that destroys the globe ----
 let wheel = null;
+/** the black veil between the globe and the wheel: fades in / out softly (sec) */
+function black(on, sec) { const el = document.getElementById('blackout'); if (!el) return; el.style.transitionDuration = (sec || 0.9) + 's'; el.style.opacity = on ? '1' : '0'; }
 function startWheel(only = null, pick = null, test = false) {
   if (!wheel || wheel.isBusy() || round.state !== 'play' || round.doomed) return;
   let kinds = [...MONSTERS, 'hero', 'cat'].filter(k => (k === pick || (opts.flags[k] !== false && opts.flags['wh_' + k] !== false)) && WHEEL_ITEMS[k]);      // (wh_xxx: the switch of the DOOM tab: may the wheel choose it?)
@@ -691,12 +693,13 @@ function startWheel(only = null, pick = null, test = false) {
   round.showAt = performance.now() + 1e9;      // no other show while the wheel is there
   round.doomed = true; round.wheelDoom = !only && !test; focusId = null; globe.focus(null); globe.overview(0.8); queue.length = 0; hud.setMon(null);
   const no = round.no, win = pick && kinds.includes(pick) ? kinds.indexOf(pick) : Math.floor(Math.random() * kinds.length);
-  if (kinds[win] === 'maw') setTimeout(() => { if (round.no === no && round.doomed) globe.clearStage(true); }, fx.alarm ? 1300 : 2200);      // the winner is known: while the wheel hides the globe, planes and satellites are switched off and the moon is sent away
-  const cue = name => { if (name === 'alarm') { sfx('charge'); globe.shake(0.02, 1.8); } else if (name === 'impact') { sfx('boom'); globe.shake(0.05, 0.6); } else if (name === 'portal') sfx('suck'); else if (name === 'fanfare') sfx('cheer'); else if (name === 'intro') { sfx('roar', 0.8); globe.shake(0.03, 0.8); } };
+  black(true, 0.9);      // the picture fades to black for the wheel (for every wheel, so nobody can guess the monster); the icon of the winner fades it back in
+  if (kinds[win] === 'maw') setTimeout(() => { if (round.no === no && round.doomed) globe.clearStage(true); }, 1100);      // the winner is the maw: while the screen is black, planes, satellites and the moon disappear
+  const cue = name => { if (name === 'alarm') { sfx('charge'); globe.shake(0.02, 1.8); } else if (name === 'impact') { sfx('boom'); globe.shake(0.05, 0.6); } else if (name === 'portal') sfx('suck'); else if (name === 'fanfare') sfx('cheer'); else if (name === 'intro') { black(false, 1.4); sfx('roar', 0.8); globe.shake(0.03, 0.8); } };
   setTimeout(() => {
-    if (round.no !== no) { round.doomed = false; globe.clearStage(false); return; }
+    if (round.no !== no) { round.doomed = false; globe.clearStage(false); black(false, 0.3); return; }
     sfx('whoosh');
-    wheel.spin(kinds, win, { onTick: sp => { if (opts.x.wheelSound !== false) sfx('tick', sp); }, onStop: () => { if (opts.x.wheelSound !== false) sfx('lead'); }, onCue: cue, onGone: kind => { sfx('whoosh'); if (round.no !== no || round.state !== 'play') { globe.clearStage(false); return; } round.doomed = false; if (only || test) { globe.clearStage(false); round.wheelDoom = false; monShow(); round.showAt = performance.now() + 15000; if (test) showWhenFree(kind, no); return; } doom(kind); } }, fx);   // the cat and every test only show the animation; nothing is destroyed
+    wheel.spin(kinds, win, { onTick: sp => { if (opts.x.wheelSound !== false) sfx('tick', sp); }, onStop: () => { if (opts.x.wheelSound !== false) sfx('lead'); }, onCue: cue, onGone: kind => { sfx('whoosh'); black(false, 0.3); if (round.no !== no || round.state !== 'play') { globe.clearStage(false); return; } round.doomed = false; if (only || test) { globe.clearStage(false); round.wheelDoom = false; monShow(); round.showAt = performance.now() + 15000; if (test) showWhenFree(kind, no); return; } doom(kind); } }, fx);   // the cat and every test only show the animation; nothing is destroyed
   }, fx.alarm ? 100 : 900);
 }
 /** shows exactly this monster (or the cat) as soon as the stage is free */
