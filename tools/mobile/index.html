@@ -31,12 +31,15 @@
   #tt .cb { position:absolute; top:88.6%; width:9.6cqw; height:4.7%; border-radius:50%; background:#2a2a2ccc; display:flex; align-items:center; justify-content:center; font-size:5.4cqw; pointer-events:auto; border:0; color:#fff; padding:0; }
   /* ---- without the overlay the message row is only shown when asked for ---- */
   #msgRow.plain { top:auto; bottom:0.6%; height:5%; left:3cqw; width:94cqw; z-index:5; }
-  #quick { position:absolute; left:3cqw; right:3cqw; bottom:6.4%; display:flex; z-index:6; pointer-events:auto; }
+  #quick { position:absolute; left:3cqw; right:3cqw; bottom:6.4%; display:flex; flex-direction:column; gap:1.4cqw; z-index:6; pointer-events:auto; }
+  #qrow2 { display:flex; min-width:0; } #qrow1 { display:flex; gap:1.8cqw; min-width:0; }
+  #qmon { flex:1; min-width:0; display:flex; gap:1.8cqw; overflow-x:auto; scrollbar-width:none; } #qmon::-webkit-scrollbar { display:none; }
+  #qboom { background:#c2303ccc !important; } #qboom.on { background:#1fbf5bcc !important; }
   #qlist { flex:1; min-width:0; display:flex; gap:1.8cqw; overflow-x:auto; scrollbar-width:none; }
   #qlist::-webkit-scrollbar { display:none; }
   #quick button, #quick input { flex:none; border:1px solid #ffffff55; border-radius:99px; background:#000c; color:#fff; font-size:4.2cqw; padding:1.2cqw 3.6cqw; }
   #quick input { background:#222; min-width:60cqw; }
-  #phone.tt #quick { bottom:auto; top:84.4%; }
+  #phone.tt #quick { top:auto; bottom:11.6%; }
   #phone.noui #msgRow, #phone.noui #quick { display:none; }
   /* keyboard open: the lines sit right above it, the game stays where it is */
   body.kb #msgRow, body.kb #quick { translate:none !important; }
@@ -45,6 +48,8 @@
   body.kb #msgIn { font-size:18px; }
   body.kb #quick button { font-size:16px; padding:6px 14px; }
   /* ---- floating buttons ---- */
+  #demoPop { position:fixed; left:66px; top:50%; transform:translateY(-50%); z-index:60; background:#14141cf2; border:1px solid #fff4; border-radius:14px; padding:12px 14px; color:#fff; font:600 15px system-ui,sans-serif; display:none; max-width:70vw; } #demoPop.on { display:block; }
+  #demoPop .r { display:flex; align-items:center; gap:10px; margin:8px 0; } #demoPop button { width:40px; height:40px; border-radius:50%; border:1px solid #fff5; background:#2a2a3c; color:#fff; font-size:20px; padding:0; } #demoPop b { min-width:90px; text-align:center; font-size:18px; } #demoPop small { color:#9fc0ff; display:block; }
   #bar { position:fixed; left:max(4px, env(safe-area-inset-left)); top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:8px; z-index:50; }
   #bar button { width:46px; height:46px; border-radius:50%; border:1px solid #fff4; background:#000a; color:#fff; font-size:20px; padding:0; opacity:.55; }
   #bar button:active, #bar button.on { opacity:1; background:#1a7f4acc; }
@@ -79,7 +84,7 @@
     <div class="cb" style="left:75.3cqw" id="tGift">&#127873;</div>
     <div class="cb" style="left:87.2cqw;font-size:5cqw">&#10150;</div>
   </div>
-  <div id="quick"><div id="qgrip" class="gp" title="Ziehen: Schnellleiste verschieben (Doppeltippen: zurück)">&#10303;</div><div id="qlist"></div></div>
+  <div id="quick"><div id="qrow1"><button id="qboom" title="Zerstörung: AUS = die Monster zeigen sich nur, EIN = sie zerstören den Globus"></button><div id="qmon"></div></div><div id="qrow2"><div id="qgrip" class="gp" title="Ziehen: Schnellleiste verschieben (Doppeltippen: zurück)">&#10303;</div><div id="qlist"></div></div></div>
   <div id="msgRow"><div id="grip" class="gp" title="Ziehen: Eingabezeile verschieben (Doppeltippen: zurück)">&#10303;</div><input id="msgIn" placeholder="Tippen …" autocomplete="off" enterkeyhint="send"></div>
 </div>
 
@@ -91,6 +96,7 @@
   <button id="bTT" title="TikTok-Oberfläche als Overlay ein / aus">&#128241;</button>
   <button id="bKey" title="Als Zuschauer ins Spiel tippen">&#9000;</button>
 </div>
+<div id="demoPop"><div>Demo-Zuschauer</div><div class="r"><button id="dpMinus">&minus;</button><b id="dpVal">1,0 / s</b><button id="dpPlus">+</button></div><small>Nachrichten pro Sekunde im Chat. 10 % davon sind Geschenke.</small><div class="r"><button id="dpGo" style="width:auto;border-radius:20px;padding:0 16px">Demo starten</button><button id="dpClose" style="width:auto;border-radius:20px;padding:0 16px">Schließen</button></div></div>
 <div id="settings"><button id="sClose" title="Schließen">&#10005;</button><iframe id="ctlF" src="control.html"></iframe></div>
 
 <script src="mobile-api.js"></script>
@@ -195,14 +201,43 @@
       ok.onclick = () => { quick = i.value.split(',').map(s => s.trim()).filter(Boolean).slice(0, 14); if (!quick.length) quick = DEF; store('wr_quick', JSON.stringify(quick)); drawQuick(false); };
       q.append(i, ok); return;
     }
-    for (const w of quick) { const b = document.createElement('button'); b.textContent = w; b.onmousedown = e => e.preventDefault(); b.onclick = () => { if (w === '\u{1F339}') $('tRose').click(); else send(w); }; q.appendChild(b); }
+    for (const w of quick) { const b = document.createElement('button'); b.textContent = w; b.onmousedown = e => e.preventDefault(); b.onclick = () => { if (w === '\u{1F339}') $('tRose').click(); else if (/^mon$/i.test(w)) HUB.toGame({ type: 'monPct', pct: 25 }); else send(w); }; q.appendChild(b); }
     const e = document.createElement('button'); e.textContent = '\u270E'; e.onclick = () => drawQuick(true); q.appendChild(e);
   }
   drawQuick(false);
+  // the monsters: the wheel comes first and stops at the chosen one. Switch on the left: only show (red) or destroy the globe (green)
+  {
+    const MONS = [['kraken', '\u{1F419} Auge'], ['golem', '\u{1F5FF} Golem'], ['worm', '\u{1FAB1} Wurm'], ['maw', '\u{1F444} Schlund'], ['frost', '\u{1F9CA} Frost'], ['meteor', '\u2604\uFE0F Meteor'], ['station', '\u{1F6F0}\uFE0F Station'], ['hero', '\u{1F9B8} Held'], ['cat', '\u{1F431} Katze']];
+    let boom = store('wr_boom') === '1'; const bb = $('qboom');
+    const upd = () => { bb.textContent = '\u{1F4A5} ' + (boom ? 'EIN' : 'AUS'); bb.classList.toggle('on', boom); };
+    bb.onclick = () => { boom = !boom; store('wr_boom', boom ? '1' : '0'); upd(); }; upd();
+    for (const [k, t] of MONS) { const b = document.createElement('button'); b.textContent = t; b.onmousedown = e => e.preventDefault(); b.onclick = () => HUB.toGame({ type: 'wheel', fx: 'all', pick: k, test: !boom }); $('qmon').appendChild(b); }
+  }
   $('bSet').onclick = () => $('settings').classList.add('on');
   $('sClose').onclick = () => $('settings').classList.remove('on');
   $('bPause').onclick = () => click('hdrPause');
-  $('bDemo').onclick = () => { click('demoBtn'); $('bDemo').classList.toggle('on'); };
+  // demo: tap = start / stop; press and hold = how many messages per second the demo viewers type (10 % of them are gifts)
+  {
+    let rate = +store('wr_demoRate') || 1; const pop = $('demoPop'), val = $('dpVal');
+    const running = () => { try { return /stoppen/i.test(ctlWin().document.getElementById('demoBtn').textContent); } catch (e) { return false; } };
+    const show = () => { val.textContent = rate.toFixed(1).replace('.', ',') + ' / s'; $('dpGo').textContent = running() ? 'Demo stoppen' : 'Demo starten'; $('bDemo').classList.toggle('on', running()); };
+    const apply = () => {      // hand the values to the settings page (it runs the demo)
+      try {
+        const d = ctlWin().document, sp = d.getElementById('demoSpeed'), gp = d.getElementById('demoGiftPct'), gc = d.getElementById('demoGift');
+        sp.value = String(Math.max(0.2, Math.min(5, 1 / rate)).toFixed(2)); sp.dispatchEvent(new Event('input'));
+        gp.value = '10'; gp.dispatchEvent(new Event('change')); if (!gc.checked) gc.click();
+      } catch (e) { /* settings not loaded yet */ }
+    };
+    const toggle = () => { apply(); click('demoBtn'); setTimeout(show, 100); };
+    $('dpMinus').onclick = () => { rate = Math.max(0.2, Math.round((rate - 0.2) * 10) / 10); store('wr_demoRate', String(rate)); apply(); show(); };
+    $('dpPlus').onclick = () => { rate = Math.min(5, Math.round((rate + 0.2) * 10) / 10); store('wr_demoRate', String(rate)); apply(); show(); };
+    $('dpGo').onclick = toggle; $('dpClose').onclick = () => pop.classList.remove('on');
+    let tm = null, long = false; const b = $('bDemo');
+    b.addEventListener('pointerdown', () => { long = false; tm = setTimeout(() => { long = true; show(); pop.classList.add('on'); try { navigator.vibrate && navigator.vibrate(25); } catch (e) { /* no vibration */ } }, 500); });
+    const end = () => clearTimeout(tm); b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end); b.addEventListener('pointerleave', end);
+    b.onclick = () => { if (long) { long = false; return; } toggle(); };
+    b.title = 'Demo starten / stoppen (lange drücken: Nachrichten pro Sekunde)';
+  }
   $('bTog').onclick = () => $('bar').classList.toggle('min');
   // the row to type in sits at the bottom, over the chat bar of the overlay
   $('msgRow').style.pointerEvents = 'auto';

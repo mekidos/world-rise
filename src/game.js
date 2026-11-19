@@ -354,7 +354,7 @@ function startRound() {
   roundsRun++; if (coverKind === 'ending') { hud.hideCover(); coverKind = ''; }
   const everyT = Math.max(1, +opts.x.titleEvery || 1), showTitle = opts.x.titleOn !== false && !skipTitleOnce && (roundsRun === 1 || (roundsRun - 1) % everyT === 0), titleSec = Math.max(1, +opts.x.titleSec || 6);
   skipTitleOnce = false;
-  if (showTitle) showCover('title', titleSec);
+  if (showTitle) showCover('title', titleSec, roundsRun === 1);      // (the very first one without fading in)
   const hold = Math.max(opts.flags.howTo ? HOLD_MS : 0, showTitle ? titleSec * 1000 + 600 : 0);
   round.state = 'play'; round.endsAt = performance.now() + hold + opts.roundSec * 1000; round.lastTick = -1;
   round.startedAt = performance.now(); round.msgs = 0; round.realMsgs = 0;
@@ -772,9 +772,10 @@ function coverStyle(kind) {
 }
 function applyCoverStyle(kind) { if (hud && kind) hud.styleCover(coverStyle(kind)); }
 let coverTimer = null;
-async function showCover(kind, sec) {
-  coverKind = kind; const img = await coverImage(kind);
-  hud.showCover(img, kind === 'title' ? opts.x.titleHead : opts.x.endHead, kind === 'title' ? opts.x.titleSub : opts.x.endSub); applyCoverStyle(kind);
+async function showCover(kind, sec, instant) {
+  coverKind = kind;
+  hud.showCover(null, kind === 'title' ? opts.x.titleHead : opts.x.endHead, kind === 'title' ? opts.x.titleSub : opts.x.endSub, instant); applyCoverStyle(kind);      // (at once, with the dark background: the globe is never seen before it; the picture follows)
+  coverImage(kind).then(img => { if (coverKind === kind) hud.setCoverImage(img); });
   clearTimeout(coverTimer);
   if (sec > 0) { const k = kind; coverTimer = setTimeout(() => { if (coverKind === k && !coverEdit) { hud.hideCover(); coverKind = ''; } }, sec * 1000); }
 }
@@ -990,6 +991,7 @@ api.onCtl(m => {
   else if (m.type === 'coverEdit') setCoverEdit(m.on, m.kind);
   else if (m.type === 'warm') { if (m.on) runWarmup(); else if (warmMode) { warmToken++; warmMode = false; hud.warmPanel(null); hitFx.clear(); startRound(); api.ctl({ type: 'warmDone', ms: 0, cancelled: true }); } }
   else if (m.type === 'xopts') { Object.assign(opts.x, m.o || {}); if (!xoSeen) { xoSeen = true; if (opts.x.autoWarm && !warmMode && round.state === 'play') runWarmup(true); } if (hud && coverKind) { coverTexts(); applyCoverStyle(coverKind); } }
+  else if (m.type === 'monPct') monAdd(Math.max(1, Math.round(opts.mon.need * (+m.pct || 25) / 100)));      // MON button of the phone: fills the MON bar by a part
   else if (m.type === 'previewItems') previewItems(Array.isArray(m.keys) ? m.keys : [], !!m.clean);
   else if (m.type === 'layoutEdit') setEditing(m.on, m.scene === 'results' || m.scene === 'events' ? m.scene : 'play', m.only);
   else if (editing) return;      // no new round etc. while the texts are being moved

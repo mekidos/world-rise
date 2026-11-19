@@ -547,10 +547,12 @@ export function createRoundHud(hud) {
       e.querySelector('.wpd').textContent = detail || ''; e.querySelector('.bar i').style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
     },
     /** title / closing picture over the whole game picture */
-    showCover(img, head, sub) {
+    setCoverImage(img) { const e = hud.querySelector('.cv'); if (e && img) e.querySelector('.cvbg').style.backgroundImage = 'url("' + img + '")'; },
+    showCover(img, head, sub, instant) {
       let e = hud.querySelector('.cv'); if (!e) { e = document.createElement('div'); e.className = 'cv'; e.innerHTML = '<div class="cvbg"></div><div class="cvh"></div><div class="cvs"></div>'; hud.appendChild(e); }
       hud.appendChild(e); if (img) e.querySelector('.cvbg').style.backgroundImage = 'url("' + img + '")';
-      e.querySelector('.cvh').textContent = head || ''; e.querySelector('.cvs').textContent = sub || ''; void e.offsetWidth; e.classList.add('on');
+      e.querySelector('.cvh').textContent = head || ''; e.querySelector('.cvs').textContent = sub || '';
+      if (instant) { e.style.transition = 'none'; e.classList.add('on'); void e.offsetWidth; requestAnimationFrame(() => { e.style.transition = ''; }); } else { void e.offsetWidth; e.classList.add('on'); }
     },
     setCoverTexts(head, sub) { const e = hud.querySelector('.cv'); if (e) { e.querySelector('.cvh').textContent = head || ''; e.querySelector('.cvs').textContent = sub || ''; } },
     /** sets font, size, colour, bold / italic and place (in percent of the picture) of the two texts */
