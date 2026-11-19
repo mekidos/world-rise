@@ -268,6 +268,11 @@ ipcMain.handle('covers:addData', (_e, kind, file, bytes) => {
   fs.writeFileSync(path.join(coverDir(kind), f), shrinkBuf(Buffer.from(bytes), path.extname(f).slice(1).toLowerCase(), 1920)); return true;
 });
 ipcMain.handle('covers:del', (_e, kind, file) => { try { fs.unlinkSync(path.join(coverDir(kind), path.basename(String(file)))); return true; } catch { return false; } });
+// ---- the head of the maw: a film as a sheet of pictures (maw_head.webp + maw_head.json: n, cols, rows, fps); without it the game uses the one that comes with the program ----
+const mawFiles = () => [path.join(userDir('extras'), 'maw_head.webp'), path.join(userDir('extras'), 'maw_head.json')];
+ipcMain.handle('maw:get', () => { try { const [w, j] = mawFiles(); if (!fs.existsSync(w) || !fs.existsSync(j)) return null; return { ...JSON.parse(fs.readFileSync(j, 'utf8')), url: dataUrl(w) }; } catch { return null; } });
+ipcMain.handle('maw:set', (_e, bytes, meta) => { try { if (!bytes || bytes.length > 40e6 || !meta) return false; const [w, j] = mawFiles(); const m = { n: Math.max(1, Math.min(400, +meta.n | 0)), cols: Math.max(1, +meta.cols | 0), rows: Math.max(1, +meta.rows | 0), fps: Math.max(1, Math.min(60, +meta.fps || 24)) }; fs.writeFileSync(w, Buffer.from(bytes)); fs.writeFileSync(j, JSON.stringify(m)); return true; } catch { return false; } });
+ipcMain.handle('maw:restore', () => { for (const f of mawFiles()) { try { fs.unlinkSync(f); } catch { /* not there */ } } return true; });
 ipcMain.handle('extras:custom', () => { try { return fs.readdirSync(customDir()).filter(f => IMG_EXT.test(f)).slice(0, 40).filter(f => fs.statSync(path.join(customDir(), f)).size < 4e6).map(f => ({ file: f, url: dataUrl(path.join(customDir(), f)) })); } catch { return []; } });
 ipcMain.handle('extras:replace', async (_e, name) => {
   if (!EXTRA_NAMES.includes(name)) return false;

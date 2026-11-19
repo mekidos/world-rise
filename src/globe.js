@@ -1570,6 +1570,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   const MON = { kind: '', mode: '', t: 0, done: false, cue: null, side: 1, g: null, D: 5, hw: 1, hh: 1 };
   const cue = n => { if (MON.cue) MON.cue(n); };
   const monsters = {};
+  let mawReload = null;      // set by the maw: loads its head film again (after the user changed it in the editor)
   function hover(t, tin = 1.2, x = 0.32, y = 0.5) {       // comes in from the upper side and floats at its place
     const s = MON.side, e = 1 - Math.pow(1 - Math.min(1, t / tin), 3);
     const x0 = s * (MON.hw + 0.7), y0 = MON.hh + 0.6, x1 = s * x * MON.hw, y1 = y * MON.hh;
@@ -1881,7 +1882,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     mouth.scale.setScalar(1.25);
     const ringTex = g2 => radial(g2, 64, 64, 64, [[0, 'rgba(255,160,220,0)'], [0.66, 'rgba(255,170,230,0)'], [0.82, 'rgba(255,225,248,1)'], [0.92, 'rgba(255,120,210,0.7)'], [1, 'rgba(255,100,200,0)']]);
     const waves = [glowSprite(ringTex, 128, 128), glowSprite(ringTex, 128, 128), glowSprite(ringTex, 128, 128)];
-    for (const w of waves) { w.renderOrder = 9; camera.add(w); }
+    for (const w of waves) { w.renderOrder = 50; camera.add(w); }
     const mw = new THREE.Vector3(), mw2 = new THREE.Vector3(), P0 = new THREE.Vector3(), origin = new THREE.Vector3();
     /** kiss: 0 = relaxed, 1 = puckered. open: 0 = closed, 1 = wide open */
     function lips(kiss, open) {
@@ -1895,19 +1896,29 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     const mawTentMat = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x553038, shininess: 35 }), mawTents = [];
     for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.BufferGeometry(), mawTentMat); m.frustumCulled = false; m.visible = false; g.add(m); mawTents.push(m); }
     // the head is a film: 59 pictures (assets/models/maw_head.webp: 8 x 8 sheet of 512 px pictures, made in Moho / by the user) on a plane that always faces the camera
-    let lastOpen = 0, lastKiss = 0, modelOn = false, headM = null;
-    const HEAD_N = 59, HEAD_C = 8, HEAD_FPS = 24, HEAD_S = 0.95;
-    (async () => {
+    let lastOpen = 0, lastKiss = 0, modelOn = false, headM = null, headN = 59, headCols = 8, headRows = 8, headFps = 24;
+    const HEAD_S = 0.95;      // the picture is HEAD_S big in the world (the globe is 2 big)
+    async function loadHead() {
       try {
-        const tex = await new THREE.TextureLoader().loadAsync('assets/models/maw_head.webp');
-        tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter; tex.repeat.set(1 / HEAD_C, 1 / HEAD_C);
-        headM = new THREE.Mesh(new THREE.PlaneGeometry(HEAD_S, HEAD_S), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, alphaTest: 0.02 }));
-        headM.position.set(0, -0.02, 0.2); headM.frustumCulled = false; headM.renderOrder = 3;
-        for (const c of rig.children.slice()) if (c !== mouth) c.visible = false;
-        lipG.visible = false; inner.visible = false; vortex.visible = false;
-        rig.add(headM); modelOn = true;
+        let url = 'assets/models/maw_head.webp', meta = { n: 59, cols: 8, rows: 8, fps: 24 };
+        const own = window.api && window.api.mawGet ? await window.api.mawGet() : null;
+        if (own && own.url) { url = own.url; meta = own; }
+        const tex = await new THREE.TextureLoader().loadAsync(url);
+        tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter;
+        headN = meta.n; headCols = meta.cols; headRows = meta.rows; headFps = meta.fps || 24; tex.repeat.set(1 / headCols, 1 / headRows);
+        const fa = (tex.image.width / headCols) / (tex.image.height / headRows);
+        if (!headM) {
+          // drawn after everything that flies around (satellites, moon ...), so they pass BEHIND the head and never through it
+          headM = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, alphaTest: 0.02 }));
+          headM.position.set(0, -0.02, 0.2); headM.frustumCulled = false; headM.renderOrder = 45;
+          for (const c of rig.children.slice()) if (c !== mouth) c.visible = false;
+          lipG.visible = false; inner.visible = false; vortex.visible = false;
+          rig.add(headM); modelOn = true;
+        } else { const old = headM.material.map; headM.material.map = tex; headM.material.needsUpdate = true; if (old) old.dispose(); }
+        headM.userData.base = fa >= 1 ? [HEAD_S, HEAD_S / fa] : [HEAD_S * fa, HEAD_S]; headM.scale.set(headM.userData.base[0], headM.userData.base[1], 1);
       } catch (e) { /* the old drawn monster stays */ }
-    })();
+    }
+    mawReload = loadHead; loadHead();
     return { g, reset() { g.visible = true; rig.scale.setScalar(1); rig.rotation.z = 0; for (const w of waves) w.visible = false; }, update(t, dt, fire) {
       P0.copy(hover(t, 1.2, 0.32, 0.5)); g.position.copy(P0);
       mouth.lookAt(mw.copy(gL).add(tV3.set(0, 0, 3)).applyMatrix4(camera.matrixWorld)); mouth.position.set(modelOn ? -0.02 : 0, modelOn ? -0.04 : -0.06, modelOn ? 0.2 : 0.19);
@@ -1944,9 +1955,9 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       }
       for (let i = 0; i < eyes.length; i++) eyes[i].scale.set(1, (t * 0.9 + i * 0.37) % 2.4 < 0.12 ? 0.12 : 1, 1);
       if (modelOn) {      // the film runs (the last picture equals the first one, so it is left out), the head swells with the open mouth
-        const tt = timeU.value, fi = Math.floor(timeU.value * HEAD_FPS) % HEAD_N, tx = headM.material.map;
-        tx.offset.set((fi % HEAD_C) / HEAD_C, 1 - (Math.floor(fi / HEAD_C) + 1) / HEAD_C);
-        headM.scale.set(1 + 0.04 * lastOpen, 1 + 0.08 * lastOpen, 1);
+        const tt = timeU.value, fi = Math.floor(timeU.value * headFps) % headN, tx = headM.material.map, bs = headM.userData.base || [HEAD_S, HEAD_S];
+        tx.offset.set((fi % headCols) / headCols, 1 - (Math.floor(fi / headCols) + 1) / headRows);
+        headM.scale.set(bs[0] * (1 + 0.04 * lastOpen), bs[1] * (1 + 0.08 * lastOpen), 1);
         // eight arms: out of the sides of the body, down to the globe, then each one winds round it on its own great circle; while the globe cracks they tighten
         const hitT = 2.9, rel = fire && MON.burst ? ease3((t - (hitT + 1.0)) / 0.7) : 0;
         const reach = Math.max(0.04, (fire ? ease3((t - 0.5) / 1.5) : 0.6 * ease3((t - 0.9) / 1.6)) * (1 - 0.95 * rel)), squeeze = fire ? ease3((t - 1.8) / 1.2) * (1 - rel) : 0;
@@ -2443,7 +2454,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       };
       step();
     },
-    reloadSat: () => { loadSat(); loadHero(); },
+    reloadSat: () => { loadSat(); loadHero(); if (mawReload) mawReload(); },
     setHeroScale(s) { heroSize = Math.max(0.2, Math.min(3, +s || 1)); },
     spinNow: () => (spinOver ?? (0.07 + spinBoost)),
     /** the globe bursts into pieces right now (e.g. after the paw of the cat) */

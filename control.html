@@ -512,6 +512,18 @@
       <p class="hint">Hier siehst du alle Bilder, die im Spiel durchs Bild fliegen. „Ersetzen“ kopiert dein SVG in den richtigen Ordner unter den richtigen Namen, „Original“ holt das mitgelieferte Bild zurück. Das Spiel übernimmt Änderungen sofort.</p>
       <label class="chk"><input type="checkbox" class="flag" data-flag="mypic" checked> Eigene Bilder fliegen ab und zu durchs Bild</label>
       <div id="picBuilt"></div>
+      <label style="margin-top:12px">Schlund-Kopf (Film)</label>
+      <div class="pic" id="mawHead" style="width:auto;max-width:520px">
+        <div class="th" style="height:150px"><img id="mawPrev" style="max-height:150px"></div>
+        <div class="hint" id="mawInfo">-</div>
+        <div class="row" style="flex-wrap:wrap;gap:6px;align-items:center">
+          <button class="sec" id="mawPick" style="margin:0">Film wählen...</button><button class="sec" id="mawOrig" style="margin:0">Original</button><button class="sec" id="mawShow" style="margin:0">Im Spiel zeigen</button>
+          <span>Bilder pro Sekunde</span><input type="number" id="mawFps" min="1" max="60" value="24" style="width:60px">
+          <span>größte Bildseite</span><select id="mawSize" style="width:auto"><option value="512">512 (scharf)</option><option value="384">384</option><option value="256">256 (spart Speicher)</option></select>
+        </div>
+        <p class="hint">Entweder <b>alle Einzelbilder</b> (PNG oder WebP mit durchsichtigem Hintergrund, nummeriert, zum Beispiel Frame-01 bis Frame-60) auf einmal wählen, oder <b>eine animierte Datei</b> (WebP, APNG oder GIF). Das Programm setzt daraus einen Bilderbogen zusammen. Ist das letzte Bild gleich dem ersten, wird es weggelassen. Weniger Bilder und eine kleinere Bildseite sparen Speicher.</p>
+        <input type="file" id="mawFiles" accept="image/png,image/webp,image/gif" multiple style="display:none">
+      </div>
       <label>Eigene Bilder (SVG, PNG, JPG)</label>
       <div class="pics" id="picCustom"></div>
       <div class="row"><button class="sec" id="picAdd" style="margin:0">Bild hinzufügen...</button><button class="sec" id="picOpenCustom" style="margin:0">Ordner öffnen</button></div>
