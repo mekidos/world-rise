@@ -47,8 +47,8 @@ const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = v => Math.
 /** drawn pictures of the monsters (they look like the real ones); the box is 100 x 100, the middle is (0,0) */
 const customIcons = {};      // kind -> picture (canvas) the user put in instead of the drawn icon (settings: DOOM tab)
 export function setWheelIcons(map) { for (const k of Object.keys(customIcons)) delete customIcons[k]; Object.assign(customIcons, map || {}); }
-function drawIcon(kind, g, S) {
-  const ci = customIcons[kind];
+function drawIcon(kind, g, S, drawn) {
+  const ci = drawn ? null : customIcons[kind];
   if (ci) { const k = Math.min(S / ci.width, S / ci.height); g.drawImage(ci, -ci.width * k / 2, -ci.height * k / 2, ci.width * k, ci.height * k); return; }
   g.save(); g.scale(S / 100, S / 100); g.lineJoin = g.lineCap = 'round';
   const ell = (x, y, rx, ry, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill(); };
@@ -103,6 +103,8 @@ function drawIcon(kind, g, S) {
   }
   g.restore();
 }
+/** the DRAWN icon (not the user's own picture) as a small picture address: for the settings window, so the originals can be seen there */
+export function drawnIconURL(kind, px = 140) { const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'); g.translate(px / 2, px / 2); drawIcon(kind, g, px * 0.96, true); return c.toDataURL('image/png'); }
 function iconCanvas(kind, px = 512) { const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'); g.translate(px / 2, px / 2); drawIcon(kind, g, px * 0.96); return c; }
 
 function drawWheel(kinds) {

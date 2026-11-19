@@ -1116,6 +1116,17 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     for (const o of orbiters) if (o.kind === kind) o.on = on;
   }
   const qy = new THREE.Quaternion(), YAX = new THREE.Vector3(0, 1, 0);
+  // the moon's orbit (one place for it: the moon and the Death Star that is made out of it both use it)
+  let moonAng = 0, moonSpeed = 1, moonWait = null;
+  const moonPos = (out, a = moonAng) => out.set(Math.cos(a) * 1.4, 0.8 + 0.22 * Math.sin(a * 0.6), Math.sin(a) * 1.9);
+  const mvA = new THREE.Vector3(), mvB = new THREE.Vector3(), mvC = new THREE.Vector3();
+  /** is the moon on the screen and not behind the globe? */
+  function moonInView() {
+    if (!extras.moon || cam.h <= 5.6) return false;
+    moonPos(mvA); mvB.copy(camera.position).normalize(); const dot = mvA.dot(mvB), perp2 = mvA.lengthSq() - dot * dot;
+    if (dot < 0 && perp2 < 1.25) return false;      // behind the globe
+    mvC.copy(mvA).project(camera); return Math.abs(mvC.x) < 0.85 && Math.abs(mvC.y) < 0.85;
+  }
   // polar lights: two glowing curtains around the poles
   const auroras = [1, -1].map(sgn => {
     const lat = 69 * DEG, geoA = new THREE.CylinderGeometry(Math.cos(lat - 0.03) * 1.075, Math.cos(lat) * 1.012, 0.1, 120, 1, true);
@@ -2045,7 +2056,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         L.set(gL.x + s * 0.12, gL.y + 1.08, gL.z + 2.0); A.copy(gL).add(tmpP.set(0, 0.5, 0.86).normalize());
         cue('whoosh');
       }
-      if (!fire && MON.hadMoon) { const a = timeU.value * 0.06, R = 2.3, tl = 0.32; M.set(Math.cos(a) * R, Math.sin(a) * R * Math.sin(tl), Math.sin(a) * R * Math.cos(tl)); camera.worldToLocal(M); }      // it stays on the track of the moon
+      if (!fire && MON.hadMoon) { moonPos(M); camera.worldToLocal(M); }      // it stays on the track of the moon (the same orbit as the moon itself)
       // 1. the moon is transformed: it shrinks, the battle station grows out of it
       const u = Math.min(1, t / 1.5), e = ease3(u);
       moon.position.copy(M).applyMatrix4(camera.matrixWorld); moon.scale.setScalar(Math.max(0.01, 1 - 0.45 * e)); moon.visible = t < 1.2;
@@ -2239,7 +2250,13 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     const far = cam.h > 5.6;        // moon, planes, ships, satellites and the sun belong to the wide view only: they vanish the moment the camera starts to zoom
     moon.visible = extras.moon && far;
     sunDisc.visible = extras.sun && far;
-    if (moon.visible) { const a = t * 0.06; moon.position.set(Math.cos(a) * 1.4, 0.8 + 0.22 * Math.sin(a * 0.6), Math.sin(a) * 1.9); moon.rotation.y = -a; }      // an orbit closer to the middle of the picture: the moon stays longer and more often in view      // an even circle, a little tilted
+    moonAng += dt * 0.06 * moonSpeed;
+    if (moonWait) {      // a Death Star is called but the moon is out of sight: the moon runs faster until it is in the picture, then it turns into the station
+      moonWait.t += dt;
+      if (cam.h <= 5.6) { moonWait = null; moonSpeed = 1; }
+      else if (moonInView() || moonWait.t > 2.5) { const w = moonWait; moonWait = null; moonSpeed = 1; startMonster(w.kind, w.mode, w.cueFn); }
+    }
+    if (moon.visible) { moonPos(moon.position); moon.rotation.y = -moonAng; }      // an orbit closer to the middle of the picture: the moon stays longer and more often in view      // an even circle, a little tilted
     for (const o of orbiters) {
       o.a += o.sp * dt;
       let vis = o.on && far;
@@ -2286,7 +2303,11 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     moveFlag(x, y, w) { if (!winFlag) return; const D = 2.0, p = camPos(x, y, D); winFlag.root.position.set(p.x, p.y, -D); winFlag.scale = w * 2 * p.halfH; },
     /** the superhero circles the globe; destroy = the globe ends up spinning so fast that it flies apart */
     /** a big monster: kraken, golem, worm, maw or frost. mode 'charge' = it shows off and leaves, 'fire' = it destroys the globe. cue(name) is called for its sounds. */
-    monster(kind, mode, cueFn) { if (ST.mode || HERO.t >= 0) return false; return startMonster(kind, mode, cueFn); },
+    monster(kind, mode, cueFn) {
+      if (ST.mode || HERO.t >= 0) return false;
+      if (kind === 'station' && !moonWait && !MON.kind && boom.t < 0 && extras.moon && cam.h > 5.6 && !moonInView()) { moonWait = { kind, mode, cueFn, t: 0 }; moonSpeed = 14; return true; }      // the real moon is out of sight: it speeds up first
+      return startMonster(kind, mode, cueFn);
+    },
     hero(destroy = false) { if (HERO.t >= 0 || boom.t >= 0 || MON.kind) return; HERO.t = 0; HERO.phi = Math.PI / 2; HERO.px = 9; HERO.dir = -1; HERO.destroy = destroy; HERO.done = false; hero.visible = heroTrail.visible = true; },
     /** after the globe was destroyed: the pieces fly back together (about 2.4 s). Returns false when there is nothing to rebuild. */
     rebuild() {
@@ -2305,6 +2326,24 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     setLite(on) { liteU.value = on ? 1 : 0; },
     isLite: () => liteU.value === 1,
     /** loads the flags of all countries in the background (a little at a time, never during a flight), so the first approach to a country does not stutter */
+    /** compiles the programs of all hidden objects (monsters, stations, explosion ...) and draws them once, so nothing has to be prepared when they appear for the first time */
+    warmShaders() {
+      const hidden = [], show = o => { if (o && o.visible === false) { o.visible = true; hidden.push(o); } };
+      try {
+        for (const m of Object.values(monsters)) show(m.g);
+        for (const o of [station, eye, hero, heroTrail, cometHead, cometSparks, teleCol, teleRing, beam, hit, crackShell, iceShell, impact, frag, ...boomSprites]) show(o);
+        renderer.compile(scene, camera); renderer.render(scene, camera);
+      } catch (e) { /* warming up is only an extra */ }
+      hidden.forEach(o => { o.visible = false; });
+    },
+    /** loads all flags at once (one after the other, with room for the screen in between); progress(done, total) */
+    async preloadFlagsNow(progress) {
+      const list = [...byId.values()]; let i = 0;
+      for (const e of list) {
+        try { const t = await flagTexture(e.c); if (t && renderer.initTexture) renderer.initTexture(t); } catch (x) { /* next */ }
+        i++; if (progress) progress(i, list.length); if (i % 5 === 0) await new Promise(r => setTimeout(r, 0));
+      }
+    },
     preloadFlags() {
       if (preloading) return; preloading = true;
       const list = [...byId.values()]; let i = 0;
@@ -2390,7 +2429,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     /** where the name label of a country is on the screen: centre (0..1), height (fraction of the picture height) - for the little profile pictures below it */
     exploding: () => boom.t >= 0 || boom.re >= 0 || boom.post >= 0,
     monsterKind: () => MON.kind || (ST.mode ? 'station' : '') || (HERO.t >= 0 ? 'hero' : ''),
-    monsterActive: () => !!MON.kind || !!ST.mode || HERO.t >= 0,
+    monsterActive: () => !!MON.kind || !!ST.mode || HERO.t >= 0 || !!moonWait,
     labelBox(id) {
       const e = byId.get(id); if (!e || labelHide || trophy || boom.t >= 0 || boom.post >= 0 || MON.kind) return null;
       const lp = e.c.label && !e.c.fun ? e.c.label : e.c.center, d = e.labelDir || (e.labelDir = unit(lp[0], lp[1]));

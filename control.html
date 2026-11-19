@@ -87,7 +87,8 @@
   .msg { transition:opacity .5s; } .msg.gone { opacity:0; }
   label.chk { display:flex; align-items:center; gap:8px; color:var(--text); font-size:13px; margin:10px 0 0; cursor:pointer; }
   .blk.collapsed .bb { display:none; } .bh .fold { margin:0 0 0 auto; padding:0 8px; background:none; border:0; color:var(--muted); font-size:16px; cursor:pointer; } .blk.collapsed .bh .fold { transform:rotate(-90deg); }
-  #top { display:flex; align-items:center; gap:14px; } #topBtns { display:flex; gap:6px; } #topBtns button { margin:0; padding:4px 12px; } #topBtns button.on { background:var(--ok); color:#04170a; }
+  #top { display:flex; align-items:center; gap:14px; } #topBtns { display:flex; gap:6px; } #topBtns button { margin:0; padding:4px 12px; } #topBtns button.on { background:var(--ok); color:#04170a; } #topBtns button.off { background:#c2303c; color:#fff; }
+  #topBtns button { box-sizing:border-box; height:32px; white-space:nowrap; } #hdrPause { width:112px; } #hdrMove { width:132px; } #hdrWarm { width:168px; }
   .blk.collapsed { outline:2px solid #38ff5e; outline-offset:-2px; }
   .pic.drop { outline:3px dashed #38ff5e; background:#143a22; }
   .pic.found { outline:3px solid #38ff5e; box-shadow:0 0 14px #38ff5e88; }
@@ -167,7 +168,7 @@
 </head>
 <body>
 <div id="app">
-  <header id="top"><h1>World Rise Einstellungen</h1><span id="topBtns"><button class="sec" id="hdrPause" title="Pause: das Spiel hält an und alle sichtbaren Teile lassen sich verschieben. Play: es läuft an derselben Stelle weiter.">&#10074;&#10074; Pause</button><button class="sec" id="hdrMove" title="Teile im laufenden Spiel verschieben und vergrößern (im Spielfenster geht auch Strg + Klick)">&#10021; Verschieben</button></span></header>
+  <header id="top"><h1>World Rise Einstellungen</h1><span id="topBtns"><button class="sec" id="hdrPause" title="Pause: das Spiel hält an und alle sichtbaren Teile lassen sich verschieben. Play: es läuft an derselben Stelle weiter.">&#10074;&#10074; Pause</button><button class="sec" id="hdrMove" title="Teile im laufenden Spiel verschieben und vergrößern (im Spielfenster geht auch Strg + Klick)">&#10021; Verschieben</button><button class="sec off" id="hdrWarm" title="Optimierungs-Lauf: das Spiel stoppt, alles wird vorgeladen und vorbereitet, danach startet das Spiel neu. Am besten vor dem LIVE-Start einmal ausführen.">&#9881; Optimieren: AUS</button></span></header>
   <div id="gearSrc" style="display:none"><input type="text" id="search" placeholder="Einstellung suchen..."><div id="topStatus" class="status">-</div></div>
   <nav id="tabbar"></nav>
   <main id="panes"></main>
@@ -190,6 +191,10 @@
       <div class="status" id="perfLive">Aus.</div>
       <div class="row"><button class="sec" id="perfOpen" style="margin:0">Berichte-Ordner öffnen</button></div>
       <p class="hint">Der Bericht wird alle 5 Sekunden und beim Ausschalten automatisch in eine Textdatei im Ordner „leistung“ neben dem Programm geschrieben. Du musst nichts speichern. Schalte nach dem Testlauf aus und sag mir Bescheid, dann lese ich die Datei.</p>
+      <label style="margin-top:12px">Wie viele Zeichen von Namen angezeigt werden</label>
+      <div class="row"><span>Schild beim Anflug</span><input type="number" data-xo="nameLenPill" min="3" max="30" value="8" style="width:60px"><span>Podest</span><input type="number" data-xo="nameLenPodium" min="3" max="30" value="8" style="width:60px"></div>
+      <div class="row"><span>Danke-Banner</span><input type="number" data-xo="nameLenThanks" min="3" max="30" value="16" style="width:60px"><span>Geschenk-Hinweis</span><input type="number" data-xo="nameLenBonus" min="3" max="30" value="14" style="width:60px"></div>
+      <p class="hint">Längere Namen werden abgeschnitten, damit die Grafik nicht bricht.</p>
       <label style="margin-top:12px">Automatische Qualität</label>
       <label class="sw"><input type="checkbox" data-xo="adaptive"><span class="tr"><i></i></span><em>Wird das Spiel zu langsam (3 Sekunden unter 40 Bilder pro Sekunde), schaltet es Wolken und Boden-Detail ab, und bei über 55 für 10 Sekunden wieder an</em></label>
       <label style="margin-top:12px">Einstellung suchen</label><div id="gearSearch"></div><p class="hint">Zeigt bei den Tabs, in denen etwas gefunden wurde, eine Zahl. Die passenden Blöcke sind gelb umrandet.</p>

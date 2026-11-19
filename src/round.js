@@ -291,6 +291,9 @@ const CSS = `
   .cv.edit { pointer-events:auto; } .cv.edit .cvh, .cv.edit .cvs { cursor:move; outline:0.4vw dashed #38ff5e; background:#38ff5e22; user-select:none; }
   .cv .cvh { line-height:1.05; letter-spacing:.03em; color:#fff; -webkit-text-stroke:0.5vw #0b1a3a; paint-order:stroke fill; text-shadow:0 0 5vw #4aa8ff, 0 1vw 1vw #000a; }
   .cv .cvs { line-height:1.2; color:#ffe14a; -webkit-text-stroke:0.35vw #2a1c00; paint-order:stroke fill; text-shadow:0 0 3vw #ff8a1a, 0 0.8vw 1vw #000a; }
+  .warm { position:absolute; inset:0; z-index:30; background:#02030aee; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3vw; color:#fff; font:800 5vw "Segoe UI",sans-serif; text-align:center; padding:0 8vw; }
+  .warm small { font:600 3.4vw "Segoe UI",sans-serif; color:#9fc0ff; }
+  .warm .bar { width:70vw; height:3vw; border-radius:2vw; background:#1a1f38; overflow:hidden; border:0.3vw solid #ffffff33; } .warm .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,#7b2cbf,#4be08a); transition:width .25s; }
   .rkfly { position:absolute; z-index:6; font-style:normal; font-size:3.4vw; line-height:1; margin:-1.7vw 0 0 -1.7vw; pointer-events:none; animation:rkfly 1s ease-in forwards; text-shadow:0 0 1.2vw #ffd84a; }
   @keyframes rkfly { 0% { transform:translate(var(--dx),var(--dy)) scale(.5); opacity:0; } 25% { opacity:1; } 100% { transform:translate(0,0) scale(1.15); opacity:0; } }
   @keyframes rk-in { from { opacity:0; } to { opacity:1; } }
@@ -524,6 +527,13 @@ export function createRoundHud(hud) {
     },
     /** name: one of HEADER_EFFECTS, or anything else for no effect */
     setHint,
+    /** the optimisation run: a dark screen with a text and a progress bar (null = remove) */
+    warm(text, sub, pct) {
+      let e = hud.querySelector('.warm');
+      if (text == null) { if (e) e.remove(); return; }
+      if (!e) { e = document.createElement('div'); e.className = 'warm'; e.innerHTML = '<div class="wt"></div><div class="bar"><i></i></div><small></small>'; hud.appendChild(e); }
+      e.querySelector('.wt').textContent = text; e.querySelector('small').textContent = sub || ''; e.querySelector('.bar i').style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
+    },
     /** title / closing picture over the whole game picture */
     showCover(img, head, sub) {
       let e = hud.querySelector('.cv'); if (!e) { e = document.createElement('div'); e.className = 'cv'; e.innerHTML = '<div class="cvbg"></div><div class="cvh"></div><div class="cvs"></div>'; hud.appendChild(e); }
@@ -607,7 +617,8 @@ export function createRoundHud(hud) {
           const b = el('p p' + (k + 1), pod);
           el('pa', b).style.backgroundImage = `url("${u.avatar || placeholderAvatar(u.name)}")`;
           if (k === 0) el('picon icw ic-' + iconName, b, rankIcon);      // the same moving icon as in the live ranking
-          el('pn', b, String(u.name).slice(0, 8)); el('pp', b, fmt(u.pts) + ' m'); if (u.acct > 0) el('pc', b, '\u{1F4B0} ' + fmt(u.acct)); el('st', b, String(k + 1));
+          el('pn', b, String(u.name));      // (the name was already cut to the length from the settings)
+           el('pp', b, fmt(u.pts) + ' m'); if (u.acct > 0) el('pc', b, '\u{1F4B0} ' + fmt(u.acct)); el('st', b, String(k + 1));
         }
       }
       if (res.winner) {

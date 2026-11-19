@@ -528,6 +528,8 @@ api.onCtl(m => {
   else if (m.type === 'ready') gameReady(m);
   else if (m.type === 'roundStarted') clearLog();
   else if (m.type === 'giftWarn') { const el = addEntry(null, 'Geschenk', m.text, 'chat'); el.style.color = '#ff6a74'; el.style.fontWeight = '700'; }
+  else if (m.type === 'warmDone') { window.__warmDone && window.__warmDone(); }
+  else if (m.type === 'wheelIcons') { WHEEL_PREV = m.icons || {}; drawWheelIcons(); }
   else if (m.type === 'coverPos') { window.__coverPos && window.__coverPos(m); }
   else if (m.type === 'perfTick') { const e = $('perfLive'); e.textContent = m.fps + ' Bilder/s   schlechtester Frame: ' + m.worst + ' ms   Tätigkeit: ' + m.act; e.style.color = m.fps >= 55 ? '#4be08a' : m.fps >= 30 ? '#ffd84a' : '#ff6a74'; }
   else if (m.type === 'perfReport') { api.perfSave(m.text, m.fresh).then(f => { if (f) $('perfLive').title = f; }); }
@@ -826,13 +828,14 @@ async function fillCards(grid, names, o = {}) {
     const svg = await api.extraGet(name), card = document.createElement('div'); card.className = 'pic';
     card.innerHTML = '<div class="th"></div><b></b><br><button class="sec">Ersetzen...</button><button class="sec">Original</button><button class="sec">Ordner</button>' + (o.show ? '<button class="sec">Im Spiel zeigen</button>' : ''); card.dataset.name = name;
     card.querySelector('b').textContent = title;
-    if (svg) { const im = document.createElement('img'); im.src = svg; card.querySelector('.th').appendChild(im); } else card.querySelector('.th').textContent = o.none || 'kein Bild';
+    if (svg) { const im = document.createElement('img'); im.src = svg; card.querySelector('.th').appendChild(im); } else if (WHEEL_PREV[name.replace(/^w_/, '')]) { const im = document.createElement('img'); im.src = WHEEL_PREV[name.replace(/^w_/, '')]; im.title = 'das gezeichnete Original-Symbol'; card.querySelector('.th').appendChild(im); } else card.querySelector('.th').textContent = o.none || 'kein Bild';
     const [rb, ob, fb, sb] = card.querySelectorAll('button'); fb.classList.add('ord'); fb.onclick = () => api.showFile('builtin', name); if (sb) sb.onclick = () => api.ctl({ type: 'showExtra', name }); if (o.scale) scaleRow(card, name);
     rb.onclick = async () => { if (await api.extraReplace(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); drawWheelIcons(); } };
     ob.onclick = async () => { if (await api.extraRestore(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); drawWheelIcons(); } };
     grid.appendChild(card);
   }
 }
+let WHEEL_PREV = {};      // the drawn originals of the wheel icons (sent by the game)
 const WHEEL_PICS = [['w_kraken', 'Auge mit Tentakeln'], ['w_golem', 'Golem'], ['w_worm', 'Riesenwurm'], ['w_maw', 'Schlund'], ['w_frost', 'Frost-Kristallwesen'], ['w_meteor', 'Meteor'], ['w_station', 'Death Star'], ['w_hero', 'Superheld'], ['w_cat', 'Lucky Cat']];
 async function drawWheelIcons() { const g = $('wiGrid'); if (!g) return; g.textContent = ''; await fillCards(g, WHEEL_PICS, { none: 'gezeichnetes Symbol' }); }
 async function drawPicEdit() {
@@ -960,4 +963,13 @@ if ($('cvEditT')) {
     const fx = document.querySelector('[data-xo="' + k + 'X"]'), fy = document.querySelector('[data-xo="' + k + 'Y"]');
     if (fx && fy) { fx.value = m.x; fy.value = m.y; fy.dispatchEvent(new Event('change')); }
   };
+}
+
+// ================= optimisation run (header button) =================
+{
+  let warming = false;
+  const b = $('hdrWarm'), upd = () => { b.textContent = '\u2699 Optimieren: ' + (warming ? 'EIN' : 'AUS'); b.classList.toggle('on', warming); b.classList.toggle('off', !warming); };
+  b.onclick = () => { warming = !warming; upd(); api.ctl({ type: 'warm', on: warming }); };
+  window.__warmDone = () => { warming = false; upd(); };
+  upd();
 }
