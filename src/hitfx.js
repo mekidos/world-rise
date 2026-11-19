@@ -269,6 +269,33 @@ export function createHitFx(hud, globe) {
     x.restore();
     return c;
   }
+  /** where the sleigh ends (rear edge and height of the picture, as fractions): the trail starts exactly there. Found once from the transparent pixels of the picture. */
+  function picBox(c) {
+    if (c.bb) return c.bb;
+    const H = 96, Wd = Math.max(8, Math.round(H * c.width / c.height)), sm = document.createElement('canvas'); sm.width = Wd; sm.height = H;
+    const x = sm.getContext('2d'); x.drawImage(c, 0, 0, Wd, H);
+    let d = null; try { d = x.getImageData(0, 0, Wd, H).data; } catch (e) { d = null; }
+    if (!d) return (c.bb = { x1: 0.9, ry: 0.5 });
+    let x1 = -1; for (let xx = Wd - 1; xx >= 0 && x1 < 0; xx--) for (let yy = 0; yy < H; yy++) if (d[(yy * Wd + xx) * 4 + 3] > 40) { x1 = xx; break; }
+    if (x1 < 0) x1 = Wd - 1;
+    let sy = 0, n = 0; for (let xx = Math.max(0, x1 - Math.round(Wd * 0.08)); xx <= x1; xx++) for (let yy = 0; yy < H; yy++) if (d[(yy * Wd + xx) * 4 + 3] > 40) { sy += yy; n++; }
+    return (c.bb = { x1: (x1 + 1) / Wd, ry: n ? sy / n / H : 0.5 });
+  }
+  /** the magic trail behind the sleigh (as in the films): fine gold glitter, twinkling stars and a soft shimmering glow; everything stays where it was born and fades slowly while the sleigh flies on */
+  const TRAIL_COL = ['#fff6c8', '#ffffff', '#ffd84a', '#ffe9a0', '#bfe4ff', '#ffc2ec'];
+  function santaTrail(p, w, h, dt) {
+    const bb = picBox(p.pic), ox = p.x + (bb.x1 - 0.5) * w - w * 0.012, oy = p.y + (bb.ry - 0.5) * h;
+    const on = Math.min(1, p.age * 2.5, (1 - p.age / p.life) * 5);      // (it starts a moment after the sleigh appeared and stops when the sleigh fades out)
+    p.acc = (p.acc || 0) + dt * 230 * on;
+    const moved = Math.abs(p.vx) * dt;
+    while (p.acc >= 1 && parts.length < MAX_PARTS - 40) {
+      p.acc -= 1;
+      const x = ox + Math.random() * moved, y = oy + rnd(-0.07, 0.05) * h, r = Math.random();
+      if (r < 0.2) parts.push({ k: 'twinkle', x, y, vx: rnd(-6, 30), vy: rnd(-10, 40), g: 55, life: rnd(1.1, 2.4), age: 0, size: rnd(6, 16) * (h / 170), color: pick(TRAIL_COL), fr: rnd(9, 17), ph: rnd(0, TAU) });
+      else if (r < 0.28) flash(x, y, rnd(26, 52) * (h / 170), pick(['#ffd84a', '#fff0b0', '#9fd8ff', '#ffb8ea']), rnd(0.45, 0.8));
+      else spark(x, y, rnd(-12, 40), rnd(-20, 70), { g: 75, drag: 0.8, life: rnd(1.0, 2.4), color: pick(TRAIL_COL), size: rnd(1.4, 3.8), tail: 0.004 });
+    }
+  }
   const sky = {
     astronaut() {              // drifts slowly past, close to the viewer and always in front of the globe
       const side = Math.random() < 0.5 ? 1 : -1;
@@ -321,6 +348,14 @@ export function createHitFx(hud, globe) {
       g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, (1 - u) * 1.6);
       g.strokeStyle = p.color; g.lineWidth = p.size * (1 - 0.5 * u); g.lineCap = 'round';
       g.beginPath(); g.moveTo(px - p.vx * p.tail, py - p.vy * p.tail); g.lineTo(p.x, p.y); g.stroke();
+    } else if (p.k === 'twinkle') {      // a four-pointed star that glows and flickers
+      p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      const tw = 0.5 + 0.5 * Math.sin(p.age * p.fr + p.ph), s = p.size * (1 - 0.4 * u), gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, s * 1.7);
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, (1 - u) * 2) * (0.35 + 0.65 * tw);
+      gr.addColorStop(0, p.color); gr.addColorStop(1, '#0000'); g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, s * 1.7, 0, TAU); g.fill();
+      g.fillStyle = '#ffffff'; g.beginPath();
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, rr = i % 2 ? s * 0.28 : s * 1.5; g[i ? 'lineTo' : 'moveTo'](p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr); }
+      g.closePath(); g.fill();
     } else if (p.k === 'rect') {
       const f = Math.exp(-p.drag * dt);
       p.vx *= f; p.vy = p.vy * f + p.g * dt; p.x += p.vx * dt + Math.sin(p.age * 7 + p.rot) * 0.6; p.y += p.vy * dt; p.rot += p.vr * dt;
@@ -384,6 +419,7 @@ export function createHitFx(hud, globe) {
       p.x += p.vx * dt; p.y += (p.vy + Math.sin(p.age * 0.9) * 12) * dt; p.rot += p.vr * dt;
       const h = p.size * (scales[p.pic.file] || 1), w = h * p.pic.width / p.pic.height;
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, u * 12, (1 - u) * 12);
+      if (p.pic.file === 'santa') santaTrail(p, w, h, dt);      // (drawn before the picture: the sparkles sit behind the sleigh)
       g.save(); g.translate(p.x, p.y); g.rotate(p.rot);
       const ar = p.pic.width / p.pic.height;
       if (p.pic.file === 'astronaut' && ar > 0.74 && ar < 0.78) drawAstronaut(p, w, h); else g.drawImage(p.pic, -w / 2, -h / 2, w, h);

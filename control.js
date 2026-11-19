@@ -971,7 +971,7 @@ if ($('cvEditT')) {
   let warming = false;
   const b = $('hdrWarm'), upd = () => { b.textContent = '\u2699 Optimieren: ' + (warming ? 'EIN' : 'AUS'); b.classList.toggle('on', warming); b.classList.toggle('off', !warming); };
   b.onclick = () => { warming = !warming; upd(); api.ctl({ type: 'warm', on: warming }); };
-  window.__warmDone = (m) => { warming = false; upd(); if (m && m.secs) { b.title = 'Letzter Lauf: ' + m.secs + ' Sekunden' + (m.auto ? ' (automatisch beim Start)' : ''); } };
+  window.__warmDone = (m) => { warming = false; upd(); if (m && m.secs) { b.title = 'Letzter Lauf: ' + m.secs + ' Sekunden' + (m.auto ? ' (automatisch beim Start)' : '') + (m.cut ? ' - abgebrochen, weil es zu lange dauerte' : '') + '\n' + (m.laps || []).join('\n') + '\nMonster: ' + (m.mons || []).join(', '); window.__warmLast = m; console.log('Optimierung', m.secs, m.laps, m.mons); } };
   upd();
 }
 

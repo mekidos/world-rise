@@ -816,47 +816,57 @@ async function runWarmupInner(auto) {
   if (auto) await showCover('title', 0); else { hud.hideCover(); coverKind = ''; }
   const STEPS = ['Shader vorbereiten', 'Flaggen laden', 'Kamera-Flüge', 'Bilder und Symbole', 'Treffer-Effekte', 'Monster-Proben', 'Glücksrad-Probe'];
   // the live display: always in the settings window (only the user sees it); in the game picture only for a run the user started by hand (never for the viewers at the automatic start)
-  const say = (step, detail, p) => { if (!alive()) return; api.ctl({ type: 'warmProg', steps: STEPS, cur: step, detail, pct: p, ms: Math.round(performance.now() - t0), auto: !!auto }); if (!auto) hud.warmPanel(STEPS, step, detail, p, false); };
+  const lap = []; let lapStep = -1, lapT = t0, lastSay = -1, lastSayT = 0;      // how long each step took (shown in the settings: where did the time go?)
+  const say = (step, detail, p) => { if (!alive()) return; if (step !== lapStep) { const now = performance.now(); if (lapStep >= 0) lap.push(STEPS[lapStep] + ' ' + ((now - lapT) / 1000).toFixed(1) + ' s'); lapStep = step; lapT = now; }
+    // (not for every one of the 250 flags: each message makes the settings window redraw its list, that alone cost seconds)
+    const nowT = performance.now(); if (step === lastSay && p < 99 && nowT - lastSayT < 160) return; lastSay = step; lastSayT = nowT; api.ctl({ type: 'warmProg', steps: STEPS, cur: step, detail, pct: p, ms: Math.round(performance.now() - t0), auto: !!auto }); if (!auto) hud.warmPanel(STEPS, step, detail, p, false); };
   const ovw = async () => { for (let k = 0; k < 150 && alive() && (globe.isFlying() || globe.camHeight() < 5.8); k++) await wait(40); };
   say(0, 'Programme für Monster, Kampfstation und Explosion werden übersetzt ...', 2); await wait(300);
   if (alive()) globe.warmShaders(); await wait(150);
   say(1, 'Flaggen aller Länder werden geladen ...', 6);
-  if (alive()) await globe.preloadFlagsNow((i, n) => say(1, 'Flagge ' + i + ' von ' + n, 6 + 24 * i / n));
+  // the flags load while the camera tour runs (both took about 8 seconds, one after the other)
+  let flagsDone = false; const flagsP = alive() ? globe.preloadFlagsNow((i, n) => { if (i === n) flagsDone = true; }) : Promise.resolve();
   // the 12 countries that won most rounds in the last 7 days (the stream's own favourites), filled up with well-known ones
   let names = []; try { names = (await window.api.warmCountries()) || []; } catch (e) { names = []; }
   const tour = [], all = [...byIso2.values()]; for (const n of names) { const c = all.find(x => x.name === n); if (c && !tour.includes(c)) tour.push(c); }
   for (const k of ['US', 'BR', 'DE', 'JP', 'AU', 'IN', 'EG', 'IS', 'MN', 'ZA', 'FR', 'NZ']) { const c = byIso2.get(k); if (c && tour.length < 12 && !tour.includes(c)) tour.push(c); }
   for (let i = 0; i < tour.length && alive() && !over(); i++) {      // a quick tour of close-ups: country, name, ground and light are used once
-    say(2, 'Flug nach ' + tour[i].name + '  (' + (i + 1) + ' von ' + tour.length + ')', 30 + 25 * i / tour.length);
+    say(2, 'Flug nach ' + tour[i].name + '  (' + (i + 1) + ' von ' + tour.length + ')  · Flaggen laden nebenbei', 8 + 50 * i / tour.length);
     focusId = tour[i].id; globe.focus(tour[i].id); globe.flyTo(tour[i].id, 'country', 0.45); await wait(120);
     for (let k = 0; k < 120 && alive() && globe.isFlying(); k++) await wait(40);
     if (alive()) { globe.setPulseMode('pulse'); globe.pulse(tour[i].id, 0.02, 0.08); await wait(160); }
   }
   focusId = null; globe.focus(null); globe.overview(0.3);
+  if (!flagsDone && alive()) { say(2, 'Flaggen werden fertig geladen ...', 58); await flagsP; }
   say(3, 'Eigene Bilder, Rad-Symbole, Titel- und Abschlussbild ...', 58);
   if (alive()) { hitFx.reloadExtras(); await loadWheelIcons(); await coverImage('title'); await coverImage('ending'); }
   say(4, 'Treffer-Effekte werden einmal ausgelöst ...', 62);
   if (alive() && tour[0]) { for (const k of HIT_EFFECTS) { if (!alive()) break; try { hitFx.play(k, tour[0].id); } catch (e) { /* next */ } await wait(60); } }
   hitFx.clear();
   // every monster destroys the globe once, in fast motion (the pictures behind it are used once, so nothing has to be prepared later)
+  const monLap = [];
   for (const k of [...MONSTERS, 'hero']) {
     if (!alive() || over()) break;
+    const monT = performance.now();
     say(5, 'Monster-Probe: ' + ({ kraken: 'Auge mit Tentakeln', golem: 'Golem', worm: 'Riesenwurm', maw: 'Schlund', frost: 'Frost-Kristallwesen', meteor: 'Meteor', station: 'Kampfstation (Death Star)', hero: 'Superheld' }[k] || k), 66 + 26 * ([...MONSTERS, 'hero'].indexOf(k)) / (MONSTERS.length + 1));
     await ovw(); if (!alive()) break;
+    const tOvw = performance.now() - monT;
     let started = true; if (k === 'hero') globe.hero(true); else started = globe.monster(k, 'fire', () => {});
     if (started === false) continue;
-    const tm = performance.now();
+    const tm = performance.now(); let tSim = 0;
     let after = -1;      // (when the globe has burst, a few more steps follow, then the run goes on: the globe is put together again by rebuild)
-    for (let n = 0; n < 500 && alive() && performance.now() - tm < 7000; n++) { for (let j = 0; j < 8; j++) globe.update(0.05); await wait(16); if (n > 3 && !globe.monsterActive() && !globe.exploding()) break; if (globe.exploding()) { if (after < 0) after = 0; if (++after > 12) break; } }
+    for (let n = 0; n < 500 && alive() && performance.now() - tm < 7000; n++) { for (let j = 0; j < 12; j++) globe.update(0.05); await wait(16); if (n > 3 && !globe.monsterActive() && !globe.exploding()) break; if (globe.exploding()) { if (after < 0) after = 0; if (++after > 6) break; } }
+    tSim = performance.now() - tm;
     if (globe.rebuild()) for (let n = 0; n < 200 && alive() && globe.exploding(); n++) { for (let j = 0; j < 8; j++) globe.update(0.05); await wait(16); }
-    globe.restore(); globe.overview(0.01); hitFx.clear();
+    globe.restore(); globe.overview(0.01); hitFx.clear(); monLap.push(k + ' ' + ((performance.now() - monT) / 1000).toFixed(1) + ' s (Kamera ' + (tOvw / 1000).toFixed(1) + ', Szene ' + (tSim / 1000).toFixed(1) + ')');
   }
   // the wheel once, quick (its pictures are drawn once)
   if (alive() && !over() && wheel) {
     say(6, 'Das Glücksrad dreht einmal', 94);
     const kinds = [...MONSTERS, 'hero', 'cat'].filter(k => WHEEL_ITEMS[k]);
     try { wheel.spin(kinds, 0, { onTick() {}, onStop() {}, onGone() {}, onCue() {} }, { dur: 2, entrance: 'pop', alarm: false, extras: [], avatars: null, intro: true }); } catch (e) { /* only a rehearsal */ }
-    for (let k = 0; k < 400 && alive() && wheel.isBusy() && !over(); k++) await wait(40);
+    for (let k = 0; k < 400 && alive() && wheel.isBusy() && !over() && k < 85; k++) await wait(40);      // (once the winner is announced, everything has been drawn: the rest of the roll-out is not needed)
+    wheel.clear();
   }
   globe.overview(0.3);
   const ok = alive(), secs = ((performance.now() - t0) / 1000).toFixed(1);
@@ -864,7 +874,7 @@ async function runWarmupInner(auto) {
   if (ok) { say(STEPS.length, 'Fertig nach ' + secs + ' Sekunden', 100); if (!auto) await wait(1400); }
   hud.warmPanel(null); warmMode = false;
   if (auto) { hud.hideCover(); coverKind = ''; }
-  if (ok) { skipTitleOnce = auto; startRound(); api.ctl({ type: 'warmDone', ms: Math.round(performance.now() - t0), auto: !!auto, secs: +secs }); }
+  if (ok) { skipTitleOnce = auto; startRound(); api.ctl({ type: 'warmDone', ms: Math.round(performance.now() - t0), auto: !!auto, secs: +secs, laps: lap, mons: monLap, cut: over() }); }
 }
 /** the user's own pictures for the wheel icons (DOOM tab) */
 async function loadWheelIcons() {
