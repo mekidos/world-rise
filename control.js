@@ -528,7 +528,7 @@ api.onCtl(m => {
   else if (m.type === 'ready') gameReady(m);
   else if (m.type === 'roundStarted') clearLog();
   else if (m.type === 'giftWarn') { const el = addEntry(null, 'Geschenk', m.text, 'chat'); el.style.color = '#ff6a74'; el.style.fontWeight = '700'; }
-  else if (m.type === 'warmDone') { window.__warmDone && window.__warmDone(); }
+  else if (m.type === 'warmDone') { window.__warmDone && window.__warmDone(m); }
   else if (m.type === 'wheelIcons') { WHEEL_PREV = m.icons || {}; drawWheelIcons(); }
   else if (m.type === 'coverPos') { window.__coverPos && window.__coverPos(m); }
   else if (m.type === 'perfTick') { const e = $('perfLive'); e.textContent = m.fps + ' Bilder/s   schlechtester Frame: ' + m.worst + ' ms   Tätigkeit: ' + m.act; e.style.color = m.fps >= 55 ? '#4be08a' : m.fps >= 30 ? '#ffd84a' : '#ff6a74'; }
@@ -970,6 +970,21 @@ if ($('cvEditT')) {
   let warming = false;
   const b = $('hdrWarm'), upd = () => { b.textContent = '\u2699 Optimieren: ' + (warming ? 'EIN' : 'AUS'); b.classList.toggle('on', warming); b.classList.toggle('off', !warming); };
   b.onclick = () => { warming = !warming; upd(); api.ctl({ type: 'warm', on: warming }); };
-  window.__warmDone = () => { warming = false; upd(); };
+  window.__warmDone = (m) => { warming = false; upd(); if (m && m.secs) { b.title = 'Letzter Lauf: ' + m.secs + ' Sekunden' + (m.auto ? ' (automatisch beim Start)' : ''); } };
   upd();
+}
+
+// ================= mute button (header): music and effects to 0 % with one click, a second click brings the old volume back =================
+{
+  const b = $('hdrMute'); let saved = null;
+  const vols = () => ({ m: parseFloat($('musicVol').value) || 0, s: parseFloat($('sfxVol').value) || 0 });
+  const muted = () => { const v = vols(); return v.m === 0 && v.s === 0; };
+  const upd = () => { const mu = muted(); b.textContent = mu ? '\u{1F507}' : '\u{1F50A}'; b.classList.toggle('off', mu); b.title = mu ? 'Ton ist aus: ein Klick stellt die vorherige Lautstärke wieder her' : 'Musik und Effekte mit einem Klick auf 0 % stellen'; };
+  b.onclick = () => {
+    if (!muted()) { saved = vols(); api.saveConfig({ volBeforeMute: saved }); $('musicVol').value = 0; $('sfxVol').value = 0; }
+    else { const v = saved && (saved.m || saved.s) ? saved : { m: 0.05, s: 0.05 }; $('musicVol').value = v.m; $('sfxVol').value = v.s; }
+    pctLbl(); sendVol(); upd();
+  };
+  $('musicVol').addEventListener('input', upd); $('sfxVol').addEventListener('input', upd);
+  cfgReady.then(c => { saved = c.volBeforeMute || null; }); api.musicState().then(() => setTimeout(upd, 50)); upd();
 }

@@ -1117,7 +1117,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   }
   const qy = new THREE.Quaternion(), YAX = new THREE.Vector3(0, 1, 0);
   // the moon's orbit (one place for it: the moon and the Death Star that is made out of it both use it)
-  let moonAng = 0, moonSpeed = 1, moonWait = null;
+  let moonAng = 0, moonSpeed = 1, moonWait = null, fleetActive = false;      // fleetActive: the satellites stand around the globe for the Death Star
   const moonPos = (out, a = moonAng) => out.set(Math.cos(a) * 1.4, 0.8 + 0.22 * Math.sin(a * 0.6), Math.sin(a) * 1.9);
   const mvA = new THREE.Vector3(), mvB = new THREE.Vector3(), mvC = new THREE.Vector3();
   /** is the moon on the screen and not behind the globe? */
@@ -2046,10 +2046,35 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     const bm = (col, op) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     const layers = [new THREE.Mesh(cyl, bm(0x20ff60, 0.28)), new THREE.Mesh(cyl, bm(0x7dffa0, 0.6)), new THREE.Mesh(cyl, bm(0xffffff, 1.0))];
     for (const m of layers) { m.layers.enable(1); m.renderOrder = 9; m.frustumCulled = false; beamG.add(m); }
+    // the satellites join the Death Star: they place themselves around the globe and fire the same green laser at the same spot
+    const FN = 6, fleet = [], fbeams = [], dirS = new THREE.Vector3(), posS = new THREE.Vector3();
+    for (let i = 0; i < FN; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: satTex, transparent: true, depthTest: false })); sp.renderOrder = 11; sp.visible = false; camera.add(sp); fleet.push(sp);
+      const bg = new THREE.Group(); bg.visible = false; camera.add(bg);
+      const ms = [bm(0x20ff60, 0.28), bm(0x7dffa0, 0.6), bm(0xffffff, 1.0)].map(mat => { const m = new THREE.Mesh(cyl, mat); m.layers.enable(1); m.renderOrder = 9; m.frustumCulled = false; bg.add(m); return m; });
+      fbeams.push({ bg, ms });
+    }
+    function fleetHide() { fleetActive = false; for (const s of fleet) s.visible = false; for (const b of fbeams) b.bg.visible = false; }
+    function fleetUpdate(t, A, tBeam) {
+      if (!extras.sats || !orbiters.some(o => o.kind === 'sat' && o.on) || MON.done) { if (fleetActive) fleetHide(); return; }
+      const fu = Math.max(0, Math.min(1, (t - 0.8) / 1.6)), fe = ease3(fu); fleetActive = fu > 0;
+      const grow = Math.min(1, Math.max(0, (t - tBeam) / 0.14)), s = Math.min(1, Math.max(0, (t - tBeam) / 1.6)), w = 0.004 + 0.12 * Math.pow(s, 1.6) * 0.45, fl = 0.85 + 0.15 * Math.sin(t * 90);
+      for (let i = 0; i < FN; i++) {
+        const th = Math.PI * 0.5 + 0.45 + i * (2 * Math.PI - 0.9) / (FN - 1), r = 3.2 + (1.5 - 3.2) * fe;      // flies in from outside to a ring around the globe (the top stays free for the station)
+        const sp = fleet[i]; if (satTex && sp.material.map !== satTex) { sp.material.map = satTex; sp.material.needsUpdate = true; }
+        sp.visible = fu > 0; posS.set(gL.x + Math.cos(th) * r, gL.y + Math.sin(th) * r * 0.95, gL.z + 0.3); sp.position.copy(posS); sp.scale.set(0.16 * satAsp, 0.16, 1);
+        const fb = fbeams[i];
+        if (t >= tBeam) {
+          dirS.copy(A).sub(posS); const len = dirS.length() * grow; dirS.normalize();
+          fb.bg.visible = true; fb.bg.position.copy(posS); fb.bg.quaternion.setFromUnitVectors(YAX, dirS);
+          fb.ms[0].scale.set(w * 3.2 * fl, len, w * 3.2 * fl); fb.ms[1].scale.set(w * 1.7, len, w * 1.7); fb.ms[2].scale.set(w * 0.7, len, w * 0.7);
+        } else fb.bg.visible = false;
+      }
+    }
     const spot = glowSprite(g2 => radial(g2, 64, 64, 64, [[0, '#ffffff'], [0.2, 'rgba(190,255,205,0.95)'], [0.5, 'rgba(60,255,110,0.5)'], [1, 'rgba(0,255,60,0)']]), 128, 128);
     spot.renderOrder = 10; spot.visible = false; camera.add(spot);
     const M = new THREE.Vector3(), L = new THREE.Vector3(), A = new THREE.Vector3(), dir = new THREE.Vector3(), mo = new THREE.Vector3(), tmpP = new THREE.Vector3();
-    return { g, reset() { beamG.visible = false; spot.visible = false; U.charge.value = 0; body.scale.setScalar(1); g.visible = true; MON.stset = false; moon.scale.setScalar(1); }, update(t, dt, fire) {
+    return { g, reset() { fleetHide(); beamG.visible = false; spot.visible = false; U.charge.value = 0; body.scale.setScalar(1); g.visible = true; MON.stset = false; moon.scale.setScalar(1); }, update(t, dt, fire) {
       if (!MON.stset) {
         MON.stset = true; const s = MON.side; MON.hadMoon = moon.visible;
         if (moon.visible) camera.worldToLocal(M.copy(moon.position)); else M.set(s * MON.hw * 0.45, MON.hh * 0.32, gL.z + 0.4);      // no moon in the picture: it comes into it right here
@@ -2085,6 +2110,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       }
       // 2. the beam: first thin, then thicker, until it is wide enough to destroy the earth
       const T_BEAM = 4.4;
+      if (fire) fleetUpdate(t, A, T_BEAM);      // the satellites build up around the globe and shoot with it
       if (t >= T_BEAM && !MON.done) {
         if (!MON.c3) { MON.c3 = 1; cue('laser'); }
         const s = Math.min(1, (t - T_BEAM) / 1.6), w = 0.004 + 0.12 * Math.pow(s, 1.6), grow = Math.min(1, (t - T_BEAM) / 0.14);
@@ -2095,7 +2121,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         layers[0].scale.set(w * 3.2 * fl, len, w * 3.2 * fl); layers[1].scale.set(w * 1.7, len, w * 1.7); layers[2].scale.set(w * 0.7, len, w * 0.7);
         spot.visible = grow >= 1; spot.position.copy(A); spot.scale.setScalar(0.25 + 1.6 * s * fl);
         wob(0.02 + 0.1 * s); setCracks(0.15 + 0.8 * s, 0x66ff88);
-        if (t > T_BEAM + 1.7) { MON.done = true; beamG.visible = false; spot.visible = false; setCracks(0); explode(); cue('boom'); MON.beamedAway = true; }
+        if (t > T_BEAM + 1.7) { MON.done = true; beamG.visible = false; spot.visible = false; setCracks(0); fleetHide(); explode(); cue('boom'); MON.beamedAway = true; }
       }
       if (MON.done && t > T_BEAM + 2.2) { if (beamAway(g, (t - T_BEAM - 2.2) / 1.25)) g.visible = false; }      // it beams itself away after the explosion
       return false;
@@ -2264,7 +2290,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         tmp.set(Math.cos(o.a) * 1, 0, -Math.sin(o.a)).applyQuaternion(o.q0);
         vis = !isLand(tmp);
       }
-      o.g.visible = vis;
+      o.g.visible = vis && !(fleetActive && o.kind === 'sat');
       if (vis) o.g.quaternion.copy(o.q0).multiply(qy.setFromAxisAngle(YAX, o.a));
     }
     updateComet(dt); updateStation(dt); updateHero(dt); updateMonster(dt); updateBoom(dt); updateShapeClouds(dt); updateWobble(dt); updateDebris(dt);

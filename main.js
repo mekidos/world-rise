@@ -65,7 +65,7 @@ function createWindows() {
   win.loadFile('game.html');
   win.webContents.once('did-finish-load', () => {
     const c = readCfg();
-    { const c = readCfg(); toGame('ctl', { type: 'vol', music: c.musicVol ?? 0.05, sfx: c.sfxVol ?? 0.05 }); }   // the settings window starts the music once the game is ready
+    { const c = readCfg(); toGame('ctl', { type: 'vol', music: process.env.WR_MUTE ? 0 : (c.musicVol ?? 0.05), sfx: process.env.WR_MUTE ? 0 : (c.sfxVol ?? 0.05) }); }   // the settings window starts the music once the game is ready
   });
   win.on('close', () => { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.close(); });      // so the settings window stores its place as well
   win.on('closed', () => { win = null; app.quit(); });
@@ -184,7 +184,7 @@ ipcMain.handle('sound:pick', async (_e, name) => {
 ipcMain.handle('sound:clear', (_e, name) => { const s = { ...(readCfg().sounds || {}) }; delete s[name]; writeCfg({ sounds: s }); sendSound(name); return soundNames(); });
 ipcMain.handle('sound:load', () => { for (const k of Object.keys(readCfg().sounds || {})) sendSound(k); return soundNames(); });
 ipcMain.handle('music:state', () => { const c = readCfg(); return { musicVol: c.musicVol ?? 0.05, sfxVol: c.sfxVol ?? 0.05 }; });      // remembered; 5 % the first time
-ipcMain.on('vol', (_e, v) => { writeCfg({ musicVol: v.music, sfxVol: v.sfx }); toGame('ctl', { type: 'vol', music: v.music, sfx: v.sfx }); });
+ipcMain.on('vol', (_e, v) => { writeCfg({ musicVol: v.music, sfxVol: v.sfx }); toGame('ctl', { type: 'vol', music: process.env.WR_MUTE ? 0 : v.music, sfx: process.env.WR_MUTE ? 0 : v.sfx }); });
 
 // ---------- Statistics: one file per calendar day in the folder "stats" ----------
 // Each round ("session") is stored with viewers, active players and all gifts.
@@ -387,6 +387,21 @@ ipcMain.handle('perf:save', (_e, text, fresh) => {
     const dir = userDir('leistung'); if (fresh || !perfFile) { const d = new Date(), p = n => String(n).padStart(2, '0'); perfFile = path.join(dir, 'leistung-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '.txt'); }
     fs.writeFileSync(perfFile, String(text || '')); return perfFile;
   } catch (e) { return ''; }
+});
+// the countries of the optimisation run: the 12 that won most rounds (rank 1) in the last 7 days; refreshed every 7 days
+ipcMain.handle('warm:countries', () => {
+  try {
+    const c = readCfg(), wl = c.warmList, now = Date.now();
+    if (wl && Array.isArray(wl.list) && wl.list.length >= 12 && now - wl.at < 7 * 864e5) return wl.list;
+    const cnt = {};
+    for (const f of fs.readdirSync(statsDir())) {
+      const mm = /^(\d{4}-\d{2}-\d{2})\.json$/.exec(f); if (!mm || now - new Date(mm[1] + 'T12:00:00').getTime() > 7.5 * 864e5) continue;
+      for (const s of readDay(mm[1]).sessions || []) if (!s.unsaved && s.winner) cnt[s.winner] = (cnt[s.winner] || 0) + 1;
+    }
+    const list = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 12).map(e => e[0]);
+    if (list.length >= 12) writeCfg({ warmList: { at: now, list } });
+    return list;
+  } catch { return []; }
 });
 ipcMain.handle('perf:open', () => { try { return shell.openPath(userDir('leistung')); } catch { return ''; } });
 /** deletes a whole day: its file and the test rounds of this program run */

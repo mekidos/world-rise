@@ -44,7 +44,7 @@ const opts = {
     kraken: true, golem: true, worm: true, maw: true, frost: true, mypic: true,
     roseBonus: true, wfx_pop: false, monBar: true, monReset: true, wfx_alarm: true, wfx_drop: true, wfx_roll: true, wfx_portal: true, wfx_avatars: true, wfx_intro: true },
   coinPts: 1,      // points per coin of a gift
-  x: { thanksMin: 2, wheelSpin: 5, wheelSound: true, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
+  x: { thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
   rosePts: 50,
   doomSec: 3,      // seconds between the bursting of the globe and its rebuilding (then the result screen follows)
   mon: { need: 100, gap: 0 },      // the MON bar: how many times the word must be typed, and the pause (seconds) one viewer has to keep
@@ -352,7 +352,8 @@ function startRound() {
   if (round.no++) globe.overview(1.8);      // back to the whole globe after a result screen
   // the "how to play" card stands for five seconds; the clock of the round starts only after it
   roundsRun++; if (coverKind === 'ending') { hud.hideCover(); coverKind = ''; }
-  const everyT = Math.max(1, +opts.x.titleEvery || 1), showTitle = opts.x.titleOn !== false && (roundsRun === 1 || (roundsRun - 1) % everyT === 0), titleSec = Math.max(1, +opts.x.titleSec || 6);
+  const everyT = Math.max(1, +opts.x.titleEvery || 1), showTitle = opts.x.titleOn !== false && !skipTitleOnce && (roundsRun === 1 || (roundsRun - 1) % everyT === 0), titleSec = Math.max(1, +opts.x.titleSec || 6);
+  skipTitleOnce = false;
   if (showTitle) showCover('title', titleSec);
   const hold = Math.max(opts.flags.howTo ? HOLD_MS : 0, showTitle ? titleSec * 1000 + 600 : 0);
   round.state = 'play'; round.endsAt = performance.now() + hold + opts.roundSec * 1000; round.lastTick = -1;
@@ -797,31 +798,70 @@ function endGame() {
 }
 // ---- optimisation run (button in the settings header): the game stops, everything that would otherwise be prepared during the live game is prepared now ----
 let warmMode = false, warmToken = 0;
-async function runWarmup() {
-  const tok = ++warmToken, t0 = performance.now(), alive = () => tok === warmToken && warmMode; const wait = ms => new Promise(r => setTimeout(r, ms));
-  warmMode = true; hud.hideCover(); coverKind = ''; fx.clear(); hitFx.clear(); queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.2);
-  const say = (t, s, p) => { if (alive()) hud.warm(t, s, p); };
-  say('Optimierung läuft', 'Shader werden vorbereitet ...', 2); await wait(400);
-  if (alive()) globe.warmShaders(); await wait(200);
-  say('Optimierung läuft', 'Flaggen aller Länder werden geladen ...', 8);
-  if (alive()) await globe.preloadFlagsNow((i, n) => say('Optimierung läuft', 'Flaggen ' + i + ' von ' + n, 8 + 42 * i / n));
-  const tour = ['US', 'BR', 'DE', 'JP', 'AU', 'IN', 'EG', 'IS', 'MN', 'ZA', 'FR', 'NZ'].map(k => byIso2.get(k)).filter(Boolean);
-  for (let i = 0; i < tour.length && alive(); i++) {      // a quick tour of close-ups: country, name, ground and light are used once
-    say('Optimierung läuft', 'Kamera-Flug ' + (i + 1) + ' von ' + tour.length, 52 + 30 * i / tour.length);
+let skipTitleOnce = false, xoSeen = false;
+/** auto = at the start of the game: only the title picture is on the screen (nothing of the run is visible for the viewers) */
+/** the run must never leave the game standing still: whatever goes wrong, the screen is freed and a new round starts (the error is reported in the settings protocol) */
+async function runWarmup(auto) {
+  try { await runWarmupInner(auto); }
+  catch (e) {
+    console.error(e); api.ctl({ type: 'giftWarn', text: 'Fehler im Optimierungs-Lauf: ' + (e && e.message || e) });
+    if (warmMode) { warmMode = false; hud.warm(null); hitFx.clear(); fx.clear(); if (auto) { hud.hideCover(); coverKind = ''; } globe.restore(); globe.overview(0.3); skipTitleOnce = !!auto; startRound(); api.ctl({ type: 'warmDone', ms: 0, auto: !!auto, error: true }); }
+  }
+}
+async function runWarmupInner(auto) {
+  const tok = ++warmToken, t0 = performance.now(), alive = () => tok === warmToken && warmMode, over = () => performance.now() - t0 > 55000;      // (the run must stay under a minute)
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  warmMode = true; fx.clear(); hitFx.clear(); queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.2);
+  if (auto) await showCover('title', 0); else { hud.hideCover(); coverKind = ''; }
+  const say = (t, s, p) => { if (alive() && !auto) hud.warm(t, s, p); };
+  const ovw = async () => { for (let k = 0; k < 150 && alive() && (globe.isFlying() || globe.camHeight() < 5.8); k++) await wait(40); };
+  say('Optimierung läuft', 'Shader werden vorbereitet ...', 2); await wait(300);
+  if (alive()) globe.warmShaders(); await wait(150);
+  say('Optimierung läuft', 'Flaggen aller Länder werden geladen ...', 6);
+  if (alive()) await globe.preloadFlagsNow((i, n) => say('Optimierung läuft', 'Flaggen ' + i + ' von ' + n, 6 + 24 * i / n));
+  // the 12 countries that won most rounds in the last 7 days (the stream's own favourites), filled up with well-known ones
+  let names = []; try { names = (await window.api.warmCountries()) || []; } catch (e) { names = []; }
+  const tour = [], all = [...byIso2.values()]; for (const n of names) { const c = all.find(x => x.name === n); if (c && !tour.includes(c)) tour.push(c); }
+  for (const k of ['US', 'BR', 'DE', 'JP', 'AU', 'IN', 'EG', 'IS', 'MN', 'ZA', 'FR', 'NZ']) { const c = byIso2.get(k); if (c && tour.length < 12 && !tour.includes(c)) tour.push(c); }
+  for (let i = 0; i < tour.length && alive() && !over(); i++) {      // a quick tour of close-ups: country, name, ground and light are used once
+    say('Optimierung läuft', 'Kamera-Flug ' + (i + 1) + ' von ' + tour.length, 30 + 25 * i / tour.length);
     focusId = tour[i].id; globe.focus(tour[i].id); globe.flyTo(tour[i].id, 'country', 0.45); await wait(120);
     for (let k = 0; k < 120 && alive() && globe.isFlying(); k++) await wait(40);
-    if (alive()) { globe.setPulseMode('pulse'); globe.pulse(tour[i].id, 0.02, 0.08); await wait(180); }
+    if (alive()) { globe.setPulseMode('pulse'); globe.pulse(tour[i].id, 0.02, 0.08); await wait(160); }
   }
   focusId = null; globe.focus(null); globe.overview(0.3);
-  say('Optimierung läuft', 'Bilder und Symbole werden geladen ...', 86);
+  say('Optimierung läuft', 'Bilder und Symbole werden geladen ...', 58);
   if (alive()) { hitFx.reloadExtras(); await loadWheelIcons(); await coverImage('title'); await coverImage('ending'); }
-  say('Optimierung läuft', 'Effekte werden vorbereitet ...', 92);
-  if (alive()) { const c = tour[0]; for (const k of HIT_EFFECTS) { if (!alive()) break; try { hitFx.play(k, c.id); } catch (e) { /* next */ } await wait(70); } }
+  say('Optimierung läuft', 'Effekte werden vorbereitet ...', 62);
+  if (alive() && tour[0]) { for (const k of HIT_EFFECTS) { if (!alive()) break; try { hitFx.play(k, tour[0].id); } catch (e) { /* next */ } await wait(60); } }
+  hitFx.clear();
+  // every monster destroys the globe once, in fast motion (the pictures behind it are used once, so nothing has to be prepared later)
+  for (const k of [...MONSTERS, 'hero']) {
+    if (!alive() || over()) break;
+    say('Optimierung läuft', 'Monster-Probe: ' + k, 66 + 26 * ([...MONSTERS, 'hero'].indexOf(k)) / (MONSTERS.length + 1));
+    await ovw(); if (!alive()) break;
+    let started = true; if (k === 'hero') globe.hero(true); else started = globe.monster(k, 'fire', () => {});
+    if (started === false) continue;
+    const tm = performance.now();
+    let after = -1;      // (when the globe has burst, a few more steps follow, then the run goes on: the globe is put together again by rebuild)
+    for (let n = 0; n < 500 && alive() && performance.now() - tm < 7000; n++) { for (let j = 0; j < 8; j++) globe.update(0.05); await wait(16); if (n > 3 && !globe.monsterActive() && !globe.exploding()) break; if (globe.exploding()) { if (after < 0) after = 0; if (++after > 12) break; } }
+    if (globe.rebuild()) for (let n = 0; n < 200 && alive() && globe.exploding(); n++) { for (let j = 0; j < 8; j++) globe.update(0.05); await wait(16); }
+    globe.restore(); globe.overview(0.01); hitFx.clear();
+  }
+  // the wheel once, quick (its pictures are drawn once)
+  if (alive() && !over() && wheel) {
+    say('Optimierung läuft', 'Glücksrad-Probe', 94);
+    const kinds = [...MONSTERS, 'hero', 'cat'].filter(k => WHEEL_ITEMS[k]);
+    try { wheel.spin(kinds, 0, { onTick() {}, onStop() {}, onGone() {}, onCue() {} }, { dur: 2, entrance: 'pop', alarm: false, extras: [], avatars: null, intro: true }); } catch (e) { /* only a rehearsal */ }
+    for (let k = 0; k < 400 && alive() && wheel.isBusy() && !over(); k++) await wait(40);
+  }
+  globe.overview(0.3);
   const ok = alive(), secs = ((performance.now() - t0) / 1000).toFixed(1);
   hitFx.clear(); fx.clear();
-  if (ok) { say('Fertig', 'Dauer ' + secs + ' Sekunden. Das Spiel startet neu.', 100); await wait(1400); }
-  hud.warm(null); warmMode = false; globe.overview(0.3);
-  if (ok) { startRound(); api.ctl({ type: 'warmDone', ms: Math.round(performance.now() - t0) }); }
+  if (ok && !auto) { say('Fertig', 'Dauer ' + secs + ' Sekunden. Das Spiel startet neu.', 100); await wait(1400); }
+  hud.warm(null); warmMode = false;
+  if (auto) { hud.hideCover(); coverKind = ''; }
+  if (ok) { skipTitleOnce = auto; startRound(); api.ctl({ type: 'warmDone', ms: Math.round(performance.now() - t0), auto: !!auto, secs: +secs }); }
 }
 /** the user's own pictures for the wheel icons (DOOM tab) */
 async function loadWheelIcons() {
@@ -947,7 +987,7 @@ api.onCtl(m => {
   else if (m.type === 'cover') { if (m.kind === 'hide') { setCoverEdit(false); } else showCover(m.kind, m.kind === 'title' ? Math.max(1, +opts.x.titleSec || 6) : Math.max(0, +opts.x.endSec || 0)); }
   else if (m.type === 'coverEdit') setCoverEdit(m.on, m.kind);
   else if (m.type === 'warm') { if (m.on) runWarmup(); else if (warmMode) { warmToken++; warmMode = false; hud.warm(null); hitFx.clear(); startRound(); api.ctl({ type: 'warmDone', ms: 0, cancelled: true }); } }
-  else if (m.type === 'xopts') { Object.assign(opts.x, m.o || {}); if (hud && coverKind) { coverTexts(); applyCoverStyle(coverKind); } }
+  else if (m.type === 'xopts') { Object.assign(opts.x, m.o || {}); if (!xoSeen) { xoSeen = true; if (opts.x.autoWarm && !warmMode && round.state === 'play') runWarmup(true); } if (hud && coverKind) { coverTexts(); applyCoverStyle(coverKind); } }
   else if (m.type === 'previewItems') previewItems(Array.isArray(m.keys) ? m.keys : [], !!m.clean);
   else if (m.type === 'layoutEdit') setEditing(m.on, m.scene === 'results' || m.scene === 'events' ? m.scene : 'play', m.only);
   else if (editing) return;      // no new round etc. while the texts are being moved
