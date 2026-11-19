@@ -201,7 +201,7 @@ function userDir(name) {
   catch { const d = path.join(app.getPath('userData'), name); fs.mkdirSync(d, { recursive: true }); return d; }
 }
 const EXTRAS_README = 'Hier liegen die Bilder, die im Spiel durchs Bild fliegen, als SVG-Dateien:\r\n\r\n'
-  + 'astronaut.svg  - der Astronaut mit dem Skelett im Helm\r\ncat_head.svg   - der Katzenkopf\r\ncat_paw.svg    - die Tatze der Katze\r\nalien.svg      - das Alien (obere Reihe der marschierenden Aliens)\r\ninvader.svg    - der Pixel-Alien (untere Reihe)\r\nufo.svg        - das UFO\r\ncow.svg        - die Kuh\r\n\r\n'
+  + 'astronaut.svg  - der Astronaut mit dem Skelett im Helm\r\ncat_head.svg   - der Katzenkopf\r\ncat_paw.svg    - die Tatze der Katze\r\nalien.svg      - das Alien (obere Reihe der marschierenden Aliens)\r\ninvader.svg    - der Pixel-Alien (untere Reihe)\r\nufo.svg        - das UFO, das eine Kuh entführt\r\nufo_drop.svg   - das Mutterraumschiff, das die Kühe wieder abwirft\r\ncow.svg        - die Kuh\r\n\r\n'
   + 'So änderst du ein Bild: Ersetze die Datei durch dein eigenes SVG mit demselben Namen. Beim nächsten Rundenstart (oder nach dem nächsten Auftritt) ist das neue Bild im Spiel.\r\n'
   + 'Das Bild sollte quadratisch oder passend hoch gezeichnet sein (viewBox). Der Hintergrund bleibt durchsichtig.\r\n'
   + 'Wenn du eine Datei löschst, legt das Programm beim nächsten Start das Original wieder an.\r\n';
@@ -242,7 +242,7 @@ function optimizeExtras() {
 const putExtra = (name, bufIn, ext) => { const buf = shrinkBuf(bufIn, ext, maxHeightOf(name)); for (const e of EXT_ORDER) { try { fs.unlinkSync(path.join(userDir('extras'), name + '.' + e)); } catch { /* not there */ } } fs.writeFileSync(path.join(userDir('extras'), name + '.' + ext), buf); };
 ipcMain.handle('extras:get', (_e, name) => { try { const f = extraFile(cleanName(name)); return f ? dataUrl(f) : null; } catch { return null; } });
 // ---- editor for the pictures and monster files (settings window) ----
-const EXTRA_NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'cow', 'santa', 'satellite', 'title', 'ending', 'w_kraken', 'w_golem', 'w_worm', 'w_maw', 'w_frost', 'w_meteor', 'w_station', 'w_hero', 'w_cat'];
+const EXTRA_NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'ufo_drop', 'cow', 'santa', 'satellite', 'title', 'ending', 'w_kraken', 'w_golem', 'w_worm', 'w_maw', 'w_frost', 'w_meteor', 'w_station', 'w_hero', 'w_cat'];
 const IMG_EXT = /\.(svg|png|jpg|jpeg|webp)$/i, MIME = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
 const customDir = () => { const d = path.join(userDir('extras'), 'eigene'); fs.mkdirSync(d, { recursive: true }); return d; };
 const dataUrl = f => 'data:' + (MIME[path.extname(f).slice(1).toLowerCase()] || 'application/octet-stream') + ';base64,' + fs.readFileSync(f).toString('base64');

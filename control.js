@@ -812,7 +812,7 @@ cfgReady.then(c => { layHidden = c.layHidden && typeof c.layHidden === 'object' 
 drawLayVis();
 
 // ================= editor for pictures and monster files =================
-const PIC_NAMES = [['astronaut', 'Astronaut mit Skelett'], ['cat_head', 'Katzenkopf'], ['cat_paw', 'Katzentatze'], ['alien', 'Alien (Reihe oben)'], ['invader', 'Pixel-Alien (Reihe unten)'], ['ufo', 'UFO'], ['cow', 'Kuh'], ['santa', 'Weihnachtsmann mit Schlitten'], ['satellite', 'Satellit (kreist um den Globus)'], ['title', 'Titelbild (Spielstart)'], ['ending', 'Abschlussbild (Spielende)']];
+const PIC_NAMES = [['astronaut', 'Astronaut mit Skelett'], ['cat_head', 'Katzenkopf'], ['cat_paw', 'Katzentatze'], ['alien', 'Alien (Reihe oben)'], ['invader', 'Pixel-Alien (Reihe unten)'], ['ufo', 'UFO (entführt die Kuh)'], ['ufo_drop', 'UFO (wirft die Kühe ab)'], ['cow', 'Kuh'], ['santa', 'Weihnachtsmann mit Schlitten'], ['satellite', 'Satellit (kreist um den Globus)'], ['title', 'Titelbild (Spielstart)'], ['ending', 'Abschlussbild (Spielende)']];
 let extraScale = {};      // size per picture in percent (100 = as before)
 const esFac = () => Object.fromEntries(Object.entries(extraScale).map(([k, v]) => [k, v / 100]));      // the game wants factors
 cfgReady.then(c => { extraScale = c.extraScale && typeof c.extraScale === 'object' ? c.extraScale : {}; api.ctl({ type: 'opts', extraScale: esFac() }); });

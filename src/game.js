@@ -1003,7 +1003,7 @@ api.onCtl(m => {
   else if (m.type === 'showExtra') {
     if (round.state === 'play' && !round.doomed) {
       focusId = null; globe.focus(null); globe.overview(0.5); round.showAt = performance.now() + 12000;
-      const k = { astronaut: 'astronaut', cat_head: 'cat', cat_paw: 'cat', alien: 'invaders', invader: 'invaders', ufo: 'ufo', cow: 'cows', santa: 'santa' }[m.name];
+      const k = { astronaut: 'astronaut', cat_head: 'cat', cat_paw: 'cat', alien: 'invaders', invader: 'invaders', ufo: 'ufo', ufo_drop: 'cows', cow: 'cows', santa: 'santa' }[m.name];
       if (m.name === 'title' || m.name === 'ending') { showCover(m.name, m.name === 'title' ? Math.max(1, +opts.x.titleSec || 6) : Math.max(0, +opts.x.endSec || 0) || 8); return; }
       if (m.name === 'satellite') return;
       setTimeout(() => { if (k) runShow(k); else hitFx.mypic(m.name); }, 600);

@@ -19,7 +19,7 @@ export function createHitFx(hud, globe) {
   let dirty = false, mixIndex = Math.floor(Math.random() * HIT_EFFECTS.length);
 
   // pictures from the "extras" folder (SVG files the user can change); without a file the built-in drawing is used
-  const extras = {}, EXTRA_NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'cow', 'santa'];
+  const extras = {}, EXTRA_NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'ufo_drop', 'cow', 'santa'];
   async function loadExtras() {
     if (!window.api || !window.api.extraGet) return;
     for (const name of EXTRA_NAMES) {
@@ -438,7 +438,7 @@ export function createHitFx(hud, globe) {
         if (hatch > 0) { const hx = mx + c.dx * 0.4; g.globalCompositeOperation = 'lighter'; g.globalAlpha = hatch * 0.7; g.fillStyle = '#b8ffd0'; g.beginPath(); g.moveTo(hx - 10, my + ms * 0.22); g.lineTo(hx + 10, my + ms * 0.22); g.lineTo(hx + 36, my + ms * 0.62); g.lineTo(hx - 36, my + ms * 0.62); g.closePath(); g.fill(); }
       }
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, p.age * 3);
-      if (!drawExtra('ufo', mx, my, ms, Math.sin(p.age * 1.7) * 0.05)) drawEmoji('\u{1F6F8}', mx, my, ms, Math.sin(p.age * 1.7) * 0.05);
+      if (!drawExtra('ufo_drop', mx, my, ms, Math.sin(p.age * 1.7) * 0.05) && !drawExtra('ufo', mx, my, ms, Math.sin(p.age * 1.7) * 0.05)) drawEmoji('\u{1F6F8}', mx, my, ms, Math.sin(p.age * 1.7) * 0.05);
     } else if (p.k === 'disco') {
       const dn = Math.min(1, p.age / 0.9), up = Math.max(0, (p.age - 5.7) / 0.9), e = (1 - Math.pow(1 - dn, 3)) - up * up;
       const bx = W / 2, by = -90 + e * (0.245 * H + 90), on = Math.max(0, Math.min(1, (p.age - 0.8) / 0.4)) * (1 - Math.min(1, up * 3));
