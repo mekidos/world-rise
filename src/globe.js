@@ -1889,11 +1889,11 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     const mawTentMat = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x553038, shininess: 35 }), mawTents = [];
     for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.BufferGeometry(), mawTentMat); m.frustumCulled = false; m.visible = false; g.add(m); mawTents.push(m); }
     // the head is a film: 59 pictures (assets/models/maw_head.webp: 8 x 8 sheet of 512 px pictures, made in Moho / by the user) on a plane that always faces the camera
-    let lastOpen = 0, lastKiss = 0, modelOn = false, headM = null, headN = 59, headCols = 8, headRows = 8, headFps = 24;
+    let lastOpen = 0, lastKiss = 0, modelOn = false, headM = null, headN = 40, headCols = 7, headRows = 6, headFps = 20;
     const HEAD_S = 0.95;      // the picture is HEAD_S big in the world (the globe is 2 big)
     async function loadHead() {
       try {
-        let url = 'assets/models/maw_head.webp', meta = { n: 59, cols: 8, rows: 8, fps: 24 };
+        let url = 'assets/models/maw_head.webp', meta = { n: 40, cols: 7, rows: 6, fps: 20 };
         const own = window.api && window.api.mawGet ? await window.api.mawGet() : null;
         if (own && own.url) { url = own.url; meta = own; }
         const tex = await new THREE.TextureLoader().loadAsync(url);

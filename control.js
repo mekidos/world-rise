@@ -873,7 +873,7 @@ drawPicEdit(); drawWheelIcons();
 // ---- the film of the maw's head: single pictures or one animated file become one sheet of pictures (webp with alpha) that the game cuts up ----
 (() => {
   const info = $('mawInfo'); if (!info || !api.mawGet) return;
-  const show = async () => { const m = await api.mawGet(); $('mawPrev').src = m ? m.url : 'assets/models/maw_head.webp'; info.textContent = m ? 'Eigener Film: ' + m.n + ' Bilder, ' + m.fps + ' pro Sekunde (Bogen ' + m.cols + ' × ' + m.rows + ')' : 'Original-Film des Programms: 59 Bilder, 24 pro Sekunde'; if (m) $('mawFps').value = m.fps; };
+  const show = async () => { const m = await api.mawGet(); $('mawPrev').src = m ? m.url : 'assets/models/maw_head.webp'; info.textContent = m ? 'Eigener Film: ' + m.n + ' Bilder, ' + m.fps + ' pro Sekunde (Bogen ' + m.cols + ' × ' + m.rows + ')' : 'Original-Film des Programms: 40 Bilder, 20 pro Sekunde'; if (m) $('mawFps').value = m.fps; };
   const same = (a, b) => { let d = 0; for (let i = 0; i < a.length; i += 4) d += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) + Math.abs(a[i + 3] - b[i + 3]); return d / (a.length / 4) < 0.5; };
   async function frames(files) {
     const out = []; const one = files.length === 1 ? files[0] : null;
