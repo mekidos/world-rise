@@ -1592,7 +1592,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   // ----- 1. KRAKEN: a whole eye in an iron cage, eight huge tentacles grab the globe and squeeze it until it breaks -----
   class SubCurve extends THREE.Curve { constructor() { super(); this.c = null; this.r = 1; } getPoint(u, o = new THREE.Vector3()) { return this.c.getPoint(u * this.r, o); } }
   const subC = new SubCurve();
-  function tentacleGeo(points, reach, rad, center, segs = 26) {
+  function tentacleGeo(points, reach, rad, center, segs = 26, tint = null) {
     // the curve is sampled and every sample is pushed out of the globe (radius 1 plus the thickness of the tentacle plus a little air)
     const base = new THREE.CatmullRomCurve3(points), samp = base.getSpacedPoints(48), RMIN = 1.0 + rad * 0.55 + 0.01;
     for (const q of samp) { const dx = q.x - center.x, dy = q.y - center.y, dz = q.z - center.z, d = Math.hypot(dx, dy, dz); if (d < RMIN) { const k = RMIN / Math.max(d, 1e-4); q.set(center.x + dx * k, center.y + dy * k, center.z + dz * k); } }
@@ -1604,6 +1604,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       for (let j = 0; j < R; j++) {
         const k = i * R + j, under = j > 1 && j < 5 ? 1 : 0;      // a paler side with suckers
         pos.setXYZ(k, cx + (pos.getX(k) - cx) * f, cy + (pos.getY(k) - cy) * f, cz + (pos.getZ(k) - cz) * f);
+        if (tint) { col[k * 3] = (tint[0] + under * (tint[3] - tint[0])) * band; col[k * 3 + 1] = (tint[1] + under * (tint[4] - tint[1])) * band; col[k * 3 + 2] = (tint[2] + under * (tint[5] - tint[2])) * band; continue; }
         col[k * 3] = (0.42 + under * 0.4) * band; col[k * 3 + 1] = (0.07 + under * 0.22) * band; col[k * 3 + 2] = (0.2 + under * 0.15) * band;
       }
     }
@@ -1890,6 +1891,9 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     }
     // the new model made in Blender (assets/models/maw.glb, built by tools/blender/build_maw.py): big crimson body, toothy mouth with a tongue, seven eyes, eight curled tentacles.
     // Until it is loaded (or when it cannot be loaded) the old drawn monster is used.
+    // the arms are not part of the model: they are calculated every frame, so that they really run down to the globe and wind round it (like the kraken's)
+    const mawTentMat = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x553038, shininess: 35 }), mawTents = [];
+    for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.BufferGeometry(), mawTentMat); m.frustumCulled = false; m.visible = false; g.add(m); mawTents.push(m); }
     let lastOpen = 0, lastKiss = 0; const MS = 0.26; let jawN = null, jawRest = 0, tentN = [], eyeN = [], modelOn = false;
     (async () => {
       try {
@@ -1899,7 +1903,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         for (const c of rig.children.slice()) if (c !== mouth) c.visible = false;
         lipG.visible = false; inner.visible = false; vortex.position.z = -0.06;
         rig.add(m); jawN = m.getObjectByName('Jaw'); jawRest = jawN ? jawN.rotation.x : 0;
-        for (let i = 0; i < 8; i++) { const o = m.getObjectByName('Tent_' + i); if (o) tentN.push({ o, r: o.rotation.clone() }); }
+        for (let i = 0; i < 8; i++) { const o = m.getObjectByName('Tent_' + i); if (o) o.visible = false; }
         for (let i = 0; i < 7; i++) { const o = m.getObjectByName('Eye_' + i); if (o) eyeN.push(o); }
         modelOn = true;
       } catch (e) { /* the old drawn monster stays */ }
@@ -1941,7 +1945,21 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       for (let i = 0; i < eyes.length; i++) eyes[i].scale.set(1, (t * 0.9 + i * 0.37) % 2.4 < 0.12 ? 0.12 : 1, 1);
       if (modelOn) {      // the tentacles sway, the eyes blink, the jaw follows the mouth (kiss = a little closed, open = wide open)
         const tt = timeU.value;
-        tentN.forEach((q, i) => { q.o.rotation.set(q.r.x + Math.sin(tt * 1.6 + i * 1.3) * 0.07, q.r.y + Math.cos(tt * 1.2 + i) * 0.05, q.r.z + Math.sin(tt * 1.9 + i * 0.7) * 0.09); });
+        // eight arms: out of the sides of the body, down to the globe, then each one winds round it on its own great circle; while the globe cracks they tighten
+        const hitT = 2.9, rel = fire && MON.burst ? ease3((t - (hitT + 1.0)) / 0.7) : 0;
+        const reach = Math.max(0.04, (fire ? ease3((t - 0.5) / 1.5) : 0.6 * ease3((t - 0.9) / 1.6)) * (1 - 0.95 * rel)), squeeze = fire ? ease3((t - 1.8) / 1.2) * (1 - rel) : 0;
+        const cg = mC.copy(gL).sub(P0), dG = tV3.copy(cg).normalize().clone(), d0 = tV1.copy(P0).sub(gL).normalize().clone(), ref = Math.abs(d0.y) < 0.9 ? YAX : tV2.set(1, 0, 0);
+        const t1 = new THREE.Vector3().crossVectors(d0, ref).normalize(), t2 = new THREE.Vector3().crossVectors(d0, t1);
+        MON.odd = !MON.odd;
+        for (let i = MON.odd ? 0 : 1; i < 8; i += 2) {
+          mawTents[i].visible = true;
+          const a = i / 8 * 6.283 + 0.4, sgn = i % 2 ? -1 : 1, tau = i / 8 * Math.PI, wr = Math.sin(tt * 2.2 + i * 1.7) * (1 - squeeze) * 0.1;
+          const R = 1.05 - squeeze * 0.035 + wr * 0.2, tang = t1.clone().multiplyScalar(Math.cos(tau)).addScaledVector(t2, Math.sin(tau)).multiplyScalar(sgn);
+          const r0 = new THREE.Vector3(Math.cos(a) * 0.3, -0.12 + Math.sin(a) * 0.17, 0.0);
+          const pts = [r0.clone(), r0.clone().addScaledVector(dG, 0.18).add(new THREE.Vector3(Math.cos(a) * 0.1, 0, 0.04)), r0.clone().lerp(cg.clone().addScaledVector(d0, 1.16), 0.55).add(new THREE.Vector3(Math.cos(a) * 0.12, 0, 0.05)), cg.clone().addScaledVector(d0, 1.14)];
+          for (let k = 0; k <= 12; k++) { const ph = 0.25 + k * 0.4; pts.push(cg.clone().addScaledVector(d0, Math.cos(ph) * R).addScaledVector(tang, Math.sin(ph) * R)); }
+          const old = mawTents[i].geometry; mawTents[i].geometry = tentacleGeo(pts, reach, 0.085, cg, 26, [0.42, 0.02, 0.07, 0.72, 0.16, 0.26]); old.dispose();
+        }
         eyeN.forEach((e, i) => e.scale.set(1, (t * 0.9 + i * 0.37) % 2.4 < 0.12 ? 0.12 : 1, 1));
         if (jawN) jawN.rotation.x = jawRest + 0.45 * lastOpen - 0.3 * lastKiss + Math.sin(tt * 3.1) * 0.02;
       }
