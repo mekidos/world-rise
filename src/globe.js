@@ -1873,13 +1873,13 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
           if (!MON.c2) { MON.c2 = 1; cue('crack'); }
         }
         if (t > hitT + 1.0 && !MON.burst) {                                      // the globe bursts, its pieces are pulled into the mouth
-          MON.burst = true; setCracks(0); explode({ pull: mouth }); cue('boom'); cue('suck');
+          MON.burst = true; setCracks(0); explode({ pull: mouth }); cue('bang'); cue('suck');      // (the end of the globe is only reported with the second burst, when the pieces are set free)
         }
         if (MON.burst) {
           const s = ease3((t - (hitT + 1.0)) / 2.0); open = Math.max(open, ease3((t - (hitT + 0.85)) / 0.4));
           rig.scale.setScalar(1 + 0.9 * s);                                          // the more it swallows, the fatter it gets
           const v = ease3((t - (hitT + 2.4)) / 0.8); if (v > 0) { rig.scale.multiplyScalar(1 + 0.06 * Math.sin(t * 70) * v); g.position.x += (Math.random() - 0.5) * 0.04 * v; g.position.y += (Math.random() - 0.5) * 0.04 * v; if (!MON.c1b) { MON.c1b = 1; cue('squeeze'); } }
-          if (t > hitT + 3.2 && !MON.done) { MON.done = true; origin.copy(g.getWorldPosition(mw2)); g.visible = false; breakApart(g, 1.6, 0.9); }      // it bursts like the globe did (only its own pieces; the globe is destroyed just once)
+          if (t > hitT + 3.2 && !MON.done) { MON.done = true; origin.copy(g.getWorldPosition(mw2)); releasePieces(origin); cue('boom'); g.visible = false; breakApart(g, 1.6, 0.9); }      // it bursts like the globe did (only its own pieces; the globe is destroyed just once)
         }
         lips(Math.max(0, kiss * (1 - open)), open);
       } else {
@@ -1916,6 +1916,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       }
       const fl = 1.3;
       cr.forEach((c, i) => {
+        if (!fire) { const a = t * 1.3 + i * 1.256; land[i].set(Math.cos(a) * 1.5, 0.15 + Math.sin(a * 1.7 + i) * 0.4, Math.sin(a) * 1.3).add(gL); }      // harmless visit: the target is the moving place on its own orbit, so the way in runs into the orbit without a jump
         const t0 = 0.2 + i * 0.12, f = Math.max(0, Math.min(1, (t - t0) / fl)), e = ease3(f); c.visible = t > t0;
         c.position.lerpVectors(start[i], land[i], e); c.position.y += 0.35 * Math.sin(Math.PI * f) * (1 - e);
         qs.setFromUnitVectors(YAX, tmp.copy(land[i]).sub(gL).normalize());                         // when it lands it stands on the globe
@@ -1938,7 +1939,6 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         return false;
       }
       // harmless visit: the crystals circle above the globe, then they shatter
-      if (t > 1.9) cr.forEach((c, i) => { const a = (t - 1.9) * 1.3 + i * 1.256; c.position.copy(gL).add(tmp.set(Math.cos(a) * 1.5, 0.15 + Math.sin(a * 1.7 + i) * 0.4, Math.sin(a) * 1.3)); c.quaternion.setFromUnitVectors(YAX, tmp.normalize()); });
       if (t > 1.9 && !MON.c2) { MON.c2 = 1; cue('freeze'); }
       if (t > 4.2) { const e = (t - 4.2) / 1.5; cr.forEach(c => { c.position.x += MON.ex * e * e * (MON.hw + MON.hh) * 1.3; c.position.y += MON.ey * e * e * (MON.hw + MON.hh) * 1.3; }); return e >= 1; }      // they leave the picture
     } };
@@ -2142,6 +2142,16 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   for (const b of boomSprites) { b.layers.enable(1); b.renderOrder = 40; scene.add(b); }
   const boom = { t: -1, re: -1, post: -1 }, fq = new THREE.Quaternion(), fm = new THREE.Matrix4(), fc = new THREE.Color();
   const GEMS = [0xf4fbff, 0xf4fbff, 0xe6f6ff, 0xfff2fb, 0xe0243c, 0x2a66ff, 0x2ee06a], GOLD = [0xffd24a, 0xffc21a, 0xffdc6a, 0xe8b02a], PLAT = [0xeef2f8, 0xdfe5ee, 0xf7f9fc];
+  /** the maw bursts: the pieces it has swallowed fly out of it again in all directions, with a new flash and shock wave */
+  function releasePieces(from) {
+    boom.pull = null; boom.t = 0.05;
+    tV3.copy(from).sub(frag.position);
+    for (let i = 0; i < FR; i++) {
+      const q = fr[i]; q.k = 1; q.p.copy(tV3).add(mF.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.15));
+      q.v.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(1.6 + Math.random() * 3.4);
+    }
+    for (const bb of boomSprites) { bb.position.copy(from); bb.visible = true; }      // flash, shock wave and glow start again at the maw
+  }
   function explode(o = {}) {
     boom.pull = o.pull || null; const org = o.origin || tV3.set(0, 0, 0); frag.position.copy(org); for (const bb of boomSprites) bb.position.copy(org);
     for (let i = 0; i < FR; i++) {
@@ -2278,6 +2288,10 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     restore() { frag.position.set(0, 0, 0); for (const bb of boomSprites) bb.position.set(0, 0, 0); ST.mode = ''; station.visible = eye.visible = teleCol.visible = teleRing.visible = false; beam.visible = hit.visible = false; endHero(); endMonster(); boom.pull = null; clearDebris(); boom.t = boom.re = -1; frag.visible = false; for (const b of boomSprites) b.visible = false; camera.layers.set(0); },
     /** a push: the globe spins fast for a moment (only in the wide view) */
     spin(v = 2.5) { spinBoost = v; },
+    camHeight: () => cam.h,
+    debugMon: () => ({ t: MON.t, done: MON.done, burst: MON.burst, kind: MON.kind, mode: MON.mode, boomT: boom.t, pull: !!boom.pull }),
+    /** the globe bursts into pieces right now (e.g. after the paw of the cat) */
+    blast(o) { explode(o || {}); },
     /** earthquake: the camera jolts for dur seconds */
     shake(amp = 0.03, dur = 1.2) { shakeAmp = amp; shakeLeft = dur; },
     /** screen position (0..1) of a point on the surface */
@@ -2381,7 +2395,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         cam.h = fly.h0 + (fly.h1 - fly.h0) * e + fly.hop * Math.sin(Math.PI * e);
         cam.tilt = fly.tilt0 + (fly.tilt1 - fly.tilt0) * e;
         if (fly.t >= 1) { const then = fly.then; fly = null; then && then(); }
-      } else if (idleSpin && !MON.kind) {      // the globe stands still while a monster is there
+      } else if (idleSpin && !(MON.kind && MON.mode !== 'charge')) {      // the globe keeps turning while a monster only shows off; it stands still when the monster destroys it
         cam.T.applyAxisAngle(tmp.set(0, 1, 0), dt * (spinOver ?? (0.07 + spinBoost))); spinBoost *= Math.exp(-dt * 1.1);
       }
       applyCamera();

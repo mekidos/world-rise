@@ -116,7 +116,7 @@ const CSS = `
   .bn .gi { position:relative; width:9vw; height:9vw; flex:none; border-radius:50%; display:flex; align-items:center; justify-content:center; background:radial-gradient(circle at 40% 35%,#4a3d73,#1a1230 75%); border:0.45vw solid var(--gc,#ffd84a); box-shadow:0 0 2vw var(--gc,#ffd84a), inset 0 0 1.6vw #000a; }
   .bn .gi u { text-decoration:none; font-size:5.6vw; line-height:1; animation:giPop .9s ease-in-out infinite alternate; }
   @keyframes giPop { from { transform:scale(.92) rotate(-6deg); } to { transform:scale(1.12) rotate(6deg); } }
-  .bn .gi .sp { position:absolute; left:50%; top:50%; font-style:normal; font-size:2.6vw; color:#fff; text-shadow:0 0 1vw var(--gc,#ffd84a); transform:rotate(var(--a)) translateY(-6.2vw); animation:spTw 1.1s ease-in-out infinite; animation-delay:var(--d); }
+  .bn .gi .sp { position:absolute; left:50%; top:50%; width:2.6vw; height:2.6vw; margin:-1.3vw 0 0 -1.3vw; line-height:2.6vw; text-align:center; font-style:normal; font-size:2.6vw; color:#fff; text-shadow:0 0 1vw var(--gc,#ffd84a); transform:rotate(var(--a)) translateY(-6vw) rotate(calc(var(--a) * -1)); animation:spTw 1.1s ease-in-out infinite; animation-delay:var(--d); }
   @keyframes spTw { 0%,100% { opacity:.15; } 50% { opacity:1; } }
   .bn .gl1 { font-size:4.2vw; } .bn .gl2 { font-size:3.3vw; opacity:.85; } .bn .gl3 { font-size:2.8vw; letter-spacing:.06em; color:#7a1240; }
   .bn.thanks .ic.round { width:9vw; height:9vw; }
@@ -163,7 +163,7 @@ const CSS = `
   .duel .mid { position:absolute; top:-0.3vw; bottom:-0.3vw; width:0.8vw; margin-left:-0.4vw; left:50%; background:#fff; box-shadow:0 0 1.6vw #fff, 0 0 3.6vw #ffe9a8; transition:left .6s cubic-bezier(.2,.9,.3,1); }
   .duel .mid::before { content:"VS"; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:5.6vw; height:5.6vw; line-height:5.6vw; text-align:center; border-radius:50%; font:900 2.5vw "Segoe UI",sans-serif; color:#3a1f00; background:radial-gradient(circle at 35% 30%,#fffbe0,#ffc21a 60%,#c77a00); border:0.35vw solid #fff; box-shadow:0 0 1.6vw #ffb300, 0 0.3vw 0.8vw #000a; letter-spacing:0; }
   .duel .t { position:absolute; top:0; bottom:0; display:flex; align-items:center; gap:1vw; white-space:nowrap; text-shadow:0 0.2vw 0.5vw #000, 0 0 0.8vw #0008; z-index:2; }
-  #hud.monster > *:not(.wheel):not(.lay-edit):not([class^="wh-"]) { visibility:hidden !important; }
+  #hud.monster > *:not(.wheel):not(.lay-edit):not([class^="wh-"]):not(.bn.thanks):not(.bg-word) { visibility:hidden !important; }
   #hud.doomed .rd-timer:not(.next), #hud.doomed .rd-hurry, #hud.doomed .rd-x2, #hud.doomed .monbar, #hud.doomed .type-now { display:none !important; }
   .duel .t .crown { font-size:3.6vw; line-height:1; filter:drop-shadow(0 0.2vw 0.3vw #000); animation:rk-crown 1.6s ease-in-out infinite; }
   .duel .t.l { left:1.4vw; } .duel .t.r { right:1.4vw; }
@@ -244,7 +244,7 @@ const CSS = `
     background:#0b1026e0; border:0.25vw solid #ffffff1f; font:700 3.1vw "Segoe UI",sans-serif; animation:rs-in .45s both; }
   .rs-row.r1 { background:linear-gradient(90deg,#6b4a00e6,#0b1026e0 70%); border-color:#ffd84a99; }
   .rs-row.r2 { border-color:#d8e2f099; } .rs-row.r3 { border-color:#e0935a99; }
-  .rs-row .rk { width:4.4vw; font:900 3.3vw "Segoe UI",sans-serif; color:#ffd84a; flex:none; }
+  .rs-row .rsn { width:4.4vw; font:900 3.3vw "Segoe UI",sans-serif; color:#ffd84a; flex:none; }
   .rs-row .fl { width:5.4vw; height:4vw; border-radius:0.5vw; background:#334 center/cover no-repeat; flex:none; box-shadow:0 0 0 0.15vw #ffffff40; display:flex; align-items:center; justify-content:center; font-size:2.6vw; }
   .rs-row .nm { flex:1; min-width:0; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .rs-row .avs { display:flex; flex:none; padding-left:1vw; }
@@ -320,11 +320,16 @@ function setFlag(el, c) {
 export function createRoundHud(hud) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
   // header: one element per letter, so effects can run through the text
+  let thanksEl = null; const thanksQ = [];      // the gift banner on the screen and the ones waiting
   const head = document.createElement('div'); head.className = 'rd-head';
   let n = 0;
-  // the one hint text on top: "TYPE YOUR COUNTRY NOW!", a red arrow pointing down on each side blinks all the time
-  for (const [text, hl] of [['\u25BC', 'ar'], [' TYPE YOUR ', false], ['COUNTRY', 'hl'], [' NOW! ', false], ['\u25BC', 'ar']])
-    for (const ch of text) { const i = document.createElement('i'); i.textContent = ch; if (hl) i.className = hl; i.style.setProperty('--i', n++); head.appendChild(i); }
+  // the one hint text on top: "TYPE YOUR COUNTRY NOW!" (and "STOP TYPING!" when the game is over); a red arrow pointing down on each side blinks all the time
+  const HINTS = { type: [['\u25BC', 'ar'], [' TYPE YOUR ', false], ['COUNTRY', 'hl'], [' NOW! ', false], ['\u25BC', 'ar']], stop: [['\u25BC', 'ar'], [' ', false], ['STOP TYPING!', 'hl'], [' ', false], ['\u25BC', 'ar']] };
+  function setHint(mode) {
+    head.textContent = ''; let n = 0;
+    for (const [text, hl] of HINTS[mode] || HINTS.type) for (const ch of text) { const i = document.createElement('i'); i.textContent = ch; if (hl) i.className = hl; i.style.setProperty('--i', n++); head.appendChild(i); }
+  }
+  setHint('type');
   const timerBox = document.createElement('div'); timerBox.className = 'rd-timer'; timerBox.innerHTML = '<small>NEXT ROUND STARTS IN</small><span>00:00</span>';
   const hurry = document.createElement('div'); hurry.className = 'rd-hurry'; hurry.textContent = 'HURRY UP!';
   const rank = document.createElement('div'); rank.className = 'rk empty';
@@ -407,6 +412,7 @@ export function createRoundHud(hud) {
         }
       });
       for (const [id, r] of rankEls) if (!keep.has(id)) { r.row.remove(); rankEls.delete(id); }
+      if (!list.length) { rankRows.textContent = ''; rankEls.clear(); }
       rankRows.style.height = (list.length * ROW_VW).toFixed(2) + 'vw';
       rank.classList.toggle('empty', !list.length);
     },
@@ -444,8 +450,10 @@ export function createRoundHud(hud) {
     },
     /** kind: '' (gold), 'combo', 'event', 'thanks' or 'double'. icon: {id, iso2} of a country, {avatar} of a viewer, or an emoji */
     banner(o) {
-      if (bannerEl) bannerEl.remove();
-      const b = bannerEl = document.createElement('div'); b.className = 'bn ' + (o.kind || ''); b.style.setProperty('--ms', (o.ms || 2600) + 'ms');
+      const isT = o.kind === 'thanks', me = this;
+      if (isT && thanksEl) { thanksQ.push(o); return; }      // a gift banner stays its full time; the next one waits in line
+      if (!isT && bannerEl) bannerEl.remove();
+      const b = document.createElement('div'); if (isT) thanksEl = b; else bannerEl = b; b.className = 'bn ' + (o.kind || ''); b.style.setProperty('--ms', (o.ms || 2600) + 'ms');
       if (o.gift) b.classList.add('gt' + o.gift.tier);
       if (o.icon && !(o.kind === 'combo' && o.people)) {
         const ic = document.createElement('span'); ic.className = 'ic';
@@ -481,7 +489,7 @@ export function createRoundHud(hud) {
       else t.appendChild(document.createTextNode(o.text));
       b.appendChild(t); if (b._gi) b.appendChild(b._gi);
       hud.appendChild(b);      // (gift picture on the right, viewer on the left)
-      setTimeout(() => { b.remove(); if (bannerEl === b) bannerEl = null; }, (o.ms || 2600) + 50);
+      setTimeout(() => { b.remove(); if (bannerEl === b) bannerEl = null; if (thanksEl === b) { thanksEl = null; const nx = thanksQ.shift(); if (nx) me.banner(nx); } }, Math.max(2000, o.ms || 2600) + 50);
     },
     setDouble(on) { x2.classList.toggle('on', !!on); },
     /** the MON bar: n of need words typed; n = null hides it */
@@ -511,6 +519,7 @@ export function createRoundHud(hud) {
       hud.appendChild(h); setTimeout(() => h.remove(), 5200);
     },
     /** name: one of HEADER_EFFECTS, or anything else for no effect */
+    setHint,
     setHeaderFx(name) { head.className = 'rd-head' + (HEADER_EFFECTS.includes(name) ? ' fx-' + name : ''); },
     /** res: { winner: {id, name, iso2, pts, capital} | null, countries: [{id, name, iso2, pts, players, top: [{name, avatar}]}] } */
     showResults(res) {
@@ -523,7 +532,6 @@ export function createRoundHud(hud) {
       const el = (cls, parent, text) => { const e = document.createElement('div'); e.className = cls; if (text != null) e.textContent = text; parent.appendChild(e); return e; };
       const title = el('rs-title', r, 'ROUND OVER');
       // after three seconds the same line tells the viewers that typing does not count now
-      if (res.winner) setTimeout(() => { if (title.isConnected && !r.classList.contains('bye')) { title.textContent = 'STOP TYPING!'; title.classList.add('stop'); } }, 3000);
       if (res.winner) {
         const w = el('rs-winner', r);
         el('cup', w, '\u{1F3C6}');
@@ -540,7 +548,7 @@ export function createRoundHud(hud) {
         const i = k + first;
         const row = document.createElement('li'); row.className = 'rs-row r' + (i + 1); row.style.animationDelay = (wait + i * 0.07) + 's';
         row.style.setProperty('--n', i); row.style.setProperty('--dir', (i % 2 ? 1 : -1) * 120 + 'vw'); row.style.setProperty('--rot', (i % 2 ? 1 : -1) * 8 + 'deg');
-        if (i === 0 && iconName !== 'one') el('rk icw ic-' + iconName, row, rankIcon); else el('rk', row, String(i + 1));
+        if (i === 0 && iconName !== 'one') el('rsn icw ic-' + iconName, row, rankIcon); else el('rsn', row, String(i + 1));
         setFlag(el('fl', row), c);
         el('nm', row, c.name);
         const avs = el('avs', row);      // the (at most) five players who gave this country the most points

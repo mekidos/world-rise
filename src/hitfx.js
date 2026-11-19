@@ -271,7 +271,7 @@ export function createHitFx(hud, globe) {
       const side = Math.random() < 0.5 ? 1 : -1;
       parts.push({ k: 'pic', pic: custom.find(c => c.file === file) || custom[Math.floor(Math.random() * custom.length)], x: side > 0 ? -190 : W + 190, y: rnd(0.3, 0.55) * H, vx: side * 120, vy: rnd(-12, 12), rot: rnd(-0.4, 0.4), vr: side * rnd(0.1, 0.3), size: 320, life: 9.2, age: 0 });
     },
-    cat() { parts.push({ k: 'cat', y: rnd(0.42, 0.5) * H, life: 4.6, age: 0 }); },      // a giant cat gives the globe a push
+    cat(o) { parts.push({ k: 'cat', y: rnd(0.42, 0.5) * H, life: o && o.destroy ? 12 : 4.6, age: 0, destroy: !!(o && o.destroy), onHit: o && o.onHit, onBoom: o && o.onBoom }); },      // a giant cat gives the globe a push
     invaders() { parts.push({ k: 'inv', y: 0.29 * H, life: 8.2, age: 0 }); },           // little invaders march across the sky
     cows() {                   // a mother ship hovers over the globe and drops the cows back down to Earth
       const side = Math.random() < 0.5 ? 1 : -1, cows = [];
@@ -377,14 +377,23 @@ export function createHitFx(hud, globe) {
       g.restore(); drawn.push({ name: p.pic.file, x: p.x, y: p.y, w, h });
     } else if (p.k === 'cat') {
       // the head comes in from the right edge, a paw strikes at the globe, the head leaves again
-      const inn = Math.min(1, p.age / 0.9), out = Math.max(0, (p.age - 3.5) / 1.0), e = (1 - Math.pow(1 - inn, 3)) * (1 - out * out);
-      const cx = W + 170 - e * 250, hit = Math.max(0, Math.min(1, (p.age - 1.15) / 0.38)), back = Math.max(0, Math.min(1, (p.age - 1.75) / 0.5));
+      const dst = p.destroy;      // the cat that destroys: the paw stays on the globe, burns in, the globe bursts
+      const inn = Math.min(1, p.age / 0.9), out = dst ? 0 : Math.max(0, (p.age - 3.5) / 1.0), e = (1 - Math.pow(1 - inn, 3)) * (1 - out * out);
+      const cx = W + 170 - e * 250, hit = Math.max(0, Math.min(1, (p.age - 1.15) / 0.38)), back = dst ? 0 : Math.max(0, Math.min(1, (p.age - 1.75) / 0.5));
+      if (dst && hit > 0.9 && !p.hitCb) { p.hitCb = true; p.onHit && p.onHit(); }
+      if (dst && p.age > 3.1 && !p.boomed) { p.boomed = true; p.onBoom && p.onBoom(); p.life = p.age + 0.6; }
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
       if (!drawExtra('cat_head', cx, p.y + Math.sin(p.age * 2.4) * 8, 300, -0.22 + Math.sin(p.age * 2) * 0.04)) drawBig('\u{1F431}', cx, p.y + Math.sin(p.age * 2.4) * 8, 300, -0.22 + Math.sin(p.age * 2) * 0.04);
       if (p.age > 1.0 && back < 1) {
         const k = hit * (1 - back), px = cx - 90 - k * 250, py = p.y + 150 - k * 130;
         g.globalAlpha = Math.min(1, (p.age - 1.0) * 8) * (1 - back);
         if (!drawExtra('cat_paw', px, py, 150, -0.9 - k * 0.5)) drawPaw(px, py, 150, -0.9 - k * 0.5);
+        if (dst && hit > 0.9) {      // the paw burns into the globe: a glowing print that pulses and gets hotter
+          const heat = Math.min(1, (p.age - 1.5) / 1.5), gp = g.createRadialGradient(px - 40, py, 0, px - 40, py, 150 + 40 * heat);
+          gp.addColorStop(0, `rgba(255,${Math.round(220 - 120 * heat)},60,${0.55 + 0.3 * Math.sin(p.age * 14)})`); gp.addColorStop(1, 'rgba(255,60,0,0)');
+          g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = gp; g.beginPath(); g.arc(px - 40, py, 190, 0, TAU); g.fill(); g.restore(); g.globalAlpha = 1;
+          if (Math.random() < 0.5) burst(px - 40, py, 2, 260, '#ffb04a', { g: 200, life: rnd(0.3, 0.7), size: rnd(2, 4) });
+        }
         if (hit > 0.9 && !p.done) { p.done = true; flash(px - 40, py, 200, '#ffffff', 0.3); burst(px - 40, py, 16, 520, '#fff6c8', { g: 300, life: rnd(0.4, 0.8), size: rnd(3, 5) }); }
       }
     } else if (p.k === 'inv') {
@@ -458,7 +467,7 @@ export function createHitFx(hud, globe) {
       fn(p.x * W, p.y * H); return true;
     },
     /** kind: 'astronaut', 'santa', 'cat', 'invaders', 'cows' or 'disco' */
-    sky(kind) { loading.then(() => { if (sky[kind]) sky[kind](); loading = Promise.all([loadExtras(), loadCustom()]); }); },      // (changed pictures are picked up in the background)
+    sky(kind, opt) { loading.then(() => { if (sky[kind]) sky[kind](opt); loading = Promise.all([loadExtras(), loadCustom()]); }); },      // (changed pictures are picked up in the background)
     reloadExtras() { loading = Promise.all([loadExtras(), loadCustom()]); },
     hasCustom: () => custom.length > 0,
     setScale(n, s) { scales[n] = s; if (Math.abs(s - 1) < 0.01) delete scales[n]; },
