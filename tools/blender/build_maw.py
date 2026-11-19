@@ -42,6 +42,7 @@ M_TONGUE = mat('Tongue', (0.8, 0.22, 0.36), 0.4, 0.4)
 M_STALK = mat('EyeStalk', (0.30, 0.01, 0.07), 0.3, 0.8)
 M_IRIS = mat('Iris', (0.95, 0.28, 0.0), 0.15, 1.0, (1.0, 0.25, 0.0), 0.9)
 M_PUPIL = mat('Pupil', (0.0, 0.0, 0.0), 0.2)
+M_SHINE = mat('Shine', (1, 1, 1), 0.1, 0, (1, 1, 1), 3.0)
 M_TENT = mat('Tentacle', (0.38, 0.012, 0.09), 0.28, 0.8)
 M_SUCK = mat('Sucker', (0.85, 0.38, 0.5), 0.3, 0.4)
 
@@ -117,152 +118,136 @@ def noise_displace(o, strength, size, subdiv=2):
     tex = bpy.data.textures.new(o.name + '_n', 'CLOUDS'); tex.noise_scale = size
     d = o.modifiers.new('disp', 'DISPLACE'); d.texture = tex; d.strength = strength; d.mid_level = 0.5
 
-# ---------------------------------------------------------------- the body and the head
-ZC = 0.95                      # height of the mouth centre
-HEAD_C = Vector((0.0, -0.05, ZC)); HEAD_R = Vector((1.0, 0.82, 0.84))
-body = uvsphere('Body', (0.62, 0.75, ZC + 0.22), (1.12, 1.0, 1.0), M_BODY, 64, 40)
-noise_displace(body, 0.07, 0.9)
-# the head: an ellipsoid whose front is cut away (the mouth opening)
+# ---------------------------------------------------------------- v2: the head with a HUGE mouth, five big eyes spread over the head, tentacles that reach down and curl round the globe
+HEAD_C = Vector((0.0, 0.0, 0.0)); HEAD_R = Vector((1.55, 1.1, 1.2))
+CUTY = -0.66
+body = uvsphere('Body', (0.15, 0.95, 0.25), (1.5, 1.3, 1.25), M_BODY, 64, 40)
+noise_displace(body, 0.08, 0.9)
 me = bpy.data.meshes.new('Head'); bm = bmesh.new()
-bmesh.ops.create_uvsphere(bm, u_segments=64, v_segments=40, radius=1.0)
+bmesh.ops.create_uvsphere(bm, u_segments=72, v_segments=44, radius=1.0)
 bm.verts.ensure_lookup_table()
-cut = [v for v in bm.verts if v.co.y * HEAD_R.y + HEAD_C.y < -0.52]
-bmesh.ops.delete(bm, geom=cut, context='VERTS')
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y * HEAD_R.y < CUTY], context='VERTS')
 bm.to_mesh(me); bm.free()
 head = link(bpy.data.objects.new('Head', me)); head.location = HEAD_C; head.scale = HEAD_R; finish(head, M_BODY)
 noise_displace(head, 0.05, 0.7, 1)
+# the cut ring of the head: where the lips sit
+k = math.sqrt(1 - (CUTY / HEAD_R.y) ** 2)
+RX = HEAD_R.x * k * 0.99; RZ = HEAD_R.z * k * 0.99; MY = CUTY - 0.02; ZC = 0.0
 # throat: a dark funnel going back into the head
 throat_me = bpy.data.meshes.new('Throat'); bm = bmesh.new()
-bmesh.ops.create_cone(bm, cap_ends=False, segments=40, radius1=0.22, radius2=0.7, depth=1.0)
+bmesh.ops.create_cone(bm, cap_ends=False, segments=48, radius1=0.35, radius2=1.0, depth=1.5)
 bm.to_mesh(throat_me); bm.free()
-throat = link(bpy.data.objects.new('Throat', throat_me)); throat.location = (0, -0.05, ZC); throat.rotation_euler = (math.pi / 2, 0, 0)
-throat.scale = (1.0, 1.0, 1.0)
+throat = link(bpy.data.objects.new('Throat', throat_me)); throat.location = (0, MY + 0.55, 0); throat.rotation_euler = (math.pi / 2, 0, 0)
+throat.scale = (RX * 0.98, RZ * 0.98, 1.0)       # (the cone's own X / Y become the width / height of the opening)
 finish(throat, M_THROAT)
-# the cone runs along Z: after turning it by 90 degrees about X its wide end (+Z) points to -Y: the opening
 
-# ---------------------------------------------------------------- lips (arcs of a thick tube)
-MY = -0.56; RX = 0.80; RZ = 0.64
-def arc(a0, a1, n=40, grow=1.0):
+def arc(a0, a1, n=48, grow=1.0, thick=0.2):
     pts = []; rad = []
     for i in range(n + 1):
         a = a0 + (a1 - a0) * i / n
-        pts.append((math.cos(a) * RX * grow, MY - 0.02 * math.sin(a) ** 2, ZC + math.sin(a) * RZ * grow))
-        t = i / n; rad.append(0.13 * (0.78 + 0.22 * math.sin(math.pi * t)))
+        pts.append((math.cos(a) * RX * grow, MY - 0.03 * math.sin(a) ** 2, math.sin(a) * RZ * grow))
+        t = i / n; rad.append(thick * (0.8 + 0.2 * math.sin(math.pi * t)))
     return pts, rad
-up_pts, up_r = arc(-0.04 * math.pi, 1.04 * math.pi)
-upper = tube('UpperLip', up_pts, up_r, M_LIP, 5)
-jaw = empty('Jaw', (0, MY + 0.55, ZC - 0.08))
-lo_pts, lo_r = arc(1.04 * math.pi, 1.96 * math.pi)
-lower = tube('LowerLip', lo_pts, lo_r, M_LIP, 5, parent=jaw)
+up_pts, up_r = arc(-0.05 * math.pi, 1.05 * math.pi)
+upper = tube('UpperLip', up_pts, up_r, M_LIP, 6)
+jaw = empty('Jaw', (0, MY + 0.8, -0.05))
+lo_pts, lo_r = arc(1.05 * math.pi, 1.95 * math.pi)
+lower = tube('LowerLip', lo_pts, lo_r, M_LIP, 6, parent=jaw)
 
-# ---------------------------------------------------------------- teeth
+# ---------------------------------------------------------------- many big teeth
 def tooth_row(prefix, a0, a1, n, upper_row, parent=None):
     out = []
     for i in range(n):
         t = i / (n - 1); a = a0 + (a1 - a0) * t
-        big = (i in (2, n - 3)) if upper_row else (i in (1, n - 2))
-        L = (0.62 if big else 0.32) * (0.8 + 0.4 * random.random()); r = (0.1 if big else 0.07) * (0.85 + 0.3 * random.random())
-        px = math.cos(a) * (RX - 0.1); pz = ZC + math.sin(a) * (RZ - 0.1); py = MY + 0.02
-        centre = Vector((0, MY + 0.05, ZC)); inward = (centre - Vector((px, py, pz))).normalized()
-        dirv = (inward * 0.55 + Vector((0, 0.12, -0.9 if upper_row else 0.9))).normalized()
-        base = Vector((px, py, pz)); tip = base + dirv * L
-        out.append(cone(prefix + str(i), base, tip, r, M_TOOTH))
+        fang = (i in (2, n - 3)) if upper_row else (i in (1, n - 2, n // 2))
+        L = (1.0 if fang else 0.5 + 0.22 * math.sin(t * math.pi)) * (0.85 + 0.3 * random.random()); r = (0.16 if fang else 0.11) * (0.9 + 0.2 * random.random())
+        px = math.cos(a) * (RX - 0.16); pz = math.sin(a) * (RZ - 0.16); py = MY + 0.05
+        inward = (Vector((0, MY + 0.2, 0)) - Vector((px, py, pz))).normalized()
+        dirv = (inward * 0.5 + Vector((0, 0.15, -1.0 if upper_row else 1.0))).normalized()
+        base = Vector((px, py, pz)); out.append(cone(prefix + str(i), base, base + dirv * L, r, M_TOOTH))
     row = join(out, prefix + 's')
     if parent: setparent(row, parent)
     return row
-tooth_row('TopTooth', 0.12 * math.pi, 0.88 * math.pi, 9, True)
-tooth_row('LowTooth', 1.14 * math.pi, 1.86 * math.pi, 8, False, jaw)
+tooth_row('TopTooth', 0.08 * math.pi, 0.92 * math.pi, 13, True)
+tooth_row('LowTooth', 1.08 * math.pi, 1.92 * math.pi, 12, False, jaw)
 
-# ---------------------------------------------------------------- tongue
+# ---------------------------------------------------------------- tongue (big, hanging out over the lower lip)
 tp = []; tr = []
-for i in range(32):
-    t = i / 31
-    tp.append((0.05 * math.sin(t * 6) + 0.10 * t, MY + 0.55 - 1.25 * t, ZC - 0.30 - 0.22 * t - 0.28 * math.sin(t * math.pi) * 0.3 - 0.35 * t ** 3))
-    tr.append(0.30 * (0.9 + 0.1 * math.sin(t * 3)) * (1 - 0.45 * t ** 3))
+for i in range(34):
+    t = i / 33
+    tp.append((0.08 * math.sin(t * 5), MY + 0.9 - 1.9 * t, -0.35 - 0.25 * t - 0.45 * t ** 3))
+    tr.append(0.5 * (0.9 + 0.1 * math.sin(t * 3)) * (1 - 0.4 * t ** 3))
 tongue = tube('Tongue', tp, tr, M_TONGUE, 6, parent=jaw, origin=tp[0])
-tongue.scale = (1.2, 1.0, 0.6)
+tongue.scale = (1.15, 1.0, 0.55)
 
-
-# ---------------------------------------------------------------- eyes
+# ---------------------------------------------------------------- five big eyes, well apart, on stalks over the mouth
 eyes = []
-for i in range(7):
-    u = (i - 3) / 3.0
-    d = Vector((u * 0.9, -0.85 + 0.15 * abs(u), 0.62 - 0.22 * u * u)).normalized()
-    k = 1.0 / math.sqrt((d.x / HEAD_R.x) ** 2 + (d.y / HEAD_R.y) ** 2 + (d.z / HEAD_R.z) ** 2)
-    pos = HEAD_C + Vector((d.x * k, d.y * k, d.z * k)) + Vector((0, -0.02, 0.02))
-    nrm = Vector((d.x / HEAD_R.x ** 2, d.y / HEAD_R.y ** 2, d.z / HEAD_R.z ** 2)).normalized()
-    re = 0.20 - 0.045 * abs(u) ** 1.3
+for i in range(5):
+    u = (i - 2) / 2.0
+    d = Vector((u * 1.05, -0.55, 0.95 - 0.35 * u * u)).normalized()
+    kk = 1.0 / math.sqrt((d.x / HEAD_R.x) ** 2 + (d.y / HEAD_R.y) ** 2 + (d.z / HEAD_R.z) ** 2)
+    pos = HEAD_C + Vector((d.x * kk, d.y * kk, d.z * kk)) + Vector((0, -0.05, 0.1))
+    fwd = Vector((u * 0.35, -1.0, 0.25)).normalized()          # the eyes look forward, a little outwards
+    re = 0.30 - 0.06 * abs(u) ** 1.2
     e = empty('Eye_%d' % i, pos)
-    st = uvsphere('Stalk%d' % i, pos + nrm * (-0.03), (re * 1.22,) * 3, M_STALK, 24, 14, e)
-    ball = uvsphere('Ball%d' % i, pos + nrm * (re * 0.35), (re,) * 3, M_IRIS, 28, 18, e)
-    pup = uvsphere('Pupil%d' % i, pos + nrm * (re * 1.30), (re * 0.14, re * 0.05, re * 0.6), M_PUPIL, 16, 10, e)
-    pup.rotation_euler = nrm.to_track_quat('Y', 'Z').to_euler()
+    uvsphere('Stalk%d' % i, pos - fwd * 0.02, (re * 1.16,) * 3, M_STALK, 28, 16, e)
+    uvsphere('Ball%d' % i, pos + fwd * (re * 0.3), (re,) * 3, M_IRIS, 32, 20, e)
+    pup = uvsphere('Pupil%d' % i, pos + fwd * (re * 1.27), (re * 0.17, re * 0.05, re * 0.72), M_PUPIL, 16, 10, e)
+    pup.rotation_euler = fwd.to_track_quat('Y', 'Z').to_euler()
+    uvsphere('Shine%d' % i, pos + fwd * (re * 1.0) + Vector((-re * 0.35, 0, re * 0.4)), (re * 0.13,) * 3, M_SHINE, 12, 8, e)
     eyes.append(e)
 
-# ---------------------------------------------------------------- tentacles
-def tentacle(idx, phi, K, L, scale_r, flip=1):
-    u = Vector((math.cos(phi), math.sin(phi), 0)); v = Vector((0, 0, 1))
-    root = Vector((math.cos(phi) * 0.95 * 1.1 + 0.55, math.sin(phi) * 0.95 + 0.75, 0.55)) if abs(math.sin(phi)) < 0.99 else Vector((0.55, 0.75, 0.55))
-    root = Vector((0.5 + math.cos(phi) * 1.0, 0.5 + math.sin(phi) * 0.85, 0.5))
-    N = 64; pts = []; rad = []; tang = []
-    pos = root.copy(); th = -0.85
-    ds = L / N
+# ---------------------------------------------------------------- tentacles: down and round the globe (the globe is BELOW the monster; the camera looks from the front, -Y)
+def tentacle(idx, root, side, K, L, thick, fwd_amt):
+    N = 72; pts = []; rad = []; tang = []
+    out = Vector((side, 0, 0)); down = Vector((0, 0, -1)); fwd = Vector((0, -1, 0))
+    pos = Vector(root); ds = L / N
     for i in range(N + 1):
-        s = i / N
-        th = -0.85 + K * (s ** 1.9)
-        pts.append(pos.copy()); rad.append(scale_r * ((1 - s) ** 0.85 * 0.97 + 0.03))
-        tg = u * math.cos(th) + v * math.sin(th) * flip
-        tang.append((tg, u * (-math.sin(th)) + v * math.cos(th) * flip))
+        s = i / N; th = 0.5 + K * (s ** 1.6)
+        tg = (out * math.cos(th) + down * math.sin(th) + fwd * fwd_amt * (1 - s * 0.4)).normalized()
+        nrm = (out * (-math.sin(th)) + down * math.cos(th)).normalized()     # the inner side of the bend
+        pts.append(pos.copy()); rad.append(thick * ((1 - s) ** 0.8 * 0.97 + 0.03)); tang.append((tg, nrm))
         pos = pos + tg * ds
-    rad = [x * 1.22 for x in rad]
-    t = tube('Tent_%d' % idx, pts, rad, M_TENT, 4, origin=root)
-    # suckers on the inner side of the curl
-    extra = []
-    j = 5
-    while j < N - 4:
-        s = j / N; p = pts[j]; n = tang[j][1] * (1 if flip > 0 else 1); r = rad[j]
-        if r > 0.03:
-            me = bpy.data.meshes.new('suck'); bm = bmesh.new()
-            bmesh.ops.create_cone(bm, cap_ends=True, segments=14, radius1=r * 0.78, radius2=r * 0.62, depth=r * 0.42)
-            bm.to_mesh(me); bm.free()
-            so = link(bpy.data.objects.new('Suck_%d_%d' % (idx, j), me)); so.location = p + n * (r * 0.92)
-            so.rotation_euler = n.to_track_quat('Z', 'Y').to_euler(); finish(so, M_SUCK)
-            # inner dark dimple
-            me2 = bpy.data.meshes.new('dimple'); bm = bmesh.new()
-            bmesh.ops.create_cone(bm, cap_ends=True, segments=12, radius1=r * 0.42, radius2=r * 0.3, depth=r * 0.14)
-            bm.to_mesh(me2); bm.free()
-            do = link(bpy.data.objects.new('Dim_%d_%d' % (idx, j), me2)); do.location = p + n * (r * 1.14)
-            do.rotation_euler = n.to_track_quat('Z', 'Y').to_euler(); finish(do, M_BODY)
-            bpy.context.view_layer.update()
-            extra += [so, do]
+    t = tube('Tent_%d' % idx, pts, rad, M_TENT, 5, origin=root)
+    extra = []; j = 4
+    while j < N - 3:
+        s = j / N; p = pts[j]; n = tang[j][1] * 0.8 + fwd * 0.5; n = n.normalized(); r = rad[j]
+        if r > 0.04:
+            for (cr1, cr2, dep, off, m_) in ((0.78, 0.62, 0.42, 0.92, M_SUCK), (0.42, 0.3, 0.14, 1.14, M_BODY)):
+                me2 = bpy.data.meshes.new('s'); bm = bmesh.new()
+                bmesh.ops.create_cone(bm, cap_ends=True, segments=14, radius1=r * cr1, radius2=r * cr2, depth=r * dep)
+                bm.to_mesh(me2); bm.free()
+                so = link(bpy.data.objects.new('S', me2)); so.location = p + n * (r * off)
+                so.rotation_euler = n.to_track_quat('Z', 'Y').to_euler(); finish(so, m_); extra.append(so)
         j += 3 if s < 0.6 else 2
     join([t] + extra, 'Tent_%d' % idx)
     return t
-
-specs = [  # direction angle (0 = right), total curl, length, thickness, curl side
-    (0.15, 5.6, 4.6, 0.30, 1), (0.85, 5.0, 4.0, 0.27, 1), (2.3, 5.0, 4.0, 0.27, 1), (3.0, 5.6, 4.6, 0.30, 1),
-    (-0.45, 5.2, 4.0, 0.26, 1), (-2.7, 5.2, 4.0, 0.26, 1), (-1.25, 4.4, 3.4, 0.24, 1), (-1.9, 4.4, 3.4, 0.24, 1)]
+specs = [  # root, side, total curl, length, thickness, forward share
+    ((1.3, 0.1, -0.35), 1, 3.6, 5.2, 0.42, 0.45), ((-1.3, 0.1, -0.35), -1, 3.6, 5.2, 0.42, 0.45),
+    ((1.0, 0.8, -0.7), 1, 3.9, 4.6, 0.36, 0.7), ((-1.0, 0.8, -0.7), -1, 3.9, 4.6, 0.36, 0.7),
+    ((0.55, 1.3, -0.5), 1, 3.3, 4.2, 0.32, 0.9), ((-0.55, 1.3, -0.5), -1, 3.3, 4.2, 0.32, 0.9)]
 for i, sp in enumerate(specs):
     tentacle(i, *sp)
 
-jaw.rotation_euler = (0.32, 0, 0)      # the mouth is open in the finished pose (the game moves the jaw)
-mc = empty('MouthCenter', (0, MY, ZC))
+jaw.rotation_euler = (0.38, 0, 0)      # the mouth is open in the finished pose (the game moves the jaw)
+mc = empty('MouthCenter', (0, MY, 0))
 
 # ---------------------------------------------------------------- export / preview
 bpy.context.view_layer.update()
 if PREVIEW:
     bpy.ops.object.camera_add(location=(0, 0, 0)); cam = bpy.context.object; scene.camera = cam
-    a = ANGLE; cam.location = (math.sin(a) * 7.0, -math.cos(a) * 7.0, ZC + 1.2)
-    direction = Vector((0.3, 0.2, ZC)) - cam.location; cam.rotation_euler = direction.to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = 42
+    a = ANGLE; cam.location = (math.sin(a) * 11.0, -math.cos(a) * 11.0, 1.4)
+    direction = Vector((0, 0, -1.2)) - cam.location; cam.rotation_euler = direction.to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = 40
     def light(name, kind, loc, energy, color):
-        ld = bpy.data.lights.new(name, kind); ld.energy = energy; ld.color = color
+        ld = bpy.data.lights.new(name, kind); ld.energy = energy; ld.color = color; ld.size = 5
         lo = bpy.data.objects.new(name, ld); lo.location = loc; coll.objects.link(lo)
-        lo.rotation_euler = (Vector((0, 0, 1.2)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
-    light('key', 'AREA', (-4, -6, 6), 500, (1, 0.9, 0.85)); light('rim', 'AREA', (6, 3, 3), 700, (0.4, 0.5, 1.0)); light('fill', 'AREA', (3, -5, 1), 150, (1, 0.4, 0.7))
-    for l in bpy.data.lights: l.size = 4
-    w = bpy.data.worlds.new('w'); w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (0.02, 0.03, 0.09, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 1.0; scene.world = w
+        lo.rotation_euler = (Vector((0, 0, 0)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
+    light('key', 'AREA', (-5, -8, 7), 900, (1, 0.9, 0.85)); light('rim', 'AREA', (7, 4, 4), 900, (0.4, 0.5, 1.0)); light('fill', 'AREA', (4, -6, -2), 300, (1, 0.4, 0.7))
+    w = bpy.data.worlds.new('w'); w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (0.02, 0.03, 0.09, 1); scene.world = w
+    # a stand-in for the globe, to judge the grip of the tentacles
+    gl = uvsphere('Globe', (0, -0.6, -4.3), (2.8, 2.8, 2.8), mat('g', (0.1, 0.3, 0.6), 0.5), 48, 24)
     scene.render.engine = 'CYCLES'; scene.cycles.samples = 40; scene.cycles.use_denoising = False; scene.cycles.device = 'CPU'
-    scene.render.resolution_x = 900; scene.render.resolution_y = 600; scene.render.filepath = PREVIEW
+    scene.render.resolution_x = 700; scene.render.resolution_y = 900; scene.render.filepath = PREVIEW
     bpy.ops.render.render(write_still=True)
 else:
     bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_apply=True, export_yup=True, use_selection=False, export_cameras=False, export_lights=False)

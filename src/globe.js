@@ -1890,11 +1890,11 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     }
     // the new model made in Blender (assets/models/maw.glb, built by tools/blender/build_maw.py): big crimson body, toothy mouth with a tongue, seven eyes, eight curled tentacles.
     // Until it is loaded (or when it cannot be loaded) the old drawn monster is used.
-    let lastOpen = 0, lastKiss = 0; const MS = 0.19; let jawN = null, jawRest = 0, tentN = [], eyeN = [], modelOn = false;
+    let lastOpen = 0, lastKiss = 0; const MS = 0.26; let jawN = null, jawRest = 0, tentN = [], eyeN = [], modelOn = false;
     (async () => {
       try {
         const gltf = await new GLTFLoader().loadAsync('assets/models/maw.glb'), m = gltf.scene;
-        m.scale.setScalar(MS); m.position.set(0, -0.06 - 0.95 * MS, 0.19 - 0.56 * MS);      // the middle of its mouth sits where the old mouth was
+        m.scale.setScalar(MS); m.position.set(0, -0.06, 0.19 - 0.68 * MS);      // the middle of its mouth sits where the old mouth was
         m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; const mt = o.material; if (mt) { mt.envMapIntensity = 0.4; mt.needsUpdate = true; } } });
         for (const c of rig.children.slice()) if (c !== mouth) c.visible = false;
         lipG.visible = false; inner.visible = false; vortex.position.z = -0.06;
