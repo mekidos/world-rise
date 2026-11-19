@@ -279,22 +279,39 @@ export function createHitFx(hud, globe) {
     let x1 = -1; for (let xx = Wd - 1; xx >= 0 && x1 < 0; xx--) for (let yy = 0; yy < H; yy++) if (d[(yy * Wd + xx) * 4 + 3] > 40) { x1 = xx; break; }
     if (x1 < 0) x1 = Wd - 1;
     let sy = 0, n = 0; for (let xx = Math.max(0, x1 - Math.round(Wd * 0.08)); xx <= x1; xx++) for (let yy = 0; yy < H; yy++) if (d[(yy * Wd + xx) * 4 + 3] > 40) { sy += yy; n++; }
-    return (c.bb = { x1: (x1 + 1) / Wd, ry: n ? sy / n / H : 0.5 });
+    let x0 = 0; for (let xx = 0; xx < Wd; xx++) { let hit = false; for (let yy = 0; yy < H; yy++) if (d[(yy * Wd + xx) * 4 + 3] > 40) { hit = true; break; } if (hit) { x0 = xx; break; } }
+    // the rear ends of the four reindeer (fractions of the picture width): the height is the middle of the picture pixels in that column
+    const rear = [0.27, 0.34, 0.5, 0.65].map(f => { const xx = Math.min(Wd - 1, Math.round(x0 + f * (x1 - x0))); let s2 = 0, n2 = 0; for (let yy = 0; yy < H; yy++) if (d[(yy * Wd + xx) * 4 + 3] > 40) { s2 += yy; n2++; } return { x: (xx + 1) / Wd, y: n2 ? s2 / n2 / H : 0.5 }; });
+    return (c.bb = { x1: (x1 + 1) / Wd, ry: n ? sy / n / H : 0.5, rear });
+  }
+  /** one little sparkle of the trail (glitter, star or glow): the same look behind the sleigh and under the reindeer; k = strength 0..1 */
+  function sparkle(x, y, h, spread, mv) {
+    if (parts.length >= MAX_PARTS - 40) return;
+    const px = x + Math.random() * mv, py = y + rnd(-spread, spread) * h, r = Math.random();
+    if (r < 0.2) parts.push({ k: 'twinkle', x: px, y: py, vx: rnd(-6, 30), vy: rnd(-10, 40), g: 55, life: rnd(1.1, 2.4), age: 0, size: rnd(6, 16) * (h / 170), color: pick(TRAIL_COL), fr: rnd(9, 17), ph: rnd(0, TAU) });
+    else if (r < 0.28) flash(px, py, rnd(26, 52) * (h / 170), pick(['#ffd84a', '#fff0b0', '#9fd8ff', '#ffb8ea']), rnd(0.45, 0.8));
+    else spark(px, py, rnd(-12, 40), rnd(-20, 70), { g: 75, drag: 0.8, life: rnd(1.0, 2.4), color: pick(TRAIL_COL), size: rnd(1.4, 3.8), tail: 0.004 });
   }
   /** the magic trail behind the sleigh (as in the films): fine gold glitter, twinkling stars and a soft shimmering glow; everything stays where it was born and fades slowly while the sleigh flies on */
   const TRAIL_COL = ['#fff6c8', '#ffffff', '#ffd84a', '#ffe9a0', '#bfe4ff', '#ffc2ec'];
   function santaTrail(p, w, h, dt) {
-    const bb = picBox(p.pic), ox = p.x + (bb.x1 - 0.5) * w - w * 0.012, oy = p.y + (bb.ry - 0.5) * h;
+    const bb = picBox(p.pic), ox = p.x + (bb.x1 - 0.5) * w - w * 0.012, oy = p.y + (bb.ry - 0.5 + 0.05) * h;
     const on = Math.min(1, p.age * 2.5, (1 - p.age / p.life) * 5);      // (it starts a moment after the sleigh appeared and stops when the sleigh fades out)
     p.acc = (p.acc || 0) + dt * 230 * on;
     const moved = Math.abs(p.vx) * dt;
-    while (p.acc >= 1 && parts.length < MAX_PARTS - 40) {
-      p.acc -= 1;
-      const x = ox + Math.random() * moved, y = oy + rnd(-0.07, 0.05) * h, r = Math.random();
-      if (r < 0.2) parts.push({ k: 'twinkle', x, y, vx: rnd(-6, 30), vy: rnd(-10, 40), g: 55, life: rnd(1.1, 2.4), age: 0, size: rnd(6, 16) * (h / 170), color: pick(TRAIL_COL), fr: rnd(9, 17), ph: rnd(0, TAU) });
-      else if (r < 0.28) flash(x, y, rnd(26, 52) * (h / 170), pick(['#ffd84a', '#fff0b0', '#9fd8ff', '#ffb8ea']), rnd(0.45, 0.8));
-      else spark(x, y, rnd(-12, 40), rnd(-20, 70), { g: 75, drag: 0.8, life: rnd(1.0, 2.4), color: pick(TRAIL_COL), size: rnd(1.4, 3.8), tail: 0.004 });
-    }
+    while (p.acc >= 1) { p.acc -= 1; sparkle(ox, oy, h, 0.06, moved); }
+    // a lighter trail under each of the four reindeer (the same sparkle, about a third of the amount)
+    p.acc2 = (p.acc2 || 0) + dt * 70 * on;
+    while (p.acc2 >= 1) { p.acc2 -= 1; const r = bb.rear[Math.floor(Math.random() * bb.rear.length)]; sparkle(p.x + (r.x - 0.5) * w, p.y + (r.y - 0.5 + 0.03) * h, h, 0.03, moved); }
+    // presents: when the sleigh is over the globe it lets them go, they float down on balloons
+    if (!p.drops) { p.drops = [0.74, 0.62, 0.5, 0.38, 0.27].map(f => f * W + rnd(-0.02, 0.02) * W); }
+    while (p.drops.length && p.x <= p.drops[0] && p.age > 0.6) { p.drops.shift(); gift(p.x + (bb.x1 - 0.5) * w * 0.8, p.y + (bb.ry - 0.5) * h - 0.08 * h, h); }
+  }
+  const BALLOONS = ['#ff4a5a', '#ffd23a', '#3ad0ff', '#6be35a', '#d066ff', '#ff8a3a'];
+  function gift(x, y, h) {
+    if (parts.length >= MAX_PARTS - 10) return;
+    const R = 0.41 * W, tx = Math.max(W / 2 - R * 0.8, Math.min(W / 2 + R * 0.8, x + rnd(-0.03, 0.03) * W)), dn = (tx - W / 2) / R, dy = Math.sqrt(Math.max(0.05, 1 - dn * dn)) * R * 0.7;
+    parts.push({ k: 'gift', x0: x, y0: y, tx, ty: 0.5 * H + rnd(-1, 1) * dy * 0.8, life: rnd(3.4, 4.2), age: 0, ph: rnd(0, TAU), cols: [pick(BALLOONS), pick(BALLOONS), pick(BALLOONS)], size: h / 170, landed: false });
   }
   const sky = {
     astronaut() {              // drifts slowly past, close to the viewer and always in front of the globe
@@ -348,6 +365,18 @@ export function createHitFx(hud, globe) {
       g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, (1 - u) * 1.6);
       g.strokeStyle = p.color; g.lineWidth = p.size * (1 - 0.5 * u); g.lineCap = 'round';
       g.beginPath(); g.moveTo(px - p.vx * p.tail, py - p.vy * p.tail); g.lineTo(p.x, p.y); g.stroke();
+    } else if (p.k === 'gift') {      // a present with three balloons floats down onto the globe and bursts into sparkles when it lands
+      const e = Math.min(1, p.age / (p.life * 0.92)), x = p.x0 + (p.tx - p.x0) * (1 - Math.pow(1 - e, 2)) + Math.sin(p.age * 1.9 + p.ph) * 12 * (1 - e), y = p.y0 + (p.ty - p.y0) * e;
+      const sc = (1 - 0.5 * e) * p.size, inf = Math.min(1, Math.max(0, (p.age - 0.25) / 0.5)), a = Math.min(1, p.age * 8) * (u > 0.93 ? Math.max(0, (1 - u) / 0.07) : 1), sw = Math.sin(p.age * 1.9 + p.ph) * 0.1;
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = a;
+      const gy = y, by = y - 78 * sc * inf;
+      for (let j = -1; j <= 1; j++) {
+        const bx = x + j * 26 * sc * inf, byy = by - (j === 0 ? 16 : 0) * sc, r = 19 * sc * inf;
+        g.strokeStyle = '#ffffffaa'; g.lineWidth = Math.max(1, 1.5 * sc); g.beginPath(); g.moveTo(x, gy - 18 * sc); g.lineTo(bx, byy + r); g.stroke();
+        if (r > 0.5) { const gr = g.createRadialGradient(bx - r * 0.35, byy - r * 0.35, r * 0.1, bx, byy, r * 1.05); gr.addColorStop(0, '#ffffffee'); gr.addColorStop(0.35, p.cols[j + 1]); gr.addColorStop(1, '#00000055'); g.fillStyle = gr; g.beginPath(); g.ellipse(bx, byy, r * 0.82, r, 0, 0, TAU); g.fill(); }
+      }
+      drawEmoji('\u{1F381}', x, gy, 56 * sc, sw);
+      if (!p.landed && u > 0.9) { p.landed = true; burst(x, gy, 14, 170, () => pick(TRAIL_COL), { g: 160, life: rnd(0.5, 1.0), size: rnd(1.8, 3.6) }); flash(x, gy, 54 * p.size, '#ffe9a0', 0.45); }
     } else if (p.k === 'twinkle') {      // a four-pointed star that glows and flickers
       p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
       const tw = 0.5 + 0.5 * Math.sin(p.age * p.fr + p.ph), s = p.size * (1 - 0.4 * u), gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, s * 1.7);

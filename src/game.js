@@ -810,7 +810,7 @@ async function runWarmup(auto) {
   }
 }
 async function runWarmupInner(auto) {
-  const tok = ++warmToken, t0 = performance.now(), alive = () => tok === warmToken && warmMode, over = () => performance.now() - t0 > 55000;      // (the run must stay under a minute)
+  const tok = ++warmToken, t0 = performance.now(), alive = () => tok === warmToken && warmMode, over = () => performance.now() - t0 > 180000;      // (the limit: 3 minutes)
   const wait = ms => new Promise(r => setTimeout(r, ms));
   warmMode = true; fx.clear(); hitFx.clear(); queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.2);
   if (auto) await showCover('title', 0); else { hud.hideCover(); coverKind = ''; }

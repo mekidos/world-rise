@@ -973,6 +973,11 @@ if ($('cvEditT')) {
   b.onclick = () => { warming = !warming; upd(); api.ctl({ type: 'warm', on: warming }); };
   window.__warmDone = (m) => { warming = false; upd(); if (m && m.secs) { b.title = 'Letzter Lauf: ' + m.secs + ' Sekunden' + (m.auto ? ' (automatisch beim Start)' : '') + (m.cut ? ' - abgebrochen, weil es zu lange dauerte' : '') + '\n' + (m.laps || []).join('\n') + '\nMonster: ' + (m.mons || []).join(', '); window.__warmLast = m; console.log('Optimierung', m.secs, m.laps, m.mons); } };
   upd();
+  // switch for the automatic optimisation at the start of the game (the same switch as in the settings block): green = on, red = off
+  const ab = $('hdrAuto'), cb = document.querySelector('[data-xo="autoWarm"]');
+  const updA = () => { const on = !!cb.checked; ab.textContent = '\u2699 Start-Optimierung: ' + (on ? 'EIN' : 'AUS'); ab.classList.toggle('on', on); ab.classList.toggle('off', !on); };
+  ab.onclick = () => { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); updA(); };
+  cb.addEventListener('change', updA); updA(); cfgReady.then(() => setTimeout(updA, 0));
 }
 
 // ================= mute button (header): music and effects to 0 % with one click, a second click brings the old volume back =================
