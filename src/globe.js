@@ -1,5 +1,6 @@
 // The stylized globe: ocean, countries as raisable 3D plates, borders, atmosphere, camera flights.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
@@ -1885,8 +1886,24 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     function lips(kiss, open) {
       const w = 1 - 0.5 * kiss; lipG.scale.set(w, 1 + 0.25 * kiss, 1 + 0.9 * kiss); lipG.position.z = 0.03 * kiss;
       upper.position.y = 0.004 + 0.04 * open; lower.position.y = -0.004 - 0.1 * open;
-      inner.scale.set(w * 1.05, 0.12 + open * 1.05, 1); vortex.scale.set(w * 1.05, 0.12 + open * 1.05, 1); vortex.visible = open > 0.3;
+      inner.scale.set(w * 1.05, 0.12 + open * 1.05, 1); vortex.scale.set(w * 1.05, 0.12 + open * 1.05, 1); vortex.visible = !modelOn && open > 0.3;
     }
+    // the new model made in Blender (assets/models/maw.glb, built by tools/blender/build_maw.py): big crimson body, toothy mouth with a tongue, seven eyes, eight curled tentacles.
+    // Until it is loaded (or when it cannot be loaded) the old drawn monster is used.
+    let lastOpen = 0, lastKiss = 0; const MS = 0.19; let jawN = null, jawRest = 0, tentN = [], eyeN = [], modelOn = false;
+    (async () => {
+      try {
+        const gltf = await new GLTFLoader().loadAsync('assets/models/maw.glb'), m = gltf.scene;
+        m.scale.setScalar(MS); m.position.set(0, -0.06 - 0.95 * MS, 0.19 - 0.56 * MS);      // the middle of its mouth sits where the old mouth was
+        m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; const mt = o.material; if (mt) { mt.envMapIntensity = 0.4; mt.needsUpdate = true; } } });
+        for (const c of rig.children.slice()) if (c !== mouth) c.visible = false;
+        lipG.visible = false; inner.visible = false; vortex.position.z = -0.06;
+        rig.add(m); jawN = m.getObjectByName('Jaw'); jawRest = jawN ? jawN.rotation.x : 0;
+        for (let i = 0; i < 8; i++) { const o = m.getObjectByName('Tent_' + i); if (o) tentN.push({ o, r: o.rotation.clone() }); }
+        for (let i = 0; i < 7; i++) { const o = m.getObjectByName('Eye_' + i); if (o) eyeN.push(o); }
+        modelOn = true;
+      } catch (e) { /* the old drawn monster stays */ }
+    })();
     return { g, reset() { g.visible = true; rig.scale.setScalar(1); rig.rotation.z = 0; for (const w of waves) w.visible = false; }, update(t, dt, fire) {
       P0.copy(hover(t, 1.2, 0.32, 0.5)); g.position.copy(P0);
       mouth.lookAt(mw.copy(gL).add(tV3.set(0, 0, 3)).applyMatrix4(camera.matrixWorld)); mouth.position.set(0, -0.06, 0.19);
@@ -1915,13 +1932,19 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
           const v = ease3((t - (hitT + 2.4)) / 0.8); if (v > 0) { rig.scale.multiplyScalar(1 + 0.06 * Math.sin(t * 70) * v); g.position.x += (Math.random() - 0.5) * 0.04 * v; g.position.y += (Math.random() - 0.5) * 0.04 * v; if (!MON.c1b) { MON.c1b = 1; cue('squeeze'); } }
           if (t > hitT + 3.2 && !MON.done) { MON.done = true; origin.copy(g.getWorldPosition(mw2)); releasePieces(origin); cue('boom'); g.visible = false; breakApart(g, 1.6, 0.9); }      // it bursts like the globe did (only its own pieces; the globe is destroyed just once)
         }
-        lips(Math.max(0, kiss * (1 - open)), open);
+        lips(Math.max(0, kiss * (1 - open)), open); lastOpen = open; lastKiss = kiss * (1 - open);
       } else {
-        lips(kiss, 0);
+        lips(kiss, 0); lastOpen = 0; lastKiss = kiss;
         if (t > 1.3 && !MON.c1) { MON.c1 = 1; cue('roar'); }
         if (t > 4.2) { const e = (t - 4.2) / 1.4; leaveBy(g, e); return e >= 1; }      // it leaves the picture
       }
       for (let i = 0; i < eyes.length; i++) eyes[i].scale.set(1, (t * 0.9 + i * 0.37) % 2.4 < 0.12 ? 0.12 : 1, 1);
+      if (modelOn) {      // the tentacles sway, the eyes blink, the jaw follows the mouth (kiss = a little closed, open = wide open)
+        const tt = timeU.value;
+        tentN.forEach((q, i) => { q.o.rotation.set(q.r.x + Math.sin(tt * 1.6 + i * 1.3) * 0.07, q.r.y + Math.cos(tt * 1.2 + i) * 0.05, q.r.z + Math.sin(tt * 1.9 + i * 0.7) * 0.09); });
+        eyeN.forEach((e, i) => e.scale.set(1, (t * 0.9 + i * 0.37) % 2.4 < 0.12 ? 0.12 : 1, 1));
+        if (jawN) jawN.rotation.x = jawRest + 0.45 * lastOpen - 0.3 * lastKiss + Math.sin(tt * 3.1) * 0.02;
+      }
       return false;
     } };
   })();

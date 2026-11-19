@@ -318,19 +318,20 @@ export function createHitFx(hud, globe) {
   /** the sleigh picture: the sleigh stays as it is, the reindeer run: every reindeer bobs and its legs swing to and fro (the picture is cut into strips, the lower part of each strip is pushed sideways) */
   function drawSanta(p, w, h) {
     const c = p.pic, bb = picBox(c), cw = c.width, ch = c.height, bx0 = bb.x0 * cw, bx1 = bb.x1 * cw, by0 = bb.y0 * ch, by1 = bb.y1 * ch;
-    const deerEnd = bx0 + (bx1 - bx0) * 0.7, legTop = by0 + (by1 - by0) * 0.58, k = w / cw, kh = h / ch, N = 36, sw = (deerEnd - bx0) / N, t = p.age * 11;
-    // everything except the reindeer: drawn as it is (the strip area is cut out by clipping)
+    const deerEnd = bx0 + (bx1 - bx0) * 0.7, legTop = by0 + (by1 - by0) * 0.56, legLen = by1 - legTop, k = w / cw, kh = h / ch, N = 56, sw = (deerEnd - bx0) / N, t = p.age * 9.5;
+    // everything except the reindeer: drawn as it is
     g.save(); g.beginPath(); g.rect(-w / 2 + deerEnd * k, -h / 2, w - deerEnd * k, h); g.rect(-w / 2, -h / 2, bx0 * k, h); g.clip(); g.drawImage(c, -w / 2, -h / 2, w, h); g.restore();
+    g.imageSmoothingEnabled = true;
     for (let i = 0; i < N; i++) {
-      const sx = bx0 + i * sw, ph = t + (sx - bx0) / (deerEnd - bx0) * 5.2 + Math.floor((sx - bx0) / ((deerEnd - bx0) / 4)) * 1.3;
-      const bob = Math.sin(ph) * 2.2 * kh * ch / 170 * 0.9, dx = -w / 2 + sx * k;
-      // body and head
-      g.drawImage(c, sx, 0, sw + 1, legTop, dx, -h / 2 + bob, sw * k + 1, legTop * kh);
-      // legs in four bands: the lower, the farther they swing; the feet lift when they swing forward
-      const bands = 5, bh = (ch - legTop) / bands;
+      const sx = bx0 + i * sw, u = (sx - bx0) / (deerEnd - bx0) * 4, cell = Math.floor(u), f = u - cell;
+      // gallop: the front legs of a reindeer swing the other way than its hind legs, every reindeer a little later than the one before
+      const ph = t + cell * 1.15 + f * Math.PI * 1.15, dx = -w / 2 + sx * k;
+      const bob = Math.sin(ph * 2) * 0.03 * legLen * kh, tilt = Math.cos(ph) * 0.02 * legLen * kh * (f - 0.5);
+      g.drawImage(c, sx, 0, sw + 1, legTop, dx, -h / 2 + bob + tilt, sw * k + 1, legTop * kh);
+      const bands = 10, bh = (by1 + 2 - legTop) / bands;
       for (let b = 0; b < bands; b++) {
-        const f = (b + 1) / bands, sh = Math.sin(ph) * 15 * f * k * ch / 170 * 0.6, lift = Math.max(0, Math.cos(ph)) * 7 * f * f * kh * ch / 170 * 0.6;
-        g.drawImage(c, sx, legTop + b * bh, sw + 1, bh + 1, dx + sh, -h / 2 + (legTop + b * bh) * kh + bob * (1 - f * 0.6) - lift, sw * k + 1, bh * kh + 1);
+        const fb = (b + 0.5) / bands, sh = Math.sin(ph) * 0.34 * legLen * fb * k, lift = Math.max(0, Math.cos(ph)) * 0.2 * legLen * fb * fb * kh;
+        g.drawImage(c, sx, legTop + b * bh, sw + 1, bh + 1, dx + sh, -h / 2 + (legTop + b * bh) * kh + bob - lift, sw * k + 1, bh * kh + 1);
       }
     }
   }

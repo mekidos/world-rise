@@ -760,12 +760,12 @@ function testShow(kind) {
 let roundsRun = 0, coverKind = '';
 const startedAt = Date.now();
 // the pictures chosen in the settings (several can be active: they take turns); 'std' = the standard picture
-const coverSel = { title: ['std'], ending: ['std'] }, coverNo = { title: 0, ending: 0 };
+const coverSel = { title: ['std'], ending: ['std'] }, coverNo = { title: 0, ending: 0 }; let coverNoInit = false, coverCd = null;
 async function coverImage(kind, peek) {
   try {
     const list = coverSel[kind] && coverSel[kind].length ? coverSel[kind] : ['std'];
     let it = list[0];
-    if (list.length > 1) { it = opts.x.coverOrder === 'random' ? list[Math.floor(Math.random() * list.length)] : list[coverNo[kind] % list.length]; if (!peek) coverNo[kind]++; }
+    if (list.length > 1 && opts.x.coverOrder !== 'first') { it = opts.x.coverOrder === 'random' ? list[Math.floor(Math.random() * list.length)] : list[coverNo[kind] % list.length]; if (!peek) { coverNo[kind]++; api.ctl({ type: 'coverNo', kind, n: coverNo[kind] % 1000 }); } }
     if (it !== 'std') return it;
     return window.api && window.api.extraGet ? await window.api.extraGet(kind) : null;
   } catch (e) { return null; }
@@ -788,7 +788,17 @@ async function showCover(kind, sec, instant) {
   hud.showCover(null, kind === 'title' ? opts.x.titleHead : opts.x.endHead, kind === 'title' ? opts.x.titleSub : opts.x.endSub, instant); applyCoverStyle(kind);      // (at once, with the dark background: the globe is never seen before it; the picture follows)
   coverImage(kind).then(img => { if (coverKind === kind) hud.setCoverImage(img); });
   clearTimeout(coverTimer);
-  if (sec > 0) { const k = kind; coverTimer = setTimeout(() => { if (coverKind === k && !coverEdit) { hud.hideCover(); coverKind = ''; } }, sec * 1000); }
+  clearInterval(coverCd);
+  if (kind === 'ending' && sec > 0 && round.state === 'ended') {      // the real end of the game: the time that is left is shown in the settings window; when it is over the game is paused (the picture stays), so there is time to close the program
+    const endAt = Date.now() + sec * 1000;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+      if (coverKind !== 'ending') { clearInterval(coverCd); api.ctl({ type: 'endCd', left: 0 }); return; }
+      if (left <= 0) { clearInterval(coverCd); setPaused(true); api.ctl({ type: 'frozen', on: true }); api.ctl({ type: 'endCd', left: 0, paused: true }); return; }
+      api.ctl({ type: 'endCd', left });
+    };
+    tick(); coverCd = setInterval(tick, 1000);
+  } else if (sec > 0) { const k = kind; coverTimer = setTimeout(() => { if (coverKind === k && !coverEdit) { hud.hideCover(); coverKind = ''; } }, sec * 1000); }
 }
 /** edit mode: the cover stays on the screen and its two texts can be dragged with the mouse; every move is reported to the settings window (it saves the place) */
 let coverEdit = false;
@@ -1012,7 +1022,7 @@ api.onCtl(m => {
   else if (m.type === 'coverEdit') setCoverEdit(m.on, m.kind);
   else if (m.type === 'warm') { if (m.on) runWarmup(); else if (warmMode) { warmToken++; warmMode = false; hud.warmPanel(null); hitFx.clear(); startRound(); api.ctl({ type: 'warmDone', ms: 0, cancelled: true }); } }
   else if (m.type === 'xopts') { Object.assign(opts.x, m.o || {}); if (!xoSeen) { xoSeen = true; if (opts.x.autoWarm && !warmMode && round.state === 'play') runWarmup(true); } if (hud && coverKind) { coverTexts(); applyCoverStyle(coverKind); } }
-  else if (m.type === 'coverSel') { for (const k of ['title', 'ending']) if (Array.isArray(m[k])) { coverSel[k] = m[k].filter(x => typeof x === 'string'); coverNo[k] = 0; } }
+  else if (m.type === 'coverSel') { for (const k of ['title', 'ending']) if (Array.isArray(m[k])) { coverSel[k] = m[k].filter(x => typeof x === 'string'); if (!coverNoInit && m.no) coverNo[k] = +m.no[k] || 0; } coverNoInit = true; }
   else if (m.type === 'monPct') monAdd(Math.max(1, Math.round(opts.mon.need * (+m.pct || 25) / 100)));      // MON button of the phone: fills the MON bar by a part
   else if (m.type === 'previewItems') previewItems(Array.isArray(m.keys) ? m.keys : [], !!m.clean);
   else if (m.type === 'layoutEdit') setEditing(m.on, m.scene === 'results' || m.scene === 'events' ? m.scene : 'play', m.only);

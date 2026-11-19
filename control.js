@@ -537,6 +537,9 @@ api.onCtl(m => {
   else if (m.type === 'roundStarted') clearLog();
   else if (m.type === 'giftWarn') { const el = addEntry(null, 'Geschenk', m.text, 'chat'); el.style.color = '#ff6a74'; el.style.fontWeight = '700'; }
   else if (m.type === 'warmProg') { window.__warmProg && window.__warmProg(m); }
+  else if (m.type === 'coverNo') { window.__coverNoSave && window.__coverNoSave(m); }
+  else if (m.type === 'frozen') { frozen = !!m.on; showFrozen(); }
+  else if (m.type === 'endCd') { const l = $('warmLine'); if (l) l.textContent = m.left > 0 ? 'Abschlussbild: Pause in ' + Math.floor(m.left / 60) + ':' + String(m.left % 60).padStart(2, '0') : (m.paused ? 'Abschlussbild vorbei: Spiel pausiert' : ''); }
   else if (m.type === 'warmDone') { window.__warmDone && window.__warmDone(m); }
   else if (m.type === 'wheelIcons') { WHEEL_PREV = m.icons || {}; drawWheelIcons(); }
   else if (m.type === 'coverPos') { window.__coverPos && window.__coverPos(m); }
@@ -1024,36 +1027,51 @@ if ($('cvEditT')) {
   };
 }
 
-// ================= title and ending pictures: choose which ones are shown (several can be active, they take turns) =================
+// ================= title and ending pictures: choose which ones are shown and in which order =================
 {
-  const sel = { title: ['std'], ending: ['std'] };
+  const sel = { title: ['std'], ending: ['std'] }, ord = { title: [], ending: [] }, no = { title: 0, ending: 0 };
+  const ordered = (kind, list) => list.slice().sort((p, q) => { const a = ord[kind].indexOf(p.id), b = ord[kind].indexOf(q.id); return (a < 0 ? 999 : a) - (b < 0 ? 999 : b); });
+  const save = () => api.saveConfig({ coverSel: { title: sel.title, ending: sel.ending }, coverOrd: { title: ord.title, ending: ord.ending } });
+  const active = (kind, list) => { const ids = list.map(x => x.id), a = sel[kind].filter(id => ids.includes(id)); return a.length ? a : ['std']; };
   const sendSel = async () => {
-    const m = { type: 'coverSel' };
-    for (const k of ['title', 'ending']) { m[k] = []; for (const id of sel[k]) { if (id === 'std') m[k].push('std'); else { const u = await api.coversGet(k, id); if (u) m[k].push(u); } } }
+    const m = { type: 'coverSel', no: { ...no } };
+    for (const k of ['title', 'ending']) {
+      const list = ordered(k, await api.coversList(k)), act = active(k, list); m[k] = [];
+      for (const it of list) if (act.includes(it.id)) { if (it.id === 'std') m[k].push('std'); else { const u = await api.coversGet(k, it.id); if (u) m[k].push(u); } }
+    }
     api.ctl(m);
   };
   const draw = async box => {
     const kind = box.dataset.kind; box.textContent = '';
-    const list = await api.coversList(kind), ids = list.map(x => x.id);
-    sel[kind] = sel[kind].filter(id => ids.includes(id)); const act = () => (sel[kind].length ? sel[kind] : ['std']);
-    for (const it of list) {
-      const t = document.createElement('div'); t.className = 'cvt' + (act().includes(it.id) ? ' on' : ''); t.title = it.id === 'std' ? 'Das Standardbild (änderbar mit „Bild ersetzen“)' : it.file;
-      t.innerHTML = '<div class="im"></div><div class="ck">\u2713</div><span></span>'; t.querySelector('.im').style.backgroundImage = 'url("' + it.url + '")'; t.querySelector('span').textContent = it.id === 'std' ? 'Standard' : it.file.replace(/\.[^.]+$/, '');
-      if (it.id !== 'std') { const rm = document.createElement('div'); rm.className = 'rm'; rm.textContent = '\u2715'; rm.title = 'Dieses Bild entfernen'; rm.onclick = async e => { e.stopPropagation(); if (confirm('\u201E' + it.file + '\u201C aus dem Ordner entfernen?')) { await api.coversDel(kind, it.file); sel[kind] = sel[kind].filter(x => x !== it.id); save(); draw(box); sendSel(); } }; t.appendChild(rm); }
-      t.onclick = () => { const a = act().slice(), i = a.indexOf(it.id); if (i >= 0) a.splice(i, 1); else a.push(it.id); sel[kind] = a.length ? a.filter(x => ids.includes(x)) : []; if (!sel[kind].length) sel[kind] = ['std']; save(); draw(box); sendSel(); };
+    const list = ordered(kind, await api.coversList(kind)), act = active(kind, list); ord[kind] = list.map(x => x.id);
+    list.forEach((it, idx) => {
+      const on = act.includes(it.id), t = document.createElement('div'); t.className = 'cvt' + (on ? ' on' : ''); t.title = it.id === 'std' ? 'Das Standardbild (änderbar mit „Bild ersetzen“)' : it.file; t.draggable = true;
+      t.innerHTML = '<div class="im"></div><div class="ck"></div><span></span>'; t.querySelector('.im').style.backgroundImage = 'url("' + it.url + '")'; t.querySelector('span').textContent = it.id === 'std' ? 'Standard' : it.file.replace(/\.[^.]+$/, '');
+      t.querySelector('.ck').textContent = on && act.length > 1 ? String(act.indexOf(it.id) + 1) : '\u2713';
+      const move = d => { const j = idx + d; if (j < 0 || j >= list.length) return; const ids = list.map(x => x.id); ids.splice(j, 0, ids.splice(idx, 1)[0]); ord[kind] = ids; save(); draw(box); sendSel(); };
+      for (const [cls, ch, d, tt] of [['ml', '\u25C0', -1, 'nach links'], ['mr', '\u25B6', 1, 'nach rechts']]) { const mv = document.createElement('div'); mv.className = 'mv ' + cls; mv.textContent = ch; mv.title = 'Bild ' + tt + ' verschieben'; mv.onclick = e => { e.stopPropagation(); move(d); }; t.appendChild(mv); }
+      if (it.id !== 'std') { const rm = document.createElement('div'); rm.className = 'rm'; rm.textContent = '\u2715'; rm.title = 'Dieses Bild entfernen'; rm.onclick = async e => { e.stopPropagation(); if (confirm('\u201E' + it.file + '\u201C aus dem Ordner entfernen?')) { await api.coversDel(kind, it.file); sel[kind] = sel[kind].filter(x => x !== it.id); ord[kind] = ord[kind].filter(x => x !== it.id); save(); draw(box); sendSel(); } }; t.appendChild(rm); }
+      t.onclick = () => { const a = sel[kind].filter(x => list.some(l => l.id === x)); const i = a.indexOf(it.id); if (i >= 0) a.splice(i, 1); else a.push(it.id); sel[kind] = a.length ? a : ['std']; save(); draw(box); sendSel(); };
+      t.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', 'cv:' + kind + ':' + it.id); e.dataTransfer.effectAllowed = 'move'; });
+      t.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) return; e.preventDefault(); t.classList.add('ov'); }); t.addEventListener('dragleave', () => t.classList.remove('ov'));
+      t.addEventListener('drop', e => {
+        const d = e.dataTransfer.getData('text/plain'); t.classList.remove('ov'); if (!d.startsWith('cv:' + kind + ':')) return; e.preventDefault(); e.stopPropagation();
+        const id = d.slice(('cv:' + kind + ':').length), ids = list.map(x => x.id).filter(x => x !== id), at = ids.indexOf(it.id); if (id === it.id) return;
+        const r = t.getBoundingClientRect(); ids.splice(e.clientX > r.left + r.width / 2 ? at + 1 : at, 0, id); ord[kind] = ids; save(); draw(box); sendSel();
+      });
       box.appendChild(t);
-    }
-    const add = document.createElement('div'); add.className = 'cva'; add.innerHTML = '<b>+</b>Bild hinzufügen'; add.onclick = async () => { if (await api.coversAdd(kind)) draw(box); }; box.appendChild(add);
+    });
+    const add = document.createElement('div'); add.className = 'cva'; add.innerHTML = '<b>+</b>Bild hinzufügen'; add.onclick = async () => { if (await api.coversAdd(kind)) { draw(box); } }; box.appendChild(add);
   };
-  const save = () => api.saveConfig({ coverSel: { title: sel.title, ending: sel.ending } });
   const boxes = [...document.querySelectorAll('.cvg')];
   if (!api.coversList) boxes.forEach(b => { b.style.display = 'none'; });
   else {
     for (const b of boxes) {
-      b.addEventListener('dragover', e => { e.preventDefault(); b.classList.add('drop'); }); b.addEventListener('dragleave', () => b.classList.remove('drop'));
-      b.addEventListener('drop', async e => { e.preventDefault(); e.stopPropagation(); b.classList.remove('drop'); let ok = 0; for (const f of [...e.dataTransfer.files]) { if (!/\.(svg|png|jpe?g|webp)$/i.test(f.name)) continue; if (await api.coversAddData(b.dataset.kind, f.name, new Uint8Array(await f.arrayBuffer()))) ok++; } if (ok) draw(b); });
+      b.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); b.classList.add('drop'); } }); b.addEventListener('dragleave', () => b.classList.remove('drop'));
+      b.addEventListener('drop', async e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); e.stopPropagation(); b.classList.remove('drop'); let ok = 0; for (const f of [...e.dataTransfer.files]) { if (!/\.(svg|png|jpe?g|webp)$/i.test(f.name)) continue; if (await api.coversAddData(b.dataset.kind, f.name, new Uint8Array(await f.arrayBuffer()))) ok++; } if (ok) { await draw(b); sendSel(); } });
     }
-    cfgReady.then(async c => { const o = c.coverSel || {}; for (const k of ['title', 'ending']) if (Array.isArray(o[k]) && o[k].length) sel[k] = o[k]; for (const b of boxes) await draw(b); sendSel(); });
-      window.__sendCovers = sendSel;
+    cfgReady.then(async c => { const o = c.coverSel || {}, od = c.coverOrd || {}; for (const k of ['title', 'ending']) { if (Array.isArray(o[k]) && o[k].length) sel[k] = o[k]; if (Array.isArray(od[k])) ord[k] = od[k]; no[k] = +((c.coverNo || {})[k]) || 0; } for (const b of boxes) await draw(b); sendSel(); });
+    window.__sendCovers = sendSel;
+    window.__coverNoSave = m => { no[m.kind] = m.n; api.saveConfig({ coverNo: { ...no } }); };
   }
 }
