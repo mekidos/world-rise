@@ -44,7 +44,7 @@ const opts = {
     kraken: true, golem: true, worm: true, maw: true, frost: true, mypic: true,
     roseBonus: true, wfx_pop: false, monBar: true, monReset: true, wfx_alarm: true, wfx_drop: true, wfx_roll: true, wfx_portal: true, wfx_avatars: true, wfx_intro: true },
   coinPts: 1,      // points per coin of a gift
-  x: { thanksMin: 2, wheelSpin: 5, wheelSound: true, titleOn: true, titleEvery: 5, titleSec: 6, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
+  x: { thanksMin: 2, wheelSpin: 5, wheelSound: true, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
   rosePts: 50,
   doomSec: 3,      // seconds between the bursting of the globe and its rebuilding (then the result screen follows)
   mon: { need: 100, gap: 0 },      // the MON bar: how many times the word must be typed, and the pause (seconds) one viewer has to keep
@@ -272,7 +272,6 @@ function isCaptain(uid, id) {
 }
 function leaderId() { let best = null; for (const s of scores.values()) if (!best || s.pts > best.pts || (s.pts === best.pts && s.at < best.at)) best = s; return best ? best.c.id : null; }
 
-const giftTotal = new Map();      // all gift points of every viewer since the game was started (never reduced; shown on the podium)
 const roseBank = new Map();      // the points account of every viewer (gifts not yet used for a country): key -> points. It stays over the rounds until it is used, or until the game is started anew
 async function handleMessage(m, real = false) {
   if (isPaused() || editing) { report(m.id, 'paused'); return; }
@@ -352,7 +351,7 @@ function startRound() {
   if (round.no++) globe.overview(1.8);      // back to the whole globe after a result screen
   // the "how to play" card stands for five seconds; the clock of the round starts only after it
   roundsRun++; if (coverKind === 'ending') { hud.hideCover(); coverKind = ''; }
-  const everyT = Math.max(1, +opts.x.titleEvery || 1), showTitle = opts.x.titleOn !== false && (roundsRun === 1 || (roundsRun - 1) % everyT === 0), titleSec = Math.max(2, +opts.x.titleSec || 6);
+  const everyT = Math.max(1, +opts.x.titleEvery || 1), showTitle = opts.x.titleOn !== false && (roundsRun === 1 || (roundsRun - 1) % everyT === 0), titleSec = Math.max(1, +opts.x.titleSec || 6);
   if (showTitle) showCover('title', titleSec);
   const hold = Math.max(opts.flags.howTo ? HOLD_MS : 0, showTitle ? titleSec * 1000 + 600 : 0);
   round.state = 'play'; round.endsAt = performance.now() + hold + opts.roundSec * 1000; round.lastTick = -1;
@@ -385,7 +384,7 @@ function results() {
   // the three best players of the round: they stand on the podium and carry a star in the next round
   const best = [...users.entries()].sort((a, b) => b[1].pts - a[1].pts).slice(0, 3);
   stars = new Set(opts.flags.podium ? best.map(e => e[0]) : []);
-  const podium = opts.flags.podium ? best.map(([k, u]) => ({ name: u.name, avatar: u.avatar, pts: u.pts, acct: giftTotal.get(k) || giftTotal.get('n:' + u.name) || 0 })) : null;      // acct: all gift points this player has collected since the game started
+  const podium = opts.flags.podium ? best.map(([k, u]) => ({ name: u.name, avatar: u.avatar, pts: u.pts, acct: roseBank.get(k) || roseBank.get('n:' + u.name) || 0 })) : null;      // acct: the unused gift points (account) of this player
 
   return { winner: w ? { id: w.c.id, name: w.c.name, iso2: w.c.iso2, capital: String(w.c.capital || '').replace(/\s+/g, ' '), pts: w.pts, players: w.pl.size, winsToday: winsToday(w.c.id)[w.c.id] } : null, users: top, countries, podium };
 }
@@ -479,12 +478,25 @@ async function start() {
   };
   loadWheelIcons();
   startRound();
+  setTimeout(() => globe.preloadFlags(), 6000);      // the flags of all countries are loaded quietly in the background
 
   let prev = performance.now();
-  let frameErrs = 0;
+  let frameErrs = 0, lastDraw = 0, slowMs = 0, fastMs = 0, lite = false;
+  /** adaptive quality (optional): the frame rate stays under 40 for 3 seconds -> light mode (no clouds, no extra ground detail); over 55 for 10 seconds -> normal again */
+  function adaptive(rawMs) {
+    if (!opts.x.adaptive) { if (lite) { lite = false; globe.setLite(false); } slowMs = fastMs = 0; return; }
+    if (rawMs > 1500) return;
+    // (a single hitch only takes a little off the fast time, it does not start the 10 seconds over)
+    if (rawMs > 25) { slowMs += rawMs; fastMs = Math.max(0, fastMs - rawMs * 3); } else if (rawMs < 18.2) { fastMs += rawMs; slowMs = Math.max(0, slowMs - rawMs); } else { slowMs = Math.max(0, slowMs - rawMs * 0.5); }
+    if (!lite && slowMs > 3000) { lite = true; globe.setLite(true); slowMs = 0; }
+    else if (lite && fastMs > 10000) { lite = false; globe.setLite(false); fastMs = 0; }
+  }
   // one failing frame must never stop the game for good: the next frame is always scheduled, and the error is reported (red entry in the settings protocol)
   function frame() {
     requestAnimationFrame(frame);
+    const cap = +opts.x.fpsCap || 0, t = performance.now();
+    if (cap > 0 && t - lastDraw < 1000 / cap - 2) return;      // frame rate limit (phone version: saves power and gives the stream program room)
+    if (lastDraw) adaptive(t - lastDraw); lastDraw = t;
     try { frameBody(); } catch (e) { console.error(e); if (frameErrs++ < 3) api.ctl({ type: 'giftWarn', text: 'Interner Fehler im Spiel: ' + (e && e.message || e) + ' (' + String(e && e.stack || '').split(String.fromCharCode(10))[1] + ')' }); }
   }
   function frameBody() {
@@ -557,7 +569,6 @@ function awardRose(gf) {
   // every gift counts: coins x points per coin (a row of roses arrives as one total, main.js waits for the end of the row)
   const coins = Math.max(1, (Number(gf.diamonds) || 1) * Math.max(1, Number(gf.count) || 1)), pts = Math.max(1, Math.round(coins * (opts.coinPts || 1)));
   const who = gf.uid && gf.uid !== 'test' ? String(gf.uid) : 'n:' + gf.user;
-  giftTotal.set(who, (giftTotal.get(who) || 0) + pts);
   if (round.state !== 'play') { roseBank.set(who, (roseBank.get(who) || 0) + pts); lastAward = null; return ''; }      // result screen / game over: the gift is kept for the next round
   let key = gf.uid && gf.uid !== 'test' && users.has(String(gf.uid)) ? String(gf.uid) : null;
   if (!key) for (const [k, q] of users) if (q.name === gf.user) { key = k; break; }
@@ -747,10 +758,30 @@ let roundsRun = 0, coverKind = '';
 const startedAt = Date.now();
 async function coverImage(kind) { try { return window.api && window.api.extraGet ? await window.api.extraGet(kind) : null; } catch (e) { return null; } }
 function coverTexts() { if (!hud) return; if (coverKind === 'title') hud.setCoverTexts(opts.x.titleHead, opts.x.titleSub); else if (coverKind === 'ending') hud.setCoverTexts(opts.x.endHead, opts.x.endSub); }
+/** font, size, colour and place of the two texts of a cover (settings: Test tab, block "Titelbild und Abschlussbild") */
+const COVER_DEF = { title: { head: { x: 50, y: 12, size: 11.5, color: '#ffffff', bold: true }, sub: { x: 50, y: 90, size: 5.8, color: '#ffe14a', bold: true } }, end: { head: { x: 50, y: 12, size: 10, color: '#ffffff', bold: true }, sub: { x: 50, y: 90, size: 5.8, color: '#ffe14a', bold: true } } };
+function coverStyle(kind) {
+  const p = kind === 'title' ? 'title' : 'end', x = opts.x, num = (v, d) => (v === undefined || v === '' || isNaN(+v) ? d : +v), out = {};
+  for (const part of ['head', 'sub']) {
+    const d = COVER_DEF[p][part], k = p + (part === 'head' ? 'Head' : 'Sub');
+    out[part] = { x: num(x[k + 'X'], d.x), y: num(x[k + 'Y'], d.y), size: num(x[k + 'Size'], d.size), color: x[k + 'Color'] || d.color, bold: x[k + 'Bold'] === undefined ? d.bold : !!x[k + 'Bold'], italic: !!x[k + 'Italic'], font: x[p + 'Font'] || 'Segoe UI' };
+  }
+  return out;
+}
+function applyCoverStyle(kind) { if (hud && kind) hud.styleCover(coverStyle(kind)); }
+let coverTimer = null;
 async function showCover(kind, sec) {
   coverKind = kind; const img = await coverImage(kind);
-  hud.showCover(img, kind === 'title' ? opts.x.titleHead : opts.x.endHead, kind === 'title' ? opts.x.titleSub : opts.x.endSub);
-  if (sec > 0) { const k = kind; setTimeout(() => { if (coverKind === k) { hud.hideCover(); coverKind = ''; } }, sec * 1000); }
+  hud.showCover(img, kind === 'title' ? opts.x.titleHead : opts.x.endHead, kind === 'title' ? opts.x.titleSub : opts.x.endSub); applyCoverStyle(kind);
+  clearTimeout(coverTimer);
+  if (sec > 0) { const k = kind; coverTimer = setTimeout(() => { if (coverKind === k && !coverEdit) { hud.hideCover(); coverKind = ''; } }, sec * 1000); }
+}
+/** edit mode: the cover stays on the screen and its two texts can be dragged with the mouse; every move is reported to the settings window (it saves the place) */
+let coverEdit = false;
+function setCoverEdit(on, kind) {
+  coverEdit = !!on;
+  if (on) { showCover(kind, 0).then(() => hud.coverDrag(true, (part, x, y) => api.ctl({ type: 'coverPos', kind, part, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 }))); }
+  else { hud.coverDrag(false); hud.hideCover(); coverKind = ''; }
 }
 /** the last round is over: the game ends for good (by number of rounds or by time of day) */
 function shouldEnd() {
@@ -761,7 +792,7 @@ function shouldEnd() {
 }
 function endGame() {
   round.state = 'ended'; hud.hideResults(true); globe.hideTrophy(true); hud.setRanking([]); hud.setTimer(0); hud.setHint('type');
-  showCover('ending', 0);
+  showCover('ending', Math.max(0, +opts.x.endSec || 0));      // endSec 0 = the closing picture stays for good
 }
 /** the user's own pictures for the wheel icons (DOOM tab) */
 async function loadWheelIcons() {
@@ -883,8 +914,9 @@ api.onCtl(m => {
   else if (m.type === 'reloadExtras') { hitFx.reloadExtras(); loadWheelIcons(); globe.reloadSat && globe.reloadSat(); }
   else if (m.type === 'liveEdit') { if (!editing) { if (m.on === false || (m.on == null && layout.isLive())) layout.stop(); else layout.startLive(); } }
   else if (m.type === 'perf') { if (m.on && !perf.on) perfStart(); else if (!m.on && perf.on) { api.ctl({ type: 'perfReport', text: perfText(performance.now()), fresh: false }); perf.on = false; } }
-  else if (m.type === 'cover') { if (m.kind === 'hide') { hud.hideCover(); coverKind = ''; } else showCover(m.kind, m.kind === 'title' ? Math.max(2, +opts.x.titleSec || 6) : 0); }
-  else if (m.type === 'xopts') { Object.assign(opts.x, m.o || {}); if (hud && m.o && m.o.titleHead != null) coverTexts(); }
+  else if (m.type === 'cover') { if (m.kind === 'hide') { setCoverEdit(false); } else showCover(m.kind, m.kind === 'title' ? Math.max(1, +opts.x.titleSec || 6) : Math.max(0, +opts.x.endSec || 0)); }
+  else if (m.type === 'coverEdit') setCoverEdit(m.on, m.kind);
+  else if (m.type === 'xopts') { Object.assign(opts.x, m.o || {}); if (hud && coverKind) { coverTexts(); applyCoverStyle(coverKind); } }
   else if (m.type === 'previewItems') previewItems(Array.isArray(m.keys) ? m.keys : [], !!m.clean);
   else if (m.type === 'layoutEdit') setEditing(m.on, m.scene === 'results' || m.scene === 'events' ? m.scene : 'play', m.only);
   else if (editing) return;      // no new round etc. while the texts are being moved
@@ -897,7 +929,7 @@ api.onCtl(m => {
     if (round.state === 'play' && !round.doomed) {
       focusId = null; globe.focus(null); globe.overview(0.5); round.showAt = performance.now() + 12000;
       const k = { astronaut: 'astronaut', cat_head: 'cat', cat_paw: 'cat', alien: 'invaders', invader: 'invaders', ufo: 'ufo', cow: 'cows', santa: 'santa' }[m.name];
-      if (m.name === 'title' || m.name === 'ending') { showCover(m.name, m.name === 'title' ? 6 : 8); return; }
+      if (m.name === 'title' || m.name === 'ending') { showCover(m.name, m.name === 'title' ? Math.max(1, +opts.x.titleSec || 6) : Math.max(0, +opts.x.endSec || 0) || 8); return; }
       if (m.name === 'satellite') return;
       setTimeout(() => { if (k) runShow(k); else hitFx.mypic(m.name); }, 600);
     }

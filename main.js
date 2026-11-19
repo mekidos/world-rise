@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, screen, net, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, screen, net, shell, nativeImage } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -46,7 +46,7 @@ function rememberBounds(w, key) {
 }
 const GAME_MIN_W = 360;      // smallest width of the game picture (height = width x 16 / 9): the whole picture is always shown, nothing is cut off
 function createWindows() {
-  importOldConfig(); ensureUserFolders();
+  importOldConfig(); ensureUserFolders(); optimizeExtras();
   const prefs = { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' };
   // Game window as tall as the screen allows: LIVE Studio captures the window's real pixels.
   const wa = screen.getPrimaryDisplay().workArea;
@@ -219,7 +219,27 @@ function ensureUserFolders() {
 const EXT_ORDER = ['svg', 'png', 'webp', 'jpg', 'jpeg'];      // a built-in picture can be an SVG or a PNG / WebP / JPG (transparent PNGs work)
 const cleanName = n => String(n).replace(/[^a-z_]/g, '');
 const extraFile = name => { for (const e of EXT_ORDER) { const f = path.join(userDir('extras'), name + '.' + e); if (fs.existsSync(f)) return f; } return null; };
-const putExtra = (name, buf, ext) => { for (const e of EXT_ORDER) { try { fs.unlinkSync(path.join(userDir('extras'), name + '.' + e)); } catch { /* not there */ } } fs.writeFileSync(path.join(userDir('extras'), name + '.' + ext), buf); };
+/** pictures are kept small so they load quickly: at most this many pixels high (the cover pictures a little more) */
+const maxHeightOf = name => (name === 'title' || name === 'ending' ? 1920 : /^w_/.test(name) ? 512 : 1024);
+function shrinkBuf(buf, ext, maxH) {
+  try {
+    if (!['png', 'jpg', 'jpeg'].includes(ext)) return buf;
+    const img = nativeImage.createFromBuffer(buf), sz = img.getSize(); if (!sz.height || sz.height <= maxH) return buf;
+    const r = img.resize({ height: maxH, quality: 'best' }); return ext === 'png' ? r.toPNG() : r.toJPEG(90);
+  } catch { return buf; }
+}
+/** once at the start: pictures in the extras folder that are bigger than needed are made smaller (the originals go to the folder "_originale") */
+function optimizeExtras() {
+  try {
+    const dir = userDir('extras'), bak = path.join(dir, '_originale');
+    for (const f of fs.readdirSync(dir)) {
+      const m = /^(.+)\.(png|jpe?g)$/i.exec(f); if (!m || !EXTRA_NAMES.includes(m[1])) continue;
+      const file = path.join(dir, f), buf = fs.readFileSync(file), small = shrinkBuf(buf, m[2].toLowerCase(), maxHeightOf(m[1]));
+      if (small !== buf && small.length < buf.length) { fs.mkdirSync(bak, { recursive: true }); if (!fs.existsSync(path.join(bak, f))) fs.copyFileSync(file, path.join(bak, f)); fs.writeFileSync(file, small); }
+    }
+  } catch (e) { console.error('optimize extras', e); }
+}
+const putExtra = (name, bufIn, ext) => { const buf = shrinkBuf(bufIn, ext, maxHeightOf(name)); for (const e of EXT_ORDER) { try { fs.unlinkSync(path.join(userDir('extras'), name + '.' + e)); } catch { /* not there */ } } fs.writeFileSync(path.join(userDir('extras'), name + '.' + ext), buf); };
 ipcMain.handle('extras:get', (_e, name) => { try { const f = extraFile(cleanName(name)); return f ? dataUrl(f) : null; } catch { return null; } });
 // ---- editor for the pictures and monster files (settings window) ----
 const EXTRA_NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'cow', 'santa', 'satellite', 'title', 'ending', 'w_kraken', 'w_golem', 'w_worm', 'w_maw', 'w_frost', 'w_meteor', 'w_station', 'w_hero', 'w_cat'];
@@ -239,7 +259,7 @@ ipcMain.handle('extras:replaceData', (_e, name, ext, bytes) => {      // picture
 });
 ipcMain.handle('extras:addData', (_e, file, bytes) => {
   const f = path.basename(String(file)); if (!IMG_EXT.test(f) || !bytes || bytes.length > 4e6) return false;
-  fs.writeFileSync(path.join(customDir(), f), Buffer.from(bytes)); return true;
+  fs.writeFileSync(path.join(customDir(), f), shrinkBuf(Buffer.from(bytes), path.extname(f).slice(1).toLowerCase(), 1024)); return true;
 });
 ipcMain.handle('extras:restore', (_e, name) => {      // back to the original: the default picture of the program, or (wheel icons) the drawn one
   if (!EXTRA_NAMES.includes(name)) return false;
@@ -250,7 +270,7 @@ ipcMain.handle('extras:restore', (_e, name) => {      // back to the original: t
 ipcMain.handle('extras:add', async () => {
   const r = await dialog.showOpenDialog(ctlWin, { title: 'Eigene Bilder wählen', filters: [{ name: 'Bilder', extensions: ['svg', 'png', 'jpg', 'jpeg', 'webp'] }], properties: ['openFile', 'multiSelections'] });
   if (r.canceled) return 0;
-  let n = 0; for (const f of r.filePaths) { fs.copyFileSync(f, path.join(customDir(), path.basename(f))); n++; } return n;
+  let n = 0; for (const f of r.filePaths) { const ex = path.extname(f).slice(1).toLowerCase(); fs.writeFileSync(path.join(customDir(), path.basename(f)), shrinkBuf(fs.readFileSync(f), ex, 1024)); n++; } return n;
 });
 ipcMain.handle('extras:del', (_e, file) => { try { fs.unlinkSync(path.join(customDir(), path.basename(String(file)))); return true; } catch { return false; } });
 ipcMain.handle('monsters:list', () => { try { return fs.readdirSync(userDir('monsters')).filter(f => /\.(glb|gltf)$/i.test(f)); } catch { return []; } });

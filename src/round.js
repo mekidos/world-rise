@@ -287,8 +287,10 @@ const CSS = `
   .cv { position:absolute; inset:0; z-index:20; opacity:0; pointer-events:none; transition:opacity .9s ease; background:#03040c; }
   .cv.on { opacity:1; }
   .cv .cvbg { position:absolute; inset:0; background:center/cover no-repeat; }
-  .cv .cvh { position:absolute; left:3%; right:3%; top:7%; text-align:center; font:900 11.5vw/1.05 "Segoe UI",sans-serif; letter-spacing:.03em; color:#fff; -webkit-text-stroke:0.5vw #0b1a3a; paint-order:stroke fill; text-shadow:0 0 5vw #4aa8ff, 0 1vw 1vw #000a; }
-  .cv .cvs { position:absolute; left:5%; right:5%; bottom:8%; text-align:center; font:800 5.8vw/1.2 "Segoe UI",sans-serif; color:#ffe14a; -webkit-text-stroke:0.35vw #2a1c00; paint-order:stroke fill; text-shadow:0 0 3vw #ff8a1a, 0 0.8vw 1vw #000a; }
+  .cv .cvh, .cv .cvs { position:absolute; width:94%; left:50%; top:12%; transform:translate(-50%,-50%); text-align:center; }
+  .cv.edit { pointer-events:auto; } .cv.edit .cvh, .cv.edit .cvs { cursor:move; outline:0.4vw dashed #38ff5e; background:#38ff5e22; user-select:none; }
+  .cv .cvh { line-height:1.05; letter-spacing:.03em; color:#fff; -webkit-text-stroke:0.5vw #0b1a3a; paint-order:stroke fill; text-shadow:0 0 5vw #4aa8ff, 0 1vw 1vw #000a; }
+  .cv .cvs { line-height:1.2; color:#ffe14a; -webkit-text-stroke:0.35vw #2a1c00; paint-order:stroke fill; text-shadow:0 0 3vw #ff8a1a, 0 0.8vw 1vw #000a; }
   .rkfly { position:absolute; z-index:6; font-style:normal; font-size:3.4vw; line-height:1; margin:-1.7vw 0 0 -1.7vw; pointer-events:none; animation:rkfly 1s ease-in forwards; text-shadow:0 0 1.2vw #ffd84a; }
   @keyframes rkfly { 0% { transform:translate(var(--dx),var(--dy)) scale(.5); opacity:0; } 25% { opacity:1; } 100% { transform:translate(0,0) scale(1.15); opacity:0; } }
   @keyframes rk-in { from { opacity:0; } to { opacity:1; } }
@@ -529,6 +531,28 @@ export function createRoundHud(hud) {
       e.querySelector('.cvh').textContent = head || ''; e.querySelector('.cvs').textContent = sub || ''; void e.offsetWidth; e.classList.add('on');
     },
     setCoverTexts(head, sub) { const e = hud.querySelector('.cv'); if (e) { e.querySelector('.cvh').textContent = head || ''; e.querySelector('.cvs').textContent = sub || ''; } },
+    /** sets font, size, colour, bold / italic and place (in percent of the picture) of the two texts */
+    styleCover(st) {
+      const e = hud.querySelector('.cv'); if (!e) return;
+      for (const [cls, k] of [['.cvh', 'head'], ['.cvs', 'sub']]) {
+        const n = e.querySelector(cls), s = st[k]; if (!n || !s) continue;
+        n.style.left = s.x + '%'; n.style.top = s.y + '%'; n.style.fontSize = s.size + 'vw'; n.style.color = s.color; n.style.fontFamily = '"' + s.font + '", "Segoe UI", sans-serif';
+        n.style.fontWeight = s.bold ? '900' : '400'; n.style.fontStyle = s.italic ? 'italic' : 'normal';
+      }
+    },
+    /** drag mode of the two texts: onMove(part, xPercent, yPercent) after each move */
+    coverDrag(on, onMove) {
+      const e = hud.querySelector('.cv'); if (!e) return; e.classList.toggle('edit', !!on);
+      for (const [cls, part] of [['.cvh', 'head'], ['.cvs', 'sub']]) {
+        const n = e.querySelector(cls); if (!n) continue; n.onpointerdown = null; if (!on) continue;
+        n.onpointerdown = ev => {
+          ev.preventDefault(); n.setPointerCapture(ev.pointerId); const H = hud.getBoundingClientRect();
+          const move = e2 => { const x = Math.max(0, Math.min(100, (e2.clientX - H.left) / H.width * 100)), y = Math.max(0, Math.min(100, (e2.clientY - H.top) / H.height * 100)); n.style.left = x + '%'; n.style.top = y + '%'; onMove && onMove(part, x, y); };
+          const up = () => { n.removeEventListener('pointermove', move); n.removeEventListener('pointerup', up); };
+          n.addEventListener('pointermove', move); n.addEventListener('pointerup', up);
+        };
+      }
+    },
     hideCover() { const e = hud.querySelector('.cv'); if (e) e.classList.remove('on'); },
     /** a small gift: a little picture flies into the points of this country in the Top Countries list (nothing happens when the country is not listed) */
     rankFly(id, emoji) {

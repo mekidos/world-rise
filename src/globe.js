@@ -78,6 +78,7 @@ const FRAG_LAND = /* glsl */`
   uniform vec3 flagN;
   uniform vec2 flagExt;
   uniform vec2 flagOff;
+  uniform float lite;        // 1 = light mode (the game was too slow): no extra ground detail
   uniform float grain;       // > 0: fine hills drawn by the shader (for the big 3D model of small countries)
   uniform vec3 nightSun;     // direction to the sun; the other half of the globe is in the night
   uniform float nightAmt;
@@ -113,7 +114,7 @@ const FRAG_LAND = /* glsl */`
     }
     {   // the picture of the earth is only 8192 px wide: when it is magnified (camera close, or a small country grown up),
         // fine hills and grain are added by the shader, sized by what one screen pixel covers, so the ground never looks smeared
-      float fp = max(length(fwidth(n)), 1e-6), cl = clamp(log2(0.0007 / fp) * 0.6, 0.0, 1.0);
+      float fp = max(length(fwidth(n)), 1e-6), cl = clamp(log2(0.0007 / fp) * 0.6, 0.0, 1.0) * (1.0 - lite);
       if (cl > 0.002) {
         float L = clamp(log2(1.0 / fp) - 1.6, 8.0, 13.5), fl = floor(L), fr = L - fl, f1 = exp2(fl), f2 = f1 * 2.0;
         float d1 = mix(fbm(n * f1), fbm(n * f2), fr), d2 = vnoise(n * f1 * 0.25);      // (kept cheap: two noise sums and one single noise; the hill shading comes from the screen derivatives)
@@ -318,7 +319,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
 
   const lightDir = { value: new THREE.Vector3(0, 0, 1) };
   const politic = { value: 0 };
-  const timeU = { value: 0 };
+  const timeU = { value: 0 }, liteU = { value: 0 };      // liteU: light mode (adaptive quality)
   const nightSun = { value: new THREE.Vector3(1, 0.25, 0).normalize() }, nightAmt = { value: 0 }, sparkleU = { value: 0 };
   const extras = { night: false, moon: false, sats: false, ships: false, sun: false };
   const aniso = renderer.capabilities.getMaxAnisotropy();
@@ -549,7 +550,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     const fun = c.fun || null;
     const uTop = { nightSun, nightAmt, cityTex: { value: cityTex }, map: { value: earthTex }, relief: { value: reliefTex }, water: { value: waterTex }, tint: { value: tint }, politic, glow: { value: 0 }, lightDir,
       special: { value: new THREE.Color(...(fun ? fun.tint : [1, 1, 1])) }, specialAmt: { value: fun ? fun.amt : 0 }, rimAmt: { value: 0.32 },
-      flagTex: { value: whiteTex }, flagAmt: { value: 0 }, flagOff: { value: new THREE.Vector2() }, grain: { value: 0 }, flagExt: { value: new THREE.Vector2(Math.max(c.ext[0], 1e-4), Math.max(c.ext[1], 1e-4)) },
+      flagTex: { value: whiteTex }, flagAmt: { value: 0 }, flagOff: { value: new THREE.Vector2() }, grain: { value: 0 }, lite: liteU, flagExt: { value: new THREE.Vector2(Math.max(c.ext[0], 1e-4), Math.max(c.ext[1], 1e-4)) },
       flagE: { value: new THREE.Vector3(0, 1, 0).cross(unit(c.center[0], c.center[1])).normalize() }, flagN: { value: new THREE.Vector3() } };
     uTop.flagN.value.copy(unit(c.center[0], c.center[1])).cross(uTop.flagE.value).normalize();
     const uSide = { tint: { value: tint }, topR: { value: LAND_R }, politic, glow: uTop.glow, lightDir };
@@ -630,6 +631,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     fly = { T0: cam.T.clone(), T1, h0: cam.h, h1: h, tilt0: cam.tilt, tilt1: tilt, hop, t: 0, dur: dur ?? (1.7 + ang * 0.75) };
     idleSpin = false;
   }
+  let preloading = false;
   const HALF_W = Math.tan(FOV / 2 * DEG) * (RENDER_W / RENDER_H), HALF_H = Math.tan(FOV / 2 * DEG);
   const MIN_H = 0.085, _bm = new THREE.Matrix4(), _bp = new THREE.Vector3();
   /** camera height at which the whole country fits into the free middle band of the picture */
@@ -2299,6 +2301,21 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     /** a push: the globe spins fast for a moment (only in the wide view) */
     spin(v = 2.5) { spinBoost = v; },
     camHeight: () => cam.h,
+    /** light mode: no clouds and no extra ground detail (switched on by the game when the frame rate drops) */
+    setLite(on) { liteU.value = on ? 1 : 0; },
+    isLite: () => liteU.value === 1,
+    /** loads the flags of all countries in the background (a little at a time, never during a flight), so the first approach to a country does not stutter */
+    preloadFlags() {
+      if (preloading) return; preloading = true;
+      const list = [...byId.values()]; let i = 0;
+      const step = () => {
+        if (i >= list.length) return;
+        if (fly || MON.kind || boom.t >= 0) { setTimeout(step, 600); return; }
+        const e = list[i++]; flagTexture(e.c).then(t => { try { if (t && renderer.initTexture) renderer.initTexture(t); } catch (x) { /* later */ } }).catch(() => {});
+        setTimeout(step, 140);
+      };
+      step();
+    },
     reloadSat: () => loadSat(),
     spinNow: () => (spinOver ?? (0.07 + spinBoost)),
     /** the globe bursts into pieces right now (e.g. after the paw of the cat) */
@@ -2412,7 +2429,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       applyCamera();
       // clouds: full from far away, a clear window around the place the camera looks at, none in close-ups
       const sm = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
-      cloudU.amount.value = sm(0.45, 1.5, cam.h) * cloudMul;
+      cloudU.amount.value = sm(0.45, 1.5, cam.h) * cloudMul * (1 - liteU.value);
       clouds.visible = cloudU.amount.value > 0.002 && cloudU.kind.value > 0.5;
       cloudU.clearDir.value.copy(cam.T); cloudU.clearR.value = 0.10 + 0.14 * cam.h; cloudU.clearAmt.value = 1 - sm(4.6, 6.2, cam.h);
       if (meteorsOn || meteor.visible || met.big) updateMeteor(dt);

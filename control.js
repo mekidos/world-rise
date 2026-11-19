@@ -528,6 +528,7 @@ api.onCtl(m => {
   else if (m.type === 'ready') gameReady(m);
   else if (m.type === 'roundStarted') clearLog();
   else if (m.type === 'giftWarn') { const el = addEntry(null, 'Geschenk', m.text, 'chat'); el.style.color = '#ff6a74'; el.style.fontWeight = '700'; }
+  else if (m.type === 'coverPos') { window.__coverPos && window.__coverPos(m); }
   else if (m.type === 'perfTick') { const e = $('perfLive'); e.textContent = m.fps + ' Bilder/s   schlechtester Frame: ' + m.worst + ' ms   Tätigkeit: ' + m.act; e.style.color = m.fps >= 55 ? '#4be08a' : m.fps >= 30 ? '#ffd84a' : '#ff6a74'; }
   else if (m.type === 'perfReport') { api.perfSave(m.text, m.fresh).then(f => { if (f) $('perfLive').title = f; }); }
   else if (m.type === 'shown') { for (const id of m.ids || []) { const chip = entries.get(id); if (chip) { dropEntry(chip.parentElement, 1200); entries.delete(id); } } }
@@ -918,11 +919,13 @@ if ($('optQuality') && api.getQuality) {
 {
   const fields = [...document.querySelectorAll('[data-xo]')];
   const val = f => f.type === 'checkbox' ? f.checked : f.type === 'number' ? (f.value === '' ? undefined : +f.value) : f.value;
+  const rv = f => { const s = f.nextElementSibling; if (s && s.classList.contains('rv')) s.textContent = (+f.value === 0 && s.dataset.zero) ? s.dataset.zero : (+f.value).toString().replace('.', ',') + (f.dataset.xo === 'titleSec' || f.dataset.xo === 'endSec' ? ' s' : ''); };
+  fields.filter(f => f.type === 'range').forEach(f => { rv(f); f.addEventListener('input', () => rv(f)); });
   const collect = () => { const o = {}; for (const f of fields) { const v = val(f); if (v !== undefined) o[f.dataset.xo] = v; } return o; };
   const push = () => { const o = collect(); api.saveConfig({ xopts: o }); api.ctl({ type: 'xopts', o }); };
   for (const f of fields) f.addEventListener('change', push);
   window.__xoPush = () => api.ctl({ type: 'xopts', o: collect() });
-  cfgReady.then(c => { const o = c.xopts || {}; for (const f of fields) if (o[f.dataset.xo] !== undefined) { if (f.type === 'checkbox') f.checked = !!o[f.dataset.xo]; else f.value = o[f.dataset.xo]; } window.__xoPush(); });
+  cfgReady.then(c => { const o = c.xopts || {}; for (const f of fields) if (o[f.dataset.xo] !== undefined) { if (f.type === 'checkbox') f.checked = !!o[f.dataset.xo]; else f.value = o[f.dataset.xo]; if (f.type === 'range') rv(f); } window.__xoPush(); });
 }
 
 // ================= game window size =================
@@ -940,6 +943,21 @@ if ($('optQuality') && api.getQuality) {
 // ================= title and closing picture =================
 if ($('cvTitleShow')) {
   const rl = async (name, orig) => { if (orig ? await api.extraRestore(name) : await api.extraReplace(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
-  $('cvTitleShow').onclick = () => api.ctl({ type: 'cover', kind: 'title' }); $('cvEndShow').onclick = () => api.ctl({ type: 'cover', kind: 'ending' }); $('cvHide').onclick = () => api.ctl({ type: 'cover', kind: 'hide' });
+  $('cvTitleShow').onclick = () => api.ctl({ type: 'cover', kind: 'title' }); $('cvEndShow').onclick = () => api.ctl({ type: 'cover', kind: 'ending' }); $('cvHide').onclick = () => { api.ctl({ type: 'cover', kind: 'hide' }); for (const id of ['cvEditT', 'cvEditE']) { $(id).checked = false; } $('cvEditTT').textContent = $('cvEditET').textContent = 'AUS'; };
   $('cvTitleImg').onclick = () => rl('title', false); $('cvTitleOrig').onclick = () => rl('title', true); $('cvEndImg').onclick = () => rl('ending', false); $('cvEndOrig').onclick = () => rl('ending', true);
+}
+
+// ================= move the cover texts live =================
+if ($('cvEditT')) {
+  const sw = { title: [$('cvEditT'), $('cvEditTT')], end: [$('cvEditE'), $('cvEditET')] };
+  const set = (kind, on) => { const [c, t] = sw[kind]; c.checked = on; t.textContent = on ? 'AN' : 'AUS'; };
+  for (const kind of ['title', 'end']) sw[kind][0].onchange = () => {
+    const on = sw[kind][0].checked; set(kind, on);
+    if (on) { set(kind === 'title' ? 'end' : 'title', false); api.ctl({ type: 'coverEdit', on: true, kind }); } else api.ctl({ type: 'coverEdit', on: false });
+  };
+  window.__coverPos = m => {      // the game reports a moved text: save the place in the fields
+    const k = (m.kind === 'title' ? 'title' : 'end') + (m.part === 'head' ? 'Head' : 'Sub');
+    const fx = document.querySelector('[data-xo="' + k + 'X"]'), fy = document.querySelector('[data-xo="' + k + 'Y"]');
+    if (fx && fy) { fx.value = m.x; fy.value = m.y; fy.dispatchEvent(new Event('change')); }
+  };
 }
