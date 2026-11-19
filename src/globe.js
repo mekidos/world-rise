@@ -1894,23 +1894,23 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     // the arms are not part of the model: they are calculated every frame, so that they really run down to the globe and wind round it (like the kraken's)
     const mawTentMat = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x553038, shininess: 35 }), mawTents = [];
     for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.BufferGeometry(), mawTentMat); m.frustumCulled = false; m.visible = false; g.add(m); mawTents.push(m); }
-    let lastOpen = 0, lastKiss = 0; const MS = 0.26; let jawN = null, jawRest = 0, tentN = [], eyeN = [], modelOn = false;
+    // the head is a film: 59 pictures (assets/models/maw_head.webp: 8 x 8 sheet of 512 px pictures, made in Moho / by the user) on a plane that always faces the camera
+    let lastOpen = 0, lastKiss = 0, modelOn = false, headM = null;
+    const HEAD_N = 59, HEAD_C = 8, HEAD_FPS = 24, HEAD_S = 0.95;
     (async () => {
       try {
-        const gltf = await new GLTFLoader().loadAsync('assets/models/maw.glb'), m = gltf.scene;
-        m.scale.setScalar(MS); m.position.set(0, -0.06, 0.19 - 0.68 * MS);      // the middle of its mouth sits where the old mouth was
-        m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; const mt = o.material; if (mt) { mt.envMapIntensity = 0.4; mt.needsUpdate = true; } } });
+        const tex = await new THREE.TextureLoader().loadAsync('assets/models/maw_head.webp');
+        tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter; tex.repeat.set(1 / HEAD_C, 1 / HEAD_C);
+        headM = new THREE.Mesh(new THREE.PlaneGeometry(HEAD_S, HEAD_S), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, alphaTest: 0.02 }));
+        headM.position.set(0, -0.02, 0.2); headM.frustumCulled = false; headM.renderOrder = 3;
         for (const c of rig.children.slice()) if (c !== mouth) c.visible = false;
-        lipG.visible = false; inner.visible = false; vortex.position.z = -0.06;
-        rig.add(m); jawN = m.getObjectByName('Jaw'); jawRest = jawN ? jawN.rotation.x : 0;
-        for (let i = 0; i < 8; i++) { const o = m.getObjectByName('Tent_' + i); if (o) o.visible = false; }
-        for (let i = 0; i < 7; i++) { const o = m.getObjectByName('Eye_' + i); if (o) eyeN.push(o); }
-        modelOn = true;
+        lipG.visible = false; inner.visible = false; vortex.visible = false;
+        rig.add(headM); modelOn = true;
       } catch (e) { /* the old drawn monster stays */ }
     })();
     return { g, reset() { g.visible = true; rig.scale.setScalar(1); rig.rotation.z = 0; for (const w of waves) w.visible = false; }, update(t, dt, fire) {
       P0.copy(hover(t, 1.2, 0.32, 0.5)); g.position.copy(P0);
-      mouth.lookAt(mw.copy(gL).add(tV3.set(0, 0, 3)).applyMatrix4(camera.matrixWorld)); mouth.position.set(0, -0.06, 0.19);
+      mouth.lookAt(mw.copy(gL).add(tV3.set(0, 0, 3)).applyMatrix4(camera.matrixWorld)); mouth.position.set(modelOn ? -0.02 : 0, modelOn ? -0.04 : -0.06, modelOn ? 0.2 : 0.19);
       let kiss = 0, open = 0;
       const k0 = 1.5, u = (t - k0) / 0.6;      // one single kiss, no smacking
       if (u > 0 && u < 1) kiss = Math.sin(Math.PI * Math.min(1, u * 1.1)); if (t >= k0 && t - dt < k0) cue('kiss');
@@ -1943,8 +1943,10 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         if (t > 4.2) { const e = (t - 4.2) / 1.4; leaveBy(g, e); return e >= 1; }      // it leaves the picture
       }
       for (let i = 0; i < eyes.length; i++) eyes[i].scale.set(1, (t * 0.9 + i * 0.37) % 2.4 < 0.12 ? 0.12 : 1, 1);
-      if (modelOn) {      // the tentacles sway, the eyes blink, the jaw follows the mouth (kiss = a little closed, open = wide open)
-        const tt = timeU.value;
+      if (modelOn) {      // the film runs (the last picture equals the first one, so it is left out), the head swells with the open mouth
+        const tt = timeU.value, fi = Math.floor(timeU.value * HEAD_FPS) % HEAD_N, tx = headM.material.map;
+        tx.offset.set((fi % HEAD_C) / HEAD_C, 1 - (Math.floor(fi / HEAD_C) + 1) / HEAD_C);
+        headM.scale.set(1 + 0.04 * lastOpen, 1 + 0.08 * lastOpen, 1);
         // eight arms: out of the sides of the body, down to the globe, then each one winds round it on its own great circle; while the globe cracks they tighten
         const hitT = 2.9, rel = fire && MON.burst ? ease3((t - (hitT + 1.0)) / 0.7) : 0;
         const reach = Math.max(0.04, (fire ? ease3((t - 0.5) / 1.5) : 0.6 * ease3((t - 0.9) / 1.6)) * (1 - 0.95 * rel)), squeeze = fire ? ease3((t - 1.8) / 1.2) * (1 - rel) : 0;
@@ -1955,13 +1957,11 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
           mawTents[i].visible = true;
           const a = i / 8 * 6.283 + 0.4, sgn = i % 2 ? -1 : 1, tau = i / 8 * Math.PI, wr = Math.sin(tt * 2.2 + i * 1.7) * (1 - squeeze) * 0.1;
           const R = 1.05 - squeeze * 0.035 + wr * 0.2, tang = t1.clone().multiplyScalar(Math.cos(tau)).addScaledVector(t2, Math.sin(tau)).multiplyScalar(sgn);
-          const r0 = new THREE.Vector3(Math.cos(a) * 0.3, -0.12 + Math.sin(a) * 0.17, 0.0);
+          const r0 = new THREE.Vector3(Math.cos(a) * 0.27, -0.3 + Math.sin(a) * 0.08, 0.0);
           const pts = [r0.clone(), r0.clone().addScaledVector(dG, 0.18).add(new THREE.Vector3(Math.cos(a) * 0.1, 0, 0.04)), r0.clone().lerp(cg.clone().addScaledVector(d0, 1.16), 0.55).add(new THREE.Vector3(Math.cos(a) * 0.12, 0, 0.05)), cg.clone().addScaledVector(d0, 1.14)];
           for (let k = 0; k <= 12; k++) { const ph = 0.25 + k * 0.4; pts.push(cg.clone().addScaledVector(d0, Math.cos(ph) * R).addScaledVector(tang, Math.sin(ph) * R)); }
           const old = mawTents[i].geometry; mawTents[i].geometry = tentacleGeo(pts, reach, 0.085, cg, 26, [0.42, 0.02, 0.07, 0.72, 0.16, 0.26]); old.dispose();
         }
-        eyeN.forEach((e, i) => e.scale.set(1, (t * 0.9 + i * 0.37) % 2.4 < 0.12 ? 0.12 : 1, 1));
-        if (jawN) jawN.rotation.x = jawRest + 0.45 * lastOpen - 0.3 * lastKiss + Math.sin(tt * 3.1) * 0.02;
       }
       return false;
     } };
