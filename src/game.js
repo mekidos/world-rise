@@ -996,6 +996,7 @@ api.onCtl(m => {
   else if (m.type === 'music') setMusic(m.data, m.loop !== false, () => api.ctl({ type: 'musicEnded' }));
   else if (m.type === 'musicToggle') api.ctl({ type: 'musicState', on: toggleMusic() });
   else if (m.type === 'vol') setVolumes(m.music, m.sfx);
+  else if (m.type === 'cloudOff') globe.setCloudOff(Array.isArray(m.list) ? m.list : []);
   else if (m.type === 'opts') {
     if (m.height) opts.height = m.height;
     if (m.cam) opts.cam = m.cam;

@@ -1053,11 +1053,16 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         const u = await window.api.extraGet('cloud_' + CLOUD_NAMES[i]); if (!u) continue;
         const im = new Image(); im.src = u; await im.decode(); const c = document.createElement('canvas'), k = Math.min(1, 512 / Math.max(im.naturalWidth, im.naturalHeight)); c.width = Math.max(8, Math.round(im.naturalWidth * k)); c.height = Math.max(8, Math.round(im.naturalHeight * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
         const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; shapeTex[i] = t;
-        for (const q of shapeClouds) if (q.tex === i) { q.m.material.map = t; q.m.material.needsUpdate = true; q.asp = c.width / c.height; }
+        shapeAsp[i] = c.width / c.height; for (const q of shapeClouds) if (q.tex === i) { q.m.material.map = t; q.m.material.needsUpdate = true; q.asp = shapeAsp[i]; }
       } catch (e) { /* the drawn cloud stays */ }
     }
   }
-  const shapeClouds = [];
+  /** the clouds switched off in the editor (heart icon) are not shown; the shown ones are spread over all clouds that are left */
+  function applyCloudSet() {
+    const on = CLOUD_NAMES.map((n, i) => i).filter(i => !cloudOffSet.has(CLOUD_NAMES[i]));
+    shapeClouds.forEach((q, ci) => { q.none = !on.length; if (!on.length) return; q.tex = on[ci % on.length]; q.m.material.map = shapeTex[q.tex]; q.m.material.needsUpdate = true; q.asp = shapeAsp[q.tex] || 1; });
+  }
+  const shapeClouds = [], shapeAsp = [], cloudOffSet = new Set();
   let shapeActive = 4, cloudMul = 1;
   for (let i = 0; i < 12; i++) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shapeTex[i % shapeTex.length], transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, color: 0xf2f7ff }));
@@ -1068,7 +1073,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   function updateShapeClouds(dt) {
     const zoom = Math.max(0, Math.min(1, (cam.h - 2.0) / 2.5));
     for (const [ci, c] of shapeClouds.entries()) {
-      if (ci >= shapeActive) { c.m.visible = false; continue; }
+      if (ci >= shapeActive || c.none) { c.m.visible = false; continue; }
       c.t += dt; c.lng += dt * 1.6;      // slow drift to the east
       const dir = unit(c.lng, c.lat), facing = dir.dot(tmp.copy(camera.position).normalize());
       const vis = shapeCloudsOn && zoom > 0.02 && facing > 0.25;
@@ -2492,7 +2497,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       };
       step();
     },
-    reloadSat: () => { loadSat(); loadHero(); loadCloudPics(); if (mawReload) mawReload(); },
+    reloadSat: () => { loadSat(); loadHero(); loadCloudPics().then(applyCloudSet); if (mawReload) mawReload(); },
+    setCloudOff(list) { cloudOffSet.clear(); for (const n of list || []) cloudOffSet.add(String(n).replace(/^cloud_/, '')); applyCloudSet(); },
     setHeroScale(s) { heroSize = Math.max(0.2, Math.min(3, +s || 1)); },
     spinNow: () => (spinOver ?? (0.07 + spinBoost)),
     /** the globe bursts into pieces right now (e.g. after the paw of the cat) */

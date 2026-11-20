@@ -872,13 +872,21 @@ async function fillCards(grid, names, o = {}) {
     card.innerHTML = '<div class="th"></div><b></b><br><button class="sec">Ersetzen...</button><button class="sec">Original</button><button class="sec">Ordner</button>' + (o.show ? '<button class="sec">Im Spiel zeigen</button>' : ''); card.dataset.name = name;
     card.querySelector('b').textContent = title;
     if (svg) { const im = document.createElement('img'); im.src = svg; card.querySelector('.th').appendChild(im); } else if (WHEEL_PREV[name.replace(/^w_/, '')]) { const im = document.createElement('img'); im.src = WHEEL_PREV[name.replace(/^w_/, '')]; im.title = 'das gezeichnete Original-Symbol'; card.querySelector('.th').appendChild(im); } else card.querySelector('.th').textContent = o.none || 'kein Bild';
-    const [rb, ob, fb, sb] = card.querySelectorAll('button'); fb.classList.add('ord'); fb.onclick = () => api.showFile('builtin', name); if (sb) sb.onclick = () => api.ctl({ type: 'showExtra', name }); if (o.scale) scaleRow(card, name);
+    const [rb, ob, fb, sb] = card.querySelectorAll('button'); fb.classList.add('ord');
+    if (o.heart) {      // a small heart behind the folder button: filled = this cloud is shown in the game, empty = it is not
+      const key = name.replace(/^cloud_/, ''), hb = document.createElement('button'); hb.type = 'button'; hb.className = 'hrt'; hb.dataset.cl = key;
+      const upd = () => { const on = !cloudOff.has(key); hb.textContent = on ? '\u2665' : '\u2661'; hb.classList.toggle('off', !on); hb.title = on ? 'Diese Wolke wird im Spiel angezeigt (Klick: ausschalten)' : 'Diese Wolke wird NICHT angezeigt (Klick: einschalten)'; };
+      hb.onclick = () => { if (cloudOff.has(key)) cloudOff.delete(key); else cloudOff.add(key); api.saveConfig({ cloudOff: [...cloudOff] }); api.ctl({ type: 'cloudOff', list: [...cloudOff] }); upd(); };
+      upd(); fb.after(hb);
+    } fb.onclick = () => api.showFile('builtin', name); if (sb) sb.onclick = () => api.ctl({ type: 'showExtra', name }); if (o.scale) scaleRow(card, name);
     rb.onclick = async () => { if (await api.extraReplace(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); drawWheelIcons(); } };
     ob.onclick = async () => { if (await api.extraRestore(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); drawWheelIcons(); } };
     grid.appendChild(card);
   }
 }
 const CLOUD_PICS = [['cloud_heart', 'Wolke: Herz'], ['cloud_star', 'Wolke: Stern'], ['cloud_cat', 'Wolke: Katze'], ['cloud_rabbit', 'Wolke: Hase'], ['cloud_fish', 'Wolke: Fisch'], ['cloud_smiley', 'Wolke: Smiley'], ['cloud_moon', 'Wolke: Mond'], ['cloud_paw', 'Wolke: Pfote']];
+let cloudOff = new Set();      // the clouds switched off with the heart icon (names without cloud_)
+cfgReady.then(c => { cloudOff = new Set(Array.isArray(c.cloudOff) ? c.cloudOff : []); api.ctl({ type: 'cloudOff', list: [...cloudOff] }); document.querySelectorAll('.hrt[data-cl]').forEach(b => { const on = !cloudOff.has(b.dataset.cl); b.textContent = on ? '\u2665' : '\u2661'; b.classList.toggle('off', !on); }); });
 let WHEEL_PREV = {};      // the drawn originals of the wheel icons (sent by the game)
 const WHEEL_PICS = [['w_kraken', 'Auge mit Tentakeln'], ['w_golem', 'Golem'], ['w_worm', 'Riesenwurm'], ['w_maw', 'Schlund'], ['w_frost', 'Frost-Kristallwesen'], ['w_meteor', 'Meteor'], ['w_station', 'Death Star'], ['w_hero', 'Superheld'], ['w_cat', 'Lucky Cat']];
 async function drawWheelIcons() { const g = $('wiGrid'); if (!g) return; g.textContent = ''; await fillCards(g, WHEEL_PICS, { none: 'gezeichnetes Symbol' }); }
@@ -894,7 +902,7 @@ async function drawPicEdit() {
     card.querySelector('button').onclick = async () => { if (confirm('„' + it.file + '“ aus dem Ordner entfernen?')) { await api.extraDel(it.file); api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
     cu.appendChild(card);
   }
-  const cg = $('cloudPics'); if (cg) { cg.textContent = ''; await fillCards(cg, CLOUD_PICS, { none: 'gezeichnete Wolke' }); }
+  const cg = $('cloudPics'); if (cg) { cg.textContent = ''; await fillCards(cg, CLOUD_PICS, { none: 'gezeichnete Wolke', heart: true }); }
 }
 $('picAdd').onclick = async () => { if (await api.extraAdd()) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
 $('picOpenCustom').onclick = () => api.openFolder('custom');
