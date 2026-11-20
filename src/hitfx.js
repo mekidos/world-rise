@@ -486,23 +486,23 @@ export function createHitFx(hud, globe) {
       const dst = p.destroy;      // the cat that destroys: the paw stays on the globe, burns in, the globe bursts
       const inn = Math.min(1, p.age / 0.9), out = dst ? 0 : Math.max(0, (p.age - 3.5) / 1.0), e = (1 - Math.pow(1 - inn, 3)) * (1 - out * out);
       const cx = W + 170 - e * 250, hit = Math.max(0, Math.min(1, (p.age - 1.15) / 0.38)), back = dst ? 0 : Math.max(0, Math.min(1, (p.age - 1.75) / 0.5));
-      if (dst && p.age > 1.4 && !p.hitCb) { p.hitCb = true; p.onHit && p.onHit(); }
-      if (dst && p.age > 3.1 && !p.boomed) { p.boomed = true; p.onBoom && p.onBoom(); p.life = p.age + 0.6; }
+      if (dst && p.age > 1.9 && !p.hitCb) { p.hitCb = true; p.onHit && p.onHit(); }
+      if (dst && p.age > 3.6 && !p.boomed) { p.boomed = true; p.onBoom && p.onBoom(); p.life = p.age + 0.6; }
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
       if (!drawExtra('cat_head', cx, p.y + Math.sin(p.age * 2.4) * 8, 300, -0.22 + Math.sin(p.age * 2) * 0.04)) drawBig('\u{1F431}', cx, p.y + Math.sin(p.age * 2.4) * 8, 300, -0.22 + Math.sin(p.age * 2) * 0.04);
-      if (dst && p.age > 0.3) {
+      if (dst && p.age > 0.9) {
         // the destroying cat: a huge paw comes in early from the lower right, gets smaller as it reaches into the picture, presses onto the globe, burns in (scorch mark, glowing cracks, sparks) until the globe bursts
-        const u = Math.max(0, Math.min(1, (p.age - 0.3) / 1.1)), e = u * u * (3 - 2 * u), tx = W * 0.6, ty = p.y + 40;
-        const sz = 430 - 280 * e + (p.age > 1.4 ? -8 * Math.min(1, (p.age - 1.4) / 0.2) : 0), px = tx + (W + 300 - tx) * (1 - e), py = ty + (p.y + 330 - ty) * (1 - e), rot = -0.9 - 0.5 * e;
-        const heat = Math.max(0, Math.min(1, (p.age - 1.4) / 1.7));
+        const u = Math.max(0, Math.min(1, (p.age - 0.9) / 1.0)), e = u * u * (3 - 2 * u), tx = W * 0.6, ty = p.y + 40;
+        const sz = 430 - 280 * e + (p.age > 1.4 ? -8 * Math.min(1, (p.age - 1.9) / 0.2) : 0), px = tx + (W + 300 - tx) * (1 - e), py = ty + (p.y + 330 - ty) * (1 - e), rot = -0.9 - 0.5 * e;
+        const heat = Math.max(0, Math.min(1, (p.age - 1.9) / 1.7));
         if (!p.cracks) { p.cracks = []; for (let i = 0; i < 11; i++) { const a = i / 11 * TAU + rnd(-0.2, 0.2), pts = [], n = 9; let x = 0, y = 0, aa = a; for (let j = 0; j < n; j++) { aa += rnd(-0.5, 0.5); x += Math.cos(aa) * rnd(22, 34); y += Math.sin(aa) * rnd(22, 34); pts.push([x, y]); } p.cracks.push(pts); } }
-        if (heat > 0 || p.age > 1.4) {      // scorch mark under the paw
+        if (heat > 0 || p.age > 1.9) {      // scorch mark under the paw
           g.save(); g.globalCompositeOperation = 'source-over'; const sg = g.createRadialGradient(tx - 40, ty, 0, tx - 40, ty, 170 + 60 * heat); sg.addColorStop(0, `rgba(20,6,0,${0.75 * Math.min(1, heat * 3)})`); sg.addColorStop(1, 'rgba(20,6,0,0)'); g.fillStyle = sg; g.beginPath(); g.arc(tx - 40, ty, 240, 0, TAU); g.fill(); g.restore();
         }
-        g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, (p.age - 0.3) * 6);
+        g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, (p.age - 0.9) * 6);
         if (!drawExtra('cat_paw', px, py, sz, rot)) drawPaw(px, py, sz, rot);
         g.globalAlpha = 1;
-        if (p.age > 1.4) {
+        if (p.age > 1.9) {
           g.save(); g.globalCompositeOperation = 'lighter';
           const gp = g.createRadialGradient(tx - 40, ty, 0, tx - 40, ty, 150 + 70 * heat); gp.addColorStop(0, `rgba(255,${Math.round(230 - 140 * heat)},70,${0.5 + 0.3 * Math.sin(p.age * 14)})`); gp.addColorStop(1, 'rgba(255,60,0,0)'); g.fillStyle = gp; g.beginPath(); g.arc(tx - 40, ty, 230, 0, TAU); g.fill();
           const reach = Math.min(1, heat * 1.15); g.lineCap = 'round'; g.lineJoin = 'round';

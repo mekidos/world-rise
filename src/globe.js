@@ -1876,21 +1876,27 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     const nrm = (x, y, z, r) => new THREE.Vector3(x, y, z).normalize().multiplyScalar(r).add(gL);
     const normals = [];
     function makePath(fire) {
-      const s = MON.side, hw = MON.hw, hh = MON.hh, z0 = gL.z, P = (x, y, z) => new THREE.Vector3(x, y, z);
+      const s = MON.side, hw = MON.hw, hh = MON.hh, z0 = gL.z, P = (x, y, z) => new THREE.Vector3(x, y, z), ph = MON.wphi || 0, ZAX_ = new THREE.Vector3(0, 0, 1), turn = v => v.sub(gL).applyAxisAngle(ZAX_, ph).add(gL);
       if (fire) {
-        const nA = P(-s * 0.15, 0.40, 0.9).normalize(), nB = P(s * 0.98, 0.35, 0.15).normalize(), nC = P(-s * 0.45, 0.15, 0.95).normalize();
+        const nA = P(-s * 0.15, 0.40, 0.9).normalize().applyAxisAngle(ZAX_, ph), nB = P(s * 0.98, 0.35, 0.15).normalize().applyAxisAngle(ZAX_, ph), nC = P(-s * 0.45, 0.15, 0.95).normalize().applyAxisAngle(ZAX_, ph);
         normals.length = 0; normals.push(nA, nB, nC);
         const w = [P(s * (hw + 1.0), hh * 0.95, z0 + 0.9), P(s * hw * 0.35, hh * 0.98, z0 + 0.8), nrm(-s * 0.15, 0.55, 0.82, 1.4), nrm(nA.x, nA.y, nA.z, 1.0), nrm(s * 0.35, 0.05, 0.45, 0.55), nrm(nB.x, nB.y, nB.z, 1.0),
           nrm(s * 1.25, 0.7, 0.2, 1.5), P(s * hw * 0.25, hh * 0.9, z0 + 0.9), nrm(-s * 0.5, 0.5, 1.0, 1.45), nrm(nC.x, nC.y, nC.z, 1.0), nrm(-s * 0.1, -0.05, 0.4, 0.5), gL.clone()];
+        for (const i of [0, 1, 2, 4, 6, 7, 8, 10]) turn(w[i]);      // (3, 5 and 9 are made from the turned normals nA, nB, nC; 11 is the middle of the globe)
         path = new THREE.CatmullRomCurve3(w, false, 'centripetal'); L = path.getLength(); pts = path.getSpacedPoints(900);
         dA = distTo(w[3]); dB = distTo(w[5]); dC = distTo(w[9]);
         const speedAt = t => 2.3 * t + 0.1 * t * t; let tt = 0; while (speedAt(tt) < L + N * SP * 0.55) tt += 0.02; tEnd = tt;
       } else {
-        path = new THREE.CatmullRomCurve3([P(s * (hw + 1.2), hh * 0.85, z0 + 0.8), P(s * hw * 0.35, hh * 0.98, z0 + 0.9), P(-s * hw * 0.1, hh * 0.5, z0 + 1.0), P(-s * hw * 0.55, hh * 0.85, z0 + 0.8), P(-s * (hw + 1.6), hh * 0.7, z0 + 0.5)], false, 'centripetal');
+        path = new THREE.CatmullRomCurve3([P(s * (hw + 1.2), hh * 0.85, z0 + 0.8), P(s * hw * 0.35, hh * 0.98, z0 + 0.9), P(-s * hw * 0.1, hh * 0.5, z0 + 1.0), P(-s * hw * 0.55, hh * 0.85, z0 + 0.8), P(-s * (hw + 1.6), hh * 0.7, z0 + 0.5)].map(turn), false, 'centripetal');
         L = path.getLength();
       }
     }
-    return { g, reset() { path = null; for (const h of holes) h.visible = false; holesMade = [false, false, false]; g.visible = true; drill.rotation.z = 0; }, update(t, dt, fire) {
+    let lastPhi = null;
+    return { g, reset() {
+      path = null; for (const h of holes) h.visible = false; holesMade = [false, false, false]; g.visible = true; drill.rotation.z = 0;
+      // the whole performance (entrance, the three holes, exit) is turned by a random angle round the globe: it starts and bores in somewhere else every time (always on the side we see)
+      let a; do { a = Math.random() * Math.PI * 2; } while (lastPhi !== null && Math.abs(Math.atan2(Math.sin(a - lastPhi), Math.cos(a - lastPhi))) < 1.0); lastPhi = a; MON.wphi = a;
+    }, update(t, dt, fire) {
       if (!path) makePath(fire);
       const travel = fire ? tEnd : 5.8, d = fire ? 2.3 * t + 0.1 * t * t : L * Math.min(1, t / travel) * 1.0 + (fire ? 0 : N * SP * 0 );
       const sHead = fire ? d : (L + N * SP) * Math.min(1, t / travel);
@@ -2123,12 +2129,18 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   monsters.meteor = (() => {
     const g = new THREE.Group(), tgt = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), nrm = new THREE.Vector3(), p0 = new THREE.Vector3(), p1 = new THREE.Vector3();
     const FL0 = 0.5, FL = 0.95;
-    return { g, reset() { if (MON.mode === 'fire') cometTail.visible = cometHead.visible = cometFire.visible = false; MON.mset = false; }, update(t, dt, fire) {
+    let lastM = null;
+    return { g, reset() {
+      if (MON.mode === 'fire') cometTail.visible = cometHead.visible = cometFire.visible = false; MON.mset = false;
+      // the meteor hits a different place of the visible side each time and comes from outside, from the direction of that place (somewhat to the side)
+      let ph, th; do { ph = Math.random() * Math.PI * 2; th = 0.15 + Math.random() * 0.85; } while (lastM && Math.hypot(Math.sin(th) * Math.cos(ph) - lastM[0], Math.sin(th) * Math.sin(ph) - lastM[1]) < 0.45);
+      lastM = [Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph)]; MON.mn = new THREE.Vector3(Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph), Math.cos(th)); MON.mpsi = ph + (Math.random() - 0.5) * 1.1;
+    }, update(t, dt, fire) {
       if (!fire) { if (!MON.c1) { MON.c1 = 1; startComet(); } return t > 0.2; }      // a harmless visit: the comet with its tail passes by
       if (!MON.mset) {
         MON.mset = true; MON.hit = 0; const s = MON.side;
-        nrm.set(s * 0.55, 0.18, 0.82).normalize(); tgt.copy(nrm).add(gL);
-        a.set(s * (MON.hw + 1.9), MON.hh * 0.55, gL.z + 1.0);
+        nrm.copy(MON.mn || tV3.set(s * 0.55, 0.18, 0.82).normalize()); tgt.copy(nrm).add(gL);
+        { const far = MON.hw + MON.hh + 2.2, psi = MON.mpsi == null ? 0 : MON.mpsi; a.set(tgt.x + Math.cos(psi) * far, tgt.y + Math.sin(psi) * far, gL.z + 1.0); }
         for (const sp of [cometTail, cometHead, cometFire]) sp.visible = false;
       }
       // the flight: faster and faster, tail and fire point backwards
