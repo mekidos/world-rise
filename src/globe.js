@@ -1044,12 +1044,26 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     }
     return out;
   })();
+  // the cloud pictures: transparent PNGs 'cloud_heart' ... (changeable in the picture editor of the settings); until they are loaded, the drawn ones above are used
+  const CLOUD_NAMES = ['heart', 'star', 'cat', 'rabbit', 'fish', 'smiley', 'moon', 'paw'];
+  async function loadCloudPics() {
+    if (!(window.api && window.api.extraGet)) return;
+    for (let i = 0; i < CLOUD_NAMES.length; i++) {
+      try {
+        const u = await window.api.extraGet('cloud_' + CLOUD_NAMES[i]); if (!u) continue;
+        const im = new Image(); im.src = u; await im.decode(); const c = document.createElement('canvas'), k = Math.min(1, 512 / Math.max(im.naturalWidth, im.naturalHeight)); c.width = Math.max(8, Math.round(im.naturalWidth * k)); c.height = Math.max(8, Math.round(im.naturalHeight * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; shapeTex[i] = t;
+        for (const q of shapeClouds) if (q.tex === i) { q.m.material.map = t; q.m.material.needsUpdate = true; q.asp = c.width / c.height; }
+      } catch (e) { /* the drawn cloud stays */ }
+    }
+  }
   const shapeClouds = [];
   let shapeActive = 4, cloudMul = 1;
   for (let i = 0; i < 12; i++) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shapeTex[i % shapeTex.length], transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, color: 0xf2f7ff }));
     m.renderOrder = 4; m.visible = false; globeRoot.add(m); shapeClouds.push({ m, lng: Math.random() * 360, lat: -50 + Math.random() * 100, size: 0.5 + Math.random() * 0.2, tex: i % shapeTex.length, rot: (Math.random() - 0.5) * 0.7, t: Math.random() * 20 });
   }
+  loadCloudPics();
   const upN = new THREE.Vector3(0, 1, 0);
   function updateShapeClouds(dt) {
     const zoom = Math.max(0, Math.min(1, (cam.h - 2.0) / 2.5));
@@ -1062,7 +1076,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       c.m.position.copy(dir).multiplyScalar(1.028);
       tmp2.copy(upN).addScaledVector(dir, -dir.y).normalize();
       c.m.up.copy(tmp2); c.m.lookAt(tmp.copy(dir).multiplyScalar(2)); c.m.rotateZ(c.rot);
-      c.m.scale.setScalar(c.size);
+      { const as = c.asp || 1; c.m.scale.set(c.size * (as >= 1 ? 1 : as), c.size * (as >= 1 ? 1 / as : 1), 1); }
       c.m.material.opacity = 0.82 * Math.min(1, (facing - 0.25) * 4) * zoom * (0.9 + 0.1 * Math.sin(c.t));
     }
   }
@@ -2477,7 +2491,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       };
       step();
     },
-    reloadSat: () => { loadSat(); loadHero(); if (mawReload) mawReload(); },
+    reloadSat: () => { loadSat(); loadHero(); loadCloudPics(); if (mawReload) mawReload(); },
     setHeroScale(s) { heroSize = Math.max(0.2, Math.min(3, +s || 1)); },
     spinNow: () => (spinOver ?? (0.07 + spinBoost)),
     /** the globe bursts into pieces right now (e.g. after the paw of the cat) */

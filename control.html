@@ -86,6 +86,7 @@
   .dd.open .ddList { display:block; }
   .msg { transition:opacity .5s; } .msg.gone { opacity:0; }
   label.chk { display:flex; align-items:center; gap:8px; color:var(--text); font-size:13px; margin:10px 0 0; cursor:pointer; }
+  .vrow { display:flex; align-items:center; gap:10px; } .vrow input { flex:1; } .spk { width:44px; height:34px; padding:0; margin:0; font-size:20px; line-height:1; flex:none; } .spk.off { background:#c4283c; color:#fff; }
   .blk.collapsed { height:auto !important; min-height:0 !important; } .blk.collapsed .bb { display:none; } details.sg { margin:6px 0; } details.sg > summary { cursor:pointer; font-weight:700; padding:4px 0; color:var(--muted); } .bh .fold { margin:0 0 0 auto; padding:0 8px; background:none; border:0; color:var(--muted); font-size:16px; cursor:pointer; } .blk.collapsed .bh .fold { transform:rotate(-90deg); }
   #top { display:flex; align-items:center; gap:14px; } #topBtns { display:flex; gap:6px; } #topBtns button { margin:0; padding:4px 12px; } #topBtns button.on { background:var(--ok); color:#04170a; } #topBtns button.off { background:#c2303c; color:#fff; }
   #topBtns button { box-sizing:border-box; height:32px; white-space:nowrap; } #hdrMute { width:46px; padding:4px 0; font-size:17px; line-height:1; } #hdrPause { width:112px; } #hdrMove { width:132px; } #hdrWarm { width:64px; } #hdrAuto { width:72px; }
@@ -325,8 +326,8 @@
         <option value="one">Nur den gewählten Titel wiederholen</option>
       </select>
       <div class="vols">
-        <div><label>Lautstärke Musik: <b id="musicPct">5</b> %</label><input type="range" id="musicVol" min="0" max="1" step="0.01" value="0.05"></div>
-        <div><label>Lautstärke Effekte: <b id="sfxPct">5</b> %</label><input type="range" id="sfxVol" min="0" max="1" step="0.01" value="0.05"></div>
+        <div><label>Lautstärke Musik: <b id="musicPct">5</b> %</label><div class="vrow"><button type="button" class="spk" id="musicSpk" title="Klick: Musik auf 0 % (stumm). Noch einmal klicken: der alte Wert kommt zurück">&#128266;</button><input type="range" id="musicVol" min="0" max="1" step="0.01" value="0.05"></div></div>
+        <div><label>Lautstärke Effekte: <b id="sfxPct">5</b> %</label><div class="vrow"><button type="button" class="spk" id="sfxSpk" title="Klick: Effekte auf 0 % (stumm). Noch einmal klicken: der alte Wert kommt zurück">&#128266;</button><input type="range" id="sfxVol" min="0" max="1" step="0.01" value="0.05"></div></div>
       </div>
 
 </div></section>
@@ -393,6 +394,7 @@
 
         <label>Wolken (mehrere möglich, alle ausgeschaltet = keine Wolken)</label>
         <label class="chk"><input type="checkbox" class="flag" data-flag="cl_shapes" checked> Formwolken (Tiere und Symbole)</label>
+        <p class="hint" style="margin:0 0 6px 24px">Die acht Formwolken kannst du selbst bauen: im Tab „Aussehen“ im Block „Bilder (Editor)“ steht ein eigener Bereich „Formwolken“ (PNG mit durchsichtigem Hintergrund).</p>
         <label class="chk"><input type="checkbox" class="flag" data-flag="cl_veil" checked> Schleierwolken</label>
         <label class="chk"><input type="checkbox" class="flag" data-flag="cl_heap"> Haufenwolken</label>
         <label class="chk"><input type="checkbox" class="flag" data-flag="cl_storm"> Sturmwirbel</label>
@@ -540,7 +542,7 @@
       <div class="row" style="margin-top:6px"><input type="text" id="avName" placeholder="Name für ein neues Preset" style="flex:1"><button class="sec" id="avSave" style="margin:0">Speichern</button></div>
       <p class="hint">Die Größe gilt für das Profilbild mit den Münzen, das über dem Land erscheint. Die kleinen Bilder unter dem Landesschild sind davon unabhängig.</p>
 </div></section>
-<section class="blk wide" data-blk="picedit" data-title="Bilder und Monster-Dateien (Editor)"><div class="bb">
+<section class="blk wide" data-blk="picedit" data-title="Bilder (Editor)"><div class="bb">
       <p class="hint">Hier siehst du alle Bilder, die im Spiel durchs Bild fliegen. „Ersetzen“ kopiert dein SVG in den richtigen Ordner unter den richtigen Namen, „Original“ holt das mitgelieferte Bild zurück. Das Spiel übernimmt Änderungen sofort.</p>
       <label class="chk"><input type="checkbox" class="flag" data-flag="mypic" checked> Eigene Bilder fliegen ab und zu durchs Bild</label>
       <div id="picBuilt"></div>
@@ -552,10 +554,9 @@
       <label>Eigene Bilder (SVG, PNG, JPG)</label>
       <div class="pics" id="picCustom"></div>
       <div class="row"><button class="sec" id="picAdd" style="margin:0">Bild hinzufügen...</button><button class="sec" id="picOpenCustom" style="margin:0">Ordner öffnen</button></div>
-      <label style="margin-top:12px">Monster-Dateien (GLB aus Blender)</label>
-      <div class="mons" id="monFiles">-</div>
-      <div class="row"><button class="sec" id="monAddFile" style="margin:0">Datei hinzufügen...</button><button class="sec" id="monOpenFolder" style="margin:0">Ordner öffnen</button></div>
-      <p class="hint">Eine GLB-Datei im Ordner „monsters“ wird noch nicht automatisch ins Spiel eingebaut. Sag mir Dateiname und Monster, dann baue ich sie ein.</p>
+      <label style="margin-top:12px">Formwolken (die Wolken in Tierform, siehe „Extra-Details“)</label>
+      <p class="hint">Jede Wolke ist ein <b>PNG mit durchsichtigem Hintergrund</b>: eine weiße oder hellgraue Form mit weichen Rändern, mittig im Bild, quadratisch, 256 bis 512 Pixel groß. Das Spiel legt sie als flachen Aufkleber auf den Globus (leicht durchscheinend, sie treibt langsam nach Osten). „Ersetzen...“ nimmt dein PNG, „Original“ holt die mitgelieferte Wolke zurück.</p>
+      <div class="pics" id="cloudPics"></div>
 </div></section>
 <section class="blk " data-blk="texts" data-title="Texte und Kamera"><div class="bb">
       <div class="mobOnly"><label>Bildqualität (nur Handy und Tablet): niedriger = flüssiger</label>

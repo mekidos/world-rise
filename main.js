@@ -272,7 +272,7 @@ function optimizeExtras() {
 const putExtra = (name, bufIn, ext) => { const buf = shrinkBuf(bufIn, ext, maxHeightOf(name)); for (const e of EXT_ORDER) { try { fs.unlinkSync(path.join(userDir('extras'), name + '.' + e)); } catch { /* not there */ } } fs.writeFileSync(path.join(userDir('extras'), name + '.' + ext), buf); };
 ipcMain.handle('extras:get', (_e, name) => { try { const f = extraFile(cleanName(name)); return f ? dataUrl(f) : null; } catch { return null; } });
 // ---- editor for the pictures and monster files (settings window) ----
-const EXTRA_NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'ufo_drop', 'cow', 'santa', 'satellite', 'hero', 'title', 'ending', 'w_kraken', 'w_golem', 'w_worm', 'w_maw', 'w_frost', 'w_meteor', 'w_station', 'w_hero', 'w_cat'];
+const EXTRA_NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'ufo_drop', 'cow', 'santa', 'satellite', 'hero', 'title', 'ending', 'w_kraken', 'w_golem', 'w_worm', 'w_maw', 'w_frost', 'w_meteor', 'w_station', 'w_hero', 'w_cat', 'cloud_heart', 'cloud_star', 'cloud_cat', 'cloud_rabbit', 'cloud_fish', 'cloud_smiley', 'cloud_moon', 'cloud_paw'];
 const IMG_EXT = /\.(svg|png|jpg|jpeg|webp)$/i, MIME = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
 const customDir = () => { const d = path.join(userDir('extras'), 'eigene'); fs.mkdirSync(d, { recursive: true }); return d; };
 const dataUrl = f => 'data:' + (MIME[path.extname(f).slice(1).toLowerCase()] || 'application/octet-stream') + ';base64,' + fs.readFileSync(f).toString('base64');

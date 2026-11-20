@@ -873,6 +873,7 @@ async function fillCards(grid, names, o = {}) {
     grid.appendChild(card);
   }
 }
+const CLOUD_PICS = [['cloud_heart', 'Wolke: Herz'], ['cloud_star', 'Wolke: Stern'], ['cloud_cat', 'Wolke: Katze'], ['cloud_rabbit', 'Wolke: Hase'], ['cloud_fish', 'Wolke: Fisch'], ['cloud_smiley', 'Wolke: Smiley'], ['cloud_moon', 'Wolke: Mond'], ['cloud_paw', 'Wolke: Pfote']];
 let WHEEL_PREV = {};      // the drawn originals of the wheel icons (sent by the game)
 const WHEEL_PICS = [['w_kraken', 'Auge mit Tentakeln'], ['w_golem', 'Golem'], ['w_worm', 'Riesenwurm'], ['w_maw', 'Schlund'], ['w_frost', 'Frost-Kristallwesen'], ['w_meteor', 'Meteor'], ['w_station', 'Death Star'], ['w_hero', 'Superheld'], ['w_cat', 'Lucky Cat']];
 async function drawWheelIcons() { const g = $('wiGrid'); if (!g) return; g.textContent = ''; await fillCards(g, WHEEL_PICS, { none: 'gezeichnetes Symbol' }); }
@@ -888,12 +889,10 @@ async function drawPicEdit() {
     card.querySelector('button').onclick = async () => { if (confirm('„' + it.file + '“ aus dem Ordner entfernen?')) { await api.extraDel(it.file); api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
     cu.appendChild(card);
   }
-  const mf = await api.monstersList(); $('monFiles').textContent = mf.length ? mf.join(', ') : 'Noch keine Dateien im Ordner „monsters“.';
+  const cg = $('cloudPics'); if (cg) { cg.textContent = ''; await fillCards(cg, CLOUD_PICS, { none: 'gezeichnete Wolke' }); }
 }
 $('picAdd').onclick = async () => { if (await api.extraAdd()) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
 $('picOpenCustom').onclick = () => api.openFolder('custom');
-$('monAddFile').onclick = async () => { if (await api.monstersAdd()) drawPicEdit(); };
-$('monOpenFolder').onclick = () => api.openFolder('monsters');
 drawPicEdit(); drawWheelIcons();
 
 // ---- the three films of the maw's head: single pictures or one animated file become one sheet of pictures (webp with alpha) that the game cuts up ----
@@ -1073,6 +1072,22 @@ if ($('cvEditT')) {
   cb.addEventListener('change', updA); updA(); cfgReady.then(() => setTimeout(updA, 0));
 }
 
+// ================= speaker icons right at the two volume sliders: a click sets that volume to 0 %, the next click brings the old value back =================
+{
+  const SPK = [['musicSpk', 'musicVol', 'm'], ['sfxSpk', 'sfxVol', 's']]; let old = { m: 0.05, s: 0.05 };
+  const upd = () => { for (const [b, r] of SPK) { const mu = (parseFloat($(r).value) || 0) === 0; $(b).textContent = mu ? '\u{1F507}' : (parseFloat($(r).value) > 0.5 ? '\u{1F50A}' : '\u{1F509}'); $(b).classList.toggle('off', mu); } };
+  for (const [b, r, k] of SPK) {
+    $(b).onclick = () => {
+      const v = parseFloat($(r).value) || 0;
+      if (v > 0) { old[k] = v; api.saveConfig({ volOld: old }); $(r).value = 0; } else $(r).value = old[k] > 0 ? old[k] : 0.05;
+      pctLbl(); sendVol(); upd();
+    };
+    $(r).addEventListener('input', () => { const v = parseFloat($(r).value) || 0; if (v > 0) old[k] = v; upd(); });
+  }
+  cfgReady.then(c => { if (c.volOld) old = { m: c.volOld.m || 0.05, s: c.volOld.s || 0.05 }; }); api.musicState().then(() => setTimeout(upd, 80)); upd();
+  window.__spkUpd = upd;
+}
+
 // ================= mute button (header): music and effects to 0 % with one click, a second click brings the old volume back =================
 {
   const b = $('hdrMute'); let saved = null;
@@ -1082,7 +1097,7 @@ if ($('cvEditT')) {
   b.onclick = () => {
     if (!muted()) { saved = vols(); api.saveConfig({ volBeforeMute: saved }); $('musicVol').value = 0; $('sfxVol').value = 0; }
     else { const v = saved && (saved.m || saved.s) ? saved : { m: 0.05, s: 0.05 }; $('musicVol').value = v.m; $('sfxVol').value = v.s; }
-    pctLbl(); sendVol(); upd();
+    pctLbl(); sendVol(); upd(); if (window.__spkUpd) window.__spkUpd();
   };
   $('musicVol').addEventListener('input', upd); $('sfxVol').addEventListener('input', upd);
   cfgReady.then(c => { saved = c.volBeforeMute || null; }); api.musicState().then(() => setTimeout(upd, 50)); upd();
