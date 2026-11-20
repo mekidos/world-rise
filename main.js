@@ -268,6 +268,15 @@ ipcMain.handle('sound:pick', async (_e, name) => {
   }
   return soundNames();
 });
+ipcMain.handle('sound:setData', (_e, name, fname, bytes) => {      // a sound file dropped into the window: copied into the folder "toene"
+  try {
+    if (!/\.(mp3|wav|ogg|m4a|aac|flac|opus)$/i.test(String(fname)) || !/^[a-z0-9_]+$/i.test(String(name))) return soundNames();
+    const d = userDir('toene'); fs.mkdirSync(d, { recursive: true });
+    const dest = path.join(d, String(name).replace(/[^a-z0-9]/gi, '') + '__' + path.basename(String(fname)).replace(/[^\w .()\-]/g, '_'));
+    fs.writeFileSync(dest, Buffer.from(bytes)); writeCfg({ sounds: { ...(readCfg().sounds || {}), [name]: dest } }); sendSound(name);
+  } catch { /* nothing changes */ }
+  return soundNames();
+});
 ipcMain.handle('sound:clear', (_e, name) => { const s = { ...(readCfg().sounds || {}) }; delete s[name]; writeCfg({ sounds: s }); sendSound(name); return soundNames(); });
 ipcMain.handle('sound:load', () => { for (const k of Object.keys(readCfg().sounds || {})) sendSound(k); return soundNames(); });
 ipcMain.handle('music:state', () => { const c = readCfg(); return { musicVol: c.musicVol ?? 0.05, sfxVol: c.sfxVol ?? 0.05 }; });      // remembered; 5 % the first time

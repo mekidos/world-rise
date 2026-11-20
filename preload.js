@@ -42,6 +42,7 @@ contextBridge.exposeInMainWorld('api', {
   onGift: cb => on('gift', cb),
   musicState: () => ipcRenderer.invoke('music:state'),
   soundPick: n => ipcRenderer.invoke('sound:pick', n),
+  soundSetData: (n, f, b) => ipcRenderer.invoke('sound:setData', n, f, b),
   soundClear: n => ipcRenderer.invoke('sound:clear', n),
   soundLoad: () => ipcRenderer.invoke('sound:load'),
   setVolumes: v => ipcRenderer.send('vol', v),

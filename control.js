@@ -660,6 +660,17 @@ function drawSounds(names) {
 document.querySelectorAll('[data-sndplay]').forEach(b => { b.onclick = () => api.ctl({ type: 'sfxTest', name: b.dataset.sndplay }); });
 document.querySelectorAll('[data-sndpick]').forEach(b => { b.onclick = async () => drawSounds(await api.soundPick(b.dataset.sndpick)); });
 document.querySelectorAll('[data-sndclear]').forEach(b => { b.onclick = async () => drawSounds(await api.soundClear(b.dataset.sndclear)); });
+document.querySelectorAll('[data-sndpick]').forEach(b => {      // a sound file can be dragged into the row of its sound
+  const zone = b.parentElement, name = b.dataset.sndpick;
+  const files = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  zone.addEventListener('dragover', e => { if (!files(e)) return; e.preventDefault(); e.stopPropagation(); zone.classList.add('musicDrop'); });
+  zone.addEventListener('dragleave', e => { if (!zone.contains(e.relatedTarget)) zone.classList.remove('musicDrop'); });
+  zone.addEventListener('drop', async e => {
+    if (!files(e)) return; e.preventDefault(); e.stopPropagation(); zone.classList.remove('musicDrop');
+    const f = [...e.dataTransfer.files].find(x => /\.(mp3|wav|ogg|m4a|aac|flac|opus)$/i.test(x.name)); if (!f) return;
+    drawSounds(await api.soundSetData(name, f.name, new Uint8Array(await f.arrayBuffer())));
+  });
+});
 $('stTest').onclick = () => api.ctl({ type: 'doom', kind: 'station' });
 $('mawTest').onclick = () => api.ctl({ type: 'doom', kind: 'maw' });
 document.querySelectorAll('.snd').forEach(row => {
