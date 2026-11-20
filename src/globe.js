@@ -1754,7 +1754,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     (async () => {
       try {
         const gltf = await new GLTFLoader().loadAsync('assets/models/golem.glb'), m = gltf.scene, by = n => m.getObjectByName(n);
-        const mats = n => /lava|^Eye|Mouth/i.test(n) ? lava : /dark|Pelvis/i.test(n) ? dark : stone;
+        const stoneV = stone.clone(), darkV = dark.clone(); for (const mt of [stoneV, darkV]) { mt.vertexColors = true; mt.color.setHex(0xffffff); }      // the colours (grain, crevices, moss) are painted into the model
+        const mats = n => /lava|^Eye|Mouth/i.test(n) ? lava : /dark|Pelvis/i.test(n) ? dark === undefined ? stoneV : darkV : stoneV;
         m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.material = mats(o.name); } });
         body.traverse(o => { if (o.isMesh) o.visible = false; }); pelvisOld.visible = false;      // the old torso, head and shoulder stones go (the shoulder stones stay as invisible anchors for the arms)
         const torsoN = by('Torso'), headN = by('Head'), pel = by('Pelvis_dark'), shs = by('Shoulder_stone'), shd = by('Shoulder_dark');
@@ -1764,8 +1765,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         pel.position.set(0, 0.175, 0); pel.parent && pel.parent.remove(pel); rig.add(pel);
         for (const a of arms) { for (const src of [shs, shd]) { const c = src.clone(); c.position.copy(a.sh.position); c.scale.set(1.12 * a.s, 1.12, 1.12); body.add(c); } }
         const gUp = by('LimbUp').geometry, gLow = by('LimbLow').geometry, gFist = by('Fist').geometry, gFoot = by('Foot').geometry;
-        for (const a of arms) { a.up.geometry = gUp; a.low.geometry = gLow; a.fist.geometry = gFist; a.fist.scale.set(0.15, 0.135, 0.14); }
-        for (const l of legs) { l.up.geometry = gUp; l.low.geometry = gLow; l.foot.geometry = gFoot; l.foot.scale.set(0.115, 0.06, 0.17); }
+        for (const a of arms) { a.up.geometry = gUp; a.low.geometry = gLow; a.fist.geometry = gFist; a.fist.scale.set(0.15, 0.135, 0.14); a.up.material = stoneV; a.low.material = darkV; a.fist.material = stoneV; }
+        for (const l of legs) { l.up.geometry = gUp; l.low.geometry = gLow; l.foot.geometry = gFoot; l.foot.scale.set(0.115, 0.06, 0.17); l.up.material = stoneV; l.low.material = darkV; l.foot.material = darkV; }
         thick = { up: 0.118, low: 0.1, lup: 0.12, llow: 0.1 }; stoneOn = true;
       } catch (e) { /* the old stone figure stays */ }
     })();
