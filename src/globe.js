@@ -1044,44 +1044,51 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     }
     return out;
   })();
-  // the cloud pictures: transparent PNGs 'cloud_heart' ... (changeable in the picture editor of the settings); until they are loaded, the drawn ones above are used
-  const CLOUD_NAMES = ['heart', 'star', 'cat', 'rabbit', 'fish', 'smiley', 'moon', 'paw'];
+  // the cloud pictures: every file cloud_<name>.png of the extras folder is one cloud (the user can change, delete and add them in the picture editor). Every cloud exists exactly once on the globe.
+  // Until the pictures are loaded (or when there is no list), the eight drawn clouds above are used.
+  const DEFAULT_CLOUDS = ['heart', 'star', 'cat', 'rabbit', 'fish', 'smiley', 'moon', 'paw'];
+  const shapeClouds = [], cloudOffSet = new Set(); let cloudScale = {}, shapeActive = 4, cloudMul = 1, cloudLoadNo = 0;
   async function loadCloudPics() {
-    if (!(window.api && window.api.extraGet)) return;
-    for (let i = 0; i < CLOUD_NAMES.length; i++) {
+    const no = ++cloudLoadNo; let names = DEFAULT_CLOUDS.slice(), real = false;
+    if (window.api && window.api.cloudList) { try { const l = await window.api.cloudList(); if (Array.isArray(l)) { names = l; real = true; } } catch (e) { /* the default list stays */ } }
+    const items = [];
+    for (let i = 0; i < names.length && i < 30; i++) {
+      const name = names[i]; let tex = null, asp = 1;
       try {
-        const u = await window.api.extraGet('cloud_' + CLOUD_NAMES[i]); if (!u) continue;
-        const im = new Image(); im.src = u; await im.decode(); const c = document.createElement('canvas'), k = Math.min(1, 512 / Math.max(im.naturalWidth, im.naturalHeight)); c.width = Math.max(8, Math.round(im.naturalWidth * k)); c.height = Math.max(8, Math.round(im.naturalHeight * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-        const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; shapeTex[i] = t;
-        shapeAsp[i] = c.width / c.height; for (const q of shapeClouds) if (q.tex === i) { q.m.material.map = t; q.m.material.needsUpdate = true; q.asp = shapeAsp[i]; }
+        const u = window.api && window.api.extraGet ? await window.api.extraGet('cloud_' + name) : null;
+        if (u) { const im = new Image(); im.src = u; await im.decode(); const c = document.createElement('canvas'), k = Math.min(1, 512 / Math.max(im.naturalWidth, im.naturalHeight)); c.width = Math.max(8, Math.round(im.naturalWidth * k)); c.height = Math.max(8, Math.round(im.naturalHeight * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); tex = new THREE.CanvasTexture(c); asp = c.width / c.height; }
       } catch (e) { /* the drawn cloud stays */ }
+      if (!tex) { const di = DEFAULT_CLOUDS.indexOf(name); if (di < 0) continue; tex = shapeTex[di]; }
+      items.push({ name, tex, asp });
     }
+    if (no !== cloudLoadNo) return;
+    for (const c of shapeClouds) { globeRoot.remove(c.m); c.m.material.dispose(); if (c.own) c.m.material.map && c.m.material.map.dispose(); }
+    shapeClouds.length = 0;
+    items.forEach((it, i) => {
+      it.tex.colorSpace = THREE.NoColorSpace;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: it.tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, color: 0xf2f7ff }));
+      m.renderOrder = 4; m.visible = false; globeRoot.add(m);
+      // the places are spread by the golden angle: whatever number of clouds is shown, they stand far apart (all of them drift east at the same speed, so the distances stay)
+      shapeClouds.push({ m, name: it.name, asp: it.asp, own: it.tex !== undefined && DEFAULT_CLOUDS.indexOf(it.name) < 0, lng: ((i * 0.618034) % 1) * 360 + (Math.random() - 0.5) * 16, lat: (((i * 0.381966 + 0.27) % 1) - 0.5) * 84 + (Math.random() - 0.5) * 8, base: 0.4 + Math.random() * 0.1, rot: (Math.random() - 0.5) * 0.7, t: Math.random() * 20 });
+    });
   }
-  /** the clouds switched off in the editor (heart icon) are not shown; the shown ones are spread over all clouds that are left */
-  function applyCloudSet() {
-    const on = CLOUD_NAMES.map((n, i) => i).filter(i => !cloudOffSet.has(CLOUD_NAMES[i]));
-    shapeClouds.forEach((q, ci) => { q.none = !on.length; if (!on.length) return; q.tex = on[ci % on.length]; q.m.material.map = shapeTex[q.tex]; q.m.material.needsUpdate = true; q.asp = shapeAsp[q.tex] || 1; });
-  }
-  const shapeClouds = [], shapeAsp = [], cloudOffSet = new Set();
-  let shapeActive = 4, cloudMul = 1;
-  for (let i = 0; i < 12; i++) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shapeTex[i % shapeTex.length], transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, color: 0xf2f7ff }));
-    m.renderOrder = 4; m.visible = false; globeRoot.add(m); shapeClouds.push({ m, lng: Math.random() * 360, lat: -50 + Math.random() * 100, size: 0.5 + Math.random() * 0.2, tex: i % shapeTex.length, rot: (Math.random() - 0.5) * 0.7, t: Math.random() * 20 });
-  }
+  function setCloudOff(list) { cloudOffSet.clear(); for (const n of list || []) cloudOffSet.add(String(n).replace(/^cloud_/, '')); }
+  function setCloudScales(map) { cloudScale = {}; for (const [k, v] of Object.entries(map || {})) if (/^cloud_/.test(k)) cloudScale[k.slice(6)] = +v || 1; }
   loadCloudPics();
   const upN = new THREE.Vector3(0, 1, 0);
   function updateShapeClouds(dt) {
     const zoom = Math.max(0, Math.min(1, (cam.h - 2.0) / 2.5));
-    for (const [ci, c] of shapeClouds.entries()) {
-      if (ci >= shapeActive || c.none) { c.m.visible = false; continue; }
+    let rank = 0;
+    for (const c of shapeClouds) {
+      if (cloudOffSet.has(c.name) || rank++ >= shapeActive) { c.m.visible = false; continue; }
       c.t += dt; c.lng += dt * 1.6;      // slow drift to the east
       const dir = unit(c.lng, c.lat), facing = dir.dot(tmp.copy(camera.position).normalize());
       const vis = shapeCloudsOn && zoom > 0.02 && facing > 0.25;
-      c.m.visible = vis; if (!vis) { if (!shapeCloudsOn || facing < -0.1) { /* the cloud is on the other side: it may come back somewhere else */ } continue; }
+      c.m.visible = vis; if (!vis) continue;
       c.m.position.copy(dir).multiplyScalar(1.028);
       tmp2.copy(upN).addScaledVector(dir, -dir.y).normalize();
       c.m.up.copy(tmp2); c.m.lookAt(tmp.copy(dir).multiplyScalar(2)); c.m.rotateZ(c.rot);
-      { const as = c.asp || 1; c.m.scale.set(c.size * (as >= 1 ? 1 : as), c.size * (as >= 1 ? 1 / as : 1), 1); }
+      { const as = c.asp || 1, sz = c.base * (cloudScale[c.name] || 1); c.m.scale.set(sz * (as >= 1 ? 1 : as), sz * (as >= 1 ? 1 / as : 1), 1); }
       c.m.material.opacity = 0.82 * Math.min(1, (facing - 0.25) * 4) * zoom * (0.9 + 0.1 * Math.sin(c.t));
     }
   }
@@ -2497,8 +2504,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       };
       step();
     },
-    reloadSat: () => { loadSat(); loadHero(); loadCloudPics().then(applyCloudSet); if (mawReload) mawReload(); },
-    setCloudOff(list) { cloudOffSet.clear(); for (const n of list || []) cloudOffSet.add(String(n).replace(/^cloud_/, '')); applyCloudSet(); },
+    reloadSat: () => { loadSat(); loadHero(); loadCloudPics(); if (mawReload) mawReload(); },
+    setCloudOff, setCloudScales,
     setHeroScale(s) { heroSize = Math.max(0.2, Math.min(3, +s || 1)); },
     spinNow: () => (spinOver ?? (0.07 + spinBoost)),
     /** the globe bursts into pieces right now (e.g. after the paw of the cat) */

@@ -878,13 +878,20 @@ async function fillCards(grid, names, o = {}) {
       const upd = () => { const on = !cloudOff.has(key); hb.textContent = on ? '\u2665' : '\u2661'; hb.classList.toggle('off', !on); hb.title = on ? 'Diese Wolke wird im Spiel angezeigt (Klick: ausschalten)' : 'Diese Wolke wird NICHT angezeigt (Klick: einschalten)'; };
       hb.onclick = () => { if (cloudOff.has(key)) cloudOff.delete(key); else cloudOff.add(key); api.saveConfig({ cloudOff: [...cloudOff] }); api.ctl({ type: 'cloudOff', list: [...cloudOff] }); upd(); };
       upd(); fb.after(hb);
+    }
+    if (o.del) {      // delete a cloud completely: from the game and from the disk
+      const key = name.replace(/^cloud_/, ''), db = document.createElement('button'); db.type = 'button'; db.className = 'sec'; db.textContent = 'Löschen'; db.title = 'Diese Wolke komplett löschen (aus dem Spiel und von der Festplatte)';
+      db.onclick = async () => { if (!confirm('Wolke „' + title + '“ komplett löschen?\n\nSie wird aus dem Spiel entfernt und die Datei von der Festplatte gelöscht. Das lässt sich nicht rückgängig machen.')) return; await api.cloudDel(name); delete extraScale[name]; cloudOff.delete(key); api.saveConfig({ extraScale, cloudOff: [...cloudOff] }); api.ctl({ type: 'opts', extraScale: esFac() }); api.ctl({ type: 'reloadExtras' }); drawPicEdit(); };
+      (card.querySelector('.hrt') || fb).after(db);
+      if (!CLOUD_DEF[key]) ob.style.display = 'none';      // an own cloud has no original to go back to
     } fb.onclick = () => api.showFile('builtin', name); if (sb) sb.onclick = () => api.ctl({ type: 'showExtra', name }); if (o.scale) scaleRow(card, name);
     rb.onclick = async () => { if (await api.extraReplace(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); drawWheelIcons(); } };
     ob.onclick = async () => { if (await api.extraRestore(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); drawWheelIcons(); } };
     grid.appendChild(card);
   }
 }
-const CLOUD_PICS = [['cloud_heart', 'Wolke: Herz'], ['cloud_star', 'Wolke: Stern'], ['cloud_cat', 'Wolke: Katze'], ['cloud_rabbit', 'Wolke: Hase'], ['cloud_fish', 'Wolke: Fisch'], ['cloud_smiley', 'Wolke: Smiley'], ['cloud_moon', 'Wolke: Mond'], ['cloud_paw', 'Wolke: Pfote']];
+const CLOUD_DEF = { heart: 'Herz', star: 'Stern', cat: 'Katze', rabbit: 'Hase', fish: 'Fisch', smiley: 'Smiley', moon: 'Mond', paw: 'Pfote' };      // the eight clouds that come with the program (all others are the user's own)
+let CLOUD_PICS = [];
 let cloudOff = new Set();      // the clouds switched off with the heart icon (names without cloud_)
 cfgReady.then(c => { cloudOff = new Set(Array.isArray(c.cloudOff) ? c.cloudOff : []); api.ctl({ type: 'cloudOff', list: [...cloudOff] }); document.querySelectorAll('.hrt[data-cl]').forEach(b => { const on = !cloudOff.has(b.dataset.cl); b.textContent = on ? '\u2665' : '\u2661'; b.classList.toggle('off', !on); }); });
 let WHEEL_PREV = {};      // the drawn originals of the wheel icons (sent by the game)
@@ -902,7 +909,7 @@ async function drawPicEdit() {
     card.querySelector('button').onclick = async () => { if (confirm('„' + it.file + '“ aus dem Ordner entfernen?')) { await api.extraDel(it.file); api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
     cu.appendChild(card);
   }
-  const cg = $('cloudPics'); if (cg) { cg.textContent = ''; await fillCards(cg, CLOUD_PICS, { none: 'gezeichnete Wolke', heart: true }); }
+  const cg = $('cloudPics'); if (cg) { cg.textContent = ''; let cn = []; try { cn = api.cloudList ? (await api.cloudList() || []) : Object.keys(CLOUD_DEF); } catch (e) { /* no list */ } CLOUD_PICS = cn.map(n => ['cloud_' + n, 'Wolke: ' + (CLOUD_DEF[n] || n)]); if (!cn.length) cg.innerHTML = '<span class="hint">Keine Wolken vorhanden: mit „Wolke hinzufügen...“ eine neue anlegen.</span>'; await fillCards(cg, CLOUD_PICS, { none: 'gezeichnete Wolke', heart: true, scale: true, del: true }); }
 }
 $('picAdd').onclick = async () => { if (await api.extraAdd()) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
 $('picOpenCustom').onclick = () => api.openFolder('custom');
@@ -981,19 +988,24 @@ window.addEventListener('dragover', e => e.preventDefault()); window.addEventLis
   });
 })();
 
-// drag a PNG onto a cloud: replaces that cloud
+// drag PNGs into the cloud block: onto a cloud = replaces that cloud, anywhere else in the block = new clouds
 (() => {
   const blk = blockEls.get('cloudpics'); if (!blk) return;
-  const names = new Set(CLOUD_PICS.map(p => p[0]));
-  blk.addEventListener('dragover', e => { e.preventDefault(); document.querySelectorAll('.pic.drop').forEach(x => x.classList.remove('drop')); const cd = e.target.closest && e.target.closest('.pic'); if (cd && names.has(cd.dataset.name)) cd.classList.add('drop'); });
+  const isCard = cd => cd && /^cloud_/.test(cd.dataset.name || '');
+  blk.addEventListener('dragover', e => { e.preventDefault(); document.querySelectorAll('.pic.drop').forEach(x => x.classList.remove('drop')); const cd = e.target.closest && e.target.closest('.pic'); if (isCard(cd)) cd.classList.add('drop'); });
   blk.addEventListener('dragleave', e => { if (!blk.contains(e.relatedTarget)) document.querySelectorAll('.pic.drop').forEach(x => x.classList.remove('drop')); });
   blk.addEventListener('drop', async e => {
     e.preventDefault(); const cd = e.target.closest && e.target.closest('.pic'); document.querySelectorAll('.pic.drop').forEach(x => x.classList.remove('drop'));
-    if (!cd || !names.has(cd.dataset.name)) return;
-    const f = [...e.dataTransfer.files].find(f => /\.(png|jpe?g|webp)$/i.test(f.name)); if (!f) return;
-    const ext = /\.(png|jpe?g|webp)$/i.exec(f.name)[1].toLowerCase();
-    if (await api.extraReplaceData(cd.dataset.name, ext, new Uint8Array(await f.arrayBuffer()))) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); }
+    let ok = 0;
+    for (const f of [...e.dataTransfer.files]) {
+      const m = /\.(png|jpe?g|webp)$/i.exec(f.name); if (!m) continue; const bytes = new Uint8Array(await f.arrayBuffer());
+      if (isCard(cd)) { if (await api.extraReplaceData(cd.dataset.name, m[1].toLowerCase(), bytes)) ok++; break; }
+      if (await api.cloudAddData(f.name, bytes)) ok++;
+    }
+    if (ok) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); }
   });
+  if ($('cloudAdd')) $('cloudAdd').onclick = async () => { if (await api.cloudAdd()) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
+  if ($('cloudOpen')) $('cloudOpen').onclick = () => api.openFolder('extras');
 })();
 
 // phone / tablet: picture quality (the game is reloaded with the new value)

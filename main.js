@@ -226,7 +226,7 @@ function statsDir() {
 const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 // Folders next to the program where the user can change things: "extras" (pictures that fly through the game as SVG files) and "monsters".
 function userDir(name) {
-  const dir = path.join(app.isPackaged ? path.resolve(path.dirname(process.execPath), '..', '..') : __dirname, name);
+  const dir = path.join(process.env.WR_DATADIR || (app.isPackaged ? path.resolve(path.dirname(process.execPath), '..', '..') : __dirname), name);      // (WR_DATADIR: for tests, so that they never touch the real folders)
   try { fs.mkdirSync(dir, { recursive: true }); fs.accessSync(dir, fs.constants.W_OK); return dir; }
   catch { const d = path.join(app.getPath('userData'), name); fs.mkdirSync(d, { recursive: true }); return d; }
 }
@@ -241,13 +241,16 @@ const MONSTERS_README = 'Dieser Ordner ist für eigene Monster gedacht (zum Beis
 function ensureUserFolders() {
   try {
     const ex = userDir('extras'), src = path.join(__dirname, 'assets', 'extras-default');
-    for (const f of fs.readdirSync(src)) if (!fs.existsSync(path.join(ex, f)) && !(f.endsWith('.svg') && extraFile(f.slice(0, -4)))) fs.copyFileSync(path.join(src, f), path.join(ex, f));
+    const gone = readCfg().cloudDeleted || [];
+    for (const f of fs.readdirSync(src)) { const cm = /^cloud_(.+)\.png$/.exec(f); if (cm && gone.includes(cm[1])) continue; if (!fs.existsSync(path.join(ex, f)) && !(f.endsWith('.svg') && extraFile(f.slice(0, -4)))) fs.copyFileSync(path.join(src, f), path.join(ex, f)); }
     const rm = path.join(ex, 'LIES MICH.txt'); if (!fs.existsSync(rm)) fs.writeFileSync(rm, EXTRAS_README);
     const mo = userDir('monsters'), rm2 = path.join(mo, 'LIES MICH.txt'); if (!fs.existsSync(rm2)) fs.writeFileSync(rm2, MONSTERS_README);
   } catch (e) { console.error('user folders', e); }
 }
 const EXT_ORDER = ['svg', 'png', 'webp', 'jpg', 'jpeg'];      // a built-in picture can be an SVG or a PNG / WebP / JPG (transparent PNGs work)
-const cleanName = n => String(n).replace(/[^a-z_]/g, '');
+const cleanName = n => String(n).replace(/[^a-z0-9_-]/g, '');
+const CLOUD_RE = /^cloud_[a-z0-9_-]{1,30}$/;
+const isExtraName = n => EXTRA_NAMES.includes(n) || CLOUD_RE.test(n);      // (the clouds are an open list: every file cloud_<name>.png is a cloud)
 const extraFile = name => { for (const e of EXT_ORDER) { const f = path.join(userDir('extras'), name + '.' + e); if (fs.existsSync(f)) return f; } return null; };
 /** pictures are kept small so they load quickly: at most this many pixels high (the cover pictures a little more) */
 const maxHeightOf = name => (name === 'title' || name === 'ending' ? 1920 : /^(w_|cloud_)/.test(name) ? 512 : 1024);
@@ -302,15 +305,38 @@ const mawFiles = clip => { const n = MAW_CLIPS[clip] || MAW_CLIPS.lauern; return
 ipcMain.handle('maw:get', (_e, clip) => { try { const [w, j] = mawFiles(clip); if (!fs.existsSync(w) || !fs.existsSync(j)) return null; return { ...JSON.parse(fs.readFileSync(j, 'utf8')), url: dataUrl(w) }; } catch { return null; } });
 ipcMain.handle('maw:set', (_e, clip, bytes, meta) => { try { if (!bytes || bytes.length > 40e6 || !meta) return false; const [w, j] = mawFiles(clip); const m = { n: Math.max(1, Math.min(400, +meta.n | 0)), cols: Math.max(1, +meta.cols | 0), rows: Math.max(1, +meta.rows | 0), fps: Math.max(1, Math.min(60, +meta.fps || 24)) }; fs.writeFileSync(w, Buffer.from(bytes)); fs.writeFileSync(j, JSON.stringify(m)); return true; } catch { return false; } });
 ipcMain.handle('maw:restore', (_e, clip) => { for (const f of mawFiles(clip)) { try { fs.unlinkSync(f); } catch { /* not there */ } } return true; });
+// ---- the clouds: an open list (every cloud_<name>.png in the extras folder); delete = from the game AND from the disk; add = new picture(s)
+const cloudNames = () => { try { return [...new Set(fs.readdirSync(userDir('extras')).map(f => /^cloud_([a-z0-9_-]{1,30})\.(png|webp|jpe?g|svg)$/i.exec(f)).filter(Boolean).map(m => m[1].toLowerCase()))].sort(); } catch { return []; } };
+ipcMain.handle('clouds:list', () => cloudNames());
+ipcMain.handle('clouds:del', (_e, name) => {
+  name = String(name).replace(/^cloud_/, ''); if (!/^[a-z0-9_-]{1,30}$/.test(name)) return false;
+  for (const e of EXT_ORDER) { try { fs.unlinkSync(path.join(userDir('extras'), 'cloud_' + name + '.' + e)); } catch { /* not there */ } }
+  const c = readCfg(); writeCfg({ cloudDeleted: [...new Set([...(c.cloudDeleted || []), name])], cloudOff: (c.cloudOff || []).filter(n => n !== name) });
+  return true;
+});
+function addCloud(base, buf, ext) {
+  let n = String(base).toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/^cloud_/, '').replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24) || 'wolke', name = n, k = 2;
+  while (cloudNames().includes(name)) name = n.slice(0, 22) + '_' + k++;
+  putExtra('cloud_' + name, buf, ext); const c = readCfg(); if ((c.cloudDeleted || []).includes(name)) writeCfg({ cloudDeleted: c.cloudDeleted.filter(x => x !== name) });
+  return name;
+}
+ipcMain.handle('clouds:add', async () => {
+  const r = await dialog.showOpenDialog(ctlWin, { title: 'Neue Formwolken wählen (PNG mit durchsichtigem Hintergrund)', filters: [{ name: 'Bilder', extensions: ['png', 'webp', 'jpg', 'jpeg'] }], properties: ['openFile', 'multiSelections'] });
+  if (r.canceled) return 0; let n = 0; for (const f of r.filePaths) { try { addCloud(path.basename(f), fs.readFileSync(f), path.extname(f).slice(1).toLowerCase()); n++; } catch { /* skip */ } } return n;
+});
+ipcMain.handle('clouds:addData', (_e, file, bytes) => {
+  const m = /\.(png|webp|jpe?g)$/i.exec(String(file)); if (!m || !bytes || bytes.length > 8e6) return false;
+  addCloud(path.basename(String(file)), Buffer.from(bytes), m[1].toLowerCase()); return true;
+});
 ipcMain.handle('extras:custom', () => { try { return fs.readdirSync(customDir()).filter(f => IMG_EXT.test(f)).slice(0, 40).filter(f => fs.statSync(path.join(customDir(), f)).size < 4e6).map(f => ({ file: f, url: dataUrl(path.join(customDir(), f)) })); } catch { return []; } });
 ipcMain.handle('extras:replace', async (_e, name) => {
-  if (!EXTRA_NAMES.includes(name)) return false;
+  if (!isExtraName(name)) return false;
   const r = await dialog.showOpenDialog(ctlWin, { title: 'Neues Bild für "' + name + '" wählen (SVG, PNG, WebP oder JPG)', defaultPath: app.getPath('pictures'), filters: [{ name: 'Bild', extensions: ['svg', 'png', 'webp', 'jpg', 'jpeg'] }], properties: ['openFile'] });
   if (r.canceled || !r.filePaths[0]) return false;
   putExtra(name, fs.readFileSync(r.filePaths[0]), path.extname(r.filePaths[0]).slice(1).toLowerCase()); return true;
 });
 ipcMain.handle('extras:replaceData', (_e, name, ext, bytes) => {      // picture dropped onto the settings window
-  ext = String(ext).toLowerCase(); if (!EXTRA_NAMES.includes(name) || !EXT_ORDER.includes(ext) || !bytes || bytes.length > 6e6) return false;
+  ext = String(ext).toLowerCase(); if (!isExtraName(name) || !EXT_ORDER.includes(ext) || !bytes || bytes.length > 6e6) return false;
   putExtra(name, Buffer.from(bytes), ext); return true;
 });
 ipcMain.handle('extras:addData', (_e, file, bytes) => {
@@ -318,7 +344,7 @@ ipcMain.handle('extras:addData', (_e, file, bytes) => {
   fs.writeFileSync(path.join(customDir(), f), shrinkBuf(Buffer.from(bytes), path.extname(f).slice(1).toLowerCase(), 1024)); return true;
 });
 ipcMain.handle('extras:restore', (_e, name) => {      // back to the original: the default picture of the program, or (wheel icons) the drawn one
-  if (!EXTRA_NAMES.includes(name)) return false;
+  if (!isExtraName(name)) return false;
   const dd = path.join(__dirname, 'assets', 'extras-default'), f = EXT_ORDER.map(e => path.join(dd, name + '.' + e)).find(x => fs.existsSync(x));
   if (f) putExtra(name, fs.readFileSync(f), path.extname(f).slice(1)); else for (const e of EXT_ORDER) { try { fs.unlinkSync(path.join(userDir('extras'), name + '.' + e)); } catch { /* not there */ } }
   return true;

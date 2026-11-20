@@ -1010,7 +1010,7 @@ api.onCtl(m => {
     if (m.meteors != null) opts.meteors = !!m.meteors;
     if (m.rankIcon) opts.rankIcon = m.rankIcon;
     if (m.flags) Object.assign(opts.flags, m.flags);
-    if (m.extraScale) { hitFx.setScales(m.extraScale); globe.setHeroScale && globe.setHeroScale(m.extraScale.hero || 1); }
+    if (m.extraScale) { globe.setCloudScales && globe.setCloudScales(m.extraScale); hitFx.setScales(m.extraScale); globe.setHeroScale && globe.setHeroScale(m.extraScale.hero || 1); }
     if (m.coinPts != null) opts.coinPts = Math.max(0.1, Math.min(1000, +m.coinPts || 1));
     if (m.rosePts != null) opts.rosePts = Math.max(1, Math.min(10000, +m.rosePts || 50));
     if (m.avatarPct != null) fx.setScale(Math.max(0.3, Math.min(2, (+m.avatarPct || 100) / 100)));
