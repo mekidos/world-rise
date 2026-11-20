@@ -220,7 +220,8 @@ function musicFiles() {
   if (!Array.isArray(c.musicFiles)) { const list = c.musicFile ? [c.musicFile] : []; writeCfg({ musicFiles: list }); return list; }
   return c.musicFiles;
 }
-const musicInfo = () => { const c = readCfg(); return { files: musicFiles().map(f => path.basename(f)), current: c.musicIndex ?? 0, mode: c.musicMode || 'list' }; };
+const musicInfo = () => { const c = readCfg(); return { files: musicFiles().map(f => path.basename(f)), current: c.musicIndex ?? 0, mode: c.musicMode || 'list', off: Array.isArray(c.musicOff) ? c.musicOff : [] }; };
+ipcMain.handle('music:setOff', (_e, name, off) => { const c = readCfg(), l = (Array.isArray(c.musicOff) ? c.musicOff : []).filter(n => n !== name); if (off) l.push(name); writeCfg({ musicOff: l }); return musicInfo(); });
 // the music is kept in an own folder of the program (musik): added files are COPIED there, so the original may be deleted
 function musicStore(name, bytes) {
   const d = userDir('musik'); fs.mkdirSync(d, { recursive: true });

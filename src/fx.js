@@ -41,11 +41,12 @@ const CSS = `
 
 const CSS_PIN = `
   .fx-pins { position:absolute; left:0; top:0; display:flex; align-items:flex-start; justify-content:center; gap:calc(var(--d) * 0.18); pointer-events:none; will-change:transform; }
-  .fx-mini { position:relative; width:var(--d); height:var(--d); border-radius:50%; background:#223 center/cover no-repeat; box-shadow:0 0 0 calc(var(--d) * 0.09) #ffd84a, 0 calc(var(--d) * 0.1) calc(var(--d) * 0.3) #0009; will-change:transform; }
-  .fx-hold { position:absolute; left:58%; bottom:62%; width:0; height:0; transform-origin:0 100%; animation:fx-swing 1.3s ease-in-out infinite alternate; }
+  .fx-mini { position:relative; width:var(--d); height:var(--d); will-change:transform; }
+  .fx-mini .pic { position:absolute; inset:0; z-index:1; border-radius:50%; background:#223 center/cover no-repeat; box-shadow:0 0 0 calc(var(--d) * 0.09) #ffd84a, 0 calc(var(--d) * 0.1) calc(var(--d) * 0.3) #0009; }
+  .fx-hold { z-index:0; position:absolute; left:58%; bottom:62%; width:0; height:0; transform-origin:0 100%; animation:fx-swing 1.3s ease-in-out infinite alternate; }
   .fx-hold i { position:absolute; left:calc(var(--d) * -0.04); bottom:0; width:calc(var(--d) * 0.08); height:calc(var(--d) * 1.7); background:#f2f2f2; border-radius:99px; box-shadow:0 0 0 1px #0006; }
   .fx-hold img { position:absolute; left:calc(var(--d) * 0.04); bottom:calc(var(--d) * 0.95); width:calc(var(--d) * 1.05); height:calc(var(--d) * 0.78); object-fit:cover; border-radius:calc(var(--d) * 0.05); box-shadow:0 0 0 calc(var(--d) * 0.04) #fff9, 0 calc(var(--d) * 0.05) calc(var(--d) * 0.12) #0008; transform-origin:0 50%; animation:fx-flutter .45s ease-in-out infinite alternate; }
-  .fx-mini .pc { position:absolute; left:-12%; top:-52%; font-size:calc(var(--d) * 0.95); line-height:1; transform:rotate(-16deg); filter:drop-shadow(0 calc(var(--d) * 0.05) calc(var(--d) * 0.08) #000a); display:none; }
+  .fx-mini .pc { position:absolute; z-index:2; left:50%; top:-70%; font-size:calc(var(--d) * 0.95); line-height:1; transform:translateX(-50%) rotate(-3deg); filter:drop-shadow(0 calc(var(--d) * 0.05) calc(var(--d) * 0.08) #000a); display:none; }
   .fx-pins.lead .pc { display:block; }
   @keyframes fx-swing { from { transform:rotate(-30deg); } to { transform:rotate(30deg); } }
   @keyframes fx-flutter { from { transform:skewY(-5deg) scaleX(1); } to { transform:skewY(6deg) scaleX(0.94); } }
@@ -170,10 +171,10 @@ export function createFx(hud, globe) {
     if (!p) { p = { el: el('fx-pins'), users: new Map(), iso2: o.iso2 || '' }; pins.set(o.countryId, p); }
     let u = p.users.get(o.uid);
     if (!u) {
-      u = { e: document.createElement('div'), ph: Math.random() * 6.3, hold: null }; u.e.className = 'fx-mini'; p.el.appendChild(u.e); p.users.set(o.uid, u);
+      u = { e: document.createElement('div'), ph: Math.random() * 6.3, hold: null }; u.e.className = 'fx-mini'; u.pic = document.createElement('div'); u.pic.className = 'pic'; u.e.appendChild(u.pic); p.el.appendChild(u.e); p.users.set(o.uid, u);
       if (p.users.size > 6) { const k = p.users.keys().next().value, old = p.users.get(k); old.e.remove(); p.users.delete(k); }
     }
-    u.e.style.backgroundImage = `url("${o.avatar || placeholderAvatar(o.name)}")`;
+    u.pic.style.backgroundImage = `url("${o.avatar || placeholderAvatar(o.name)}")`;
     for (const [k, q] of p.users) {      // the one who gave points last holds the flag of the country and stands first
       const has = k === o.uid;
       if (has && !q.hold && p.iso2) { const h = document.createElement('div'); h.className = 'fx-hold'; const pl = document.createElement('i'), fl = document.createElement('img'); fl.src = 'node_modules/flag-icons/flags/4x3/' + p.iso2.toLowerCase() + '.svg'; h.append(pl, fl); q.e.appendChild(h); q.hold = h; }

@@ -498,10 +498,20 @@ function drawPlaylist() {
   $('trackCount').textContent = music.files.length;
   sel.disabled = $('trackDel').disabled = !music.files.length;
   if (!music.files.length) { sel.add(new Option('Noch keine Musik ausgewählt', '')); return; }
-  music.files.forEach((name, i) => sel.add(new Option((i + 1) + '. ' + name, i)));
+  music.files.forEach((name, i) => sel.add(new Option(((music.off || []).includes(name) ? '\u2716 ' : '') + (i + 1) + '. ' + name, i)));
   sel.value = String(Math.min(music.current, music.files.length - 1));
+  syncTrackUi();
 }
-$('trackSel').onchange = () => playTrack(parseInt($('trackSel').value, 10));
+function syncTrackUi() {
+  const i = parseInt($('trackSel').value, 10), name = music.files[i];
+  $('trackOn').checked = !(music.off || []).includes(name); $('trackOn').disabled = isNaN(i);
+  $('trackSolo').classList.toggle('on', music.mode === 'one'); $('trackSolo').textContent = music.mode === 'one' ? 'Alle aktiven Titel spielen' : 'Nur diesen Titel spielen';
+}
+$('trackOn').onchange = async () => { const i = parseInt($('trackSel').value, 10), name = music.files[i]; if (!name) return; music = { ...music, ...(await api.musicSetOff(name, !$('trackOn').checked)) }; drawPlaylist(); };
+$('trackRestart').onclick = () => { const i = parseInt($('trackSel').value, 10); playTrack(isNaN(i) ? music.current : i); };
+$('trackPause').onclick = () => api.ctl({ type: 'musicToggle' });
+$('trackSolo').onclick = () => { music.mode = music.mode === 'one' ? 'list' : 'one'; $('musicMode').value = music.mode; api.saveConfig({ musicMode: music.mode }); const i = parseInt($('trackSel').value, 10); playTrack(isNaN(i) ? music.current : i); };
+$('trackSel').onchange = () => { syncTrackUi(); playTrack(parseInt($('trackSel').value, 10)); };
 $('trackDel').onclick = async () => {
   const i = parseInt($('trackSel').value, 10), wasCurrent = i === music.current;
   if (isNaN(i)) return;
@@ -542,7 +552,7 @@ $('musicBtn').onclick = async () => {
     if (any) { drawPlaylist(); if (!had && music.files.length) playTrack(0); }
   });
 }
-$('musicMode').onchange = () => { music.mode = $('musicMode').value; api.saveConfig({ musicMode: music.mode }); playTrack(music.current); };
+$('musicMode').onchange = () => { music.mode = $('musicMode').value; api.saveConfig({ musicMode: music.mode }); syncTrackUi(); playTrack(music.current); };
 $('musicToggle').onclick = () => api.ctl({ type: 'musicToggle' });
 function sendVol() { api.setVolumes({ music: parseFloat($('musicVol').value), sfx: parseFloat($('sfxVol').value) }); }
 $('musicVol').oninput = () => { pctLbl(); sendVol(); }; $('sfxVol').oninput = () => { pctLbl(); sendVol(); };
@@ -557,8 +567,10 @@ function gameReady(m) {   // once per LOAD of the game page (also after the game
   cfgReady.then(() => { sendOpts(); window.__xoPush && window.__xoPush(); window.__sendCovers && window.__sendCovers(); api.ctl({ type: 'layout', layout: layCur }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); api.ctl({ type: 'reloadExtras' }); api.musicList().then(l => { music = l; $('musicMode').value = l.mode; drawPlaylist(); playTrack(l.current); }); });
 }
 api.onCtl(m => {
-  if (m.type === 'musicState') $('musicToggle').textContent = m.on ? 'Musik pausieren' : 'Musik fortsetzen';
-  else if (m.type === 'musicEnded') { if (music.mode === 'list' && music.files.length) playTrack((music.current + 1) % music.files.length); }
+  if (m.type === 'musicState') { $('musicToggle').textContent = m.on ? 'Musik pausieren' : 'Musik fortsetzen'; $('trackPause').textContent = m.on ? 'Pause' : 'Weiter'; }
+  else if (m.type === 'musicEnded') {
+    if (music.mode === 'list' && music.files.length) { const n = music.files.length; for (let k = 1; k <= n; k++) { const j = (music.current + k) % n; if (!(music.off || []).includes(music.files[j])) { playTrack(j); break; } } }      // switched-off titles are skipped
+  }
   else if (m.type === 'cmdResult') setResult(m.id, m.status);
   else if (m.type === 'extraScaleChanged') { if (m.scale === 100) delete extraScale[m.name]; else extraScale[m.name] = m.scale; api.saveConfig({ extraScale }); api.ctl({ type: 'opts', extraScale: esFac() }); drawPicEdit(); }
   else if (m.type === 'pickExtra') {

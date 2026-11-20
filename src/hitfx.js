@@ -449,7 +449,7 @@ export function createHitFx(hud, globe) {
       const r = p.size * (0.55 + 0.9 * Math.min(1, p.age / (p.life * 0.8))), a = Math.min(1, p.age * 6) * Math.pow(1 - u, 1.3) * p.al;
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = a;
       const gr = g.createRadialGradient(p.x, p.y, r * 0.1, p.x, p.y, r);
-      gr.addColorStop(0, p.color + 'ee'); gr.addColorStop(0.55, p.color + '88'); gr.addColorStop(1, p.color + '00');
+      gr.addColorStop(0, p.color + 'ff'); gr.addColorStop(0.6, p.color + 'cc'); gr.addColorStop(1, p.color + '00');
       g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, r, 0, TAU); g.fill();
     } else if (p.k === 'bubble') {
       p.x += (p.vx + Math.sin(p.age * 4 + p.ph) * 40) * dt; p.y += p.vy * dt;
@@ -607,12 +607,13 @@ export function createHitFx(hud, globe) {
     /** dark earth-coloured dust clouds all around a country that shoots up (on top of the chosen effect) */
     dust(id) {
       const p = globe.screenPos(id); if (!p || !p.visible) return;
-      const cx = p.x * W, cy = p.y * H, rad = Math.max(30, (p.topY != null ? (p.y - p.topY) * H : 60)), cols = ['#b08a5a', '#9c7648', '#c19a66', '#a8825a', '#8c6a42', '#c8a878'], k = Math.max(0.7, Math.min(1.8, rad / 70));
-      // the earth below the country is pushed out at its edges: puffs start at the rim and drift OUTWARDS, in waves
-      for (let w = 0; w < 3; w++) later(w * 260, () => {
-        for (let i = 0; i < 26; i++) {
-          const a = (i / 26) * TAU + rnd(-0.14, 0.14), d = rad * rnd(0.85, 1.08), sp = rnd(70, 190) * k, ox = Math.cos(a), oy = Math.sin(a);
-          parts.push({ k: 'dust', x: cx + ox * d, y: cy + oy * d * 0.85, vx: ox * sp, vy: oy * sp * 0.75 - 12, life: rnd(1.5, 2.6), age: 0, size: rnd(16, 38) * k, al: rnd(0.6, 0.95), color: pick(cols) });
+      const rad = Math.max(12, (p.topY != null ? (p.y - p.topY) * H : 40)), cols = ['#97774e', '#86683f', '#a88658', '#7a5d38', '#b09060'];
+      const sz = Math.max(6, Math.min(26, rad * 0.3)), sp0 = Math.max(20, Math.min(110, rad * 0.9));      // small countries: small puffs that do not travel far
+      // the earth below the country is pushed out at its rim: the puffs start ON the outline and drift outwards, in waves
+      for (let w = 0; w < 3; w++) later(w * 240, () => {
+        for (const o of globe.outline(id, 34)) {
+          const sp = sp0 * rnd(0.5, 1.2);
+          parts.push({ k: 'dust', x: o.x * W + o.ox * sz * 0.3, y: o.y * H + o.oy * sz * 0.3, vx: o.ox * sp, vy: o.oy * sp - 6, life: rnd(1.1, 2.0), age: 0, size: sz * rnd(0.7, 1.3), al: rnd(0.8, 1), color: pick(cols) });
         }
       });
     },

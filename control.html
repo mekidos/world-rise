@@ -329,6 +329,8 @@
       <button class="sec" id="musicBtn">Titel hinzufügen...</button><button class="sec" id="musicToggle">Musik pausieren</button>
       <label>Titel (<span id="trackCount">0</span> in der Liste) – Auswählen spielt den Titel ab</label>
       <div class="row"><select id="trackSel"></select><button class="sec" id="trackDel" title="Gewählten Titel aus der Liste entfernen">Entfernen</button></div>
+      <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><button class="sec" id="trackRestart" title="Den gewählten Titel von vorne abspielen">&#9198; Von vorne</button><button class="sec" id="trackPause" title="Musik anhalten oder weiterspielen">Pause</button><button class="sec" id="trackSolo" title="Nur diesen einen Titel spielen (er wiederholt sich). Noch einmal klicken: wieder alle aktiven Titel nacheinander">Nur diesen Titel spielen</button></div>
+      <label class="chk"><input type="checkbox" id="trackOn" checked> Dieser Titel darf in der Wiedergabe vorkommen (ohne Haken wird er übersprungen und in der Liste mit &#10006; markiert)</label>
       <label>Wiedergabe</label>
       <select id="musicMode">
         <option value="list">Alle Titel nacheinander abspielen</option>

@@ -2313,7 +2313,6 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     clearDebris();
     MON.D = camera.position.length() - 0.95; MON.hh = Math.tan(FOV / 2 * DEG) * MON.D; MON.hw = MON.hh * RENDER_W / RENDER_H;
     const m = monsters[kind]; m.g.visible = true; m.g.scale.set(1, 1, 1); m.g.userData.beamed = false; if (m.reset) m.reset();
-    if (kind === 'maw') stageClear = true;
     return true;
   }
   function endMonster() {
@@ -2509,7 +2508,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       return startMonster(kind, mode, cueFn);
     },
     /** on = the stage is cleared (planes, satellites and the moon off) because the maw will come; off = they come back */
-    clearStage(on) { stageClear = !!on; },
+    clearStage(on) { /* the maw does not destroy the globe: nothing is switched off any more (the moon passes behind the head anyway) */ },
     hero(destroy = false) { if (HERO.t >= 0 || boom.t >= 0 || MON.kind) return; HERO.t = 0; HERO.phi = Math.PI / 2; HERO.px = 9; HERO.dir = -1; HERO.destroy = destroy; HERO.done = false; hero.visible = heroTrail.visible = true; },
     /** after the globe was destroyed: the pieces fly back together (about 2.4 s). Returns false when there is nothing to rebuild. */
     rebuild() {
@@ -2643,6 +2642,20 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       lbB.copy(lbA).addScaledVector(camera.up, hh * dist);
       lbA.project(camera); lbB.project(camera);
       return { x: (lbA.x + 1) / 2, y: (1 - lbA.y) / 2, h: Math.abs(lbB.y - lbA.y) / 2, visible: facing > 0.2 && Math.abs(lbA.x) < 1.05 && Math.abs(lbA.y) < 1.05 };
+    },
+    /** n points on the outline of a country (camera side only): screen position 0..1 plus the direction that points away from the middle of the country */
+    outline(id, n = 40) {
+      const e = byId.get(id); if (!e || !e.line) return [];
+      const at = e.line.geometry.attributes.instanceStart; if (!at || !at.count) return [];
+      const cen = unit(e.c.center[0], e.c.center[1]).multiplyScalar(e.scale * LAND_R).project(camera), out = [], cp = camera.position, cl = cp.length();
+      for (let k = 0; k < n * 3 && out.length < n; k++) {
+        const i = Math.floor(Math.random() * at.count);
+        tmp.set(at.getX(i), at.getY(i), at.getZ(i)).multiplyScalar(0.99885 * e.scale);
+        if (tmp.dot(cp) / (tmp.length() * cl) < 0.12) continue;
+        const p = tmp.project(camera), dx = p.x - cen.x, dy = cen.y - p.y, l = Math.hypot(dx, dy) || 1;
+        out.push({ x: (p.x + 1) / 2, y: (1 - p.y) / 2, ox: dx / l, oy: dy / l });
+      }
+      return out;
     },
     screenPos(id) {
       const e = byId.get(id); if (!e) return null;

@@ -157,6 +157,8 @@ const CSS = `
   .duel { position:absolute; left:5%; right:5%; top:10.2%; height:5.2vw; border-radius:2.6vw; overflow:hidden; display:none; background:#070b1e; border:0.4vw solid #ffe9a8; box-shadow:0 0 2.4vw #ffb30088, 0 0.6vw 1.4vw #000c, inset 0 0 1.2vw #000a; font:900 2.5vw "Segoe UI",sans-serif; color:#fff; }
   .duel::after { content:""; position:absolute; inset:0 0 50% 0; background:linear-gradient(#ffffff55,#ffffff00); pointer-events:none; border-radius:2.6vw 2.6vw 0 0; }
   .duel.on { display:block; }
+  .dgap { position:absolute; top:23.6vw; left:50%; transform:translateX(-50%); display:none; padding:0.2vw 1.4vw; border-radius:2vw; background:#0b1026ee; border:0.25vw solid #ffe9a8; font:800 2vw "Segoe UI",sans-serif; color:#ffe9a8; white-space:nowrap; text-shadow:0 0.15vw 0.3vw #000; box-shadow:0 0.3vw 0.8vw #000a; transition:left .6s cubic-bezier(.2,.9,.3,1); }
+  .duel.on + .dgap { display:block; }
   .duel .a { position:absolute; left:0; top:0; bottom:0; width:50%; background:repeating-linear-gradient(115deg,#ffffff22 0 1.2vw,#ffffff00 1.2vw 2.4vw) 0 0/200% 100%, linear-gradient(90deg,#ff7a00,#ffc21a); animation:duel-run 1.4s linear infinite; transition:width .6s cubic-bezier(.2,.9,.3,1); box-shadow:0.8vw 0 1.6vw #ffb300aa; }
   .duel .b { position:absolute; inset:0; background:repeating-linear-gradient(115deg,#ffffff1c 0 1.2vw,#ffffff00 1.2vw 2.4vw) 0 0/200% 100%, linear-gradient(90deg,#1a6bff,#6a5cff); animation:duel-run 1.4s linear infinite reverse; }
   @keyframes duel-run { to { background-position:-2.4vw 0, 0 0; } }
@@ -279,6 +281,8 @@ const CSS = `
   .rk-row { position:absolute; left:0; right:0; top:0; height:3.55vw; display:flex; align-items:center; gap:0.9vw; padding:0 1.1vw 0 0.5vw; background:#0b1026e0;
     border-bottom:0.15vw solid #ffffff14; font:700 2.2vw "Segoe UI",sans-serif; color:#fff; transition:transform .5s cubic-bezier(.2,.9,.3,1); animation:rk-in .4s both; }
   .rk-row.r1 { background:linear-gradient(90deg,#7a5500f0,#0b1026e0 80%); }
+  .rk-row > span { position:relative; z-index:1; } .rk-row > span.fb { position:absolute; z-index:0; left:50%; right:0; top:0; bottom:0; background:center/cover no-repeat; opacity:0.92; box-shadow:inset 0 0 1.5vw 0.5vw #000c, inset 1.8vw 0 1.6vw -0.6vw #0b1026; }
+  .rk-row .pt, .rk-row .pl { text-shadow:0 0.15vw 0.4vw #000, 0 0 0.8vw #000c; }
   .rk-row .n { width:2.7vw; color:#ffd84a; font-weight:900; text-align:center; flex:none; }
   .rk-row.r1 .n { font-size:2.5vw; background:#000; border-radius:0.7vw; height:3.1vw; line-height:3.1vw; box-shadow:0 0 0 0.15vw #ffd84a55; }
   .ic-crown { animation:rk-crown 1.6s ease-in-out infinite; }
@@ -363,7 +367,8 @@ export function createRoundHud(hud) {
   const MON_HTML = '<div class="mb-top"><b>Type \u201CMON\u201D to summon the Wheel of DOOM</b></div><div class="mb-skulls">' + '<s class="sk"><b></b></s>'.repeat(10) + '</div><em class="mb-n">0 / 100</em>';
   const paintMon = (p, txt) => { monEl.querySelectorAll('.sk b').forEach((q, i) => q.style.setProperty('--f', (Math.max(0, Math.min(1, p * 10 - i)) * 100) + '%')); monEl.querySelector('.mb-n').textContent = txt; };
   monEl.innerHTML = MON_HTML;
-  hud.append(head, duel, timerBox, hurry, x2, monEl);
+  const dgap = document.createElement('div'); dgap.className = 'dgap';
+  hud.append(head, duel, dgap, timerBox, hurry, x2, monEl);
   let duelIds = '', bannerEl = null, iconName = 'crown';
   const timerText = timerBox.querySelector('span');
   let results = null, lastClock = '', rankIcon = RANK_ICONS.crown;
@@ -417,8 +422,8 @@ export function createRoundHud(hud) {
         let r = rankEls.get(c.id);
         if (!r) {
           const row = document.createElement('div'); row.className = 'rk-row';
-          row.innerHTML = '<span class="n"></span><span class="f"></span><span class="nm"></span><span class="pl"></span><span class="pt"></span>';
-          setFlag(row.children[1], c);
+          row.innerHTML = '<span class="n"></span><span class="f"></span><span class="nm"></span><span class="pl"></span><span class="pt"></span><span class="fb"></span>';
+          setFlag(row.children[1], c); setFlag(row.children[5], c);
           row.children[2].textContent = c.name;
           rankRows.appendChild(row);
           r = { row, pts: -1, players: -1, i: -1 }; rankEls.set(c.id, r);
@@ -524,6 +529,7 @@ export function createRoundHud(hud) {
       duel.classList.add('on');
       const share = Math.max(8, Math.min(92, a.pts / (a.pts + b.pts) * 100));
       duel.querySelector('.a').style.width = share + '%'; duel.querySelector('.mid').style.left = share + '%';
+      const gp = a.pts - b.pts; dgap.textContent = 'LEAD  ' + fmt(gp) + ' m  \u00B7  ' + (a.pts > 0 ? Math.round(gp / a.pts * 100) : 0) + ' %'; dgap.style.left = (5 + share * 0.9) + '%';
       const tl = duel.querySelector('.t.l'), tr = duel.querySelector('.t.r');
       if (duelIds !== a.id + '|' + b.id) {
         duelIds = a.id + '|' + b.id;
