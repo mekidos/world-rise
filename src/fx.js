@@ -4,7 +4,8 @@
 const CSS = `
   .fx-layer { position:absolute; inset:0; overflow:hidden; }
   .fx-avatar { position:absolute; left:0; top:0; width:calc(15.3vw * var(--as, 1)); height:calc(15.3vw * var(--as, 1)); margin:calc(-7.65vw * var(--as, 1)) 0 0 calc(-7.65vw * var(--as, 1)); border-radius:50%;
-    border:calc(0.9vw * var(--as, 1)) solid #ffd84a; box-shadow:0 0 3vw #ffb300cc, 0 0.8vw 2vw #0009; background:#223 center/cover no-repeat; will-change:transform; }
+    border:calc(0.9vw * var(--as, 1)) solid #fff200; box-shadow:0 0 0.8vw #fff7a0, 0 0 2vw #fff200, 0 0 4.5vw #ffe600, 0 0 8vw #ffd000aa, inset 0 0 1.4vw #fff200cc, inset 0 0 0.4vw #fffbd0; background:#223 center/cover no-repeat; will-change:transform; animation:fx-neon 1.3s ease-in-out infinite alternate; }
+  @keyframes fx-neon { from { filter:brightness(0.92); } to { filter:brightness(1.22) drop-shadow(0 0 0.9vw #fff200); } }
   .fx-flame { position:absolute; right:-2.4vw; bottom:-1.2vw; display:flex; align-items:center; gap:0.2vw; padding:0.1vw 1vw 0.1vw 0.6vw; border-radius:3vw; background:#2a0a00ee; border:0.35vw solid #ff9d2e; font:900 4.2vw/1.1 "Segoe UI",sans-serif; color:#ffe14a; box-shadow:0 0 2vw #ff6a00; animation:fx-flame .5s ease-in-out infinite alternate; }
   .fx-flame span { font-size:5.2vw; }
   @keyframes fx-flame { from { transform:scale(1) rotate(-3deg); } to { transform:scale(1.12) rotate(3deg); } }

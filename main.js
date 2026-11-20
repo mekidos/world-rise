@@ -221,10 +221,24 @@ function musicFiles() {
   return c.musicFiles;
 }
 const musicInfo = () => { const c = readCfg(); return { files: musicFiles().map(f => path.basename(f)), current: c.musicIndex ?? 0, mode: c.musicMode || 'list' }; };
+// the music is kept in an own folder of the program (musik): added files are COPIED there, so the original may be deleted
+function musicStore(name, bytes) {
+  const d = userDir('musik'); fs.mkdirSync(d, { recursive: true });
+  const ext = path.extname(name).toLowerCase(), base = path.basename(name, path.extname(name)).replace(/[^\w .()\-äöüÄÖÜß]/g, '_').slice(0, 80) || 'titel';
+  let f = path.join(d, base + ext), n = 1; while (fs.existsSync(f)) f = path.join(d, base + ' (' + (++n) + ')' + ext);
+  fs.writeFileSync(f, bytes); return f;
+}
 ipcMain.handle('music:add', async () => {
   const r = await dialog.showOpenDialog(ctlWin, { filters: [{ name: 'Audio', extensions: ['mp3', 'wav', 'ogg', 'm4a'] }], properties: ['openFile', 'multiSelections'] });
-  if (!r.canceled && r.filePaths.length) writeCfg({ musicFiles: [...musicFiles(), ...r.filePaths.filter(f => !musicFiles().includes(f))] });
+  if (!r.canceled && r.filePaths.length) {
+    const add = [];
+    for (const p of r.filePaths) { try { add.push(musicStore(path.basename(p), fs.readFileSync(p))); } catch { /* unreadable: skipped */ } }
+    writeCfg({ musicFiles: [...musicFiles(), ...add] });
+  }
   return musicInfo();
+});
+ipcMain.handle('music:addData', (_e, name, bytes) => {
+  try { if (!/\.(mp3|wav|ogg|m4a)$/i.test(String(name))) return null; const f = musicStore(String(name), Buffer.from(bytes)); writeCfg({ musicFiles: [...musicFiles(), f] }); return musicInfo(); } catch { return null; }
 });
 ipcMain.handle('music:list', () => musicInfo());
 ipcMain.handle('music:remove', (_e, i) => { const l = musicFiles().slice(); l.splice(i, 1); writeCfg({ musicFiles: l }); return musicInfo(); });

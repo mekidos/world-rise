@@ -444,6 +444,13 @@ export function createHitFx(hud, globe) {
       for (const [w, col] of [[16, '#3d7bff'], [7, '#9fd0ff'], [2.5, '#ffffff']]) {
         g.strokeStyle = col; g.lineWidth = w * (p.w || 1); g.beginPath(); p.pts.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.stroke();
       }
+    } else if (p.k === 'dust') {      // a soft earth-coloured cloud that grows and drifts around the country
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-0.8 * dt); p.vy *= Math.exp(-0.8 * dt);
+      const r = p.size * (0.55 + 0.9 * Math.min(1, p.age / (p.life * 0.8))), a = Math.min(1, p.age * 6) * Math.pow(1 - u, 1.3) * p.al;
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = a;
+      const gr = g.createRadialGradient(p.x, p.y, r * 0.1, p.x, p.y, r);
+      gr.addColorStop(0, p.color + 'ee'); gr.addColorStop(0.55, p.color + '88'); gr.addColorStop(1, p.color + '00');
+      g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, r, 0, TAU); g.fill();
     } else if (p.k === 'bubble') {
       p.x += (p.vx + Math.sin(p.age * 4 + p.ph) * 40) * dt; p.y += p.vy * dt;
       const r = p.size * (0.6 + 0.4 * Math.min(1, u * 4));
@@ -596,6 +603,15 @@ export function createHitFx(hud, globe) {
       if (!fn || !p || !p.visible) return null;
       fn(id, p.x * W, p.y * H);
       return kind;
+    },
+    /** dark earth-coloured dust clouds all around a country that shoots up (on top of the chosen effect) */
+    dust(id) {
+      const p = globe.screenPos(id); if (!p || !p.visible) return;
+      const cx = p.x * W, cy = p.y * H, rad = Math.max(30, (p.topY != null ? (p.y - p.topY) * H : 60)), cols = ['#5a4630', '#7a6040', '#3c2e20', '#8a7352', '#4a3a28'];
+      for (let i = 0; i < 64; i++) {
+        const a = (i / 64) * TAU + rnd(-0.12, 0.12), d = rad * rnd(0.55, 1.25), sp = rnd(25, 110);
+        parts.push({ k: 'dust', x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d * 0.9, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.8 - 20, life: rnd(1.6, 2.8), age: 0, size: rnd(22, 52) * Math.max(0.7, Math.min(1.8, rad / 70)), al: rnd(0.55, 0.9), color: pick(cols) });
+      }
     },
     /** an event at a place on the globe (longitude, latitude); returns false when the place is not in the picture */
     ambient(kind, lng, lat) {

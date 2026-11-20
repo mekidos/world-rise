@@ -137,6 +137,7 @@ const FRAG_LAND = /* glsl */`
       c = mix(c, c * vec3(0.20, 0.25, 0.42), nf);
       c += sampleEq(cityTex, n).rgb * nf * 1.7;
     }
+    { float lm = dot(c, vec3(0.299, 0.587, 0.114)); float gr = clamp((c.g - max(c.r, c.b)) * 5.0, 0.0, 1.0); c = mix(vec3(lm), c, 1.12 + 0.75 * gr); c = mix(c, c * vec3(0.94, 1.08, 0.92), gr * 0.5); }      // livelier colours, the green land areas most of all
     c = rim(c, n, rimAmt);
     gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
   }
@@ -495,7 +496,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         done();
       } else if (c.iso2) {
         const img = new Image();
-        img.onload = () => { g.drawImage(img, 0, 0, cv.width, cv.height); done(); };
+        img.onload = () => { try { g.filter = 'saturate(1.9) contrast(1.18) brightness(1.04)'; } catch (e) { /* the colours stay as they are */ } g.drawImage(img, 0, 0, cv.width, cv.height); try { g.filter = 'none'; } catch (e) { /* */ } done(); };
         img.onerror = () => resolve(null);
         img.src = 'node_modules/flag-icons/flags/4x3/' + c.iso2.toLowerCase() + '.svg';
       } else resolve(null);
@@ -960,7 +961,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.NoColorSpace; tex.anisotropy = 4;
     const draw = img => {
       g.clearRect(0, 0, cv.width, cv.height);
-      if (img) { g.fillStyle = '#081022'; g.fillRect(4, 9, 64, 46); g.drawImage(img, 7, 12, 58, 40); }
+      if (img) { g.fillStyle = '#081022'; g.fillRect(4, 9, 64, 46); try { g.filter = 'saturate(1.9) contrast(1.18)'; } catch (e) { /* */ } g.drawImage(img, 7, 12, 58, 40); try { g.filter = 'none'; } catch (e) { /* */ } }
       else if (c.fun) { g.font = '40px "Segoe UI Emoji"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(c.id === 'XAT' ? '\u{1F531}' : '\u{1F43E}', 36, 34); }
       g.font = FONT; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round';
       g.lineWidth = 9; g.strokeStyle = '#081022'; g.strokeText(c.name, 78, 34);

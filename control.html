@@ -91,7 +91,7 @@
   .vrow { display:flex; align-items:center; gap:10px; } .vrow input { flex:1; } .spk { width:44px; height:34px; padding:0; margin:0; font-size:20px; line-height:1; flex:none; } .spk.off { background:#c4283c; color:#fff; }
   .blk.collapsed { height:auto !important; min-height:0 !important; } .blk.collapsed .bb { display:none; } details.sg { margin:6px 0; } details.sg > summary { cursor:pointer; font-weight:700; padding:4px 0; color:var(--muted); } .bh .fold { margin:0 0 0 auto; padding:0 8px; background:none; border:0; color:var(--muted); font-size:16px; cursor:pointer; } .blk.collapsed .bh .fold { transform:rotate(-90deg); }
   #top { display:flex; align-items:center; gap:14px; } #topBtns { display:flex; gap:6px; } #topBtns button { margin:0; padding:4px 12px; } #topBtns button.on { background:var(--ok); color:#04170a; } #topBtns button.off { background:#c2303c; color:#fff; }
-  #topBtns button { box-sizing:border-box; height:32px; white-space:nowrap; } #hdrOv { width:46px; padding:4px 0; font-size:17px; line-height:1; } #hdrOv.on { background:#1f8f4a; color:#fff; } #hdrMute { width:46px; padding:4px 0; font-size:17px; line-height:1; } #hdrPause { width:112px; } #hdrMove { width:132px; } #hdrWarm { width:64px; } #hdrAuto { width:72px; }
+  #topBtns button { box-sizing:border-box; height:32px; white-space:nowrap; } .blk.musicDrop, .musicDrop { outline:2px dashed #4da3ff; outline-offset:-3px; background:#4da3ff14; } #hdrOv { width:46px; padding:4px 0; font-size:17px; line-height:1; } #hdrOv.on { background:#1f8f4a; color:#fff; } #hdrMute { width:46px; padding:4px 0; font-size:17px; line-height:1; } #hdrPause { width:112px; } #hdrMove { width:132px; } #hdrWarm { width:64px; } #hdrAuto { width:72px; }
   .blk.collapsed { outline:2px solid #38ff5e; outline-offset:-2px; }
   .pic.drop { outline:3px dashed #38ff5e; background:#143a22; }
   .pic.found { outline:3px solid #38ff5e; box-shadow:0 0 14px #38ff5e88; }
@@ -316,7 +316,7 @@
       <div class="row"><button class="sec" id="cvEndShow" style="margin:0">Abschlussbild zeigen</button><button class="sec" id="cvEndImg" style="margin:0">Bild ersetzen...</button><button class="sec" id="cvEndOrig" style="margin:0">Original</button><button class="sec" id="cvHide" style="margin:0">Bild schließen</button></div>
 </div></section>
 <section class="blk " data-blk="test" data-title="Test ohne TikTok"><div class="bb">
-      <div class="row"><input type="text" id="testMsg" placeholder="Schreibe wie ein Zuschauer, z. B. Bolivia"><button id="sendBtn">Senden</button></div>
+      <div class="row"><input type="text" id="testMsg" placeholder="Schreibe wie ein Zuschauer, z. B. Bolivia"><button class="sec" id="lastBtn" title="Das zuletzt gesendete Land wieder ins Feld schreiben" style="width:38px;padding:4px 0">&#8634;</button><button id="sendBtn">Senden</button></div>
       <button id="demoBtn">Demo starten</button><button class="sec" id="giftBtn">Test-Geschenk (zufällig)</button><button class="sec" id="selfTestBtn">Selbsttest vor dem Stream</button>
       <div id="giftTests" class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"></div><p class="hint">Ein Klick sendet genau dieses Geschenk als „Du“, derselbe Zuschauer wie im Testfeld: so siehst du das Danke-Banner und die Punkte.</p>
       <div class="status" id="selfTest" style="display:none"></div>
@@ -325,6 +325,7 @@
       <p class="hint">Was du hier selbst eintippst, wird sofort als Nächstes gezeigt und zählt 5-fach. Die Demo lässt erfundene Zuschauer Ländernamen schreiben. Test-Runden und Test-Geschenke siehst du in der Statistik nur, solange das Programm läuft. Gespeichert wird nur, was im echten TikTok-LIVE passiert.</p>
 </div></section>
 <section class="blk " data-blk="music" data-title="Musik und Lautstärke"><div class="bb">
+      <p class="hint" style="margin-top:0">Musikdateien (mp3, wav, ogg, m4a) lassen sich auch direkt in diesen Block ziehen. Sie werden in einen eigenen Ordner des Programms kopiert, das Original darf danach gelöscht werden.</p>
       <button class="sec" id="musicBtn">Titel hinzufügen...</button><button class="sec" id="musicToggle">Musik pausieren</button>
       <label>Titel (<span id="trackCount">0</span> in der Liste) – Auswählen spielt den Titel ab</label>
       <div class="row"><select id="trackSel"></select><button class="sec" id="trackDel" title="Gewählten Titel aus der Liste entfernen">Entfernen</button></div>
@@ -379,6 +380,7 @@
         <option value="off">Kein Zusatzeffekt</option>
       </select>
       <p class="hint">Atlantis bekommt immer Seifenblasen, kein anderes Land.</p>
+      <label class="chk"><input type="checkbox" class="flag" data-flag="dust" checked> Staubwolken: dunkle, erdfarbene Wolken ziehen rund um das Land, wenn es hochschnellt (zusätzlich zum gewählten Effekt)</label>
 
 </div></section>
 <section class="blk " data-blk="ideas" data-title="Spielideen"><div class="bb">

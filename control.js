@@ -306,7 +306,7 @@ function setResult(id, status) {
   if (testIds && testIds.has(id)) testIds.set(id, status);
   const chip = entries.get(id);
   const ok = status.startsWith('accepted:');
-  const other = { cooldown: ['zu schnell (5-Sekunden-Sperre)', 'warn'], roundover: ['Runde ist vorbei', 'idle'], paused: ['Spiel ist eingefroren', 'warn'] }[status] || (status.startsWith('next:') ? ['Geschenk: ' + status.slice(5) + ' kommt in der nächsten Runde', 'ok'] : ['kein Land erkannt', 'idle']);
+  const other = { cooldown: ['zu schnell (5-Sekunden-Sperre)', 'warn'], once: ['nur einmal pro Runde (ohne Geschenk)', 'warn'], roundover: ['Runde ist vorbei', 'idle'], paused: ['Spiel ist eingefroren', 'warn'] }[status] || (status.startsWith('next:') ? ['Geschenk: ' + status.slice(5) + ' kommt in der nächsten Runde', 'ok'] : ['kein Land erkannt', 'idle']);
   if (chip) { chip.textContent = ok ? status.slice(9) : other[0]; chip.className = 'chip ' + (ok ? 'ok' : other[1]); }
   if (ok) { cCmd++; $('cntCmd').textContent = cCmd; }
   else if (chip && !status.startsWith('next:')) { dropEntry(chip.parentElement, status === 'roundover' ? 2500 : 6000); entries.delete(id); }      // not counted: nothing more will happen with it
@@ -321,13 +321,15 @@ function sendToGame(user, text, source) {
   const id = 't' + (++tid);
   addEntry(id, user, text, source);
   // the manual test field gets a fresh viewer id each time, so the 5-second rule does not get in the way while testing
-  api.ctl({ type: 'command', user, uid: source === 'manual' ? 'manual-' + id : 'test-' + user, text, id, boost: source === 'manual' });
+  api.ctl({ type: 'command', user, uid: source === 'manual' ? 'manual-' + id : 'test-' + user, text, id, boost: source === 'manual', demo: source === 'test' });
 }
+let lastManual = '';
 function sendTest() {
   const i = $('testMsg');
-  if (i.value.trim()) sendToGame('Du', i.value, 'manual');
+  if (i.value.trim()) { lastManual = i.value.trim(); sendToGame('Du', i.value, 'manual'); }
   i.value = ''; i.focus();
 }
+$('lastBtn').onclick = () => { const i = $('testMsg'); if (lastManual) i.value = lastManual; i.focus(); };      // the last typed country comes back into the field
 $('sendBtn').onclick = sendTest;
 $('testMsg').addEventListener('keydown', e => { if (e.key === 'Enter') sendTest(); });
 api.onChat(m => { cRecv++; $('cntRecv').textContent = cRecv; addEntry(m.id, m.user, m.text, 'chat', m.delayMs); });
@@ -524,6 +526,22 @@ $('musicBtn').onclick = async () => {
   drawPlaylist();
   if (!had && music.files.length) playTrack(0);
 };
+// drop music files into the list: they are copied into an own folder of the program, so the original may be deleted afterwards
+{
+  const zone = $('musicBtn').closest('.bb');
+  const isFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  zone.addEventListener('dragover', e => { if (!isFiles(e)) return; e.preventDefault(); e.stopPropagation(); zone.classList.add('musicDrop'); });
+  zone.addEventListener('dragleave', e => { if (!zone.contains(e.relatedTarget)) zone.classList.remove('musicDrop'); });
+  zone.addEventListener('drop', async e => {
+    if (!isFiles(e)) return; e.preventDefault(); e.stopPropagation(); zone.classList.remove('musicDrop');
+    const had = music.files.length; let any = false;
+    for (const f of [...e.dataTransfer.files]) {
+      if (!/\.(mp3|wav|ogg|m4a)$/i.test(f.name)) continue;
+      const r = await api.musicAddData(f.name, new Uint8Array(await f.arrayBuffer())); if (r) { music = { ...music, ...r, mode: $('musicMode').value }; any = true; }
+    }
+    if (any) { drawPlaylist(); if (!had && music.files.length) playTrack(0); }
+  });
+}
 $('musicMode').onchange = () => { music.mode = $('musicMode').value; api.saveConfig({ musicMode: music.mode }); playTrack(music.current); };
 $('musicToggle').onclick = () => api.ctl({ type: 'musicToggle' });
 function sendVol() { api.setVolumes({ music: parseFloat($('musicVol').value), sfx: parseFloat($('sfxVol').value) }); }

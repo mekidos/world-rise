@@ -1,0 +1,3 @@
+Das sind die gezeichneten Original-Symbole des Glücksrads als Bild (512 Pixel).
+Sie dienen nur als Vorlage zum Ansehen: das Spiel benutzt sie nicht.
+Um ein Symbol zu ersetzen: im Einstellungsfenster (Tab Aussehen, Bilder-Editor) bei dem Monster auf „Ersetzen...“ klicken (PNG mit durchsichtigem Hintergrund). Die Datei landet dann eine Ebene höher im Ordner rad-symbole als w_<monster>.png.

@@ -39,7 +39,7 @@ const opts = {
   meteors: true,       // shooting stars
   rankIcon: 'crown',   // icon of the leading country in the live ranking
   // switches from the settings window ("Aussehen des Spiels")
-  flags: { newLeader: true, howTo: true, thanks: true, lastMinute: true, captain: true, combo: true, duel: true, podium: true,
+  flags: { dust: true, newLeader: true, howTo: true, thanks: true, lastMinute: true, captain: true, combo: true, duel: true, podium: true,
     night: false, planes: true, cl_veil: true, cl_heap: false, cl_storm: false, cl_shapes: true, moon: true, sats: false,
     bf_pkg: true, bf_rays: false, bf_warp: false, bf_spot: false, bf_lights: false, bf_rings: false, bf_embers: false, bf_storm: false, bf_rim: false, bf_names: false, bf_haze: false, bf_fire: false, bf_lasers: false, bf_meteors: false, bf_tunnel: false, bf_disco: false, bf_plasma: false,
     ufo: true, meteor: true, astronaut: true, station: true, hero: true, santa: true, cat: true, invaders: true, cows: true,
@@ -254,6 +254,7 @@ async function play(ev, backlog) {
     onCoin: i => sfx('point', 0.9 + i * 0.07),
     onFirst: () => {
       refreshRest();
+      if (opts.flags.dust !== false) { try { hitFx.dust(c.id); } catch (e) { /* only decoration */ } }
       // rise in proportion to how close the camera is, so small countries do not shoot out of the picture
       const hm = opts.height === 'mix' ? HEIGHT_MODES[heightIx++ % HEIGHT_MODES.length] : opts.height === 'stay' ? 'pulse' : opts.height;
       globe.setPulseMode(hm);
@@ -296,6 +297,9 @@ async function handleMessage(m, real = false) {
   let u = users.get(uid);
   if (!u) { u = { name: m.user || 'Viewer', avatar: null, pts: 0, by: new Map(), last: -1e9, real }; users.set(uid, u); }
   if (now - u.last < COOLDOWN_MS) { report(m.id, 'cooldown'); return; }
+  // every player may name a country only ONCE per round (more is not counted); gift givers, the manual test field and the demo are exempt
+  if (u.named && !m.boost && !m.demo && !(gifters.has(uid) || gifters.has('n:' + (m.user || '')))) { report(m.id, 'once'); return; }
+  u.named = true;
   u.last = now; u.name = m.user || u.name;
   // count the points at once
   let gain = POINTS * (m.boost ? TEST_BOOST : 1) * (round.double ? 2 : 1);

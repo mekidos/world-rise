@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('api', {
   startChat: u => ipcRenderer.invoke('chat:start', u),
   stopChat: () => ipcRenderer.invoke('chat:stop'),
   musicAdd: () => ipcRenderer.invoke('music:add'),
+  musicAddData: (name, bytes) => ipcRenderer.invoke('music:addData', name, bytes),
   musicList: () => ipcRenderer.invoke('music:list'),
   musicRemove: i => ipcRenderer.invoke('music:remove', i),
   musicPlay: (i, loop) => ipcRenderer.invoke('music:play', i, loop),
