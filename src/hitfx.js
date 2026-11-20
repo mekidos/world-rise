@@ -356,7 +356,7 @@ export function createHitFx(hud, globe) {
       const side = Math.random() < 0.5 ? 1 : -1;
       parts.push({ k: 'pic', pic: custom.find(c => c.file === file) || custom[Math.floor(Math.random() * custom.length)], x: side > 0 ? -190 : W + 190, y: rnd(0.3, 0.55) * H, vx: side * 120, vy: rnd(-12, 12), rot: rnd(-0.4, 0.4), vr: side * rnd(0.1, 0.3), size: 320, life: 9.2, age: 0 });
     },
-    cat(o) { parts.push({ k: 'cat', y: rnd(0.42, 0.5) * H, life: o && o.destroy ? 12 : 4.6, age: 0, destroy: !!(o && o.destroy), onHit: o && o.onHit, onBoom: o && o.onBoom }); },      // a giant cat gives the globe a push
+    cat(o) { parts.push({ k: 'cat', y: rnd(0.42, 0.5) * H, life: o && o.destroy ? 12 : 5.6, age: 0, destroy: !!(o && o.destroy), onHit: o && o.onHit, onBoom: o && o.onBoom }); },      // a giant cat gives the globe a push
     invaders() { parts.push({ k: 'inv', y: 0.29 * H, life: 8.2, age: 0 }); },           // little invaders march across the sky
     cows() {                   // a mother ship hovers over the globe and drops the cows back down to Earth
       const side = Math.random() < 0.5 ? 1 : -1, cows = [];
@@ -484,25 +484,25 @@ export function createHitFx(hud, globe) {
     } else if (p.k === 'cat') {
       // the head comes in from the right edge, a paw strikes at the globe, the head leaves again
       const dst = p.destroy;      // the cat that destroys: the paw stays on the globe, burns in, the globe bursts
-      const inn = Math.min(1, p.age / 0.9), out = dst ? 0 : Math.max(0, (p.age - 3.5) / 1.0), e = (1 - Math.pow(1 - inn, 3)) * (1 - out * out);
-      const cx = W + 170 - e * 250, hit = Math.max(0, Math.min(1, (p.age - 1.15) / 0.38)), back = dst ? 0 : Math.max(0, Math.min(1, (p.age - 1.75) / 0.5));
-      if (dst && p.age > 1.9 && !p.hitCb) { p.hitCb = true; p.onHit && p.onHit(); }
-      if (dst && p.age > 3.6 && !p.boomed) { p.boomed = true; p.onBoom && p.onBoom(); p.life = p.age + 0.6; }
+      const inn = Math.min(1, p.age / 1.6), out = dst ? 0 : Math.max(0, (p.age - 4.2) / 1.0), e = (inn * inn * (3 - 2 * inn)) * (1 - out * out);      // (it glides in slowly and smoothly: it must be seen coming)
+      const cx = W + 200 - e * 280, hit = Math.max(0, Math.min(1, (p.age - 1.85) / 0.38)), back = dst ? 0 : Math.max(0, Math.min(1, (p.age - 2.45) / 0.5));
+      if (dst && p.age > 2.7 && !p.hitCb) { p.hitCb = true; p.onHit && p.onHit(); }
+      if (dst && p.age > 4.4 && !p.boomed) { p.boomed = true; p.onBoom && p.onBoom(); p.life = p.age + 0.6; }
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
       if (!drawExtra('cat_head', cx, p.y + Math.sin(p.age * 2.4) * 8, 300, -0.22 + Math.sin(p.age * 2) * 0.04)) drawBig('\u{1F431}', cx, p.y + Math.sin(p.age * 2.4) * 8, 300, -0.22 + Math.sin(p.age * 2) * 0.04);
-      if (dst && p.age > 0.9) {
+      if (dst && p.age > 1.7) {
         // the destroying cat: a huge paw comes in early from the lower right, gets smaller as it reaches into the picture, presses onto the globe, burns in (scorch mark, glowing cracks, sparks) until the globe bursts
-        const u = Math.max(0, Math.min(1, (p.age - 0.9) / 1.0)), e = u * u * (3 - 2 * u), tx = W * 0.6, ty = p.y + 40;
-        const sz = 430 - 280 * e + (p.age > 1.4 ? -8 * Math.min(1, (p.age - 1.9) / 0.2) : 0), px = tx + (W + 300 - tx) * (1 - e), py = ty + (p.y + 330 - ty) * (1 - e), rot = -0.9 - 0.5 * e;
-        const heat = Math.max(0, Math.min(1, (p.age - 1.9) / 1.7));
+        const u = Math.max(0, Math.min(1, (p.age - 1.7) / 1.0)), e = u * u * (3 - 2 * u), tx = W * 0.6, ty = p.y + 40;
+        const sz = 430 - 280 * e + (p.age > 1.4 ? -8 * Math.min(1, (p.age - 2.7) / 0.2) : 0), px = tx + (W + 300 - tx) * (1 - e), py = ty + (p.y + 330 - ty) * (1 - e), rot = -0.9 - 0.5 * e;
+        const heat = Math.max(0, Math.min(1, (p.age - 2.7) / 1.7));
         if (!p.cracks) { p.cracks = []; for (let i = 0; i < 11; i++) { const a = i / 11 * TAU + rnd(-0.2, 0.2), pts = [], n = 9; let x = 0, y = 0, aa = a; for (let j = 0; j < n; j++) { aa += rnd(-0.5, 0.5); x += Math.cos(aa) * rnd(22, 34); y += Math.sin(aa) * rnd(22, 34); pts.push([x, y]); } p.cracks.push(pts); } }
-        if (heat > 0 || p.age > 1.9) {      // scorch mark under the paw
+        if (heat > 0 || p.age > 2.7) {      // scorch mark under the paw
           g.save(); g.globalCompositeOperation = 'source-over'; const sg = g.createRadialGradient(tx - 40, ty, 0, tx - 40, ty, 170 + 60 * heat); sg.addColorStop(0, `rgba(20,6,0,${0.75 * Math.min(1, heat * 3)})`); sg.addColorStop(1, 'rgba(20,6,0,0)'); g.fillStyle = sg; g.beginPath(); g.arc(tx - 40, ty, 240, 0, TAU); g.fill(); g.restore();
         }
-        g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, (p.age - 0.9) * 6);
+        g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, (p.age - 1.7) * 6);
         if (!drawExtra('cat_paw', px, py, sz, rot)) drawPaw(px, py, sz, rot);
         g.globalAlpha = 1;
-        if (p.age > 1.9) {
+        if (p.age > 2.7) {
           g.save(); g.globalCompositeOperation = 'lighter';
           const gp = g.createRadialGradient(tx - 40, ty, 0, tx - 40, ty, 150 + 70 * heat); gp.addColorStop(0, `rgba(255,${Math.round(230 - 140 * heat)},70,${0.5 + 0.3 * Math.sin(p.age * 14)})`); gp.addColorStop(1, 'rgba(255,60,0,0)'); g.fillStyle = gp; g.beginPath(); g.arc(tx - 40, ty, 230, 0, TAU); g.fill();
           const reach = Math.min(1, heat * 1.15); g.lineCap = 'round'; g.lineJoin = 'round';
@@ -512,9 +512,9 @@ export function createHitFx(hud, globe) {
           if (Math.random() < 0.35) burst(tx - 40, ty, 1, 90, '#9a8f86', { g: -40, life: rnd(0.8, 1.4), size: rnd(6, 11) });      // smoke
           if (!p.done) { p.done = true; flash(tx - 40, ty, 260, '#ffffff', 0.35); burst(tx - 40, ty, 26, 640, '#fff6c8', { g: 300, life: rnd(0.4, 0.9), size: rnd(3, 6) }); parts.push({ k: 'ring', x: tx - 40, y: ty, life: 0.7, age: 0, size: 70, color: '#ffe9b0' }); }
         }
-      } else if (p.age > 1.0 && back < 1) {
+      } else if (p.age > 1.7 && back < 1) {
         const k = hit * (1 - back), px = cx - 90 - k * 250, py = p.y + 150 - k * 130;
-        g.globalAlpha = Math.min(1, (p.age - 1.0) * 8) * (1 - back);
+        g.globalAlpha = Math.min(1, (p.age - 1.7) * 8) * (1 - back);
         if (!drawExtra('cat_paw', px, py, 150, -0.9 - k * 0.5)) drawPaw(px, py, 150, -0.9 - k * 0.5);
         if (dst && hit > 0.9) {      // the paw burns into the globe: a glowing print that pulses and gets hotter
           const heat = Math.min(1, (p.age - 1.5) / 1.5), gp = g.createRadialGradient(px - 40, py, 0, px - 40, py, 150 + 40 * heat);

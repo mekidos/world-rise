@@ -510,7 +510,7 @@ async function start() {
     if (perf.on) perfFrame(now - prev, now);
     const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
     if (editing || warmMode) { globe.update(dt); hitFx.update(dt); fx.update(now); return; }      // texts are being moved: the round stands still
-    if (round.doomed && round.state === 'play' && !wheel.isBusy() && !globe.monsterActive() && !globe.exploding()) {
+    if (round.doomed && round.state === 'play' && !wheel.isBusy() && !globe.monsterActive() && !globe.exploding() && !round.catBusy) {      // (the cat is no globe monster: while it plays, nothing may reset the doom)
       if (!round.idleSince) round.idleSince = now; else if (now - round.idleSince > 3000) { round.doomed = false; round.wheelDoom = false; round.idleSince = 0; round.showAt = now + 3000; monShow(); }      // nothing is going on: the round runs again
     } else round.idleSince = 0;
     const dm = round.doomed && round.state !== 'results';
@@ -965,7 +965,10 @@ function doom(kind = 'station') {
     return;
   }
   if (kind === 'cat') {      // the lucky cat: the paw burns into the globe, the globe shakes and bursts
-    hitFx.sky('cat', { destroy: true, onHit: () => { if (!still()) return; globe.shake(0.05, 1.8); sfx('gong'); }, onBoom: () => { if (!still()) return; globe.blast(); sfx('boom'); pops(); afterBoom(); } });
+    // The cat is drawn on the canvas of the picture effects, which is hidden (with the whole HUD) during a destruction: it is shown for the cat, and the 3-second "nothing is going on" check waits for it.
+    round.catBusy = true; const hc = $('hud').querySelector(':scope > canvas'); if (hc) hc.style.setProperty('visibility', 'visible', 'important');
+    const catDone = () => { round.catBusy = false; if (hc) hc.style.removeProperty('visibility'); }; setTimeout(catDone, 16000);
+    hitFx.sky('cat', { destroy: true, onHit: () => { if (!still()) return; globe.shake(0.05, 1.8); sfx('gong'); }, onBoom: () => { setTimeout(catDone, 900); if (!still()) return; globe.blast(); sfx('boom'); pops(); afterBoom(); } });
     return;
   }
   const hero = kind === 'hero', rate = kind === 'eye' ? 0.7 : 1, at = hero ? 5000 : 3250;
