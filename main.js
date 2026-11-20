@@ -250,7 +250,7 @@ const EXT_ORDER = ['svg', 'png', 'webp', 'jpg', 'jpeg'];      // a built-in pict
 const cleanName = n => String(n).replace(/[^a-z_]/g, '');
 const extraFile = name => { for (const e of EXT_ORDER) { const f = path.join(userDir('extras'), name + '.' + e); if (fs.existsSync(f)) return f; } return null; };
 /** pictures are kept small so they load quickly: at most this many pixels high (the cover pictures a little more) */
-const maxHeightOf = name => (name === 'title' || name === 'ending' ? 1920 : /^w_/.test(name) ? 512 : 1024);
+const maxHeightOf = name => (name === 'title' || name === 'ending' ? 1920 : /^(w_|cloud_)/.test(name) ? 512 : 1024);
 function shrinkBuf(buf, ext, maxH) {
   try {
     if (!['png', 'jpg', 'jpeg'].includes(ext)) return buf;

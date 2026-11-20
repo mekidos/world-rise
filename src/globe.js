@@ -1950,7 +1950,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       else if (fire && t >= 1.3) { name = 'fauchen'; t0 = 1.3; }
       if (!CLIPS[name].tex) name = 'lauern';
       const c = CLIPS[name]; if (name !== clipNow) { clipNow = name; headM.material.map = c.tex; headM.material.needsUpdate = true; }
-      const u = Math.max(0, (name === 'lauern' ? timeU.value : t - t0)) * c.fps, fi = c.loop ? Math.floor(u) % c.n : Math.min(c.n - 1, Math.floor(u));
+      const u = Math.max(0, (name === 'lauern' && fire ? timeU.value : name === 'lauern' ? t : t - t0)) * c.fps, fi = c.loop ? Math.floor(u) % c.n : Math.min(c.n - 1, Math.floor(u));
       c.tex.repeat.set(1 / c.cols, 1 / c.rows); c.tex.offset.set((fi % c.cols) / c.cols, 1 - (Math.floor(fi / c.cols) + 1) / c.rows);
       const bs = headM.userData.base, k = c.fa ? CLIPS.lauern.fa / c.fa : 1; return bs;
     }
@@ -1987,12 +1987,13 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       } else {
         lips(kiss, 0); lastOpen = 0; lastKiss = kiss;
         if (t > 1.3 && !MON.c1) { MON.c1 = 1; cue('roar'); }
-        { const u = Math.min(1, t / 5.0); P0.set((MON.hw + 0.9) * Math.cos(u * Math.PI), gL.y + 0.12 + 0.05 * Math.sin(u * Math.PI * 3), -MON.D); g.position.copy(P0); if (u >= 1) return true; }      // a harmless visit (preview): only the head, no arms; it floats once over the globe from the right to the left and is gone
+        { const u = Math.min(1, t / 6.0); P0.set((MON.hw + 0.9) * Math.cos(u * Math.PI), gL.y + 0.12 + 0.05 * Math.sin(u * Math.PI * 3), -MON.D); g.position.copy(P0); if (u >= 1) return true; }      // a harmless visit (preview): only the head, no arms; it floats once over the globe from the right to the left and is gone
       }
       for (let i = 0; i < eyes.length; i++) eyes[i].scale.set(1, (t * 0.9 + i * 0.37) % 2.4 < 0.12 ? 0.12 : 1, 1);
       if (modelOn) {      // the film runs (the last picture equals the first one, so it is left out), the head swells with the open mouth
         const tt = timeU.value, bs = headFrame(t, fire) || [HEAD_S, HEAD_S];
         headM.scale.set(bs[0], bs[1], 1);
+        if (!fire) { headM.rotation.z = 0.07 * Math.sin(t * 2.3); headM.position.y = -0.02 + 0.02 * Math.sin(t * 3.1); } else { headM.rotation.z = 0; headM.position.y = -0.02; }      // (preview: it also sways and bobs a little, so it is clearly alive)
         // eight arms: out of the sides of the body, down to the globe, then each one winds round it on its own great circle; while the globe cracks they tighten
         const hitT = 2.9, rel = fire && MON.burst ? ease3((t - (hitT + 1.0)) / 0.7) : 0;
         const reach = Math.max(0.04, (fire ? ease3((t - 0.5) / 1.5) : 0.6 * ease3((t - 0.9) / 1.6)) * (1 - 0.95 * rel)), squeeze = fire ? ease3((t - 1.8) / 1.2) * (1 - rel) : 0;

@@ -15,7 +15,7 @@ const DEFAULT_TABS = [
   { id: 'round', name: 'Runde', blocks: ['round'] },
   { id: 'test', name: 'Test', blocks: ['showall', 'covers', 'test'] },
   { id: 'audio', name: 'Musik und Ton', blocks: ['music', 'sounds', 'audioout'] },
-  { id: 'look', name: 'Aussehen', blocks: ['hit', 'ideas', 'details', 'globeev', 'monsters', 'wheelfx', 'monbar', 'avatar', 'picedit', 'texts'] },
+  { id: 'look', name: 'Aussehen', blocks: ['hit', 'ideas', 'details', 'globeev', 'monsters', 'wheelfx', 'monbar', 'avatar', 'picedit', 'cloudpics', 'texts'] },
   { id: 'doomtab', name: 'DOOM', blocks: ['doom', 'wheelfx', 'blackfx', 'wheelicons', 'monbar'] },
   { id: 'log', name: 'Chat-Protokoll', blocks: ['livestats', 'demoset', 'roses', 'chatlog'] }
 ];
@@ -251,6 +251,11 @@ cfgReady.then(c => {
       const have = new Set(dt.cols.flatMap(col => col.b)); for (const b of ['doom', 'wheelfx', 'wheelicons', 'monbar']) if (!have.has(b)) dt.cols[0].b.push(b);
       api.saveConfig({ doomMoved: true }); setTimeout(saveTabs, 300);
     } }
+  if (!tabs.some(q => blocksOf(q).includes('cloudpics'))) {      // the new block for the cloud pictures: right behind the picture editor (or in the tab Aussehen)
+    const q = tabs.find(q => blocksOf(q).includes('picedit')) || tabs.find(q => /^aussehen$/i.test(q.name)) || tabs[0];
+    if (!q.cols.length) q.cols.push({ b: [], w: null });
+    const col = q.cols.find(c => c.b.includes('picedit')) || q.cols[q.cols.length - 1], ix = col.b.indexOf('picedit'); col.b.splice(ix >= 0 ? ix + 1 : col.b.length, 0, 'cloudpics'); setTimeout(saveTabs, 400);
+  }
   { const dt = tabs.find(q => /^doom$/i.test(q.name));      // the block for the black screen of the wheel belongs to the DOOM tab (moved in once)
     if (dt && !c.bfMoved) {
       for (const q of tabs) if (q !== dt) for (const col of q.cols) col.b = col.b.filter(b => b !== 'blackfx');
@@ -965,6 +970,21 @@ window.addEventListener('dragover', e => e.preventDefault()); window.addEventLis
       if (await api.extraAddData(f.name, bytes)) ok++;
     }
     if (ok) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); }
+  });
+})();
+
+// drag a PNG onto a cloud: replaces that cloud
+(() => {
+  const blk = blockEls.get('cloudpics'); if (!blk) return;
+  const names = new Set(CLOUD_PICS.map(p => p[0]));
+  blk.addEventListener('dragover', e => { e.preventDefault(); document.querySelectorAll('.pic.drop').forEach(x => x.classList.remove('drop')); const cd = e.target.closest && e.target.closest('.pic'); if (cd && names.has(cd.dataset.name)) cd.classList.add('drop'); });
+  blk.addEventListener('dragleave', e => { if (!blk.contains(e.relatedTarget)) document.querySelectorAll('.pic.drop').forEach(x => x.classList.remove('drop')); });
+  blk.addEventListener('drop', async e => {
+    e.preventDefault(); const cd = e.target.closest && e.target.closest('.pic'); document.querySelectorAll('.pic.drop').forEach(x => x.classList.remove('drop'));
+    if (!cd || !names.has(cd.dataset.name)) return;
+    const f = [...e.dataTransfer.files].find(f => /\.(png|jpe?g|webp)$/i.test(f.name)); if (!f) return;
+    const ext = /\.(png|jpe?g|webp)$/i.exec(f.name)[1].toLowerCase();
+    if (await api.extraReplaceData(cd.dataset.name, ext, new Uint8Array(await f.arrayBuffer()))) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); }
   });
 })();
 

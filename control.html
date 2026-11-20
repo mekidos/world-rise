@@ -394,7 +394,7 @@
 
         <label>Wolken (mehrere möglich, alle ausgeschaltet = keine Wolken)</label>
         <label class="chk"><input type="checkbox" class="flag" data-flag="cl_shapes" checked> Formwolken (Tiere und Symbole)</label>
-        <p class="hint" style="margin:0 0 6px 24px">Die acht Formwolken kannst du selbst bauen: im Tab „Aussehen“ im Block „Bilder (Editor)“ steht ein eigener Bereich „Formwolken“ (PNG mit durchsichtigem Hintergrund).</p>
+        <p class="hint" style="margin:0 0 6px 24px">Die acht Formwolken kannst du selbst bauen: im Tab „Aussehen“ gibt es den eigenen Block „Formwolken (Editor)“ (PNG mit durchsichtigem Hintergrund, auch per Ziehen ins Fenster).</p>
         <label class="chk"><input type="checkbox" class="flag" data-flag="cl_veil" checked> Schleierwolken</label>
         <label class="chk"><input type="checkbox" class="flag" data-flag="cl_heap"> Haufenwolken</label>
         <label class="chk"><input type="checkbox" class="flag" data-flag="cl_storm"> Sturmwirbel</label>
@@ -546,16 +546,19 @@
       <p class="hint">Hier siehst du alle Bilder, die im Spiel durchs Bild fliegen. „Ersetzen“ kopiert dein SVG in den richtigen Ordner unter den richtigen Namen, „Original“ holt das mitgelieferte Bild zurück. Das Spiel übernimmt Änderungen sofort.</p>
       <label class="chk"><input type="checkbox" class="flag" data-flag="mypic" checked> Eigene Bilder fliegen ab und zu durchs Bild</label>
       <div id="picBuilt"></div>
-      <label style="margin-top:12px">Schlund-Kopf (drei Filme)</label>
+      <details class="sg" style="margin-top:12px"><summary>Schlund-Kopf (drei Filme) - zum Aufklappen</summary>
       <p class="hint">Der Kopf des Schlunds besteht aus drei kurzen Filmen: <b>Lauern</b> (ruhige Schleife bei der Ankunft), <b>Fauchen</b> (einmal, endet mit weit offenem Maul, läuft kurz vor der Schockwelle) und <b>Saugen</b> (Schleife, wenn der Globus eingesogen wird). Jeder lässt sich ersetzen: entweder <b>alle Einzelbilder</b> (PNG oder WebP mit durchsichtigem Hintergrund, nummeriert) auf einmal wählen oder <b>eine animierte Datei</b> (WebP, APNG, GIF). Das Programm setzt daraus einen Bilderbogen zusammen. Weniger Bilder und eine kleinere Bildseite sparen Speicher.</p>
       <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><span>größte Bildseite</span><select id="mawSize" style="width:auto"><option value="512">512 (scharf)</option><option value="384" selected>384</option><option value="256">256 (spart Speicher)</option></select></div>
       <div class="pics" id="mawClips"></div>
       <input type="file" id="mawFiles" accept="image/png,image/webp,image/gif" multiple style="display:none">
+      </details>
       <label>Eigene Bilder (SVG, PNG, JPG)</label>
       <div class="pics" id="picCustom"></div>
       <div class="row"><button class="sec" id="picAdd" style="margin:0">Bild hinzufügen...</button><button class="sec" id="picOpenCustom" style="margin:0">Ordner öffnen</button></div>
-      <label style="margin-top:12px">Formwolken (die Wolken in Tierform, siehe „Extra-Details“)</label>
-      <p class="hint">Jede Wolke ist ein <b>PNG mit durchsichtigem Hintergrund</b>: eine weiße oder hellgraue Form mit weichen Rändern, mittig im Bild, quadratisch, 256 bis 512 Pixel groß. Das Spiel legt sie als flachen Aufkleber auf den Globus (leicht durchscheinend, sie treibt langsam nach Osten). „Ersetzen...“ nimmt dein PNG, „Original“ holt die mitgelieferte Wolke zurück.</p>
+
+</div></section>
+<section class="blk " data-blk="cloudpics" data-title="Formwolken (Editor)"><div class="bb">
+      <p class="hint">Jede Wolke ist ein <b>PNG mit durchsichtigem Hintergrund</b>: eine weiße oder hellgraue Form mit weichen Rändern, mittig im Bild, quadratisch, 256 bis 512 Pixel groß. Das Spiel legt sie als flachen Aufkleber auf den Globus (leicht durchscheinend, sie treibt langsam nach Osten). „Ersetzen...“ nimmt dein PNG, „Original“ holt die mitgelieferte Wolke zurück. Große Bilder werden automatisch auf höchstens 512 Pixel verkleinert (spart Speicher).</p>
       <div class="pics" id="cloudPics"></div>
 </div></section>
 <section class="blk " data-blk="texts" data-title="Texte und Kamera"><div class="bb">
