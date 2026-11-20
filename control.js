@@ -15,7 +15,7 @@ const DEFAULT_TABS = [
   { id: 'round', name: 'Runde', blocks: ['round'] },
   { id: 'test', name: 'Test', blocks: ['showall', 'covers', 'test'] },
   { id: 'audio', name: 'Musik und Ton', blocks: ['music', 'sounds', 'audioout'] },
-  { id: 'look', name: 'Aussehen', blocks: ['hit', 'ideas', 'details', 'globeev', 'monsters', 'wheelfx', 'monbar', 'avatar', 'picedit', 'cloudpics', 'texts'] },
+  { id: 'look', name: 'Aussehen', blocks: ['hit', 'ideas', 'details', 'globeev', 'wheelfx', 'monbar', 'avatar', 'picedit', 'cloudpics', 'texts'] },
   { id: 'doomtab', name: 'DOOM', blocks: ['doom', 'wheelfx', 'blackfx', 'wheelicons', 'monbar'] },
   { id: 'log', name: 'Chat-Protokoll', blocks: ['livestats', 'demoset', 'roses', 'chatlog'] }
 ];
@@ -450,28 +450,25 @@ document.querySelectorAll('.dd .ddBtn').forEach(btn => { btn.onclick = () => { c
 document.addEventListener('mousedown', e => { document.querySelectorAll('.dd.open').forEach(d => { if (!d.contains(e.target)) d.classList.remove('open'); }); });
 cfgReady.then(() => setTimeout(drawDropdowns, 0));
 // freeze: everything in the game window stands still until the button is pressed again
-$('monTest').onclick = () => api.ctl({ type: 'show', kind: $('monSel').value });
-$('monDoom').onclick = () => api.ctl({ type: 'doom', kind: $('monSel').value });
 {      // DOOM tab: summon a certain monster (the wheel always comes first)
   const go = (pick, destroy) => api.ctl({ type: 'wheel', fx: 'all', pick, test: !destroy });
   document.querySelectorAll('[data-dpick]').forEach(b => { b.onclick = () => go(b.dataset.dpick, b.dataset.destroy === '1'); });
   $('doomSpin').onclick = () => api.ctl({ type: 'wheel' });
   const boxes = () => [...document.querySelectorAll('input[data-flag^="wh_"]')];
-  const count = () => { const n = boxes().filter(b => b.checked).length; const e = $('doomCount'); e.textContent = n + ' von ' + boxes().length + ' Monstern sind auf dem Rad' + (n < 2 ? ' (weniger als 2: dann nimmt das Rad alle Monster)' : ''); e.style.color = n < 2 ? '#ff6a74' : ''; };
+  const count = () => { const n = boxes().filter(b => b.checked).length; const e = $('doomCount'); e.textContent = n + ' von ' + boxes().length + ' Monstern sind eingeschaltet (sie erscheinen auf dem Rad und bei Besuchen)' + (n < 2 ? ' (weniger als 2: dann nimmt das Rad alle Monster)' : ''); e.style.color = n < 2 ? '#ff6a74' : ''; };
   const setAll = on => { boxes().forEach(b => { b.checked = on; }); boxes()[0] && boxes()[0].dispatchEvent(new Event('change')); count(); };
   boxes().forEach(b => b.addEventListener('change', count));
   $('doomAllOn').onclick = () => setAll(true); $('doomAllOff').onclick = () => setAll(false);
   $('doomThree').onclick = () => { const l = boxes().sort(() => Math.random() - 0.5); l.forEach((b, i) => { b.checked = i < 3; }); l[0].dispatchEvent(new Event('change')); count(); };
   cfgReady.then(() => setTimeout(count, 200));
 }
-$('wheelBtn') && ($('wheelBtn').onclick = () => api.ctl({ type: 'wheel' }));
 document.querySelectorAll('[data-ztest]').forEach(b => { b.onclick = () => api.ctl({ type: 'wheel', fx: 'drop', test: true, zoom: b.dataset.ztest === '1' ? 'on' : 'off' }); });
 document.querySelectorAll('[data-wxtest]').forEach(b => { b.onclick = () => api.ctl({ type: 'wheel', fx: 'drop', test: true, wx: b.dataset.wxtest }); });
 document.querySelectorAll('[data-bftest]').forEach(b => { b.onclick = () => api.ctl({ type: 'wheel', fx: 'drop', test: true, bf: b.dataset.bftest }); });
 document.querySelectorAll('[data-wtest]').forEach(b => { b.onclick = () => api.ctl({ type: 'wheel', fx: b.dataset.wtest }); });
 document.querySelectorAll('[data-monadd]').forEach(b => { b.onclick = () => api.ctl(b.dataset.monadd === 'full' ? { type: 'monAdd', full: true } : { type: 'monAdd', n: +b.dataset.monadd }); });
 $('monReset').onclick = () => api.ctl({ type: 'monReset' });
-$('openExtras').onclick = () => api.openFolder('extras'); $('openMonsters').onclick = () => api.openFolder('monsters');
+$('openExtras') && ($('openExtras').onclick = () => api.openFolder('extras'));
 let frozen = false;
 const showFrozen = () => { $('pauseBtn').textContent = frozen ? 'Spiel fortsetzen' : 'Spiel einfrieren'; $('hdrPause').innerHTML = frozen ? '&#9654; Play' : '&#10074;&#10074; Pause'; $('hdrPause').classList.toggle('on', frozen); };
 const setFrozen = on => { frozen = on; api.ctl({ type: 'pause', on }); showFrozen(); };

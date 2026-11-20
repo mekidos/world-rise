@@ -86,6 +86,7 @@
   .dd.open .ddList { display:block; }
   .msg { transition:opacity .5s; } .msg.gone { opacity:0; }
   label.chk { display:flex; align-items:center; gap:8px; color:var(--text); font-size:13px; margin:10px 0 0; cursor:pointer; }
+  .wicon { display:inline-flex; align-items:center; margin:0 0 0 6px; cursor:pointer; } .wicon input { display:none; } .wicon svg .slash { display:none; } .wicon input:not(:checked) + svg { filter:grayscale(1) opacity(.55); } .wicon input:not(:checked) + svg .slash { display:block; }
   .hrt { width:30px; height:30px; padding:0; margin:0 0 0 4px; font-size:18px; line-height:1; color:#ff4d6a; background:none; border:1px solid #3a3f5c; border-radius:8px; cursor:pointer; vertical-align:middle; } .hrt.off { color:#8a8fa8; }
   .vrow { display:flex; align-items:center; gap:10px; } .vrow input { flex:1; } .spk { width:44px; height:34px; padding:0; margin:0; font-size:20px; line-height:1; flex:none; } .spk.off { background:#c4283c; color:#fff; }
   .blk.collapsed { height:auto !important; min-height:0 !important; } .blk.collapsed .bb { display:none; } details.sg { margin:6px 0; } details.sg > summary { cursor:pointer; font-weight:700; padding:4px 0; color:var(--muted); } .bh .fold { margin:0 0 0 auto; padding:0 8px; background:none; border:0; color:var(--muted); font-size:16px; cursor:pointer; } .blk.collapsed .bh .fold { transform:rotate(-90deg); }
@@ -433,34 +434,10 @@
         <p class="hint">Tippt eine ganze Runde lang niemand, zerstört am Ende der Superheld oder eines der Monster den Globus (siehe Block „Monster“).</p>
 
 </div></section>
-<section class="blk " data-blk="monsters" data-title="Monster"><div class="bb">
-      <label>Monster zum Ansehen</label>
-      <div class="row"><select id="monSel">
-        <option value="kraken">Auge mit Tentakeln</option><option value="golem">Steingolem</option><option value="worm">Riesenwurm</option><option value="maw">Schlund</option>
-        <option value="frost">Frost-Kristallwesen</option><option value="meteor">Meteor</option><option value="station">DeathStar</option><option value="hero">Superheld</option><option value="cat">Lucky Cat (zerstört nichts)</option>
-      </select><button class="sec" id="monTest" style="margin:0">Auftritt zeigen</button><button class="sec" id="monDoom" style="margin:0" title="Zerstört den Globus sofort. 5 Sekunden danach erscheint GAME OVER; zur nächsten Runde setzt sich der Globus wieder zusammen.">Zerstörung zeigen</button></div>
-      <div class="row" style="margin-top:8px"><button id="wheelBtn" style="margin:0;background:#ff8a1a;color:#2a1400">Glücksrad drehen</button><span class="hint" style="margin:0 0 0 8px">Das Rad wählt zufällig, wer den Globus zerstört.</span></div>
-      <div class="row" style="margin-top:8px"><button class="sec" id="openExtras" style="margin:0" title="SVG-Bilder, die im Spiel durchs Bild fliegen (Astronaut, Katze, Aliens, UFO, Kuh)">Ordner „extras“ öffnen</button><button class="sec" id="openMonsters" style="margin:0" title="Ordner für eigene Monster-Dateien (GLB)">Ordner „monsters“ öffnen</button></div>
-      <div class="dd">
-        <button type="button" class="sec ddBtn"><span>Monster, die auftauchen dürfen</span><b></b></button>
-        <div class="ddList">
-          <label class="chk"><input type="checkbox" class="flag" data-flag="kraken" checked> Auge mit Tentakeln (greift um den Globus und zerdrückt ihn)</label>
-          <label class="chk"><input type="checkbox" class="flag" data-flag="golem" checked> Steingolem (landet auf dem Globus, drei Faustschläge)</label>
-          <label class="chk"><input type="checkbox" class="flag" data-flag="worm" checked> Riesenwurm (bohrt sich durch den Globus und wieder hinein)</label>
-          <label class="chk"><input type="checkbox" class="flag" data-flag="maw" checked> Schlund (Kuss, Schallwelle, saugt die Trümmer ein)</label>
-          <label class="chk"><input type="checkbox" class="flag" data-flag="frost" checked> Frost-Kristallwesen (fünf Kristalle vereisen den Globus)</label>
-          <label class="chk"><input type="checkbox" class="flag" data-flag="meteor" checked> Meteor (schlägt mit riesigem Krater ein)</label>
-          <label class="chk"><input type="checkbox" class="flag" data-flag="station" checked> DeathStar (der Mond verwandelt sich, harter Laser, beamt sich weg)</label>
-          <label class="chk"><input type="checkbox" class="flag" data-flag="cat" checked> Lucky Cat (schubst den Globus an, zerstört ihn nie)</label>
-          <label class="chk"><input type="checkbox" class="flag" data-flag="hero" checked> Superheld (wirbelt den Globus so schnell, dass er zerbricht)</label>
-        </div>
-      </div>
-      <p class="hint">Die Monster tauchen auf, wenn der ganze Globus zu sehen ist, aber nicht in den ersten 15 Sekunden einer Runde. Jedes verschwindet auf seine eigene Art (nur der DeathStar beamt sich weg). Tippt eine ganze Runde lang niemand, zerstört am Ende eines von ihnen oder der Superheld den Globus. Danach folgt nach 5 Sekunden GAME OVER, und zur nächsten Runde setzt sich der Globus wieder zusammen.</p>
-</div></section>
-<section class="blk " data-blk="doom" data-title="Glücksrad beschwören: Monster auswählen"><div class="bb">
-      <p class="hint">Immer kommt zuerst das Glücksrad und dreht sich, dann bleibt es bei dem Monster stehen. Pro Monster: Schalter = darf vom Rad gewählt werden (grün) oder nicht (rot). „Nur Auftritt“ = das Monster stellt sich vor, nichts wird zerstört. „Mit Zerstörung“ = es zerstört den Globus.</p>
+<section class="blk " data-blk="doom" data-title="Monster auswählen (Glücksrad und Besuche)"><div class="bb">
+      <p class="hint"><b>Das ist die einzige Regel für alle Monster:</b> Ein grün geschaltetes Monster darf erscheinen, und zwar auf dem Glücksrad <b>und</b> bei den zufälligen Besuchen im Spiel. Ein rot geschaltetes Monster erscheint nie. „Nur Auftritt“ zeigt das Monster, ohne dass etwas zerstört wird. „Mit Zerstörung“ zerstört den Globus. Das kleine Rad-Symbol rechts neben den Schaltern schaltet das Glücksrad selbst an (farbig) oder aus (grau): ist es aus, kommt das gewählte Monster direkt, ohne dass sich vorher ein Rad dreht.</p>
       <div class="status" id="doomCount">-</div>
-      <div class="row"><button class="sec" id="doomAllOn" style="margin:0">Alle auf dem Rad</button><button class="sec" id="doomAllOff" style="margin:0">Alle vom Rad</button><button class="sec" id="doomThree" style="margin:0">Zufällig nur 3</button></div>
+      <div class="row"><button class="sec" id="doomAllOn" style="margin:0" title="Alle Monster grün schalten: alle dürfen erscheinen">Alle einschalten</button><button class="sec" id="doomAllOff" style="margin:0" title="Alle Monster rot schalten: keines erscheint">Alle ausschalten</button><button class="sec" id="doomThree" style="margin:0" title="Schaltet zufällig 3 Monster ein und alle anderen aus">Zufällig nur 3</button><label class="wicon" title="Glücksrad an/aus: farbig = vor dem Monster dreht sich das Rad, grau = das Monster kommt direkt, ohne Rad"><input type="checkbox" class="flag" data-flag="wheelShow" checked><svg viewBox="0 0 40 40" width="30" height="30"><circle cx="20" cy="20" r="17" fill="#ffc83a" stroke="#8a5a00" stroke-width="2.5"/><g><path d="M20 20 L20 5 A15 15 0 0 1 33 12.5Z" fill="#e0344a"/><path d="M20 20 L33 12.5 A15 15 0 0 1 33 27.5Z" fill="#3a8cff"/><path d="M20 20 L33 27.5 A15 15 0 0 1 20 35Z" fill="#2fc46a"/><path d="M20 20 L20 35 A15 15 0 0 1 7 27.5Z" fill="#a050e0"/><path d="M20 20 L7 27.5 A15 15 0 0 1 7 12.5Z" fill="#ff9a2a"/><path d="M20 20 L7 12.5 A15 15 0 0 1 20 5Z" fill="#20c8d0"/></g><circle cx="20" cy="20" r="4" fill="#ffe27a" stroke="#8a5a00" stroke-width="1.5"/><path d="M17 1 L23 1 L20 7Z" fill="#e0344a" stroke="#fff" stroke-width="1"/><line class="slash" x1="5" y1="35" x2="35" y2="5" stroke="#ff4d6a" stroke-width="4" stroke-linecap="round"/></svg></label></div>
       <div class="dm"><span class="dmn">🐙 Auge mit Tentakeln</span><label class="sw" title="Darf vom Glücksrad gewählt werden (grün) oder nicht (rot)"><input type="checkbox" class="flag" data-flag="wh_kraken" checked><span class="tr"><i></i></span></label><button class="sec" data-dpick="kraken" data-destroy="0" style="margin:0">Nur Auftritt</button><button class="sec" data-dpick="kraken" data-destroy="1" style="margin:0;background:#6b2a2a">Mit Zerstörung</button></div>
       <div class="dm"><span class="dmn">🗿 Golem</span><label class="sw" title="Darf vom Glücksrad gewählt werden (grün) oder nicht (rot)"><input type="checkbox" class="flag" data-flag="wh_golem" checked><span class="tr"><i></i></span></label><button class="sec" data-dpick="golem" data-destroy="0" style="margin:0">Nur Auftritt</button><button class="sec" data-dpick="golem" data-destroy="1" style="margin:0;background:#6b2a2a">Mit Zerstörung</button></div>
       <div class="dm"><span class="dmn">🪱 Riesenwurm</span><label class="sw" title="Darf vom Glücksrad gewählt werden (grün) oder nicht (rot)"><input type="checkbox" class="flag" data-flag="wh_worm" checked><span class="tr"><i></i></span></label><button class="sec" data-dpick="worm" data-destroy="0" style="margin:0">Nur Auftritt</button><button class="sec" data-dpick="worm" data-destroy="1" style="margin:0;background:#6b2a2a">Mit Zerstörung</button></div>
@@ -470,7 +447,7 @@
       <div class="dm"><span class="dmn">🛰️ Death Star</span><label class="sw" title="Darf vom Glücksrad gewählt werden (grün) oder nicht (rot)"><input type="checkbox" class="flag" data-flag="wh_station" checked><span class="tr"><i></i></span></label><button class="sec" data-dpick="station" data-destroy="0" style="margin:0">Nur Auftritt</button><button class="sec" data-dpick="station" data-destroy="1" style="margin:0;background:#6b2a2a">Mit Zerstörung</button></div>
       <div class="dm"><span class="dmn">🦸 Superheld</span><label class="sw" title="Darf vom Glücksrad gewählt werden (grün) oder nicht (rot)"><input type="checkbox" class="flag" data-flag="wh_hero" checked><span class="tr"><i></i></span></label><button class="sec" data-dpick="hero" data-destroy="0" style="margin:0">Nur Auftritt</button><button class="sec" data-dpick="hero" data-destroy="1" style="margin:0;background:#6b2a2a">Mit Zerstörung</button></div>
       <div class="dm"><span class="dmn">🐱 Lucky Cat</span><label class="sw" title="Darf vom Glücksrad gewählt werden (grün) oder nicht (rot)"><input type="checkbox" class="flag" data-flag="wh_cat" checked><span class="tr"><i></i></span></label><button class="sec" data-dpick="cat" data-destroy="0" style="margin:0">Nur Auftritt</button><button class="sec" data-dpick="cat" data-destroy="1" style="margin:0;background:#6b2a2a">Mit Zerstörung</button></div>
-      <div class="row" style="margin-top:10px"><button id="doomSpin" style="margin:0;background:#ff8a1a;color:#2a1400" title="Das Rad dreht sich wie im echten Spiel und wählt zufällig eines der grün geschalteten Monster; es zerstört dann den Globus">Glücksrad drehen</button><span class="hint" style="margin:0 0 0 8px">Wie im Spiel: das Rad wählt zufällig eines der grünen Monster, und es zerstört den Globus.</span></div>
+      <div class="row" style="margin-top:10px"><button id="doomSpin" style="margin:0;background:#ff8a1a;color:#2a1400" title="Wie im echten Spiel: es kommt eines der grün geschalteten Monster (mit Rad, wenn das Rad-Symbol an ist) und zerstört den Globus">Glücksrad drehen</button><span class="hint" style="margin:0 0 0 8px">Wie im Spiel: eines der grünen Monster kommt zufällig und zerstört den Globus.</span></div>
 </div></section>
 <section class="blk " data-blk="wheelfx" data-title="Glücksrad-Auftritt"><div class="bb">
       <p class="hint">So erscheint das Rad. Grün = an, rot = aus. „Testen“ lässt das Rad mit genau diesem Auftritt drehen (zerstört nichts). Von den angeschalteten Einfahrten (fällt, rollt, Wirbel) wird jedes Mal zufällig eine gewählt.</p>
@@ -555,6 +532,7 @@
       </details>
       <label>Eigene Bilder (SVG, PNG, JPG)</label>
       <div class="pics" id="picCustom"></div>
+      <div class="row"><button class="sec" id="openExtras" style="margin:0" title="Der Ordner „extras“ mit allen Unterordnern (bilder, wolken, titelbilder, abschlussbilder ...)">Ordner „extras“ öffnen</button></div>
       <div class="row"><button class="sec" id="picAdd" style="margin:0">Bild hinzufügen...</button><button class="sec" id="picOpenCustom" style="margin:0">Ordner öffnen</button></div>
 
 </div></section>

@@ -230,20 +230,45 @@ function userDir(name) {
   try { fs.mkdirSync(dir, { recursive: true }); fs.accessSync(dir, fs.constants.W_OK); return dir; }
   catch { const d = path.join(app.getPath('userData'), name); fs.mkdirSync(d, { recursive: true }); return d; }
 }
-const EXTRAS_README = 'Hier liegen die Bilder, die im Spiel durchs Bild fliegen, als SVG-Dateien:\r\n\r\n'
-  + 'astronaut.svg  - der Astronaut mit dem Skelett im Helm\r\ncat_head.svg   - der Katzenkopf\r\ncat_paw.svg    - die Tatze der Katze\r\nalien.svg      - das Alien (obere Reihe der marschierenden Aliens)\r\ninvader.svg    - der Pixel-Alien (untere Reihe)\r\nufo.svg        - das UFO, das eine Kuh entführt\r\nufo_drop.svg   - das Mutterraumschiff, das die Kühe wieder abwirft\r\ncow.svg        - die Kuh\r\n\r\n'
-  + 'So änderst du ein Bild: Ersetze die Datei durch dein eigenes SVG mit demselben Namen. Beim nächsten Rundenstart (oder nach dem nächsten Auftritt) ist das neue Bild im Spiel.\r\n'
-  + 'Das Bild sollte quadratisch oder passend hoch gezeichnet sein (viewBox). Der Hintergrund bleibt durchsichtig.\r\n'
-  + 'Wenn du eine Datei löschst, legt das Programm beim nächsten Start das Original wieder an.\r\n';
+const EXTRAS_README = 'So ist der Ordner "extras" sortiert:\r\n' + '\r\n' + 'bilder          die Bilder, die im Spiel durchs Bild fliegen (Astronaut, Katze, Aliens, UFO, Kuh, Santa ...)\r\n' + 'rad-symbole     die Symbole der Monster auf dem Glücksrad (w_kraken, w_golem ...)\r\n' + 'wolken          die Formwolken (cloud_herz.png ...), PNG mit durchsichtigem Hintergrund\r\n' + 'schlund-filme   die drei Filme des Schlund-Kopfes (Lauern, Fauchen, Saugen), ändern über das Einstellungsfenster\r\n' + 'titelbilder     alle Titelbilder (das Standardbild heißt Standardbild.*)\r\n' + 'abschlussbilder alle Abschlussbilder (das Standardbild heißt Standardbild.*)\r\n' + 'eigene          eigene Bilder, die ab und zu durchs Bild fliegen\r\n' + '_originale      die Originale von Bildern, die das Programm verkleinert hat\r\n' + '_sonstiges      Dateien, die das Spiel nicht kennt (hierher sortiert)\r\n' + '\r\n' + 'Am einfachsten änderst du alles im Einstellungsfenster (Tab Aussehen, Bilder-Editor). Löschst du eine mitgelieferte Datei, legt das Programm beim nächsten Start das Original wieder an (Ausnahme: gelöschte Formwolken bleiben gelöscht).\r\n';
 const MONSTERS_README = 'Dieser Ordner ist für eigene Monster gedacht (zum Beispiel aus Blender als GLB-Datei exportiert).\r\n\r\n'
   + 'Lege die Datei hier hinein und sag mir Dateiname und Monster, dann baue ich sie ein.\r\n'
   + 'Hinweise: Füße auf dem Nullpunkt, Blick nach vorn, einfache Materialien, Bilder höchstens 2048 Pixel, unter 50.000 Dreiecken.\r\n';
+/** where every picture of the extras folder lives (sorted into folders): flying pictures, wheel symbols, clouds, the maw films, the standard title / ending picture (inside the cover folders) */
+function extraLoc(name) {
+  if (name === 'title') return { sub: 'titelbilder', base: 'Standardbild' };
+  if (name === 'ending') return { sub: 'abschlussbilder', base: 'Standardbild' };
+  if (/^cloud_/.test(name)) return { sub: 'wolken', base: name };
+  if (/^maw_/.test(name)) return { sub: 'schlund-filme', base: name };
+  if (/^w_/.test(name)) return { sub: 'rad-symbole', base: name };
+  return { sub: 'bilder', base: name };
+}
+const extraDir = name => { const d = path.join(userDir('extras'), extraLoc(name).sub); fs.mkdirSync(d, { recursive: true }); return d; };
+/** once (and harmless when repeated): loose files of the extras folder move into their folders; files the game does not know go to "_sonstiges" */
+function migrateExtras() {
+  const ex = userDir('extras'); let moved = 0;
+  const move = (from, toDir, toName) => { try { fs.mkdirSync(toDir, { recursive: true }); let to = path.join(toDir, toName); if (fs.existsSync(to)) { toDir = path.join(ex, '_sonstiges'); fs.mkdirSync(toDir, { recursive: true }); to = path.join(toDir, path.basename(from)); if (fs.existsSync(to)) return; } fs.renameSync(from, to); moved++; } catch (e) { console.error('migrate', from, e.message); } };
+  for (const f of fs.readdirSync(ex)) {
+    const full = path.join(ex, f); let st; try { st = fs.statSync(full); } catch { continue; } if (!st.isFile()) continue;
+    const m = /^(.+)\.(svg|png|jpe?g|webp|json)$/i.exec(f); if (!m) continue;
+    const base = m[1], ext = m[2].toLowerCase();
+    if (EXTRA_NAMES.includes(base) || /^cloud_[a-z0-9_-]+$/.test(base) || /^maw_(head|fauchen|saugen)$/.test(base)) { const L = extraLoc(base); move(full, path.join(ex, L.sub), L.base + '.' + ext); }
+    else if (ext !== 'json') move(full, path.join(ex, '_sonstiges'), f);
+  }
+  if (moved) console.log('extras sorted: ' + moved + ' files moved');
+}
 function ensureUserFolders() {
   try {
     const ex = userDir('extras'), src = path.join(__dirname, 'assets', 'extras-default');
+    migrateExtras();
     const gone = readCfg().cloudDeleted || [];
-    for (const f of fs.readdirSync(src)) { const cm = /^cloud_(.+)\.png$/.exec(f); if (cm && gone.includes(cm[1])) continue; if (!fs.existsSync(path.join(ex, f)) && !(f.endsWith('.svg') && extraFile(f.slice(0, -4)))) fs.copyFileSync(path.join(src, f), path.join(ex, f)); }
-    const rm = path.join(ex, 'LIES MICH.txt'); if (!fs.existsSync(rm)) fs.writeFileSync(rm, EXTRAS_README);
+    for (const f of fs.readdirSync(src)) {
+      const m = /^(.+)\.([a-z0-9]+)$/i.exec(f); if (!m) continue; const base = m[1], cm = /^cloud_(.+)$/.exec(base);
+      if (cm && gone.includes(cm[1])) continue;
+      if (!extraFile(base)) { const L = extraLoc(base); fs.mkdirSync(path.join(ex, L.sub), { recursive: true }); fs.copyFileSync(path.join(src, f), path.join(ex, L.sub, L.base + '.' + m[2])); }
+    }
+    for (const sub of ['bilder', 'rad-symbole', 'wolken', 'schlund-filme', 'titelbilder', 'abschlussbilder', 'eigene']) fs.mkdirSync(path.join(ex, sub), { recursive: true });
+    const rm = path.join(ex, 'LIES MICH.txt'); fs.writeFileSync(rm, EXTRAS_README);
     const mo = userDir('monsters'), rm2 = path.join(mo, 'LIES MICH.txt'); if (!fs.existsSync(rm2)) fs.writeFileSync(rm2, MONSTERS_README);
   } catch (e) { console.error('user folders', e); }
 }
@@ -251,7 +276,7 @@ const EXT_ORDER = ['svg', 'png', 'webp', 'jpg', 'jpeg'];      // a built-in pict
 const cleanName = n => String(n).replace(/[^a-z0-9_-]/g, '');
 const CLOUD_RE = /^cloud_[a-z0-9_-]{1,30}$/;
 const isExtraName = n => EXTRA_NAMES.includes(n) || CLOUD_RE.test(n);      // (the clouds are an open list: every file cloud_<name>.png is a cloud)
-const extraFile = name => { for (const e of EXT_ORDER) { const f = path.join(userDir('extras'), name + '.' + e); if (fs.existsSync(f)) return f; } return null; };
+const extraFile = name => { const L = extraLoc(name), ex = userDir('extras'); for (const [d, b] of [[path.join(ex, L.sub), L.base], [ex, name]]) for (const e of EXT_ORDER) { const f = path.join(d, b + '.' + e); if (fs.existsSync(f)) return f; } return null; };
 /** pictures are kept small so they load quickly: at most this many pixels high (the cover pictures a little more) */
 const maxHeightOf = name => (name === 'title' || name === 'ending' ? 1920 : /^(w_|cloud_)/.test(name) ? 512 : 1024);
 function shrinkBuf(buf, ext, maxH) {
@@ -261,18 +286,22 @@ function shrinkBuf(buf, ext, maxH) {
     const r = img.resize({ height: maxH, quality: 'best' }); return ext === 'png' ? r.toPNG() : r.toJPEG(90);
   } catch { return buf; }
 }
-/** once at the start: pictures in the extras folder that are bigger than needed are made smaller (the originals go to the folder "_originale") */
+/** once at the start: pictures in the extras folders that are bigger than needed are made smaller (the originals go to the folder "_originale") */
 function optimizeExtras() {
   try {
-    const dir = userDir('extras'), bak = path.join(dir, '_originale');
-    for (const f of fs.readdirSync(dir)) {
-      const m = /^(.+)\.(png|jpe?g)$/i.exec(f); if (!m || !EXTRA_NAMES.includes(m[1])) continue;
-      const file = path.join(dir, f), buf = fs.readFileSync(file), small = shrinkBuf(buf, m[2].toLowerCase(), maxHeightOf(m[1]));
-      if (small !== buf && small.length < buf.length) { fs.mkdirSync(bak, { recursive: true }); if (!fs.existsSync(path.join(bak, f))) fs.copyFileSync(file, path.join(bak, f)); fs.writeFileSync(file, small); }
+    const ex = userDir('extras'), bak = path.join(ex, '_originale'), names = [...EXTRA_NAMES, ...fs.readdirSync(path.join(ex, 'wolken')).map(f => /^(cloud_[a-z0-9_-]+)\.(png|jpe?g)$/i.exec(f)).filter(Boolean).map(m => m[1])];
+    for (const name of new Set(names)) {
+      const file = extraFile(name); if (!file) continue; const m = /\.(png|jpe?g)$/i.exec(file); if (!m) continue;
+      const buf = fs.readFileSync(file), small = shrinkBuf(buf, m[1].toLowerCase(), maxHeightOf(name));
+      if (small !== buf && small.length < buf.length) { fs.mkdirSync(bak, { recursive: true }); const bf = path.join(bak, path.basename(file)); if (!fs.existsSync(bf)) fs.copyFileSync(file, bf); fs.writeFileSync(file, small); }
     }
   } catch (e) { console.error('optimize extras', e); }
 }
-const putExtra = (name, bufIn, ext) => { const buf = shrinkBuf(bufIn, ext, maxHeightOf(name)); for (const e of EXT_ORDER) { try { fs.unlinkSync(path.join(userDir('extras'), name + '.' + e)); } catch { /* not there */ } } fs.writeFileSync(path.join(userDir('extras'), name + '.' + ext), buf); };
+const putExtra = (name, bufIn, ext) => {
+  const buf = shrinkBuf(bufIn, ext, maxHeightOf(name)), L = extraLoc(name), dir = extraDir(name);
+  for (const d of [dir, userDir('extras')]) for (const b of [L.base, name]) for (const e of EXT_ORDER) { try { fs.unlinkSync(path.join(d, b + '.' + e)); } catch { /* not there */ } }
+  fs.writeFileSync(path.join(dir, L.base + '.' + ext), buf);
+};
 ipcMain.handle('extras:get', (_e, name) => { try { const f = extraFile(cleanName(name)); return f ? dataUrl(f) : null; } catch { return null; } });
 // ---- editor for the pictures and monster files (settings window) ----
 const EXTRA_NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'ufo_drop', 'cow', 'santa', 'satellite', 'hero', 'title', 'ending', 'w_kraken', 'w_golem', 'w_worm', 'w_maw', 'w_frost', 'w_meteor', 'w_station', 'w_hero', 'w_cat', 'cloud_heart', 'cloud_star', 'cloud_cat', 'cloud_rabbit', 'cloud_fish', 'cloud_smiley', 'cloud_moon', 'cloud_paw'];
@@ -284,7 +313,7 @@ const coverDir = kind => { const d = path.join(userDir('extras'), kind === 'endi
 ipcMain.handle('covers:list', (_e, kind) => {
   try {
     const out = [], std = extraFile(kind === 'ending' ? 'ending' : 'title'); if (std) out.push({ id: 'std', file: 'Standardbild', url: dataUrl(std) });
-    for (const f of fs.readdirSync(coverDir(kind)).filter(f => IMG_EXT.test(f)).slice(0, 40)) out.push({ id: f, file: f, url: dataUrl(path.join(coverDir(kind), f)) });
+    for (const f of fs.readdirSync(coverDir(kind)).filter(f => IMG_EXT.test(f) && !/^Standardbild\./i.test(f)).slice(0, 40)) out.push({ id: f, file: f, url: dataUrl(path.join(coverDir(kind), f)) });
     return out;
   } catch { return []; }
 });
@@ -301,16 +330,16 @@ ipcMain.handle('covers:addData', (_e, kind, file, bytes) => {
 ipcMain.handle('covers:del', (_e, kind, file) => { try { fs.unlinkSync(path.join(coverDir(kind), path.basename(String(file)))); return true; } catch { return false; } });
 // ---- the head of the maw: a film as a sheet of pictures (maw_head.webp + maw_head.json: n, cols, rows, fps); without it the game uses the one that comes with the program ----
 const MAW_CLIPS = { lauern: 'maw_head', fauchen: 'maw_fauchen', saugen: 'maw_saugen' };      // the three films of the maw's head
-const mawFiles = clip => { const n = MAW_CLIPS[clip] || MAW_CLIPS.lauern; return [path.join(userDir('extras'), n + '.webp'), path.join(userDir('extras'), n + '.json')]; };
+const mawFiles = clip => { const n = MAW_CLIPS[clip] || MAW_CLIPS.lauern, d = path.join(userDir('extras'), 'schlund-filme'); fs.mkdirSync(d, { recursive: true }); return [path.join(d, n + '.webp'), path.join(d, n + '.json')]; };
 ipcMain.handle('maw:get', (_e, clip) => { try { const [w, j] = mawFiles(clip); if (!fs.existsSync(w) || !fs.existsSync(j)) return null; return { ...JSON.parse(fs.readFileSync(j, 'utf8')), url: dataUrl(w) }; } catch { return null; } });
 ipcMain.handle('maw:set', (_e, clip, bytes, meta) => { try { if (!bytes || bytes.length > 40e6 || !meta) return false; const [w, j] = mawFiles(clip); const m = { n: Math.max(1, Math.min(400, +meta.n | 0)), cols: Math.max(1, +meta.cols | 0), rows: Math.max(1, +meta.rows | 0), fps: Math.max(1, Math.min(60, +meta.fps || 24)) }; fs.writeFileSync(w, Buffer.from(bytes)); fs.writeFileSync(j, JSON.stringify(m)); return true; } catch { return false; } });
 ipcMain.handle('maw:restore', (_e, clip) => { for (const f of mawFiles(clip)) { try { fs.unlinkSync(f); } catch { /* not there */ } } return true; });
 // ---- the clouds: an open list (every cloud_<name>.png in the extras folder); delete = from the game AND from the disk; add = new picture(s)
-const cloudNames = () => { try { return [...new Set(fs.readdirSync(userDir('extras')).map(f => /^cloud_([a-z0-9_-]{1,30})\.(png|webp|jpe?g|svg)$/i.exec(f)).filter(Boolean).map(m => m[1].toLowerCase()))].sort(); } catch { return []; } };
+const cloudNames = () => { try { return [...new Set(fs.readdirSync(path.join(userDir('extras'), 'wolken')).map(f => /^cloud_([a-z0-9_-]{1,30})\.(png|webp|jpe?g|svg)$/i.exec(f)).filter(Boolean).map(m => m[1].toLowerCase()))].sort(); } catch { return []; } };
 ipcMain.handle('clouds:list', () => cloudNames());
 ipcMain.handle('clouds:del', (_e, name) => {
   name = String(name).replace(/^cloud_/, ''); if (!/^[a-z0-9_-]{1,30}$/.test(name)) return false;
-  for (const e of EXT_ORDER) { try { fs.unlinkSync(path.join(userDir('extras'), 'cloud_' + name + '.' + e)); } catch { /* not there */ } }
+  for (const e of EXT_ORDER) { try { fs.unlinkSync(path.join(userDir('extras'), 'wolken', 'cloud_' + name + '.' + e)); } catch { /* not there */ } try { fs.unlinkSync(path.join(userDir('extras'), 'cloud_' + name + '.' + e)); } catch { /* not there */ } }
   const c = readCfg(); writeCfg({ cloudDeleted: [...new Set([...(c.cloudDeleted || []), name])], cloudOff: (c.cloudOff || []).filter(n => n !== name) });
   return true;
 });
@@ -346,7 +375,7 @@ ipcMain.handle('extras:addData', (_e, file, bytes) => {
 ipcMain.handle('extras:restore', (_e, name) => {      // back to the original: the default picture of the program, or (wheel icons) the drawn one
   if (!isExtraName(name)) return false;
   const dd = path.join(__dirname, 'assets', 'extras-default'), f = EXT_ORDER.map(e => path.join(dd, name + '.' + e)).find(x => fs.existsSync(x));
-  if (f) putExtra(name, fs.readFileSync(f), path.extname(f).slice(1)); else for (const e of EXT_ORDER) { try { fs.unlinkSync(path.join(userDir('extras'), name + '.' + e)); } catch { /* not there */ } }
+  if (f) putExtra(name, fs.readFileSync(f), path.extname(f).slice(1)); else { const L = extraLoc(name); for (const d of [extraDir(name), userDir('extras')]) for (const b of [L.base, name]) for (const e of EXT_ORDER) { try { fs.unlinkSync(path.join(d, b + '.' + e)); } catch { /* not there */ } } }
   return true;
 });
 ipcMain.handle('extras:add', async () => {

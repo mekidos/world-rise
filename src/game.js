@@ -684,6 +684,12 @@ function startWheel(only = null, pick = null, test = false, bf = null, wx = null
     if (kinds.length < 2) return;
   }
   // how the wheel appears: every switched-on extra is used; of the three entrances (falls, rolls, portal) one is picked. `only` = test of a single one
+  if (!only && opts.flags.wheelShow === false) {      // the wheel is switched off: the chosen monster (or a random one of the allowed ones) comes at once, without a wheel
+    const kind = pick || kinds[Math.floor(Math.random() * kinds.length)]; hud.setMon(null);
+    if (test) { testShow(kind); return; }
+    const no0 = round.no; round.doomed = true; queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8);
+    setTimeout(() => { if (round.state === 'play' && round.no === no0) doom(kind); else round.doomed = false; }, 900); return;
+  }
   const on = k => only ? only === k : opts.flags['wfx_' + k] !== false;
   const ALLE = ['drop', 'roll', 'portal', 'pop'], on2 = k => only ? only === k : k === 'pop' ? opts.flags.wfx_pop === true : opts.flags['wfx_' + k] !== false;      // pop (jumps up) is only used when it is switched on
   let ents = ALLE.filter(on2); if (!ents.length && !only) ents = ['drop', 'roll', 'portal'];      // (all switched off: the normal ones come)
@@ -1009,7 +1015,7 @@ api.onCtl(m => {
     if (m.labels != null) opts.labels = !!m.labels;
     if (m.meteors != null) opts.meteors = !!m.meteors;
     if (m.rankIcon) opts.rankIcon = m.rankIcon;
-    if (m.flags) Object.assign(opts.flags, m.flags);
+    if (m.flags) { Object.assign(opts.flags, m.flags); for (const k of THREATS) if (('wh_' + k) in m.flags) opts.flags[k] = m.flags['wh_' + k] !== false; }      // the switches of the monster block are the only rule: they decide for the wheel and for the random visits
     if (m.extraScale) { globe.setCloudScales && globe.setCloudScales(m.extraScale); hitFx.setScales(m.extraScale); globe.setHeroScale && globe.setHeroScale(m.extraScale.hero || 1); }
     if (m.coinPts != null) opts.coinPts = Math.max(0.1, Math.min(1000, +m.coinPts || 1));
     if (m.rosePts != null) opts.rosePts = Math.max(1, Math.min(10000, +m.rosePts || 50));
