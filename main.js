@@ -59,6 +59,7 @@ function createWindows() {
   win.setAspectRatio(9 / 16, { width: fw - cw, height: fh - ch });
   win.setMinimumSize(GAME_MIN_W, Math.round(GAME_MIN_W * 16 / 9));      // never smaller than the whole picture needs
   const gb = savedBounds('winGame'); if (gb) win.setBounds({ x: gb.x, y: gb.y, width: gb.width, height: gb.height });
+  { const gs = readCfg().gameStd; if (gs && gs.w) setGameW(gs.w, false); }      // the size set in the settings window (standard size of the game window); the place is the remembered one
   rememberBounds(win, 'winGame');
   win.on('page-title-updated', e => e.preventDefault()); // keep the title stable for LIVE Studio
   win.setMenuBarVisibility(false);
@@ -77,9 +78,9 @@ function createWindows() {
   ctlWin.setMinimumSize(900, 620);
   // The settings window always opens in the standard size 1350 x 940 (it can be made bigger afterwards). Only its place is remembered,
   // also on a second monitor. The size is set several times: with two monitors of different scaling Windows can change it while the window moves.
-  const stdSz = () => { const z = readCfg().winStd || {}; return { w: Math.max(900, Math.min(4000, +z.w || 1350)), h: Math.max(620, Math.min(3000, +z.h || 940)) }; };
+  const stdSz = () => { const z = readCfg().winStd || {}; return { w: Math.max(900, Math.min(4000, +z.w || 900)), h: Math.max(620, Math.min(3000, +z.h || 672)) }; };
   // the size the window had when it was closed last (the standard size only when nothing is saved yet or for the orange button)
-  const wantSz = () => { const cb = savedBounds('winSettings'); return cb ? { w: Math.max(900, Math.min(4000, Math.round(cb.width))), h: Math.max(620, Math.min(3000, Math.round(cb.height))) } : stdSz(); };
+  const wantSz = () => stdSz();      // always the standard size (set in the settings window, 900 x 672 at the start); only the place is remembered
   const home = { x: wa.x + contentW + 40, y: wa.y + 5 };
   const place = () => {
     if (!ctlWin || ctlWin.isDestroyed()) return;
@@ -103,15 +104,25 @@ function createWindows() {
 // the orange button in the settings window: back to the standard size, keeping the place
 // the game window: width of the picture in pixels (the height always follows: 9:16, so the whole picture is visible)
 ipcMain.handle('gamewin:info', () => { if (!win || win.isDestroyed()) return null; const [w, h] = win.getContentSize(), a = screen.getDisplayMatching(win.getBounds()).workArea; return { w, h, minW: GAME_MIN_W, maxW: Math.floor((a.height - (win.getSize()[1] - h)) * 9 / 16) }; });
-ipcMain.handle('gamewin:set', (_e, w) => {
+/** puts the game window to a width (height = 16/9 of it); a screen that is too small limits it. Returns what really happened */
+function setGameW(w, save) {
   if (!win || win.isDestroyed()) return null;
   if (win.isMaximized()) win.unmaximize(); if (win.isFullScreen()) win.setFullScreen(false);
   const a = screen.getDisplayMatching(win.getBounds()).workArea, [, fh] = win.getSize(), [, ch] = win.getContentSize(), frameH = fh - ch;
   const maxW = process.env.WR_NOCLAMP ? 4000 : Math.floor((a.height - frameH) * 9 / 16);      // a screen cannot show a taller window
-  w = Math.max(GAME_MIN_W, Math.min(maxW, Math.round(+w || GAME_MIN_W))); const h = Math.round(w * 16 / 9);
+  const wanted = Math.max(GAME_MIN_W, Math.round(+w || GAME_MIN_W)); w = Math.min(maxW, wanted); const h = Math.round(w * 16 / 9);
   win.setContentSize(w, h); const b = win.getBounds();
   win.setBounds({ x: Math.max(a.x, Math.min(b.x, a.x + a.width - b.width)), y: Math.max(a.y, Math.min(b.y, a.y + a.height - b.height)), width: b.width, height: b.height });
-  const [nw, nh] = win.getContentSize(); return { w: nw, h: nh, minW: GAME_MIN_W, maxW };
+  if (save) writeCfg({ gameStd: { w: wanted } });      // the wish is stored (not the clamped value): on a bigger screen it is used fully
+  const [nw, nh] = win.getContentSize(); return { w: nw, h: nh, minW: GAME_MIN_W, maxW, wanted, clamped: nw < wanted - 2 };
+}
+ipcMain.handle('gamewin:set', (_e, w, save) => setGameW(w, !!save));
+ipcMain.handle('win:arrange', () => {      // both windows side by side: the game on the left, the settings next to it
+  if (!win || win.isDestroyed()) return false;
+  const wa = screen.getDisplayMatching(win.getBounds()).workArea; if (win.isMaximized()) win.unmaximize();
+  win.setPosition(wa.x + 10, wa.y + 5); const gb = win.getBounds();
+  if (ctlWin && !ctlWin.isDestroyed()) { if (ctlWin.isMaximized()) ctlWin.unmaximize(); const cb = ctlWin.getBounds(); ctlWin.setPosition(Math.max(wa.x, Math.min(gb.x + gb.width + 10, wa.x + wa.width - cb.width)), wa.y + 5); }
+  return true;
 });
 ipcMain.handle('window:info', () => {
   if (!ctlWin || ctlWin.isDestroyed()) return null;
@@ -121,7 +132,7 @@ ipcMain.handle('window:info', () => {
 ipcMain.handle('window:stdSize', async (_e, sz) => {
   if (!ctlWin || ctlWin.isDestroyed()) return false;
   if (sz && sz.w && sz.h) { const c = readCfg(); c.winStd = { w: Math.max(900, Math.min(4000, Math.round(+sz.w))), h: Math.max(620, Math.min(3000, Math.round(+sz.h))) }; writeCfg(c); }
-  const Z = (() => { const z = readCfg().winStd || {}; return { w: Math.max(900, Math.min(4000, +z.w || 1350)), h: Math.max(620, Math.min(3000, +z.h || 940)) }; })();
+  const Z = (() => { const z = readCfg().winStd || {}; return { w: Math.max(900, Math.min(4000, +z.w || 900)), h: Math.max(620, Math.min(3000, +z.h || 672)) }; })();
   if (ctlWin.isMaximized()) ctlWin.unmaximize();
   const b = ctlWin.getBounds(), a = screen.getDisplayMatching(b).workArea, w = Math.min(Z.w, a.width), h = process.env.WR_NOCLAMP ? Z.h : Math.min(Z.h, a.height);
   ctlWin.setBounds({ x: Math.max(a.x, Math.min(b.x, a.x + a.width - w)), y: Math.max(a.y, Math.min(b.y, a.y + a.height - h)), width: w, height: h });

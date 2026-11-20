@@ -24,10 +24,9 @@ const CSS = `
   @keyframes whStar { to { transform:translateY(115vh) rotate(300deg); } }
   .wh-spark { position:absolute; bottom:0; width:1vw; height:1vw; border-radius:50%; background:#ffb347; box-shadow:0 0 1.4vw #ff7a00; z-index:7; pointer-events:none; animation:whSpark 1.8s ease-out forwards; }
   @keyframes whSpark { 0% { transform:translate(0,0); opacity:1; } 100% { transform:translate(var(--dx),calc(var(--dy) * -1)); opacity:0; } }
-  .wh-flash { position:absolute; inset:0; background:#fff; z-index:8; pointer-events:none; animation:whFlash .8s ease-out forwards; }
-  @keyframes whFlash { 0% { opacity:.9; } 100% { opacity:0; } }
-  .wh-bolt { position:absolute; top:12%; font-size:12vw; z-index:8; pointer-events:none; opacity:0; animation:whBolt .5s linear forwards; text-shadow:0 0 3vw #7ff6ff; }
-  @keyframes whBolt { 0%,100% { opacity:0; } 20%,60% { opacity:1; } }
+  .wh-fxc { position:absolute; inset:0; width:100%; height:100%; z-index:7; pointer-events:none; }
+  .wh-rainbow { position:absolute; left:50%; top:50.5%; width:150vw; height:150vw; margin:-75vw 0 0 -75vw; border-radius:50%; z-index:6; pointer-events:none; opacity:0; background:conic-gradient(#ff2a2a,#ff9a1a,#ffe81a,#32e03a,#1ad8ff,#3a4bff,#b43aff,#ff2a9a,#ff2a2a); -webkit-mask:radial-gradient(circle, transparent 0 36%, #000 40% 50%, transparent 54%); mask:radial-gradient(circle, transparent 0 36%, #000 40% 50%, transparent 54%); animation:whRainbow 3.4s ease-out forwards; mix-blend-mode:screen; }
+  @keyframes whRainbow { 0% { opacity:0; transform:rotate(0) scale(.92); } 12% { opacity:1; } 100% { opacity:0; transform:rotate(260deg) scale(1.9); } }
   .wh-skull { position:absolute; bottom:-10vw; z-index:7; pointer-events:none; animation:whSkull 3.4s ease-out forwards; }
   @keyframes whSkull { 0% { transform:translateY(0) rotate(-12deg); opacity:0; } 15% { opacity:1; } 100% { transform:translateY(-95vh) rotate(18deg); opacity:0; } }
   .wh-conf { position:absolute; top:-4vw; width:2vw; height:3.2vw; z-index:7; pointer-events:none; animation:whConf linear forwards; }
@@ -215,13 +214,57 @@ export function createWheel(hud) {
       }
     };
     /** the extras when the wheel has stopped: only the ones the user switched on (names: ring, stars, sparks, flash, skulls) */
+    /** the extras when the wheel has stopped: only the ones the user switched on (names: ring, stars, sparks, skulls, fireworks, nova, coins, pillars, rainbow) */
     function party() {
       const ex = fx.extras || [], rnd = (a, b) => a + Math.random() * (b - a), mk = (cls, css, life) => { const e = document.createElement('div'); e.className = cls; if (css) e.style.cssText = css; add(e); setTimeout(() => e.remove(), life || 3000); return e; };
       if (ex.includes('ring')) for (let i = 0; i < 4; i++) mk('wh-ring', 'animation-delay:' + (i * 0.28) + 's', 2600);
       if (ex.includes('stars')) for (let i = 0; i < 34; i++) mk('wh-star', 'left:' + rnd(2, 96) + '%;animation-delay:' + rnd(0, 1.2) + 's;animation-duration:' + rnd(1.8, 3.2) + 's;font-size:' + rnd(3, 6) + 'vw', 4800).textContent = i % 3 ? '\u2B50' : '\u2728';
-      if (ex.includes('sparks')) for (let i = 0; i < 46; i++) mk('wh-spark', 'left:' + rnd(30, 70) + '%;--dx:' + rnd(-30, 30) + 'vw;--dy:' + rnd(35, 80) + 'vw;animation-delay:' + rnd(0, 0.6) + 's', 3000);
-      if (ex.includes('flash')) { mk('wh-flash', '', 900); for (let i = 0; i < 5; i++) mk('wh-bolt', 'left:' + rnd(8, 88) + '%;animation-delay:' + (0.1 + i * 0.16) + 's', 1800).textContent = '\u26A1'; }
       if (ex.includes('skulls')) for (let i = 0; i < 9; i++) mk('wh-skull', 'left:' + rnd(6, 92) + '%;animation-delay:' + rnd(0, 1.2) + 's;font-size:' + rnd(5, 9) + 'vw', 4200).textContent = '\u{1F480}';
+      if (ex.includes('rainbow')) { mk('wh-rainbow', '', 3600); mk('wh-rainbow', 'animation-delay:.35s;animation-direction:normal;filter:hue-rotate(60deg)', 4000); }
+      const want = ['sparks', 'fireworks', 'nova', 'coins', 'pillars'].filter(k => ex.includes(k)); if (want.length) particles(want);
+    }
+    /** one canvas for the big light effects: rainbow fountains from top and bottom, fireworks, a supernova, a rain of coins, pillars of light */
+    function particles(kinds) {
+      const cv = document.createElement('canvas'); cv.className = 'wh-fxc'; const W = cv.width = Math.max(100, hud.clientWidth), H = cv.height = Math.max(100, hud.clientHeight), cx = cv.getContext('2d'), U = W / 400; add(cv);
+      const rnd = (a, b) => a + Math.random() * (b - a), P = [], T0 = performance.now(), cxp = W / 2, cyp = H * 0.505; let last = T0, hueT = 0, acc = { top: 0, bot: 0 }, nextRocket = 0.15, rockets = 0, novaDone = false, coinsDone = false;
+      const col = (h, l = 60, a = 1) => `hsla(${h % 360},100%,${l}%,${a})`;
+      function frame2(now) {
+        if (!cv.isConnected) return; const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)), t = Math.max(0, (now - T0) / 1000); last = now; hueT += dt * 260;
+        cx.clearRect(0, 0, W, H); cx.globalCompositeOperation = 'lighter';
+        if (kinds.includes('sparks') && t < 4.2) {      // fountains of rainbow sparks from the bottom and the top at the same time
+          for (const side of ['bot', 'top']) {
+            acc[side] += dt * 1500 * (t < 0.25 ? t / 0.25 : 1);
+            while (acc[side] >= 1) { acc[side]--; const up = side === 'bot', nz = [0.18, 0.5, 0.82][Math.floor(Math.random() * 3)], ang = (up ? -Math.PI / 2 : Math.PI / 2) + rnd(-0.85, 0.85) + (nz - 0.5) * 0.5, sp = rnd(0.75, 2.0) * H; P.push({ k: 'dot', x: nz * W + rnd(-0.03, 0.03) * W, y: up ? H : 0, px: 0, py: 0, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, g: (up ? 1 : -1) * 1.8 * H, life: rnd(1.6, 3.0), max: 3.0, size: rnd(3.5, 9) * U, h: hueT + rnd(0, 160) }); }
+          }
+        }
+        if (kinds.includes('fireworks') && rockets < 18 && t >= nextRocket) { rockets++; nextRocket = t + rnd(0.1, 0.22); P.push({ k: 'rocket', x: rnd(0.08, 0.92) * W, y: H, px: 0, py: 0, vx: rnd(-0.05, 0.05) * W, vy: -rnd(1.05, 1.5) * H, g: 1.25 * H, life: 4, max: 4, size: 3 * U, h: rnd(0, 360) }); }
+        if (kinds.includes('nova') && !novaDone) { novaDone = true; for (let i = 0; i < 150; i++) { const a = rnd(0, 6.2832), sp = rnd(0.9, 3.2) * H; P.push({ k: 'streak', x: cxp, y: cyp, px: 0, py: 0, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 0, life: rnd(0.7, 1.4), max: 1.4, size: rnd(1.5, 4) * U, h: i % 3 ? 45 : 200 + rnd(0, 60) }); } }
+        if (kinds.includes('nova') && t < 1.6) { const u = t / 1.6, r = u * 1.5 * H, g = cx.createRadialGradient(cxp, cyp, 0, cxp, cyp, Math.max(1, r)); g.addColorStop(0, `rgba(255,255,255,${0.95 * (1 - u)})`); g.addColorStop(0.35, `rgba(255,230,150,${0.55 * (1 - u)})`); g.addColorStop(1, 'rgba(255,160,60,0)'); cx.fillStyle = g; cx.fillRect(0, 0, W, H); cx.strokeStyle = `rgba(255,245,200,${0.9 * (1 - u)})`; cx.lineWidth = 8 * U * (1 - u) + 1; cx.beginPath(); cx.arc(cxp, cyp, u * 1.1 * H, 0, 6.2832); cx.stroke(); }
+        if (kinds.includes('coins') && !coinsDone) { coinsDone = true; for (let i = 0; i < 80; i++) P.push({ k: 'coin', x: rnd(0.02, 0.98) * W, y: -rnd(0.02, 1.1) * H, px: 0, py: 0, vx: 0, vy: rnd(0.32, 0.6) * H, g: 0.15 * H, life: 5, max: 5, size: rnd(11, 20) * U, h: rnd(0, 6.28), sw: rnd(0, 6.28), rs: rnd(4, 9) }); }
+        if (kinds.includes('pillars') && t < 2.8) {      // pillars of rainbow light grow from the bottom
+          const N = 9; for (let i = 0; i < N; i++) { const t0 = i * 0.09, u = Math.max(0, Math.min(1, (t - t0) / 2.2)); if (u <= 0) continue; const hh = H * (0.25 + 0.75 * Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.7) * (0.8 + 0.2 * Math.sin(t * 9 + i)), x = (i + 0.5) / N * W, w = W / N * 0.62, g = cx.createLinearGradient(0, H, 0, H - hh); g.addColorStop(0, col(i * 40 + hueT, 62, 0.85 * (1 - u * 0.5))); g.addColorStop(1, col(i * 40 + hueT + 40, 70, 0)); cx.fillStyle = g; cx.fillRect(x - w / 2, H - hh, w, hh); }
+        }
+        for (let i = P.length - 1; i >= 0; i--) {
+          const q = P[i]; q.life -= dt; q.px = q.x; q.py = q.y; q.vy += q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt;
+          if (q.k === 'coin') q.x += Math.sin(t * 3 + q.sw) * 30 * U * dt;
+          if (q.k === 'rocket') {
+            cx.strokeStyle = col(q.h, 70, 0.9); cx.lineWidth = q.size; cx.beginPath(); cx.moveTo(q.px, q.py); cx.lineTo(q.x, q.y); cx.stroke();
+            if (q.vy > -0.12 * H || q.life < 0) { q.life = -1; const hh = q.h; for (let j = 0; j < 170; j++) { const a = rnd(0, 6.2832), sp = (j % 2 ? 0.42 : rnd(0.12, 0.78)) * H; P.push({ k: 'dot', x: q.x, y: q.y, px: q.x, py: q.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 0.35 * H, life: rnd(1.2, 2.3), max: 2.3, size: rnd(3, 7) * U, h: hh + rnd(-40, 100) + (j % 5) * 25 }); } }
+          } else if (q.k === 'coin') {
+            if (q.life < 0 || q.y > H + 40) { P.splice(i, 1); continue; }
+            const w = Math.abs(Math.cos(t * q.rs + q.sw)) * q.size + 1.5; cx.globalCompositeOperation = 'source-over'; cx.fillStyle = '#ffcf33'; cx.strokeStyle = '#a56a00'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(q.x, q.y, w, q.size, 0, 0, 6.2832); cx.fill(); cx.stroke(); cx.fillStyle = '#fff1a0'; cx.beginPath(); cx.ellipse(q.x, q.y, w * 0.55, q.size * 0.55, 0, 0, 6.2832); cx.fill(); cx.globalCompositeOperation = 'lighter';
+          } else if (q.k === 'streak') {
+            const a = Math.max(0, q.life / q.max); cx.strokeStyle = col(q.h, 75, a); cx.lineWidth = q.size; cx.beginPath(); cx.moveTo(q.x - q.vx * 0.09, q.y - q.vy * 0.09); cx.lineTo(q.x, q.y); cx.stroke();
+          } else {
+            const a = Math.max(0, Math.min(1, q.life / (q.max * 0.45))); cx.strokeStyle = col(q.h, 55, a * 0.85); cx.lineWidth = q.size; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(q.px, q.py); cx.lineTo(q.x, q.y); cx.stroke();
+            if (q.size > 4 * U) { cx.fillStyle = col(q.h, 85, a * 0.6); cx.beginPath(); cx.arc(q.x, q.y, q.size * 0.9, 0, 6.2832); cx.fill(); }
+          }
+          if (q.life < 0 && q.k !== 'rocket') P.splice(i, 1); else if (q.k === 'rocket' && q.life < 0) P.splice(i, 1);
+        }
+        cx.globalCompositeOperation = 'source-over';
+        if (t < 4.2 || P.length) requestAnimationFrame(frame2); else cv.remove();
+      }
+      requestAnimationFrame(frame2);
     }
     function frame() {
       if (!root) return;

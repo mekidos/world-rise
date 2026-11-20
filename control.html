@@ -88,7 +88,7 @@
   label.chk { display:flex; align-items:center; gap:8px; color:var(--text); font-size:13px; margin:10px 0 0; cursor:pointer; }
   .blk.collapsed .bb { display:none; } .bh .fold { margin:0 0 0 auto; padding:0 8px; background:none; border:0; color:var(--muted); font-size:16px; cursor:pointer; } .blk.collapsed .bh .fold { transform:rotate(-90deg); }
   #top { display:flex; align-items:center; gap:14px; } #topBtns { display:flex; gap:6px; } #topBtns button { margin:0; padding:4px 12px; } #topBtns button.on { background:var(--ok); color:#04170a; } #topBtns button.off { background:#c2303c; color:#fff; }
-  #topBtns button { box-sizing:border-box; height:32px; white-space:nowrap; } #hdrMute { width:46px; padding:4px 0; font-size:17px; line-height:1; } #hdrPause { width:112px; } #hdrMove { width:132px; } #hdrWarm { width:168px; } #hdrAuto { width:236px; }
+  #topBtns button { box-sizing:border-box; height:32px; white-space:nowrap; } #hdrMute { width:46px; padding:4px 0; font-size:17px; line-height:1; } #hdrPause { width:112px; } #hdrMove { width:132px; } #hdrWarm { width:64px; } #hdrAuto { width:72px; }
   .blk.collapsed { outline:2px solid #38ff5e; outline-offset:-2px; }
   .pic.drop { outline:3px dashed #38ff5e; background:#143a22; }
   .pic.found { outline:3px solid #38ff5e; box-shadow:0 0 14px #38ff5e88; }
@@ -181,7 +181,7 @@
 </head>
 <body>
 <div id="app">
-  <header id="top"><h1>World Rise Einstellungen</h1><span id="topBtns"><button class="sec" id="hdrMute" title="Musik und Effekte mit einem Klick auf 0 % stellen">&#128266;</button><button class="sec" id="hdrPause" title="Pause: das Spiel hält an und alle sichtbaren Teile lassen sich verschieben. Play: es läuft an derselben Stelle weiter.">&#10074;&#10074; Pause</button><button class="sec" id="hdrMove" title="Teile im laufenden Spiel verschieben und vergrößern (im Spielfenster geht auch Strg + Klick)">&#10021; Verschieben</button><button class="sec off" id="hdrWarm" title="Optimierungs-Lauf: das Spiel stoppt, alles wird vorgeladen und vorbereitet, danach startet das Spiel neu. Am besten vor dem LIVE-Start einmal ausführen.">&#9881; Optimieren: AUS</button><button class="sec off" id="hdrAuto" title="Optimierung beim Start des Spiels: EIN = läuft bei jedem Start automatisch (die Zuschauer sehen nur das Titelbild), AUS = nur per Knopf Optimieren">&#9881; Start-Optimierung: AUS</button></span><span id="warmLine" class="hint" style="margin:0 0 0 12px;white-space:nowrap"></span></header>
+  <header id="top"><h1>World Rise Einstellungen</h1><span id="topBtns"><button class="sec" id="hdrMute" title="Musik und Effekte mit einem Klick auf 0 % stellen">&#128266;</button><button class="sec" id="hdrPause" title="Pause: das Spiel hält an und alle sichtbaren Teile lassen sich verschieben. Play: es läuft an derselben Stelle weiter.">&#10074;&#10074; Pause</button><button class="sec" id="hdrMove" title="Teile im laufenden Spiel verschieben und vergrößern (im Spielfenster geht auch Strg + Klick)">&#10021; Verschieben</button><button class="sec off" id="hdrWarm" title="Optimierungs-Lauf: das Spiel stoppt, alles wird vorgeladen und vorbereitet, danach startet das Spiel neu. Am besten vor dem LIVE-Start einmal ausführen.">OPT</button><button class="sec off" id="hdrAuto" title="Optimierung beim Start des Spiels: EIN = läuft bei jedem Start automatisch (die Zuschauer sehen nur das Titelbild), AUS = nur per Knopf Optimieren">Start</button></span><span id="warmLine" class="hint" style="margin:0 0 0 12px;white-space:nowrap"></span></header>
   <div id="gearSrc" style="display:none"><input type="text" id="search" placeholder="Einstellung suchen..."><div id="topStatus" class="status">-</div></div>
   <nav id="tabbar"></nav>
   <main id="panes"></main>
@@ -189,15 +189,19 @@
 <div id="store" style="display:none">
 <section class="blk " data-blk="gear" data-title="Einstellungen dieses Fensters"><div class="bb">
       <div id="winBox">
-      <label>Fenstergröße jetzt</label><div class="status" id="winSize">-</div>
-      <label style="margin-top:12px">Spielfenster (World Rise Game)</label>
+      <label>Einstellungsfenster (dieses Fenster)</label><div class="status" id="winSize">-</div>
+      <div class="row"><button class="sec" data-sw="900x672" style="margin:0">900 × 672</button><button class="sec" data-sw="1100x800" style="margin:0">1100 × 800</button><button class="sec" data-sw="1350x940" style="margin:0">1350 × 940</button><button class="sec" data-sw="1600x1000" style="margin:0">1600 × 1000</button><button class="sec" data-sw="max" style="margin:0">Maximal</button></div>
+      <div class="row"><input type="number" id="winW" min="900" max="4000" value="900" style="width:90px"> <span>×</span> <input type="number" id="winH" min="620" max="3000" value="672" style="width:90px"> <button id="winApply" style="margin:0;background:#ff8a1a;color:#2a1400">Übernehmen</button></div>
+      <div class="status" id="winMsg" style="display:none"></div>
+      <p class="hint">Ein Klick auf einen Knopf setzt dieses Fenster sofort auf die Größe <b>und speichert sie als Standardgröße</b>: das Einstellungsfenster startet künftig immer genau so groß (nur seine Position wird sich gemerkt). Größer als der nutzbare Bildschirm geht nicht.</p>
+      <label style="margin-top:14px">Spielfenster (World Rise Game)</label>
       <div class="status" id="gwSize">-</div>
-      <div class="row"><input type="number" id="gwW" min="360" max="2160" value="540" style="width:90px"> <span>Pixel breit, Höhe automatisch (9:16)</span> <button class="sec" id="gwApply" style="margin:0">Übernehmen</button></div>
-      <div class="row"><button class="sec" data-gw="360" style="margin:0">360 × 640</button><button class="sec" data-gw="540" style="margin:0">540 × 960</button><button class="sec" data-gw="720" style="margin:0">720 × 1280</button><button class="sec" data-gw="1080" style="margin:0">1080 × 1920</button></div>
-      <p class="hint">Das Spielbild ist immer 9:16 und wird nie abgeschnitten: das Fenster lässt sich nicht kleiner als 360 × 640 und nicht größer als dein Bildschirm machen. Ziehen am Fensterrand geht weiter, das Seitenverhältnis bleibt dabei fest.</p>
-      <label style="margin-top:12px">Standardgröße des Fensters (Pixel)</label>
-      <div class="row"><input type="number" id="winW" min="900" max="4000" value="1350" style="width:90px"> <span>×</span> <input type="number" id="winH" min="620" max="3000" value="940" style="width:90px"> <button id="winApply" style="margin:0;background:#ff8a1a;color:#2a1400">Übernehmen</button></div>
-      <div class="status" id="winMsg" style="display:none"></div><p class="hint">Breite × Höhe in Pixeln. „Übernehmen“ setzt das Fenster sofort auf diese Größe, und es startet künftig immer so. Größer als der nutzbare Bildschirm geht nicht, dann wird es darauf begrenzt (steht hier).</p>
+      <div class="row"><button class="sec" data-gw="360" style="margin:0">360 × 640</button><button class="sec" data-gw="450" style="margin:0">450 × 800</button><button class="sec" data-gw="540" style="margin:0">540 × 960</button><button class="sec" data-gw="720" style="margin:0">720 × 1280</button><button class="sec" data-gw="1080" style="margin:0">1080 × 1920</button><button class="sec" data-gw="max" style="margin:0">Maximal</button></div>
+      <div class="row"><input type="number" id="gwW" min="360" max="2160" value="540" style="width:90px"> <span>Pixel breit, Höhe automatisch (9:16)</span> <button id="gwApply" style="margin:0;background:#ff8a1a;color:#2a1400">Übernehmen</button></div>
+      <div class="status" id="gwMsg" style="display:none"></div>
+      <p class="hint">Auch hier gilt: Ein Klick setzt das Spielfenster sofort und speichert die Größe als Standardgröße. Das Spielbild ist immer 9:16 und wird nie abgeschnitten, das Fenster passt also nur in einer Größe auf deinen Bildschirm. <b>Ist ein Knopf größer als dein Bildschirm erlaubt, wird auf das Maximum begrenzt und das steht hier unter dem Knopf</b> (bei dir ist die Höhe des Bildschirms der Grund).</p>
+      <div class="row"><button class="sec" id="winArrange" style="margin:0">Beide Fenster nebeneinander anordnen</button></div>
+      <p class="hint">Setzt das Spielfenster nach links oben und das Einstellungsfenster rechts daneben.</p>
       </div>
       <label style="margin-top:12px">Leistungsmessung (Bilder pro Sekunde)</label>
       <label class="sw" id="perfSw"><input type="checkbox" id="perfOn"><span class="tr"><i></i></span><b id="perfT">AUS</b><em>Misst, wie flüssig das Spiel läuft und welche Tätigkeit bremst</em></label>
@@ -474,11 +478,15 @@
       <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="wfx_avatars" checked><span class="tr"><i></i></span><em>5 Profilbilder der Spieler sitzen am Rand des Rads</em></label><button class="sec" data-wtest="avatars">Testen</button></div>
       <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="wfx_random"><span class="tr"><i></i></span><em>Zufällig aus ALLEN Einfahrten (fällt, rollt, Wirbel, springt auf), egal was oben angeschaltet ist</em></label></div>
       <label style="margin-top:12px">Extras, wenn das Rad stehen bleibt (statt der Konfetti-Kanonen)</label>
-      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="wx_ring" checked><span class="tr"><i></i></span><em>Schockwellen-Ringe: goldene Ringe breiten sich aus</em></label></div>
-      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="wx_stars"><span class="tr"><i></i></span><em>Sternenregen: Sterne und Funkeln fallen von oben</em></label></div>
-      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="wx_sparks"><span class="tr"><i></i></span><em>Funkenfontäne: Funken schießen von unten hoch</em></label></div>
-      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="wx_flash"><span class="tr"><i></i></span><em>Blitzlicht: weißer Blitz und Blitze am Himmel</em></label></div>
-      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="wx_skulls"><span class="tr"><i></i></span><em>Totenköpfe steigen auf</em></label></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="wx_ring" checked><span class="tr"><i></i></span><em>Schockwellen-Ringe: goldene Ringe breiten sich aus</em></label><button class="sec" data-wxtest="ring">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="wx_stars"><span class="tr"><i></i></span><em>Sternenregen: Sterne und Funkeln fallen von oben</em></label><button class="sec" data-wxtest="stars">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="wx_sparks"><span class="tr"><i></i></span><em>Regenbogen-Fontänen: von unten UND von oben schießen hunderte bunte Funken, richtig stark</em></label><button class="sec" data-wxtest="sparks">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="wx_skulls"><span class="tr"><i></i></span><em>Totenköpfe steigen auf</em></label><button class="sec" data-wxtest="skulls">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="wx_fireworks"><span class="tr"><i></i></span><em>Feuerwerk: Raketen steigen auf und platzen in Regenbogenfarben</em></label><button class="sec" data-wxtest="fireworks">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="wx_nova"><span class="tr"><i></i></span><em>Supernova: gleißender Lichtblitz, Ring und Strahlen in alle Richtungen</em></label><button class="sec" data-wxtest="nova">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="wx_coins"><span class="tr"><i></i></span><em>Goldmünzenregen: Münzen drehen sich und fallen von oben</em></label><button class="sec" data-wxtest="coins">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="wx_pillars"><span class="tr"><i></i></span><em>Lichtsäulen: neun Regenbogen-Säulen wachsen vom unteren Rand</em></label><button class="sec" data-wxtest="pillars">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="wx_rainbow"><span class="tr"><i></i></span><em>Regenbogen-Wirbel: zwei leuchtende Regenbogenringe drehen sich um das Rad</em></label><button class="sec" data-wxtest="rainbow">Testen</button></div>
       <label style="margin-top:12px">Wie lange dreht sich das Rad?</label>
       <div class="row"><input type="number" id="xoWheelSpin" min="2" max="15" value="5" style="width:80px" data-xo="wheelSpin"> <span>Sekunden</span></div>
       <label class="sw" style="margin-top:8px"><input type="checkbox" id="xoWheelSound" data-xo="wheelSound" checked><span class="tr"><i></i></span><em>Ton des Rads (Ticken und Fanfare); aus = das Rad dreht stumm</em></label>
@@ -498,6 +506,12 @@
       <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="bf_rim"><span class="tr"><i></i></span><em>8 Schimmernder Globus-Umriss (nur ein Lichtrand)</em></label><button class="sec" data-bftest="rim">Testen</button></div>
       <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="bf_names"><span class="tr"><i></i></span><em>9 Schwebende Zuschauernamen</em></label><button class="sec" data-bftest="names">Testen</button></div>
       <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="bf_haze"><span class="tr"><i></i></span><em>10 Farbiger Atem: dunkler Nebel, der die Farbe wechselt</em></label><button class="sec" data-bftest="haze">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="bf_fire"><span class="tr"><i></i></span><em>11 Loderndes Feuer: Flammen brennen unten UND oben und reichen fast bis zum Rad</em></label><button class="sec" data-bftest="fire">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="bf_lasers"><span class="tr"><i></i></span><em>12 Laser-Show: bunte Strahlen schwenken aus allen Ecken</em></label><button class="sec" data-bftest="lasers">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="bf_meteors"><span class="tr"><i></i></span><em>13 Meteorschauer: Feuerbälle mit langen Schweifen rasen durchs Bild</em></label><button class="sec" data-bftest="meteors">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="bf_tunnel"><span class="tr"><i></i></span><em>14 Zeittunnel: Lichtringe rasen auf dich zu, schneller mit der Drehung</em></label><button class="sec" data-bftest="tunnel">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="bf_disco"><span class="tr"><i></i></span><em>15 Disco: Lichtkegel schwenken von oben, Glitzer wie von einer Spiegelkugel</em></label><button class="sec" data-bftest="disco">Testen</button></div>
+      <div class="wfx"><label class="sw"><input type="checkbox" class="flag" data-flag="bf_plasma"><span class="tr"><i></i></span><em>16 Plasma-Blitze: elektrische Bögen springen vom Rand zum Rad</em></label><button class="sec" data-bftest="plasma">Testen</button></div>
 </div></section>
 <section class="blk " data-blk="wheelicons" data-title="Glücksrad-Symbole austauschen"><div class="bb">
       <p class="hint">Hier tauschst du die Symbole auf dem Rad (und das große Bild beim Auftritt des Monsters) gegen eigene Bilder (SVG, PNG, WebP, JPG, am besten mit durchsichtigem Hintergrund). „Original“ bringt das gezeichnete Symbol zurück.</p>

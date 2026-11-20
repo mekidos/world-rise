@@ -35,11 +35,14 @@ let tabs = [], activeTab = '', dragTab = null, heights = {}, widths = {};      /
 const tabbar = $('tabbar'), panes = $('panes');
 // the gear tab is an ordinary tab (always the first): its block holds search, round status, window size and the standard layout
 $('gearSearch').appendChild($('search')); $('gearStatus').appendChild($('topStatus'));
-$('winApply').onclick = async () => {
-  const r = await api.windowStdSize(Math.round(+$('winW').value) || 1350, Math.round(+$('winH').value) || 940), m = $('winMsg');
-  if (r) { m.style.display = ''; m.textContent = r.clamped ? 'Der Bildschirm lässt nur ' + r.w + ' × ' + r.h + ' Pixel zu (gewünscht: ' + r.wanted.w + ' × ' + r.wanted.h + ').' : 'Übernommen: ' + r.w + ' × ' + r.h + ' Pixel.'; }
+const winGo = async (w, h) => {
+  const r = await api.windowStdSize(w, h), m = $('winMsg');
+  if (r) { $('winW').value = r.wanted.w; $('winH').value = r.wanted.h; m.style.display = ''; m.textContent = r.clamped ? 'Der Bildschirm lässt nur ' + r.w + ' × ' + r.h + ' Pixel zu (gewünscht: ' + r.wanted.w + ' × ' + r.wanted.h + '), das Fenster wurde darauf begrenzt.' : 'Übernommen und als Standard gespeichert: ' + r.w + ' × ' + r.h + ' Pixel.'; }
 };
-cfgReady.then(c => { if (c.winStd) { $('winW').value = c.winStd.w; $('winH').value = c.winStd.h; } });
+$('winApply').onclick = () => winGo(Math.round(+$('winW').value) || 900, Math.round(+$('winH').value) || 672);
+document.querySelectorAll('[data-sw]').forEach(b => { b.onclick = async () => { if (b.dataset.sw === 'max') { const i = await api.windowInfo(); if (i) winGo(Math.min(4000, i.areaW), Math.min(3000, i.areaH)); } else { const [w, h] = b.dataset.sw.split('x').map(Number); winGo(w, h); } }; });
+$('winArrange').onclick = () => api.winArrange();
+cfgReady.then(c => { if (c.winStd) { $('winW').value = c.winStd.w; $('winH').value = c.winStd.h; } else { $('winW').value = 900; $('winH').value = 672; } });
 setInterval(async () => { const i = await api.windowInfo(), e = $('winSize'); if (i && e) e.textContent = 'Fenster ' + i.w + ' × ' + i.h + ' Pixel (nutzbarer Bildschirm ' + i.areaW + ' × ' + i.areaH + ', Skalierung ' + Math.round(i.scale * 100) + ' %)'; }, 700);
 const clone = o => JSON.parse(JSON.stringify(o));
 const blocksOf = t => t.cols.flatMap(c => c.b);
@@ -456,6 +459,7 @@ $('monDoom').onclick = () => api.ctl({ type: 'doom', kind: $('monSel').value });
   cfgReady.then(() => setTimeout(count, 200));
 }
 $('wheelBtn') && ($('wheelBtn').onclick = () => api.ctl({ type: 'wheel' }));
+document.querySelectorAll('[data-wxtest]').forEach(b => { b.onclick = () => api.ctl({ type: 'wheel', fx: 'drop', test: true, wx: b.dataset.wxtest }); });
 document.querySelectorAll('[data-bftest]').forEach(b => { b.onclick = () => api.ctl({ type: 'wheel', fx: 'drop', test: true, bf: b.dataset.bftest }); });
 document.querySelectorAll('[data-wtest]').forEach(b => { b.onclick = () => api.ctl({ type: 'wheel', fx: b.dataset.wtest }); });
 document.querySelectorAll('[data-monadd]').forEach(b => { b.onclick = () => api.ctl(b.dataset.monadd === 'full' ? { type: 'monAdd', full: true } : { type: 'monAdd', n: +b.dataset.monadd }); });
@@ -1006,11 +1010,14 @@ if ($('optQuality') && api.getQuality) {
 
 // ================= game window size =================
 {
-  const show = i => { if (i) $('gwSize').textContent = 'Spielbild jetzt ' + i.w + ' × ' + i.h + ' Pixel (zulässig: ' + i.minW + ' bis ' + i.maxW + ' Pixel Breite auf diesem Bildschirm)'; };
-  const set = async w => { const i = await api.gameWinSet(w); if (i) { show(i); $('gwW').value = i.w; } };
+  const show = i => { if (i) $('gwSize').textContent = 'Spielbild jetzt ' + i.w + ' × ' + i.h + ' Pixel (zulässig auf diesem Bildschirm: ' + i.minW + ' bis ' + i.maxW + ' Pixel Breite)'; };
+  const set = async w => {
+    const info = w === 'max' ? await api.gameWinInfo() : null, i = await api.gameWinSet(w === 'max' ? (info ? info.maxW : 540) : w, true), m = $('gwMsg');
+    if (i) { show(i); $('gwW').value = i.wanted || i.w; m.style.display = ''; m.textContent = i.clamped ? 'Der Bildschirm lässt nur ' + i.w + ' × ' + i.h + ' Pixel zu (gewünscht: ' + i.wanted + ' × ' + Math.round(i.wanted * 16 / 9) + '), das Fenster wurde darauf begrenzt. Der Wunsch bleibt gespeichert.' : 'Übernommen und als Standard gespeichert: ' + i.w + ' × ' + i.h + ' Pixel.'; }
+  };
   if ($('gwApply')) {
     $('gwApply').onclick = () => set(+$('gwW').value);
-    document.querySelectorAll('[data-gw]').forEach(b => { b.onclick = () => set(+b.dataset.gw); });
+    document.querySelectorAll('[data-gw]').forEach(b => { b.onclick = () => set(b.dataset.gw === 'max' ? 'max' : +b.dataset.gw); });
     setInterval(async () => { const i = await api.gameWinInfo(); if (i) show(i); }, 2000);
     api.gameWinInfo().then(i => { if (i) { show(i); $('gwW').value = i.w; $('gwW').max = i.maxW; } });
   }
@@ -1041,13 +1048,13 @@ if ($('cvEditT')) {
 // ================= optimisation run (header button) =================
 {
   let warming = false;
-  const b = $('hdrWarm'), upd = () => { b.textContent = '\u2699 Optimieren: ' + (warming ? 'EIN' : 'AUS'); b.classList.toggle('on', warming); b.classList.toggle('off', !warming); };
+  const b = $('hdrWarm'), upd = () => { b.textContent = 'OPT'; b.title = (warming ? 'Optimierung läuft' : 'Optimierungs-Lauf starten'); b.classList.toggle('on', warming); b.classList.toggle('off', !warming); };
   b.onclick = () => { warming = !warming; upd(); api.ctl({ type: 'warm', on: warming }); };
   window.__warmDone = (m) => { warming = false; upd(); if (m && m.secs) { b.title = 'Letzter Lauf: ' + m.secs + ' Sekunden' + (m.auto ? ' (automatisch beim Start)' : '') + (m.cut ? ' - abgebrochen, weil es zu lange dauerte' : '') + '\n' + (m.laps || []).join('\n') + '\nMonster: ' + (m.mons || []).join(', '); window.__warmLast = m; console.log('Optimierung', m.secs, m.laps, m.mons); } };
   upd();
   // switch for the automatic optimisation at the start of the game (the same switch as in the settings block): green = on, red = off
   const ab = $('hdrAuto'), cb = document.querySelector('[data-xo="autoWarm"]');
-  const updA = () => { const on = !!cb.checked; ab.textContent = '\u2699 Start-Optimierung: ' + (on ? 'EIN' : 'AUS'); ab.classList.toggle('on', on); ab.classList.toggle('off', !on); };
+  const updA = () => { const on = !!cb.checked; ab.textContent = 'Start'; ab.title = 'Optimierung beim Start: ' + (on ? 'EIN (grün)' : 'AUS (rot)') + ' - Klick schaltet um'; ab.classList.toggle('on', on); ab.classList.toggle('off', !on); };
   ab.onclick = () => { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); updA(); };
   cb.addEventListener('change', updA); updA(); cfgReady.then(() => setTimeout(updA, 0));
 }

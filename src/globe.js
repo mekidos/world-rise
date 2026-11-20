@@ -2154,8 +2154,9 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       for (let i = 0; i < FN; i++) {
         const sp = fleet[i], fb = fbeams[i];
         if (i >= n) { sp.visible = false; fb.bg.visible = false; continue; }
-        const th = Math.PI * 0.5 + 0.45 + i * (2 * Math.PI - 0.9) / Math.max(1, n - 1);
-        mvA.set(gL.x + Math.cos(th) * 1.5, gL.y + Math.sin(th) * 1.43, gL.z + 0.3);
+        // they hover on a cap round the place where the beam hits (about 40 degrees away from its normal, 1.6 from the middle of the globe): from there every beam runs freely down onto the surface, none of them goes through the globe
+        const nn = tV1.copy(A).sub(gL).normalize(), e1 = tV2.copy(nn).cross(YAX).normalize(), e2 = tV3.crossVectors(nn, e1), ph = i / Math.max(1, n) * Math.PI * 2 + 0.5;
+        mvA.copy(gL).addScaledVector(nn, 1.62 * Math.cos(0.7)).addScaledVector(e1, 1.62 * Math.sin(0.7) * Math.cos(ph)).addScaledVector(e2, 1.62 * Math.sin(0.7) * Math.sin(ph));
         if (satTex && sp.material.map !== satTex) { sp.material.map = satTex; sp.material.needsUpdate = true; }
         posS.copy(fleetStart[i]).lerp(mvA, fe); sp.position.copy(posS); sp.visible = t >= 0.1; sp.scale.set(0.085 * satAsp * (1 + 0.9 * fe), 0.085 * (1 + 0.9 * fe), 1);
         if (t >= tBeam) {
