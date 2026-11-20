@@ -1594,6 +1594,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   const MON = { kind: '', mode: '', t: 0, done: false, cue: null, side: 1, g: null, D: 5, hw: 1, hh: 1 };
   const cue = n => { if (MON.cue) MON.cue(n); };
   const monsters = {};
+  let mawLead = 0.4;      // the roar sound of the maw starts this many seconds before the shock wave leaves its mouth (can be negative: after it)
   let mawReload = null;      // set by the maw: loads its head film again (after the user changed it in the editor)
   function hover(t, tin = 1.2, x = 0.32, y = 0.5) {       // comes in from the upper side and floats at its place
     const s = MON.side, e = 1 - Math.pow(1 - Math.min(1, t / tin), 3);
@@ -2027,6 +2028,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
           if (uu > 0 && uu < 1.15) { w.visible = true; mw.copy(mouth.getWorldPosition(mw2)).applyMatrix4(tM1.copy(camera.matrixWorld).invert()); w.position.copy(mw).lerp(gL, Math.min(1, uu)); w.scale.setScalar(0.3 + uu * 3.6); w.material.opacity = uu < 1 ? 1 : Math.max(0, 1 - (uu - 1) * 6); } else w.visible = false;
         });
         if (t >= W0 && t - dt < W0) cue('wave');
+        { const R0 = Math.max(0.05, W0 - mawLead); if (t >= R0 && t - dt < R0) cue('mawroar'); }
         const hitT = W0 + WD;
         if (t > hitT - 0.05 && !MON.done && !MON.burst) {                       // the globe shakes and cracks
           const s = Math.min(1, (t - hitT) / 1.0); setCracks(ease3(s) * 0.95, 0xff8ad0); wob(0.05 + 0.07 * s);
@@ -2508,6 +2510,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       return startMonster(kind, mode, cueFn);
     },
     /** on = the stage is cleared (planes, satellites and the moon off) because the maw will come; off = they come back */
+    setMawLead(s) { mawLead = Math.max(-1.5, Math.min(2.0, +s || 0)); },
     clearStage(on) { /* the maw does not destroy the globe: nothing is switched off any more (the moon passes behind the head anyway) */ },
     hero(destroy = false) { if (HERO.t >= 0 || boom.t >= 0 || MON.kind) return; HERO.t = 0; HERO.phi = Math.PI / 2; HERO.px = 9; HERO.dir = -1; HERO.destroy = destroy; HERO.done = false; hero.visible = heroTrail.visible = true; },
     /** after the globe was destroyed: the pieces fly back together (about 2.4 s). Returns false when there is nothing to rebuild. */

@@ -46,7 +46,7 @@ const opts = {
     kraken: true, golem: true, worm: true, maw: true, frost: true, mypic: true,
     roseBonus: true, wfx_pop: false, monBar: true, monReset: true, wfx_alarm: true, wfx_drop: true, wfx_roll: true, wfx_portal: true, wfx_avatars: true, wfx_intro: true },
   coinPts: 1,      // points per coin of a gift
-  x: { thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
+  x: { mawLead: 0.4, thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
   rosePts: 50,
   doomSec: 3,      // seconds between the bursting of the globe and its rebuilding (then the result screen follows)
   mon: { need: 100, gap: 0 },      // the MON bar: how many times the word must be typed, and the pause (seconds) one viewer has to keep
@@ -911,7 +911,7 @@ async function runWarmupInner(auto) {
     say(5, 'Monster-Probe: ' + ({ kraken: 'Auge mit Tentakeln', golem: 'Golem', worm: 'Riesenwurm', maw: 'Schlund', frost: 'Frost-Kristallwesen', meteor: 'Meteor', station: 'Kampfstation (Death Star)', hero: 'Superheld' }[k] || k), 66 + 26 * ([...MONSTERS, 'hero'].indexOf(k)) / (MONSTERS.length + 1));
     await ovw(); if (!alive()) break;
     const tOvw = performance.now() - monT;
-    let started = true; if (k === 'hero') globe.hero(true); else started = globe.monster(k, 'fire', () => {});
+    let started = true; globe.setMawLead(opts.x.mawLead ?? 0.4); if (k === 'hero') globe.hero(true); else started = globe.monster(k, 'fire', () => {});
     if (started === false) continue;
     const tm = performance.now(); let tSim = 0;
     let after = -1;      // (when the globe has burst, a few more steps follow, then the run goes on: the globe is put together again by rebuild)
@@ -983,6 +983,7 @@ function doom(kind = 'station') {
   whenOverview(() => {
   if (round.no !== no || round.state !== 'play') return;
   if (MONSTERS.includes(kind)) {      // each monster destroys the globe in its own way and calls for its sounds itself
+    globe.setMawLead(opts.x.mawLead ?? 0.4);
     const ok = globe.monster(kind, 'fire', n => { if (!still()) return; if (n === 'bang') { sfx('boom'); return; } sfx(n); if (n === 'boom') { pops(); afterBoom(); } });
     if (!ok) { round.doomed = false; round.wheelDoom = false; monShow(); }      // (could not start: the game goes on instead of standing still)
     return;
