@@ -32,10 +32,11 @@ const CSS = `
   .wh-conf { position:absolute; top:-4vw; width:2vw; height:3.2vw; z-index:7; pointer-events:none; animation:whConf linear forwards; }
   @keyframes whConf { to { transform:translate(var(--dx),115vh) rotate(var(--rot)); } }
   .wh-intro { padding:3vw 0 2vw; background:linear-gradient(90deg,#0000,#000b 14%,#000b 86%,#0000); position:absolute; left:0; right:0; top:50.5%; z-index:7; pointer-events:none; text-align:center; transform:translateY(-50%); }
-  .wh-intro.zoom { background:none; }
-  .wh-intro.zoom span { display:block; animation:whZoomIcon 1.2s cubic-bezier(.2,.9,.25,1.12) both; }
-  .wh-intro.zoom b { animation:whZoomName .55s .6s ease-out both; text-shadow:0 0 3vw #000, 0 0 1.2vw #000a; }
-  @keyframes whZoomIcon { 0% { transform:translateY(-14vw) scale(.2) rotate(-28deg); opacity:.4; filter:drop-shadow(0 0 0 #ffe27a00); } 45% { opacity:1; filter:drop-shadow(0 0 5vw #ffe27a); } 62% { transform:translateY(0) scale(1.28) rotate(6deg); } 100% { transform:none; filter:drop-shadow(0 0 2vw #ffe27a88); } }
+  .wh-intro.zoom { inset:0; top:0; left:0; right:0; padding:0; background:none; transform:none; }
+  .wh-intro.zoom .wz-i { position:absolute; left:50%; top:50.5%; width:40vw; height:40vw; margin:-20vw 0 0 -20vw; animation:whZoomIcon 1.25s cubic-bezier(.22,.8,.25,1.08) both; }
+  .wh-intro.zoom .wz-i canvas { display:block; width:100%; height:100%; }
+  .wh-intro.zoom .wz-n { position:absolute; left:0; right:0; top:calc(50.5% + 14vw); margin:0; animation:whZoomName .55s .65s ease-out both; text-align:center; text-shadow:0 0 3vw #000, 0 0 1.2vw #000a; }
+  @keyframes whZoomIcon { 0% { transform:translateY(-21.1vw) scale(.2725); filter:drop-shadow(0 0 0 #ffe27a00); } 55% { transform:translateY(-9vw) scale(1.22); filter:drop-shadow(0 0 5vw #ffe27a); } 100% { transform:translateY(-7.5vw) scale(1); filter:drop-shadow(0 0 2vw #ffe27a88); } }
   @keyframes whZoomName { from { opacity:0; transform:translateY(3vw) scale(.6); } to { opacity:1; transform:none; } }
   .wh-intro span canvas { display:block; width:40vw; height:40vw; margin:0 auto; }
   .wh-intro span { display:block; font-size:34vw; line-height:1; filter:drop-shadow(0 1.4vw 2.4vw #000c); animation:whIntro .55s cubic-bezier(.2,1.4,.4,1) both, whRoar .22s linear .5s infinite alternate; }
@@ -111,7 +112,7 @@ function drawIcon(kind, g, S, drawn) {
 export function drawnIconURL(kind, px = 140) { const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'); g.translate(px / 2, px / 2); drawIcon(kind, g, px * 0.96, true); return c.toDataURL('image/png'); }
 function iconCanvas(kind, px = 512) { const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'); g.translate(px / 2, px / 2); drawIcon(kind, g, px * 0.96); return c; }
 
-function drawWheel(kinds) {
+function drawWheel(kinds, skip = -1) {      // skip = the wedge whose icon is not drawn (it zooms out of the wheel as a loose picture)
   const cv = document.createElement('canvas'); cv.width = cv.height = 1000; const g = cv.getContext('2d'), C = 500, N = kinds.length, D = TAU / N;
   // outer rim: polished gold with an engraved band
   g.fillStyle = gold(g, 0, 0, 1000, 1000); g.beginPath(); g.arc(C, C, 496, 0, TAU); g.fill();
@@ -128,7 +129,7 @@ function drawWheel(kinds) {
     g.restore();
     g.strokeStyle = gold(g, 0, 0, 1000, 1000); g.lineWidth = 7; g.beginPath(); g.moveTo(C + Math.cos(a0) * 110, C + Math.sin(a0) * 110); g.lineTo(C + Math.cos(a0) * 442, C + Math.sin(a0) * 442); g.stroke();
     g.save(); g.translate(C + Math.cos(mid) * 330, C + Math.sin(mid) * 330); g.rotate(mid + Math.PI / 2);
-    g.shadowColor = '#000a'; g.shadowBlur = 22; g.shadowOffsetY = 8; drawIcon(k, g, 170); g.restore();
+    g.shadowColor = '#000a'; g.shadowBlur = 22; g.shadowOffsetY = 8; if (i !== skip) drawIcon(k, g, 170); g.restore();
     g.save(); g.translate(C + Math.cos(mid) * 205, C + Math.sin(mid) * 205); g.rotate(mid + Math.PI / 2); g.font = '900 ' + (name.length > 9 ? 19 : N > 8 ? 27 : 36) + 'px "Segoe UI"'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineJoin = 'round'; g.lineWidth = 8; g.strokeStyle = '#1a0a00'; g.strokeText(name, 0, 0); g.fillStyle = '#fff6d0'; g.fillText(name, 0, 0); g.restore();
   });
@@ -220,6 +221,12 @@ export function createWheel(hud) {
     };
     /** the extras when the wheel has stopped: only the ones the user switched on (names: ring, stars, sparks, flash, skulls) */
     /** the extras when the wheel has stopped: only the ones the user switched on (names: ring, stars, sparks, skulls, fireworks, nova, coins, pillars, rainbow) */
+    /** the real icon of the chosen wedge leaves the wheel: it is taken off the wheel (the wedge stays empty) and the same picture grows out of exactly that place into the middle */
+    function zoomOut() {
+      const w2 = drawWheel(kinds, win), c2 = wc.getContext('2d'); c2.clearRect(0, 0, 1000, 1000); c2.drawImage(w2, 0, 0);
+      intro = add(document.createElement('div')); intro.className = 'wh-intro zoom'; const nm = WHEEL_ITEMS[kinds[win]][1];
+      intro.innerHTML = '<div class="wz-i"></div><b class="wz-n"></b>'; intro.firstChild.appendChild(iconCanvas(kinds[win])); intro.lastChild.textContent = nm; if (nm.length > 9) intro.lastChild.style.fontSize = '8vw';
+    }
     function party() {
       const ex = fx.extras || [], rnd = (a, b) => a + Math.random() * (b - a), mk = (cls, css, life) => { const e = document.createElement('div'); e.className = cls; if (css) e.style.cssText = css; add(e); setTimeout(() => e.remove(), life || 3000); return e; };
       if (ex.includes('ring')) for (let i = 0; i < 4; i++) mk('wh-ring', 'animation-delay:' + (i * 0.28) + 's', 2600);
@@ -291,9 +298,9 @@ export function createWheel(hud) {
       const ts = ti - T_IN;
       if (ts >= 0 && ts < T_SPIN) theta = total * easeOutQuart(ts / T_SPIN);
       else if (ts >= T_SPIN) theta = total;
-      if (ts >= T_SPIN) { mode = 'win'; if (!stopped) { stopped = true; cb.onStop && cb.onStop(kinds[win]); party(); cb.onCue && cb.onCue('fanfare'); cb.onCue && cb.onCue('intro'); } }
+      if (ts >= T_SPIN) { mode = 'win'; if (!stopped) { stopped = true; if (fx.zoomIcon) zoomOut(); cb.onStop && cb.onStop(kinds[win]); party(); cb.onCue && cb.onCue('fanfare'); cb.onCue && cb.onCue('intro'); } }
       if (fx.spot) beams.forEach((b, i) => { b.style.opacity = ts < -0.3 ? Math.min(1, (ti + 0) * 2) * 0.9 : 0.9; b.style.transform = `rotate(${Math.sin(t * 1.3 + i * 2.1) * 16}deg)`; });
-      if (ts >= T_SPIN + 0.35 && !intro) {
+      if (ts >= T_SPIN + 0.35 && !intro && !fx.zoomIcon) {
         intro = add(document.createElement('div')); intro.className = 'wh-intro' + (fx.zoomIcon ? ' zoom' : ''); const [em, nm] = WHEEL_ITEMS[kinds[win]]; intro.innerHTML = '<span></span><b></b>'; intro.firstChild.appendChild(iconCanvas(kinds[win])); intro.lastChild.textContent = nm; if (nm.length > 9) intro.lastChild.style.fontSize = '8vw'; if (kinds[win] === 'frost') intro.firstChild.style.animation += ', whBlink .4s steps(2) infinite';
         // (the wheel stays fully visible; the monster gets a dark, half-transparent backdrop instead)
       }
