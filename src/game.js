@@ -46,7 +46,7 @@ const opts = {
     kraken: true, golem: true, worm: true, maw: true, frost: true, mypic: true,
     roseBonus: true, wfx_pop: false, monBar: true, monReset: true, wfx_alarm: true, wfx_drop: true, wfx_roll: true, wfx_portal: true, wfx_avatars: true, wfx_intro: true },
   coinPts: 1,      // points per coin of a gift
-  x: { giftEv1Name: 'Corgi', giftEv1Kind: 'santa', giftEv2Name: '', giftEv2Kind: 'off', giftEv3Name: '', giftEv3Kind: 'off', santaAt: 0, cowsAt: 2.0, titleLikes: false, titleLikesNeed: 100, dustStyle: '1', monRoar: true, stationOld: true, mawLead: 0.4, stationDelay: 0, thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
+  x: { endOn: false, endBy: 'minutes', endMinutes: 60, giftEv1Name: 'Corgi', giftEv1Kind: 'santa', giftEv2Name: '', giftEv2Kind: 'off', giftEv3Name: '', giftEv3Kind: 'off', santaAt: 0, cowsAt: 2.0, titleLikes: false, titleLikesNeed: 100, dustStyle: '1', monRoar: true, stationOld: true, mawLead: 0.4, stationDelay: 0, thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
   rosePts: 50,
   doomSec: 3,      // seconds between the bursting of the globe and its rebuilding (then the result screen follows)
   mon: { need: 100, gap: 0 },      // the MON bar: how many times the word must be typed, and the pause (seconds) one viewer has to keep
@@ -144,6 +144,7 @@ let randIcon = 'crown';      // icon of the leader when the setting is "at rando
 const RAND_ICONS = ['crown', 'unicorn', 'rocket', 'diamond'];
 let layout = null, editing = false, editAt = 0, lastRes = null;
 let evHold = false;      // a gift event is waiting for the running country animation to end: no new country starts meanwhile
+let gameT0 = 0;      // start of the real game (for "the game ends after N minutes")
 let lastMawHide = false, likeWait = false, likesGot = 0, likesDone = false;      // likesDone: the waiting for likes happened already in this run of the game
 const WARN_KINDS = ['kraken', 'worm', 'maw', 'meteor'];      // the eerie announcement sound belongs to these (and to the battle station, the hero and the cat); golem and frost keep the old roar
 const warnSfx = () => { if (opts.x.monRoar !== false) sfx('monwarn'); };
@@ -365,8 +366,8 @@ async function handleMessage(m, real = false) {
 }
 
 // ---- rounds ----
-function startRound() {
-  const fromResults = round.state === 'results'; if (hitFx) hitFx.reloadExtras();
+function startRound(forceLets) {
+  const fromResults = round.state === 'results' || forceLets === true;      // (forceLets: after the wait for likes the round starts like after a result screen, with "LET'S GO") if (hitFx) hitFx.reloadExtras();
   roundSeq++; try { localStorage.setItem('roundSeq', String(roundSeq)); } catch { /* storage not available */ }
   scores.clear(); users.clear(); flushQueue(); hud.setHint('type');
   // after a result screen: everything leaves with an animation and "LET'S GO!" starts the round
@@ -378,7 +379,7 @@ function startRound() {
   focusId = null; globe.focus(null);
   if (round.no++) globe.overview(1.8);      // back to the whole globe after a result screen
   // the "how to play" card stands for five seconds; the clock of the round starts only after it
-  roundsRun++; if (coverKind === 'ending') { hud.hideCover(); coverKind = ''; }
+  roundsRun++; if (roundsRun <= 1 || forceLets === true) gameT0 = performance.now(); if (coverKind === 'ending') { hud.hideCover(); coverKind = ''; }
   const skipTitle0 = skipTitleOnce, showTitle = opts.x.titleOn !== false && !skipTitleOnce && roundsRun === 1,      // (the title picture belongs to the start of the game only, never in between)
      titleSec = Math.max(1, +opts.x.titleSec || 6);
   skipTitleOnce = false;
@@ -391,7 +392,7 @@ function startRound() {
   if (opts.flags.monReset) { mon.n = 0; mon.seen.clear(); mon.who.clear(); } monShow();
   round.holdUntil = performance.now() + Math.max(hold, rebuilt ? 2900 : 0); round.showAt = performance.now() + (rebuilt ? 4200 : 1800); round.doomed = false;
   if (hold) hud.howTo();
-  if (likeGate) { likeWait = true; paintLikes(); }
+  if (likeGate) beginLikeWait();
   // countries typed by gift givers during the result screen come first
   const kept = carry; carry = []; gifters.clear();
   for (const m of kept) handleMessage(m, true);
@@ -407,11 +408,15 @@ function paintLikes() {
 }
 // a click with the mouse on the game picture counts as one like (to try it out without TikTok)
 document.addEventListener('pointerdown', e => { if (!likeWait || coverEdit || e.button !== 0) return; likesGot++; paintLikes(); if (likesGot >= Math.max(1, +opts.x.titleLikesNeed || 100)) endLikeWait(); });
+/** the title picture waits for likes: the whole game stands still (no sounds, no events) until the likes are there */
+function beginLikeWait() { likeWait = true; likesGot = 0; paintLikes(); setPaused(true); }
 function endLikeWait() {
   if (!likeWait) return; likeWait = false; likesDone = true; paintLikes(); clearTimeout(coverTimer);
-  hud.hideCover(); coverKind = '';
-  const now = performance.now(); round.holdUntil = now + HOLD_MS; round.endsAt = now + HOLD_MS + opts.roundSec * 1000; round.startedAt = now; round.lastTick = -1;
-  hud.howTo(); sfx('lead');
+  setPaused(false);
+  const cv = $('hud').querySelector('.cv'); if (cv) cv.style.transition = 'opacity 2.2s ease';      // the picture fades out slowly, the globe appears behind it
+  round.holdUntil = performance.now() + 4000; round.showAt = performance.now() + 8000; hud.hideCover();
+  const no = round.no;
+  setTimeout(() => { if (round.no !== no || likeWait) return; if (cv) cv.style.transition = ''; coverKind = ''; startRound(true); }, 2300);      // then a normal start with "LET'S GO"
 }
 /** everything that is going on is stopped and the game starts from the very beginning: the title picture (and the wait for likes, when it is switched on) comes first */
 function restartGame() {
@@ -877,6 +882,8 @@ function coverStyle(kind) {
 function applyCoverStyle(kind) { if (hud && kind) hud.styleCover(coverStyle(kind)); }
 let coverTimer = null;
 async function showCover(kind, sec, instant) {
+  if (kind === 'ending' && likeWait) { likeWait = false; setPaused(false); }      // the likes counter belongs to the start picture only
+  if (kind !== 'title' || !likeWait) hud.coverLikes(null);
   coverKind = kind;
   hud.showCover(null, kind === 'title' ? opts.x.titleHead : opts.x.endHead, kind === 'title' ? opts.x.titleSub : opts.x.endSub, instant); applyCoverStyle(kind);      // (at once, with the dark background: the globe is never seen before it; the picture follows)
   coverImage(kind).then(img => { if (coverKind === kind) hud.setCoverImage(img); });
@@ -903,9 +910,9 @@ function setCoverEdit(on, kind) {
 /** the last round is over: the game ends for good (by number of rounds or by time of day) */
 function shouldEnd() {
   const x = opts.x;
-  if (x.endMode === 'rounds') return roundsRun >= Math.max(1, +x.endRounds || 1);
-  if (x.endMode === 'time') { const [hh, mm] = String(x.endTime || '23:00').split(':').map(Number), t = new Date(startedAt); t.setHours(hh || 0, mm || 0, 0, 0); if (t.getTime() <= startedAt) t.setDate(t.getDate() + 1); return Date.now() >= t.getTime(); }
-  return false;
+  if (!x.endOn) return false;      // the switch: the game never ends by itself while it is off
+  if (x.endBy === 'rounds') return roundsRun >= Math.max(1, +x.endRounds || 1);
+  return (performance.now() - gameT0) / 60000 >= Math.max(1, +x.endMinutes || 60);      // (the running round is played to its end first: the check happens after the result screen)
 }
 function endGame() {
   round.state = 'ended'; hud.hideResults(true); globe.hideTrophy(true); hud.setRanking([]); hud.setTimer(0); hud.setHint('type');
@@ -1112,7 +1119,7 @@ api.onCtl(m => {
   }
   else if (m.type === 'sound') setCustomSound(m.name, m.data);
   else if (m.type === 'sfxTest') sfx(m.name, 1);
-  else if (m.type === 'pause') { setPaused(m.on); if (layout && !editing) { if (m.on) layout.startLive(); else layout.stop(); } }      // the music plays on; while paused every visible text can be moved
+  else if (m.type === 'pause') { if (likeWait && !m.on) return; setPaused(m.on); if (layout && !editing) { if (m.on) layout.startLive(); else layout.stop(); } }      // the music plays on; while paused every visible text can be moved
   else if (!globe) return;
   else if (m.type === 'layout') layout.set(m.layout || {});
   else if (m.type === 'layoutHidden') { lastHidden = m.hidden || {}; if (!previewing) layout.setHidden(lastHidden); }
@@ -1123,7 +1130,7 @@ api.onCtl(m => {
   else if (m.type === 'coverEdit') setCoverEdit(m.on, m.kind);
   else if (m.type === 'warm') { if (m.on) runWarmup(); else if (warmMode) { warmToken++; warmMode = false; hud.warmPanel(null); hitFx.clear(); startRound(); api.ctl({ type: 'warmDone', ms: 0, cancelled: true }); } }
   else if (m.type === 'xopts') { Object.assign(opts.x, m.o || {}); if (!xoSeen) { xoSeen = true; if (opts.x.autoWarm && !warmMode && round.state === 'play') runWarmup(true); } if (hud && coverKind) { coverTexts(); applyCoverStyle(coverKind); }
-    if (hud && coverKind === 'title' && roundsRun === 1 && opts.x.titleLikes === true && !likesDone && !(window.api && window.api.testMode) && !likeWait && round.state === 'play') { likeWait = true; likesGot = 0; clearTimeout(coverTimer); paintLikes(); } }      // (the settings arrive a moment after the first start: the title picture then starts to wait for likes)
+    if (hud && coverKind === 'title' && roundsRun === 1 && opts.x.titleLikes === true && !likesDone && !(window.api && window.api.testMode) && !likeWait && round.state === 'play') { clearTimeout(coverTimer); beginLikeWait(); } }      // (the settings arrive a moment after the first start: the title picture then starts to wait for likes)
   else if (m.type === 'coverSel') { for (const k of ['title', 'ending']) if (Array.isArray(m[k])) { coverSel[k] = m[k].filter(x => typeof x === 'string'); if (!coverNoInit && m.no) coverNo[k] = +m.no[k] || 0; } coverNoInit = true; }
   else if (m.type === 'monPct') monAdd(Math.max(1, Math.round(opts.mon.need * (+m.pct || 25) / 100)));      // MON button of the phone: fills the MON bar by a part
   else if (m.type === 'previewItems') previewItems(Array.isArray(m.keys) ? m.keys : [], !!m.clean);

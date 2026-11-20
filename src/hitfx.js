@@ -458,7 +458,9 @@ export function createHitFx(hud, globe) {
         g.strokeStyle = col; g.lineWidth = w * (p.w || 1); g.beginPath(); p.pts.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.stroke();
       }
     } else if (p.k === 'dust') {      // a soft earth-coloured cloud that grows and drifts around the country
-      p.vy += (p.g || 0) * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-0.8 * dt); p.vy *= Math.exp(-0.8 * dt);
+      p.vy += (p.g || 0) * dt; p.ox += p.vx * dt; p.oy += p.vy * dt; p.vx *= Math.exp(-0.8 * dt); p.vy *= Math.exp(-0.8 * dt);
+      const q = globe.screenPos(p.id); if (!q || !q.visible) return;      // (fixed to the country: its position and size on the screen now)
+      const kk = Math.max(0.2, (q.topY != null ? (q.y - q.topY) * H : p.rad0) / p.rad0); p.x = q.x * W + p.ox * kk; p.y = q.y * H + p.oy * kk;
       const r = p.size * (0.55 + 0.9 * Math.min(1, p.age / (p.life * 0.8))), a = Math.min(1, p.age * 6) * Math.pow(1 - u, 1.3) * p.al;
       g.globalCompositeOperation = p.add ? 'lighter' : 'source-over'; g.globalAlpha = a;
       const gr = g.createRadialGradient(p.x, p.y, r * 0.1, p.x, p.y, r);
@@ -620,16 +622,17 @@ export function createHitFx(hud, globe) {
     /** dark earth-coloured dust clouds all around a country that shoots up (on top of the chosen effect) */
     /** puffs of dust that come out of the glowing rim at the SIDES of a country (the earth under it is pushed out); v = 1..10 (a style), see DUSTS */
     dust(id, v = 1) {
-      const p = globe.screenPos(id); if (!p || !p.visible) return;
       const d = DUSTS[(Math.max(1, Math.min(DUSTS.length, +v || 1))) - 1];
-      const rad = Math.max(12, (p.topY != null ? (p.y - p.topY) * H : 40)), sz = Math.max(5, Math.min(26, rad * 0.3)) * d.size, sp0 = Math.max(24, Math.min(120, rad * 0.9)) * d.speed;
-      // the country rises: every wave takes the outline where it is NOW, and the puffs start a little OUTSIDE the rim and travel away from it
-      for (let w = 0; w < d.waves; w++) later(w * d.gap, () => {
-        for (const o of globe.outline(id, d.n)) {
-          const sp = sp0 * rnd(0.5, 1.2), off = sz * 0.9;
-          parts.push({ k: 'dust', x: o.x * W + o.ox * off, y: o.y * H + o.oy * off, vx: o.ox * sp, vy: o.oy * sp + d.rise, g: d.g, add: d.add, life: rnd(d.life[0], d.life[1]), age: 0, size: sz * rnd(0.7, 1.3), al: rnd(0.75, 1) * d.al, color: pick(d.cols) });
-          if (d.chunks && Math.random() < d.chunks) spark(o.x * W + o.ox * off, o.y * H + o.oy * off, o.ox * sp * 1.6, o.oy * sp * 1.6 - 60, { color: pick(d.cols), g: 700, drag: 1.2, life: rnd(0.5, 1.0), size: rnd(3, 6) * d.size });
-          if (d.embers && Math.random() < d.embers) spark(o.x * W + o.ox * off, o.y * H + o.oy * off, o.ox * sp * 1.2, o.oy * sp * 1.2 - 90, { color: pick(['#ffb347', '#ff7a1a', '#ffe08a']), g: -60, drag: 1.0, life: rnd(0.6, 1.3), size: rnd(2, 3.6) });
+      // the country is pushed up out of the ground: while it rises, puffs come out of its rim all around (the outline is taken where it is NOW), start a little outside and travel away from it.
+      // They are fixed to the country: they stay where they came out when the camera moves (every puff is kept as a distance from the middle of the country).
+      for (let w = 0; w < d.waves * 3; w++) later(w * d.gap * 0.45, () => {
+        const p = globe.screenPos(id); if (!p || !p.visible) return;
+        const cx = p.x * W, cy = p.y * H, rad = Math.max(12, (p.topY != null ? (p.y - p.topY) * H : 40)), sz = Math.max(5, Math.min(26, rad * 0.3)) * d.size, sp0 = Math.max(24, Math.min(120, rad * 0.9)) * d.speed;
+        for (const o of globe.outline(id, Math.ceil(d.n * 0.6))) {
+          const sp = sp0 * rnd(0.5, 1.2), off = sz * 0.9, px = o.x * W + o.ox * off, py = o.y * H + o.oy * off;
+          parts.push({ k: 'dust', id, rad0: rad, ox: px - cx, oy: py - cy, vx: o.ox * sp, vy: o.oy * sp + d.rise, g: d.g, add: d.add, life: rnd(d.life[0], d.life[1]), age: 0, size: sz * rnd(0.7, 1.3), al: rnd(0.75, 1) * d.al, color: pick(d.cols) });
+          if (d.chunks && Math.random() < d.chunks) spark(px, py, o.ox * sp * 1.6, o.oy * sp * 1.6 - 60, { color: pick(d.cols), g: 700, drag: 1.2, life: rnd(0.5, 1.0), size: rnd(3, 6) * d.size });
+          if (d.embers && Math.random() < d.embers) spark(px, py, o.ox * sp * 1.2, o.oy * sp * 1.2 - 90, { color: pick(['#ffb347', '#ff7a1a', '#ffe08a']), g: -60, drag: 1.0, life: rnd(0.6, 1.3), size: rnd(2, 3.6) });
         }
       });
     },
