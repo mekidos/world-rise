@@ -623,6 +623,7 @@ async function startChat(username) {
     lastViewers = Number(d.total ?? d.viewerCount ?? 0);
     send('viewers', { count: lastViewers, visitors: Number(d.totalUser ?? 0) });
   });
+  tiktok.on(WebcastEvent.LIKE, d => { toGame('ctl', { type: 'likes', add: Math.max(1, Number(d.likeCount) || 1), total: Number(d.totalLikeCount) || 0 }); });      // taps on the screen
   tiktok.on(WebcastEvent.GIFT, d => {
     // gifts that can be sent in a row ("combo") report every step: count them once, when the row has ended
     const gift = d.gift || {}, combo = gift.combo || gift.type === 1;

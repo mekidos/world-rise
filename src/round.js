@@ -295,6 +295,10 @@ const CSS = `
   .rk-row.hit .pt { animation:rk-hit .7s; }
   .cv { position:absolute; inset:0; z-index:20; opacity:0; pointer-events:none; transition:opacity .9s ease; background:#03040c; }
   .cv.on { opacity:1; }
+  .cvl { position:absolute; left:50%; bottom:19%; transform:translateX(-50%); width:84%; text-align:center; }
+  .cvl-t { font:900 4.6vw "Segoe UI",sans-serif; color:#fff; -webkit-text-stroke:0.3vw #3a0010; paint-order:stroke fill; text-shadow:0 0 3vw #ff2d55, 0 0.6vw 1vw #000a; letter-spacing:.04em; }
+  .cvl-b { margin-top:1.6vw; height:3vw; border-radius:2vw; background:#0008; border:0.35vw solid #ffffffcc; overflow:hidden; box-shadow:0 0 2vw #ff2d55aa; }
+  .cvl-b i { display:block; height:100%; width:0; background:linear-gradient(90deg,#ff2d55,#ff8a5c); transition:width .4s; }
   .cv .cvbg { position:absolute; inset:0; background:center/cover no-repeat; }
   .cv .cvh, .cv .cvs { position:absolute; width:94%; left:50%; top:12%; transform:translate(-50%,-50%); text-align:center; }
   .cv.edit { pointer-events:auto; } .cv.edit .cvh, .cv.edit .cvs { cursor:move; outline:0.4vw dashed #38ff5e; background:#38ff5e22; user-select:none; }
@@ -587,6 +591,13 @@ export function createRoundHud(hud) {
           n.addEventListener('pointermove', move); n.addEventListener('pointerup', up);
         };
       }
+    },
+    /** the likes counter on the title picture (null removes it) */
+    coverLikes(o) {
+      const e = hud.querySelector('.cv'); if (!e) return; let l = e.querySelector('.cvl');
+      if (!o) { if (l) l.remove(); return; }
+      if (!l) { l = document.createElement('div'); l.className = 'cvl'; l.innerHTML = '<div class="cvl-t"></div><div class="cvl-b"><i></i></div>'; e.appendChild(l); }
+      l.querySelector('.cvl-t').textContent = '\u2764 ' + o.got + ' / ' + o.need + ' LIKES TO START'; l.querySelector('i').style.width = Math.round(o.got / o.need * 100) + '%';
     },
     hideCover() { const e = hud.querySelector('.cv'); if (e) e.classList.remove('on'); },
     /** a small gift: a little picture flies into the points of this country in the Top Countries list (nothing happens when the country is not listed) */

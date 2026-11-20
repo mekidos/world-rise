@@ -286,6 +286,8 @@
       <h4 style="margin:6px 0">Titelbild</h4>
       <div class="cvg" id="cvgTitle" data-kind="title"></div>
       <label class="sw"><input type="checkbox" data-xo="titleOn" checked><span class="tr"><i></i></span><em>Titelbild zeigen</em></label>
+      <label class="sw"><input type="checkbox" data-xo="titleLikes"><span class="tr"><i></i></span><em>Titelbild bleibt, bis genug Likes da sind (die Zuschauer tippen auf den Bildschirm). Auf dem Bild steht, wie viele Likes noch fehlen.</em></label>
+      <div class="row"><span>Likes bis zum Start</span><input type="number" data-xo="titleLikesNeed" min="1" max="100000" value="100" style="width:90px"><button class="sec" id="likesTest" title="Zum Ausprobieren ohne TikTok: zählt 10 Likes dazu">+10 Test-Likes</button><button class="sec" id="likesSkip" title="Das Spiel sofort starten, ohne die Likes abzuwarten">Jetzt starten</button><b id="likesStat" style="font-weight:600"></b></div>
       <div class="row"><span>Anzeigedauer</span><input type="range" data-xo="titleSec" min="1" max="30" step="0.5" value="6" style="width:180px"><span class="rv"></span><span>Sekunden</span></div>
       <details class="cvd"><summary>Texte, Schrift und Größe (aufklappen)</summary>
       <label>Titel-Text (groß)</label><input type="text" data-xo="titleHead" value="WORLD RISE" style="width:100%">

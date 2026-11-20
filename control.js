@@ -552,6 +552,8 @@ $('musicBtn').onclick = async () => {
     if (any) { drawPlaylist(); if (!had && music.files.length) playTrack(0); }
   });
 }
+$('likesTest').onclick = () => api.ctl({ type: 'likes', add: 10 });
+$('likesSkip').onclick = () => api.ctl({ type: 'likesSkip' });
 $('musicMode').onchange = () => { music.mode = $('musicMode').value; api.saveConfig({ musicMode: music.mode }); syncTrackUi(); playTrack(music.current); };
 $('musicToggle').onclick = () => api.ctl({ type: 'musicToggle' });
 function sendVol() { api.setVolumes({ music: parseFloat($('musicVol').value), sfx: parseFloat($('sfxVol').value) }); }
@@ -567,7 +569,8 @@ function gameReady(m) {   // once per LOAD of the game page (also after the game
   cfgReady.then(() => { sendOpts(); window.__xoPush && window.__xoPush(); window.__sendCovers && window.__sendCovers(); api.ctl({ type: 'layout', layout: layCur }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); api.ctl({ type: 'reloadExtras' }); api.musicList().then(l => { music = l; $('musicMode').value = l.mode; drawPlaylist(); playTrack(l.current); }); });
 }
 api.onCtl(m => {
-  if (m.type === 'musicState') { $('musicToggle').textContent = m.on ? 'Musik pausieren' : 'Musik fortsetzen'; $('trackPause').textContent = m.on ? 'Pause' : 'Weiter'; }
+  if (m.type === 'likeWait') { $('likesStat').textContent = m.on ? 'wartet: ' + m.got + ' / ' + m.need + ' Likes' : ''; }
+  else if (m.type === 'musicState') { $('musicToggle').textContent = m.on ? 'Musik pausieren' : 'Musik fortsetzen'; $('trackPause').textContent = m.on ? 'Pause' : 'Weiter'; }
   else if (m.type === 'musicEnded') {
     if (music.mode === 'list' && music.files.length) { const n = music.files.length; for (let k = 1; k <= n; k++) { const j = (music.current + k) % n; if (!(music.off || []).includes(music.files[j])) { playTrack(j); break; } } }      // switched-off titles are skipped
   }
@@ -645,7 +648,7 @@ $('demoSpeed').oninput = () => { $('demoLbl').textContent = parseFloat($('demoSp
   const SND = {
     'Allgemein': [['point', 'Punkt-Ton (Land bekommt Punkte)'], ['whoosh', 'Rauschen (Flüge, Wechsel)'], ['lead', 'Glanz (Führungswechsel, Gewinner)'], ['win', 'Rundenende'], ['cheer', 'Jubel im Endbild'], ['rebuild', 'Globus setzt sich zusammen']],
     'Glücksrad': [['tick', 'Tick (jeder Zacken des Rades)'], ['whoosh', 'Rad erscheint (Rauschen)'], ['charge', 'Alarm vorher (Aufladen)'], ['boom', 'Aufschlag des Rades'], ['lead', 'Rad bleibt stehen (Glanz)'], ['cheer', 'Fanfare beim Gewinner'], ['suck', 'Wirbel (Auftritt aus dem Portal)'], ['roar', 'Brüllen beim Symbol des Monsters']],
-    'Monster und Zerstörung': [['charge', 'Aufladen (Waffe)'], ['laser', 'Laserstrahl'], ['boom', 'Explosion des Globus'], ['monwarn', 'Unheimliches Ankündigungs-Geräusch (Kraken, Wurm, Schlund, Meteor, Station, Held, Katze)'], ['roar', 'Brüllen (Golem, Frost)'], ['punch', 'Faustschlag, Einschlag'], ['squeeze', 'Zerdrücken (Kraken)'], ['crack', 'Risse im Globus'], ['drill', 'Bohren (Wurm)'], ['suck', 'Einsaugen (Schlund, Wirbel)'], ['chomp', 'Schmatzen'], ['freeze', 'Einfrieren (Frost)'], ['beam', 'Wegbeamen'], ['kiss', 'Kuss (Schlund)'], ['wave', 'Schallwelle'], ['mawroar', 'Brüllen des Schlunds (vor der Schallwelle)'], ['stationsnd', 'Death Star: ganze Zerstörung als ein Ton'], ['gong', 'Gong (Katze)']]
+    'Monster und Zerstörung': [['charge', 'Aufladen (Waffe)'], ['laser', 'Laserstrahl'], ['boom', 'Explosion des Globus'], ['monwarn', 'Unheimliches Ankündigungs-Geräusch (Kraken, Wurm, Schlund, Meteor, Station, Held, Katze)'], ['roar', 'Brüllen (Golem, Frost)'], ['punch', 'Faustschlag, Einschlag'], ['squeeze', 'Zerdrücken (Kraken)'], ['crack', 'Risse im Globus'], ['drill', 'Bohren (Wurm)'], ['suck', 'Einsaugen (Schlund, Wirbel)'], ['chomp', 'Schmatzen'], ['freeze', 'Einfrieren (Frost)'], ['beam', 'Wegbeamen'], ['kiss', 'Kuss (Schlund)'], ['wave', 'Schallwelle'], ['mawroar', 'Brüllen des Schlunds (vor der Schallwelle)'], ['stationsnd', 'Death Star: ganze Zerstörung als ein Ton'], ['cowsnd', 'Kühe-Abwurf mit Muh (Mutterschiff)'], ['ufofly', 'Mutterschiff fliegt ein'], ['gong', 'Gong (Katze)']]
   };
   for (const [grp, list] of Object.entries(SND)) {
     const det = document.createElement('details'); det.className = 'sg'; det.open = grp === 'Allgemein'; const sm = document.createElement('summary'); sm.textContent = grp + ' (' + list.length + ')'; det.appendChild(sm);
