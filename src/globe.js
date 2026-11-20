@@ -1594,6 +1594,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   const MON = { kind: '', mode: '', t: 0, done: false, cue: null, side: 1, g: null, D: 5, hw: 1, hh: 1 };
   const cue = n => { if (MON.cue) MON.cue(n); };
   const monsters = {};
+  let stDelay = 0;      // the sound file of the battle station starts this many seconds after the start of the transformation
   let mawLead = 0.4;      // the roar sound of the maw starts this many seconds before the shock wave leaves its mouth (can be negative: after it)
   let mawReload = null;      // set by the maw: loads its head film again (after the user changed it in the editor)
   function hover(t, tin = 1.2, x = 0.32, y = 0.5) {       // comes in from the upper side and floats at its place
@@ -2261,6 +2262,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       }
       if (!fire && MON.hadMoon) { moonPos(M); camera.worldToLocal(M); }      // it stays on the track of the moon (the same orbit as the moon itself)
       // 1. the moon is transformed: it shrinks, the battle station grows out of it
+      if (fire && !MON.cs && t >= stDelay) { MON.cs = 1; cue('stationsnd'); }
       const u = Math.min(1, t / 1.5), e = ease3(u);
       moon.position.copy(M).applyMatrix4(camera.matrixWorld); moon.scale.setScalar(Math.max(0.01, 1 - 0.45 * e)); moon.visible = t < 1.2;
       if (t > 0.55 && !MON.c1) { MON.c1 = 1; flashAt(M, 1.4); cue('lead'); }
@@ -2310,7 +2312,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   function startMonster(kind, mode, cueFn) {
     if (!monsters[kind] || MON.kind || boom.t >= 0) return false;
     camera.updateMatrixWorld();
-    Object.assign(MON, { kind, mode, t: 0, done: false, cue: cueFn || null, side: kind === 'maw' ? 1 : Math.random() < 0.5 ? -1 : 1, ang: [-1.0, -0.7, -0.35, 0, 0.35, 0.7, 1.0][Math.floor(Math.random() * 7)], ex: 0, ey: 0, hit: -1, c1: 0, c1b: 0, c2: 0, c3: 0, c4: 0, land: false, split: false, breakAt: 0, burst: false, shat: false, mset: false, stset: false, beamedAway: false });
+    Object.assign(MON, { kind, mode, t: 0, done: false, cue: cueFn || null, side: kind === 'maw' ? 1 : Math.random() < 0.5 ? -1 : 1, ang: [-1.0, -0.7, -0.35, 0, 0.35, 0.7, 1.0][Math.floor(Math.random() * 7)], ex: 0, ey: 0, hit: -1, cs: 0, c1: 0, c1b: 0, c2: 0, c3: 0, c4: 0, land: false, split: false, breakAt: 0, burst: false, shat: false, mset: false, stset: false, beamedAway: false });
     { const q = Math.random() * 2 - 1, n = Math.hypot(0.5 + Math.random() * 0.5, q); MON.ex = -MON.side * (0.5 + Math.random() * 0.5) / n; MON.ey = q / n; }      // a harmless monster leaves the picture in a direction of its own
     clearDebris();
     MON.D = camera.position.length() - 0.95; MON.hh = Math.tan(FOV / 2 * DEG) * MON.D; MON.hw = MON.hh * RENDER_W / RENDER_H;
@@ -2510,6 +2512,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       return startMonster(kind, mode, cueFn);
     },
     /** on = the stage is cleared (planes, satellites and the moon off) because the maw will come; off = they come back */
+    setStationDelay(s) { stDelay = Math.max(0, Math.min(3, +s || 0)); },
     setMawLead(s) { mawLead = Math.max(-1.5, Math.min(2.0, +s || 0)); },
     clearStage(on) { /* the maw does not destroy the globe: nothing is switched off any more (the moon passes behind the head anyway) */ },
     hero(destroy = false) { if (HERO.t >= 0 || boom.t >= 0 || MON.kind) return; HERO.t = 0; HERO.phi = Math.PI / 2; HERO.px = 9; HERO.dir = -1; HERO.destroy = destroy; HERO.done = false; hero.visible = heroTrail.visible = true; },
