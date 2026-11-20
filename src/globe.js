@@ -1652,8 +1652,16 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     back.scale.set(1.3, 1.3, 0.9);
     const tentMat = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x553344, shininess: 40 });
     const tents = []; for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.BufferGeometry(), tentMat); m.frustumCulled = false; g.add(m); tents.push(m); }
-    return { g, reset() { g.rotation.z = 0; g.scale.set(1, 1, 1); tents.forEach(m => { m.visible = true; }); }, update(t, dt, fire) {
-      const P = hover(t); tents.forEach(m => { m.visible = fire; }); g.position.copy(P);
+    let lastDir = null;
+    return { g, reset() {
+      g.rotation.z = 0; g.scale.set(1, 1, 1); tents.forEach(m => { m.visible = true; });
+      // every time it hovers somewhere else in front of the side of the globe that we see (from the rim to the middle, all round); never behind the globe
+      let ph, th; do { ph = Math.random() * Math.PI * 2; th = 0.15 + Math.random() * 0.8; } while (lastDir && Math.hypot(Math.sin(th) * Math.cos(ph) - lastDir[0], Math.sin(th) * Math.sin(ph) - lastDir[1]) < 0.45);
+      lastDir = [Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph)]; MON.kd = new THREE.Vector3(Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph), Math.cos(th));
+    }, update(t, dt, fire) {
+      const kd = MON.kd || tV3.set(0.4, 0.6, 0.7).normalize(), ek = 1 - Math.pow(1 - Math.min(1, t / 1.2), 3), out = Math.hypot(kd.x, kd.y) || 1, far = MON.hw + MON.hh + 1.2;
+      const P = mA.set(gL.x + kd.x * 1.5 + (kd.x / out) * far * (1 - ek), gL.y + kd.y * 1.5 + (kd.y / out) * far * (1 - ek), gL.z + kd.z * 1.5);      // it flies in from outside along its own direction and stops at its place
+      tents.forEach(m => { m.visible = fire; }); g.position.copy(P);
       ball.rotation.set(Math.sin(t * 0.9) * 0.15, Math.sin(t * 0.7) * 0.25, 0);
       eyeMat.uniforms.blink.value = (t % 3.1) < 0.2 ? Math.sin(Math.PI * (t % 3.1) / 0.2) : 0;
       let reach, squeeze = 0;
