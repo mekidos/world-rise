@@ -347,6 +347,15 @@
 <section class="blk " data-blk="sounds" data-title="Eigene Töne"><div class="bb">
       <p class="hint">Jeder Ton lässt sich durch eine eigene Datei ersetzen. Möglich sind MP3, WAV, OGG, M4A, AAC, FLAC und OPUS. Kurze Töne (unter 5 Sekunden) funktionieren am besten.</p>
       <div class="row" id="roarRow" style="flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;padding:8px;border:1px dashed #556;border-radius:6px"><label class="sw" style="margin:0"><input type="checkbox" data-xo="monRoar" checked><span class="tr"><i></i></span><em>Unheimliches Ankündigungs-Geräusch vor dem Auftritt (Kraken, Riesenwurm, Schlund, Meteor, Death Star, Superheld, Lucky Cat; bei Auftritt und Zerstörung)</em></label><button class="sec" data-sndplay="monwarn">&#9654; Probe hören</button><button class="sec" data-sndpick="monwarn">Ton austauschen...</button><button class="sec" data-sndclear="monwarn">Zurück zum eingebauten Ton</button><b data-sndst="monwarn" style="font-weight:600"></b><span class="hint" style="flex-basis:100%;margin:0">Eine Sounddatei kannst du auch einfach hierher ziehen (dieses Feld, und ebenso die Tonfelder beim Schlund-Kopf). Sie wird in den Programmordner kopiert.</span></div>
+      <div class="row" style="flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;padding:8px;border:1px dashed #556;border-radius:6px"><b style="flex-basis:100%">Mutterschiff mit Kühen</b>
+        <span>Einflug-Ton</span><button class="sec" data-sndplay="ufofly">&#9654; Probe</button><button class="sec" data-sndpick="ufofly">Ton austauschen...</button><button class="sec" data-sndclear="ufofly">Zurück</button><b data-sndst="ufofly" style="font-weight:600"></b>
+      </div>
+      <div class="row" style="flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;padding:8px;border:1px dashed #556;border-radius:6px">
+        <span>Kühe-Ton (Abwurf und Muh)</span><button class="sec" data-sndplay="cowsnd">&#9654; Probe</button><button class="sec" data-sndpick="cowsnd">Ton austauschen...</button><button class="sec" data-sndclear="cowsnd">Zurück</button><b data-sndst="cowsnd" style="font-weight:600"></b>
+        <span style="flex-basis:100%">Kühe-Ton startet</span><input type="range" data-xo="cowsAt" min="0" max="4" step="0.05" value="2" style="width:180px"><span class="rv"></span><span>Sekunden nach dem Einflug-Beginn</span>
+        <button class="sec" id="cowTest" title="Das Mutterschiff mit den Kühen im Spiel zeigen">Mutterschiff testen</button>
+        <span class="hint" style="flex-basis:100%;margin:0">Höher = der Kühe-Ton kommt später. Sounddateien kannst du in das jeweilige Feld ziehen.</span>
+      </div>
       <div id="sndList"></div>
 </div></section>
 <section class="blk " data-blk="audioout" data-title="Tonausgabe"><div class="bb">

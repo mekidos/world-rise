@@ -674,6 +674,7 @@ document.querySelectorAll('[data-sndpick]').forEach(b => {      // a sound file 
     drawSounds(await api.soundSetData(name, f.name, new Uint8Array(await f.arrayBuffer())));
   });
 });
+$('cowTest').onclick = () => api.ctl({ type: 'show', kind: 'cows' });
 $('stTest').onclick = () => api.ctl({ type: 'doom', kind: 'station' });
 $('mawTest').onclick = () => api.ctl({ type: 'doom', kind: 'maw' });
 document.querySelectorAll('.snd').forEach(row => {
