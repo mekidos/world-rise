@@ -553,6 +553,7 @@ $('musicBtn').onclick = async () => {
   });
 }
 $('likesTest').onclick = () => api.ctl({ type: 'likes', add: 10 });
+$('likesRestart').onclick = () => api.ctl({ type: 'restartGame' });
 $('likesSkip').onclick = () => api.ctl({ type: 'likesSkip' });
 $('musicMode').onchange = () => { music.mode = $('musicMode').value; api.saveConfig({ musicMode: music.mode }); syncTrackUi(); playTrack(music.current); };
 $('musicToggle').onclick = () => api.ctl({ type: 'musicToggle' });
