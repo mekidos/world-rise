@@ -32,6 +32,11 @@ const CSS = `
   .wh-conf { position:absolute; top:-4vw; width:2vw; height:3.2vw; z-index:7; pointer-events:none; animation:whConf linear forwards; }
   @keyframes whConf { to { transform:translate(var(--dx),115vh) rotate(var(--rot)); } }
   .wh-intro { padding:3vw 0 2vw; background:linear-gradient(90deg,#0000,#000b 14%,#000b 86%,#0000); position:absolute; left:0; right:0; top:50.5%; z-index:7; pointer-events:none; text-align:center; transform:translateY(-50%); }
+  .wh-intro.zoom { background:none; }
+  .wh-intro.zoom span { display:block; animation:whZoomIcon 1.2s cubic-bezier(.2,.9,.25,1.12) both; }
+  .wh-intro.zoom b { animation:whZoomName .55s .6s ease-out both; text-shadow:0 0 3vw #000, 0 0 1.2vw #000a; }
+  @keyframes whZoomIcon { 0% { transform:translateY(-14vw) scale(.2) rotate(-28deg); opacity:.4; filter:drop-shadow(0 0 0 #ffe27a00); } 45% { opacity:1; filter:drop-shadow(0 0 5vw #ffe27a); } 62% { transform:translateY(0) scale(1.28) rotate(6deg); } 100% { transform:none; filter:drop-shadow(0 0 2vw #ffe27a88); } }
+  @keyframes whZoomName { from { opacity:0; transform:translateY(3vw) scale(.6); } to { opacity:1; transform:none; } }
   .wh-intro span canvas { display:block; width:40vw; height:40vw; margin:0 auto; }
   .wh-intro span { display:block; font-size:34vw; line-height:1; filter:drop-shadow(0 1.4vw 2.4vw #000c); animation:whIntro .55s cubic-bezier(.2,1.4,.4,1) both, whRoar .22s linear .5s infinite alternate; }
   .wh-intro b { display:block; margin-top:1vw; font:900 11vw "Segoe UI",sans-serif; letter-spacing:.06em; color:#fff; -webkit-text-stroke:0.5vw #1a0a00; paint-order:stroke fill; text-shadow:0 1vw 0 #000a; animation:whIntro .55s .1s cubic-bezier(.2,1.4,.4,1) both; }
@@ -289,7 +294,7 @@ export function createWheel(hud) {
       if (ts >= T_SPIN) { mode = 'win'; if (!stopped) { stopped = true; cb.onStop && cb.onStop(kinds[win]); party(); cb.onCue && cb.onCue('fanfare'); cb.onCue && cb.onCue('intro'); } }
       if (fx.spot) beams.forEach((b, i) => { b.style.opacity = ts < -0.3 ? Math.min(1, (ti + 0) * 2) * 0.9 : 0.9; b.style.transform = `rotate(${Math.sin(t * 1.3 + i * 2.1) * 16}deg)`; });
       if (ts >= T_SPIN + 0.35 && !intro) {
-        intro = add(document.createElement('div')); intro.className = 'wh-intro'; const [em, nm] = WHEEL_ITEMS[kinds[win]]; intro.innerHTML = '<span></span><b></b>'; intro.firstChild.appendChild(iconCanvas(kinds[win])); intro.lastChild.textContent = nm; if (nm.length > 9) intro.lastChild.style.fontSize = '8vw'; if (kinds[win] === 'frost') intro.firstChild.style.animation += ', whBlink .4s steps(2) infinite';
+        intro = add(document.createElement('div')); intro.className = 'wh-intro' + (fx.zoomIcon ? ' zoom' : ''); const [em, nm] = WHEEL_ITEMS[kinds[win]]; intro.innerHTML = '<span></span><b></b>'; intro.firstChild.appendChild(iconCanvas(kinds[win])); intro.lastChild.textContent = nm; if (nm.length > 9) intro.lastChild.style.fontSize = '8vw'; if (kinds[win] === 'frost') intro.firstChild.style.animation += ', whBlink .4s steps(2) infinite';
         // (the wheel stays fully visible; the monster gets a dark, half-transparent backdrop instead)
       }
       const tr = ts - T_SPIN - T_HOLD;

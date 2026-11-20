@@ -1940,7 +1940,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       c.tex.repeat.set(1 / c.cols, 1 / c.rows); c.tex.offset.set((fi % c.cols) / c.cols, 1 - (Math.floor(fi / c.cols) + 1) / c.rows);
       const bs = headM.userData.base, k = c.fa ? CLIPS.lauern.fa / c.fa : 1; return bs;
     }
-    return { g, reset() { g.visible = true; rig.scale.setScalar(1); rig.rotation.z = 0; suckFx.visible = false; for (const w of waves) w.visible = false; }, update(t, dt, fire) {
+    return { g, reset() { g.visible = true; rig.scale.setScalar(1); rig.rotation.z = 0; suckFx.visible = false; for (const m of mawTents) m.visible = false; for (const w of waves) w.visible = false; }, update(t, dt, fire) {
       P0.copy(hover(t, 1.2, 0.32, 0.5)); g.position.copy(P0);
       mouth.lookAt(mw.copy(gL).add(tV3.set(0, 0, 3)).applyMatrix4(camera.matrixWorld)); mouth.position.set(modelOn ? -0.02 : 0, modelOn ? -0.04 : -0.06, modelOn ? 0.2 : 0.19);
       let kiss = 0, open = 0;
@@ -1973,7 +1973,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       } else {
         lips(kiss, 0); lastOpen = 0; lastKiss = kiss;
         if (t > 1.3 && !MON.c1) { MON.c1 = 1; cue('roar'); }
-        if (t > 4.2) { const e = (t - 4.2) / 1.4; leaveBy(g, e); return e >= 1; }      // it leaves the picture
+        { const u = Math.min(1, t / 5.0); P0.set((MON.hw + 0.9) * Math.cos(u * Math.PI), gL.y + 0.12 + 0.05 * Math.sin(u * Math.PI * 3), -MON.D); g.position.copy(P0); if (u >= 1) return true; }      // a harmless visit (preview): only the head, no arms; it floats once over the globe from the right to the left and is gone
       }
       for (let i = 0; i < eyes.length; i++) eyes[i].scale.set(1, (t * 0.9 + i * 0.37) % 2.4 < 0.12 ? 0.12 : 1, 1);
       if (modelOn) {      // the film runs (the last picture equals the first one, so it is left out), the head swells with the open mouth
@@ -1985,7 +1985,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         const cg = mC.copy(gL).sub(P0), dG = tV3.copy(cg).normalize().clone(), d0 = tV1.copy(P0).sub(gL).normalize().clone(), ref = Math.abs(d0.y) < 0.9 ? YAX : tV2.set(1, 0, 0);
         const t1 = new THREE.Vector3().crossVectors(d0, ref).normalize(), t2 = new THREE.Vector3().crossVectors(d0, t1);
         MON.odd = !MON.odd;
-        for (let i = MON.odd ? 0 : 1; i < 8; i += 2) {
+        if (!fire) for (const m of mawTents) m.visible = false;
+        for (let i = MON.odd ? 0 : 1; fire && i < 8; i += 2) {
           mawTents[i].visible = true;
           const a = i / 8 * 6.283 + 0.4, sgn = i % 2 ? -1 : 1, tau = i / 8 * Math.PI, wr = Math.sin(tt * 2.2 + i * 1.7) * (1 - squeeze) * 0.1;
           const R = 1.05 - squeeze * 0.035 + wr * 0.2, tang = t1.clone().multiplyScalar(Math.cos(tau)).addScaledVector(t2, Math.sin(tau)).multiplyScalar(sgn);

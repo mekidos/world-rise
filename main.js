@@ -99,6 +99,7 @@ function createWindows() {
   ctlWin.on('page-title-updated', e => e.preventDefault());
   ctlWin.loadFile('control.html');
   ctlWin.on('closed', () => { ctlWin = null; });
+  setTimeout(() => { arrangeWindows(false).catch(() => {}); }, 2600);      // at every start: game window and settings window get their standard sizes and stand side by side (like the button in the settings)
 }
 
 // the orange button in the settings window: back to the standard size, keeping the place
@@ -117,13 +118,29 @@ function setGameW(w, save) {
   const [nw, nh] = win.getContentSize(); return { w: nw, h: nh, minW: GAME_MIN_W, maxW, wanted, clamped: nw < wanted - 2 };
 }
 ipcMain.handle('gamewin:set', (_e, w, save) => setGameW(w, !!save));
-ipcMain.handle('win:arrange', () => {      // both windows side by side: the game on the left, the settings next to it
+const stdSettingsSize = () => { const z = readCfg().winStd || {}; return { w: Math.max(900, Math.min(4000, +z.w || 900)), h: Math.max(620, Math.min(3000, +z.h || 672)) }; };
+/** both windows side by side on the screen where the game window is now: the game on the left, the settings next to it. big = as large as this screen allows (game: full height; settings: the rest of the width and the full height), otherwise the standard sizes (game 360 wide / the saved width, settings 900 x 672 / the saved size) */
+async function arrangeWindows(big) {
   if (!win || win.isDestroyed()) return false;
-  const wa = screen.getDisplayMatching(win.getBounds()).workArea; if (win.isMaximized()) win.unmaximize();
-  win.setPosition(wa.x + 10, wa.y + 5); const gb = win.getBounds();
-  if (ctlWin && !ctlWin.isDestroyed()) { if (ctlWin.isMaximized()) ctlWin.unmaximize(); const cb = ctlWin.getBounds(); ctlWin.setPosition(Math.max(wa.x, Math.min(gb.x + gb.width + 10, wa.x + wa.width - cb.width)), wa.y + 5); }
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const area = () => screen.getDisplayMatching(win.getBounds()).workArea;
+  if (win.isMaximized()) win.unmaximize(); if (win.isFullScreen()) win.setFullScreen(false);
+  let a = area(); win.setPosition(a.x + 10, a.y + 5); await wait(120); a = area();      // (once more after the move: with two screens of different scaling Windows can change the size while it moves)
+  const gs = readCfg().gameStd; setGameW(big ? 100000 : ((gs && gs.w) || 360), false); await wait(120);
+  win.setPosition(a.x + 10, a.y + 5); setGameW(big ? 100000 : ((gs && gs.w) || 360), false); await wait(80);
+  const gb = win.getBounds();
+  if (ctlWin && !ctlWin.isDestroyed()) {
+    if (ctlWin.isMaximized()) ctlWin.unmaximize();
+    const Z = stdSettingsSize(), left = a.x + a.width - (gb.x + gb.width + 10);
+    const w = process.env.WR_NOCLAMP ? Z.w : Math.max(300, Math.min(big ? left : Z.w, a.width)), h = process.env.WR_NOCLAMP ? Z.h : Math.min(big ? a.height - 10 : Z.h, a.height - 10);
+    ctlWin.setMinimumSize(Math.min(900, w), Math.min(620, h));
+    const x = Math.max(a.x, Math.min(gb.x + gb.width + 10, a.x + a.width - w));
+    for (let i = 0; i < 3; i++) { ctlWin.setBounds({ x, y: a.y + 5, width: w, height: h }); await wait(150); }
+    ctlWin.setMinimumSize(900, 620);
+  }
   return true;
-});
+}
+ipcMain.handle('win:arrange', (_e, big) => arrangeWindows(!!big));
 ipcMain.handle('window:info', () => {
   if (!ctlWin || ctlWin.isDestroyed()) return null;
   const b = ctlWin.getBounds(), d = screen.getDisplayMatching(b);

@@ -675,7 +675,8 @@ function setEditing(on, scene, only) {
 let wheel = null;
 /** the black veil between the globe and the wheel: fades in / out softly (sec) */
 function black(on, sec) { const el = document.getElementById('blackout'); if (!el) return; el.style.transitionDuration = (sec || 0.9) + 's'; el.style.opacity = on ? '1' : '0'; }
-function startWheel(only = null, pick = null, test = false, bf = null, wx = null) {
+let wheelEntNo = -1;
+function startWheel(only = null, pick = null, test = false, bf = null, wx = null, zoom = null) {
   if (!wheel || wheel.isBusy() || round.state !== 'play' || round.doomed) return;
   let kinds = [...MONSTERS, 'hero', 'cat'].filter(k => (k === pick || (opts.flags[k] !== false && opts.flags['wh_' + k] !== false)) && WHEEL_ITEMS[k]);      // (wh_xxx: the switch of the DOOM tab: may the wheel choose it?)
   if (kinds.length < 2) {      // fewer than two monsters switched on for the wheel: it would never start (and the MON counter would be used up for nothing), so all monsters that are allowed at all are taken
@@ -684,7 +685,10 @@ function startWheel(only = null, pick = null, test = false, bf = null, wx = null
   }
   // how the wheel appears: every switched-on extra is used; of the three entrances (falls, rolls, portal) one is picked. `only` = test of a single one
   const on = k => only ? only === k : opts.flags['wfx_' + k] !== false;
-  const ents = !only && opts.flags.wfx_random ? ['drop', 'roll', 'portal', 'pop'] : ['drop', 'roll', 'portal'].filter(on).concat(!only && opts.flags.wfx_pop ? ['pop'] : []), fx = { dur: opts.x.wheelSpin, extras: wx ? [wx] : ['ring', 'stars', 'sparks', 'skulls', 'fireworks', 'nova', 'coins', 'pillars', 'rainbow'].filter(k => opts.flags['wx_' + k]), alarm: on('alarm'), spot: false, intro: true, entrance: ents.length ? ents[Math.floor(Math.random() * ents.length)] : 'pop' };
+  const ALLE = ['drop', 'roll', 'portal', 'pop'], on2 = k => only ? only === k : k === 'pop' ? opts.flags.wfx_pop === true : opts.flags['wfx_' + k] !== false;      // pop (jumps up) is only used when it is switched on
+  let ents = ALLE.filter(on2); if (!ents.length && !only) ents = ['drop', 'roll', 'portal'];      // (all switched off: the normal ones come)
+  if (!only && opts.flags.wfx_seq && ents.length > 1) ents = [ents[(wheelEntNo = (wheelEntNo + 1) % ents.length)]];      // one after the other instead of by chance
+  const fx = { zoomIcon: zoom ? zoom === 'on' : opts.flags.wfx_zoom !== false, dur: opts.x.wheelSpin, extras: wx ? [wx] : ['ring', 'stars', 'sparks', 'skulls', 'fireworks', 'nova', 'coins', 'pillars', 'rainbow'].filter(k => opts.flags['wx_' + k]), alarm: on('alarm'), spot: false, intro: true, entrance: ents.length ? ents[Math.floor(Math.random() * ents.length)] : 'pop' };
   if (on('avatars')) {
     const FACES = ['\u{1F600}', '\u{1F60E}', '\u{1F929}', '\u{1F973}', '\u{1F47B}', '\u{1F984}', '\u{1F431}', '\u{1F436}', '\u{1F98A}', '\u{1F43C}', '\u{1F438}', '\u{1F435}'];
     const face = (u, i) => u.real || u.avatar ? { name: u.name, avatar: u.avatar } : { name: u.name, avatar: null, emoji: FACES[i % FACES.length] };      // only demo viewers and tests get invented faces
@@ -1036,7 +1040,7 @@ api.onCtl(m => {
   else if (m.type === 'layoutEdit') setEditing(m.on, m.scene === 'results' || m.scene === 'events' ? m.scene : 'play', m.only);
   else if (editing) return;      // no new round etc. while the texts are being moved
   else if (m.type === 'newRound') startRound();
-  else if (m.type === 'wheel') startWheel(m.fx && m.fx !== 'all' ? m.fx : null, m.pick || null, !!m.test, m.bf || null, m.wx || null);
+  else if (m.type === 'wheel') startWheel(m.fx && m.fx !== 'all' ? m.fx : null, m.pick || null, !!m.test, m.bf || null, m.wx || null, m.zoom || null);
   else if (m.type === 'monAdd') { if (m.full) monAdd(opts.mon.need); else monAdd(+m.n || 1); }
   else if (m.type === 'monReset') { mon.n = 0; mon.seen.clear(); monShow(); }
   else if (m.type === 'doom') { if (round.state === 'play' && !round.doomed) { const no = round.no; round.doomed = true; queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8); setTimeout(() => { if (round.state === 'play' && round.no === no) doom(m.kind); }, 900); } }      // test button in the settings window

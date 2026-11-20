@@ -41,7 +41,8 @@ const winGo = async (w, h) => {
 };
 $('winApply').onclick = () => winGo(Math.round(+$('winW').value) || 900, Math.round(+$('winH').value) || 672);
 document.querySelectorAll('[data-sw]').forEach(b => { b.onclick = async () => { if (b.dataset.sw === 'max') { const i = await api.windowInfo(); if (i) winGo(Math.min(4000, i.areaW), Math.min(3000, i.areaH)); } else { const [w, h] = b.dataset.sw.split('x').map(Number); winGo(w, h); } }; });
-$('winArrange').onclick = () => api.winArrange();
+$('winArrange').onclick = () => api.winArrange(false);
+$('winArrangeBig').onclick = () => api.winArrange(true);
 cfgReady.then(c => { if (c.winStd) { $('winW').value = c.winStd.w; $('winH').value = c.winStd.h; } else { $('winW').value = 900; $('winH').value = 672; } });
 setInterval(async () => { const i = await api.windowInfo(), e = $('winSize'); if (i && e) e.textContent = 'Fenster ' + i.w + ' × ' + i.h + ' Pixel (nutzbarer Bildschirm ' + i.areaW + ' × ' + i.areaH + ', Skalierung ' + Math.round(i.scale * 100) + ' %)'; }, 700);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -459,6 +460,7 @@ $('monDoom').onclick = () => api.ctl({ type: 'doom', kind: $('monSel').value });
   cfgReady.then(() => setTimeout(count, 200));
 }
 $('wheelBtn') && ($('wheelBtn').onclick = () => api.ctl({ type: 'wheel' }));
+document.querySelectorAll('[data-ztest]').forEach(b => { b.onclick = () => api.ctl({ type: 'wheel', fx: 'drop', test: true, zoom: b.dataset.ztest === '1' ? 'on' : 'off' }); });
 document.querySelectorAll('[data-wxtest]').forEach(b => { b.onclick = () => api.ctl({ type: 'wheel', fx: 'drop', test: true, wx: b.dataset.wxtest }); });
 document.querySelectorAll('[data-bftest]').forEach(b => { b.onclick = () => api.ctl({ type: 'wheel', fx: 'drop', test: true, bf: b.dataset.bftest }); });
 document.querySelectorAll('[data-wtest]').forEach(b => { b.onclick = () => api.ctl({ type: 'wheel', fx: b.dataset.wtest }); });
@@ -605,7 +607,19 @@ $('demoWheel').onclick = () => api.ctl({ type: 'wheel' });
 $('demoSpeed').oninput = () => { $('demoLbl').textContent = parseFloat($('demoSpeed').value).toFixed(1); };
 
 // ================= own sounds =================
-for (const [k, t] of [['point', 'Punkt-Ton (Land bekommt Punkte)'],['whoosh', 'Rauschen (Flüge, Wechsel)'],['lead', 'Glanz (Führungswechsel, Gewinner)'],['win', 'Rundenende'],['cheer', 'Jubel im Endbild'],['tick', 'Tick (Countdown, Glücksrad)'],['charge', 'Aufladen (Waffe, Alarm)'],['laser', 'Laserstrahl'],['boom', 'Explosion des Globus'],['rebuild', 'Globus setzt sich zusammen'],['gong', 'Gong (Katze)'],['roar', 'Brüllen der Monster'],['punch', 'Faustschlag, Einschlag'],['squeeze', 'Zerdrücken (Kraken)'],['crack', 'Risse im Globus'],['drill', 'Bohren (Wurm)'],['suck', 'Einsaugen (Schlund, Wirbel)'],['chomp', 'Schmatzen'],['freeze', 'Einfrieren (Frost)'],['beam', 'Wegbeamen'],['kiss', 'Kuss (Schlund)'],['wave', 'Schallwelle'],]) { const d = document.createElement('div'); d.className = 'snd'; d.dataset.snd = k; d.innerHTML = '<span></span><b>eingebaut</b><button class="sec">Datei...</button><button class="sec">Zurück</button><button class="sec" title="Diesen Ton jetzt abspielen">\u25B6</button>'; d.children[0].textContent = t; $('sndList').appendChild(d); }
+// the same sound can stand in several groups (it is the same file): the groups only help to find it
+{
+  const SND = {
+    'Allgemein': [['point', 'Punkt-Ton (Land bekommt Punkte)'], ['whoosh', 'Rauschen (Flüge, Wechsel)'], ['lead', 'Glanz (Führungswechsel, Gewinner)'], ['win', 'Rundenende'], ['cheer', 'Jubel im Endbild'], ['rebuild', 'Globus setzt sich zusammen']],
+    'Glücksrad': [['tick', 'Tick (jeder Zacken des Rades)'], ['whoosh', 'Rad erscheint (Rauschen)'], ['charge', 'Alarm vorher (Aufladen)'], ['boom', 'Aufschlag des Rades'], ['lead', 'Rad bleibt stehen (Glanz)'], ['cheer', 'Fanfare beim Gewinner'], ['suck', 'Wirbel (Auftritt aus dem Portal)'], ['roar', 'Brüllen beim Symbol des Monsters']],
+    'Monster und Zerstörung': [['charge', 'Aufladen (Waffe)'], ['laser', 'Laserstrahl'], ['boom', 'Explosion des Globus'], ['roar', 'Brüllen der Monster'], ['punch', 'Faustschlag, Einschlag'], ['squeeze', 'Zerdrücken (Kraken)'], ['crack', 'Risse im Globus'], ['drill', 'Bohren (Wurm)'], ['suck', 'Einsaugen (Schlund, Wirbel)'], ['chomp', 'Schmatzen'], ['freeze', 'Einfrieren (Frost)'], ['beam', 'Wegbeamen'], ['kiss', 'Kuss (Schlund)'], ['wave', 'Schallwelle'], ['gong', 'Gong (Katze)']]
+  };
+  for (const [grp, list] of Object.entries(SND)) {
+    const det = document.createElement('details'); det.className = 'sg'; det.open = grp === 'Allgemein'; const sm = document.createElement('summary'); sm.textContent = grp + ' (' + list.length + ')'; det.appendChild(sm);
+    for (const [k, t] of list) { const d = document.createElement('div'); d.className = 'snd'; d.dataset.snd = k; d.innerHTML = '<span></span><b>eingebaut</b><button class="sec">Datei...</button><button class="sec">Zurück</button><button class="sec" title="Diesen Ton jetzt abspielen">\u25B6</button>'; d.children[0].textContent = t; det.appendChild(d); }
+    $('sndList').appendChild(det);
+  }
+}
 function drawSounds(names) {
   document.querySelectorAll('.snd').forEach(row => { const n = (names || {})[row.dataset.snd]; row.children[1].textContent = n || 'eingebaut'; row.children[1].style.color = n ? 'var(--ok)' : ''; });
 }
