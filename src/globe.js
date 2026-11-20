@@ -430,7 +430,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   const cloudU = { time: timeU, seed: { value: Math.random() * 60 }, amount: { value: 1 }, kind: { value: 1 }, clearDir: { value: new THREE.Vector3(0, 0, 1) }, clearR: { value: 0.5 }, clearAmt: { value: 0 }, lightDir };
   const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.013, 96, 64), new THREE.ShaderMaterial({
     uniforms: cloudU, vertexShader: VERT, fragmentShader: FRAG_CLOUD, transparent: true, depthWrite: false }));
-  clouds.renderOrder = 1;
+  clouds.renderOrder = 4;
   globeRoot.add(clouds);
 
   // ---------- countries ----------
@@ -971,7 +971,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     draw(null);
     if (c.iso2 && !c.fun) { const img = new Image(); img.onload = () => draw(img); img.src = 'node_modules/flag-icons/flags/4x3/' + c.iso2.toLowerCase() + '.svg'; }
     const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0, depthTest: false, depthWrite: false, sizeAttenuation: false });
-    const sp = new THREE.Sprite(mat); sp.renderOrder = 6; sp.visible = false;
+    const sp = new THREE.Sprite(mat); sp.renderOrder = 3; sp.visible = false;      // the names stick to the ground: everything above the ground (clouds, monsters, satellites ...) is drawn over them
     sp.scale.set(LBL_H * cv.width / cv.height, LBL_H, 1);
     const lp = c.label && !c.fun ? c.label : c.center;
     scene.add(sp);
@@ -2309,7 +2309,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     } };
   })();
 
-  for (const m of Object.values(monsters)) { m.g.visible = false; m.g.traverse(o => { o.layers.enable(1); if (o.isMesh) o.renderOrder = Math.max(o.renderOrder, 6); }); camera.add(m.g); }
+  for (const m of Object.values(monsters)) { m.g.visible = false; m.g.traverse(o => { o.layers.enable(1); if (o.isMesh) o.renderOrder = Math.max(o.renderOrder, 8); }); camera.add(m.g); }
   function startMonster(kind, mode, cueFn) {
     if (!monsters[kind] || MON.kind || boom.t >= 0) return false;
     camera.updateMatrixWorld();
@@ -2470,6 +2470,10 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       let vis = o.on && far;
       o.g.visible = vis && !(fleetActive && o.kind === 'sat');
       if (vis) o.g.quaternion.copy(o.q0).multiply(qy.setFromAxisAngle(YAX, o.a));
+      if (vis && (MON.kind || HERO.t >= 0) && MON.kind !== 'maw') {      // satellites and planes never cross a monster: the ones in FRONT of it are not drawn (the ones behind it are hidden by the monster itself)
+        o.g.updateMatrixWorld(true); (o.g.children[0] || o.g).getWorldPosition(mvA); mvB.copy(camera.position).normalize();
+        if (mvA.dot(mvB) > 0.9) o.g.visible = false;
+      }
     }
     if (stageClear) { for (const o of orbiters) o.g.visible = false; moon.visible = false; }
     updateComet(dt); updateStation(dt); updateHero(dt); updateMonster(dt); updateBoom(dt); updateShapeClouds(dt); updateWobble(dt); updateDebris(dt);
