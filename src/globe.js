@@ -2309,7 +2309,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     } };
   })();
 
-  for (const m of Object.values(monsters)) { m.g.visible = false; m.g.traverse(o => { o.layers.enable(1); if (o.isMesh) o.renderOrder = Math.max(o.renderOrder, 8); }); camera.add(m.g); }
+  for (const m of Object.values(monsters)) { m.g.visible = false; m.g.traverse(o => { o.layers.enable(1); if (o.isMesh) { o.renderOrder = Math.max(o.renderOrder, 8); for (const mt of [].concat(o.material || [])) mt.transparent = true; } }); camera.add(m.g); }
   function startMonster(kind, mode, cueFn) {
     if (!monsters[kind] || MON.kind || boom.t >= 0) return false;
     camera.updateMatrixWorld();
@@ -2470,7 +2470,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       let vis = o.on && far;
       o.g.visible = vis && !(fleetActive && o.kind === 'sat');
       if (vis) o.g.quaternion.copy(o.q0).multiply(qy.setFromAxisAngle(YAX, o.a));
-      if (vis && (MON.kind || HERO.t >= 0) && MON.kind !== 'maw') {      // satellites and planes never cross a monster: the ones in FRONT of it are not drawn (the ones behind it are hidden by the monster itself)
+      if (vis && (MON.kind || HERO.t >= 0)) {      // satellites and planes never cross a monster: the ones in FRONT of it are not drawn (the ones behind it are hidden by the monster itself)
         o.g.updateMatrixWorld(true); (o.g.children[0] || o.g).getWorldPosition(mvA); mvB.copy(camera.position).normalize();
         if (mvA.dot(mvB) > 0.9) o.g.visible = false;
       }

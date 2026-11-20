@@ -648,7 +648,7 @@ $('demoSpeed').oninput = () => { $('demoLbl').textContent = parseFloat($('demoSp
   const SND = {
     'Allgemein': [['point', 'Punkt-Ton (Land bekommt Punkte)'], ['whoosh', 'Rauschen (Flüge, Wechsel)'], ['lead', 'Glanz (Führungswechsel, Gewinner)'], ['win', 'Rundenende'], ['cheer', 'Jubel im Endbild'], ['rebuild', 'Globus setzt sich zusammen']],
     'Glücksrad': [['tick', 'Tick (jeder Zacken des Rades)'], ['whoosh', 'Rad erscheint (Rauschen)'], ['charge', 'Alarm vorher (Aufladen)'], ['boom', 'Aufschlag des Rades'], ['lead', 'Rad bleibt stehen (Glanz)'], ['cheer', 'Fanfare beim Gewinner'], ['suck', 'Wirbel (Auftritt aus dem Portal)'], ['roar', 'Brüllen beim Symbol des Monsters']],
-    'Monster und Zerstörung': [['charge', 'Aufladen (Waffe)'], ['laser', 'Laserstrahl'], ['boom', 'Explosion des Globus'], ['monwarn', 'Unheimliches Ankündigungs-Geräusch (Kraken, Wurm, Schlund, Meteor, Station, Held, Katze)'], ['roar', 'Brüllen (Golem, Frost)'], ['punch', 'Faustschlag, Einschlag'], ['squeeze', 'Zerdrücken (Kraken)'], ['crack', 'Risse im Globus'], ['drill', 'Bohren (Wurm)'], ['suck', 'Einsaugen (Schlund, Wirbel)'], ['chomp', 'Schmatzen'], ['freeze', 'Einfrieren (Frost)'], ['beam', 'Wegbeamen'], ['kiss', 'Kuss (Schlund)'], ['wave', 'Schallwelle'], ['mawroar', 'Brüllen des Schlunds (vor der Schallwelle)'], ['stationsnd', 'Death Star: ganze Zerstörung als ein Ton'], ['cowsnd', 'Kühe-Abwurf mit Muh (Mutterschiff)'], ['ufofly', 'Mutterschiff fliegt ein'], ['gong', 'Gong (Katze)']]
+    'Monster und Zerstörung': [['charge', 'Aufladen (Waffe)'], ['laser', 'Laserstrahl'], ['boom', 'Explosion des Globus'], ['monwarn', 'Unheimliches Ankündigungs-Geräusch (Kraken, Wurm, Schlund, Meteor, Station, Held, Katze)'], ['roar', 'Brüllen (Golem, Frost)'], ['punch', 'Faustschlag, Einschlag'], ['squeeze', 'Zerdrücken (Kraken)'], ['crack', 'Risse im Globus'], ['drill', 'Bohren (Wurm)'], ['suck', 'Einsaugen (Schlund, Wirbel)'], ['chomp', 'Schmatzen'], ['freeze', 'Einfrieren (Frost)'], ['beam', 'Wegbeamen'], ['kiss', 'Kuss (Schlund)'], ['wave', 'Schallwelle'], ['mawroar', 'Brüllen des Schlunds (vor der Schallwelle)'], ['stationsnd', 'Death Star: ganze Zerstörung als ein Ton'], ['cowsnd', 'Kühe-Abwurf mit Muh (Mutterschiff)'], ['santasnd', 'Weihnachtsmann (Schlitten, Glöckchen, Ho-Ho-Ho)'], ['ufofly', 'Mutterschiff fliegt ein'], ['gong', 'Gong (Katze)']]
   };
   for (const [grp, list] of Object.entries(SND)) {
     const det = document.createElement('details'); det.className = 'sg'; det.open = grp === 'Allgemein'; const sm = document.createElement('summary'); sm.textContent = grp + ' (' + list.length + ')'; det.appendChild(sm);
@@ -674,6 +674,7 @@ document.querySelectorAll('[data-sndpick]').forEach(b => {      // a sound file 
     drawSounds(await api.soundSetData(name, f.name, new Uint8Array(await f.arrayBuffer())));
   });
 });
+$('santaTest').onclick = () => api.ctl({ type: 'show', kind: 'santa' });
 $('cowTest').onclick = () => api.ctl({ type: 'show', kind: 'cows' });
 $('stTest').onclick = () => api.ctl({ type: 'doom', kind: 'station' });
 $('mawTest').onclick = () => api.ctl({ type: 'doom', kind: 'maw' });
