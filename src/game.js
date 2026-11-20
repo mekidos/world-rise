@@ -404,6 +404,8 @@ function paintLikes() {
   hud.coverLikes(likeWait ? { got: Math.min(likesGot, need), need } : null);
   api.ctl({ type: 'likeWait', on: likeWait, got: Math.min(likesGot, need), need });
 }
+// a click with the mouse on the game picture counts as one like (to try it out without TikTok)
+document.addEventListener('pointerdown', e => { if (!likeWait || coverEdit || e.button !== 0) return; likesGot++; paintLikes(); if (likesGot >= Math.max(1, +opts.x.titleLikesNeed || 100)) endLikeWait(); });
 function endLikeWait() {
   if (!likeWait) return; likeWait = false; paintLikes(); clearTimeout(coverTimer);
   hud.hideCover(); coverKind = '';
