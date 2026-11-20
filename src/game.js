@@ -2,6 +2,7 @@
 // there, the viewer's picture appears, small pictures drip into the country and the country pulses.
 // Rounds have a set length; at the end the result screen shows the winning country and the top 10 players.
 import { isPaused, setPaused } from './clock.js';      // must stay the first import
+import { BOT_NAMES, BOT_AVATARS } from './botdata.js';
 import { createGlobe } from './globe.js';
 import { createFx } from './fx.js';
 import { createRoundHud, HEADER_EFFECTS, TROPHY_POS, FLAG_POS } from './round.js';
@@ -46,7 +47,7 @@ const opts = {
     kraken: true, golem: true, worm: true, maw: true, frost: true, mypic: true,
     roseBonus: true, wfx_pop: false, monBar: true, monReset: true, wfx_alarm: true, wfx_drop: true, wfx_roll: true, wfx_portal: true, wfx_avatars: true, wfx_intro: true },
   coinPts: 1,      // points per coin of a gift
-  x: { endOn: false, endBy: 'minutes', endMinutes: 60, endCustom: 5, giftEv1Name: 'Corgi', giftEv1Kind: 'santa', giftEv2Name: '', giftEv2Kind: 'off', giftEv3Name: '', giftEv3Kind: 'off', santaAt: 0, cowsAt: 2.0, titleLikes: false, titleLikesNeed: 100, dustStyle: '1', monRoar: true, stationOld: true, mawLead: 0.4, stationDelay: 0, thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
+  x: { botsOn: false, botSpeed: 3, botMon: false, botMonPct: 10, botFill: true, botQuiet: 10, botBalance: true, botActive: 40, botPause: 15, botWave: false, botWaveMin: 5, botCountries: '', endOn: false, endBy: 'minutes', endMinutes: 60, endCustom: 5, giftEv1Name: 'Corgi', giftEv1Kind: 'santa', giftEv2Name: '', giftEv2Kind: 'off', giftEv3Name: '', giftEv3Kind: 'off', santaAt: 0, cowsAt: 2.0, titleLikes: false, titleLikesNeed: 100, dustStyle: '1', monRoar: true, stationOld: true, mawLead: 0.4, stationDelay: 0, thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
   rosePts: 50,
   doomSec: 3,      // seconds between the bursting of the globe and its rebuilding (then the result screen follows)
   mon: { need: 100, gap: 0 },      // the MON bar: how many times the word must be typed, and the pause (seconds) one viewer has to keep
@@ -210,6 +211,7 @@ function report(id, status) { if (id) api.ctl({ type: 'cmdResult', id, status })
 const avatarUrls = new Map();
 async function avatarFor(m) {
   if (!m.avatar) return null;
+  if (String(m.avatar).startsWith('data:')) return m.avatar;      // (the pictures of the bots are drawn in the program itself)
   if (avatarUrls.has(m.avatar)) return avatarUrls.get(m.avatar);
   const r = await api.getAvatar(m.avatar).catch(() => null);
   const url = r ? URL.createObjectURL(new Blob([r.data], { type: r.type })) : null;
@@ -302,6 +304,7 @@ function leaderId() { let best = null; for (const s of scores.values()) if (!bes
 
 const roseBank = new Map();      // the points account of every viewer (gifts not yet used for a country): key -> points. It stays over the rounds until it is used, or until the game is started anew
 async function handleMessage(m, real = false) {
+  if (real || m.boost) bot.noteReal();      // a real viewer (or the test field) writes: the bots step back
   if (isPaused() || editing || warmMode) { report(m.id, 'paused'); return; }
   if (round.state !== 'play' || round.doomed) {
     // result screen: plain names do not count, but a viewer who gave a gift gets the country shown at the start of the next round
@@ -321,12 +324,17 @@ async function handleMessage(m, real = false) {
   let u = users.get(uid);
   if (!u) { u = { name: m.user || 'Viewer', avatar: null, pts: 0, by: new Map(), last: -1e9, real }; users.set(uid, u); }
   if (now - u.last < COOLDOWN_MS) { report(m.id, 'cooldown'); return; }
-  // every player may name a country only ONCE per round (more is not counted); gift givers, the manual test field and the demo are exempt
-  if (u.named && !m.boost && !m.demo && !(gifters.has(uid) || gifters.has('n:' + (m.user || '')))) { report(m.id, 'once'); return; }
-  u.named = true;
+  // a player may name the same country up to 10 times: 10 points the first time, 9 the second time ... 1 point the tenth time; from the 11th time on nothing counts and the country is not shown.
+  // Gift givers and the test field are exempt (always the full points).
+  const exempt = !!m.boost || gifters.has(uid) || gifters.has('n:' + (m.user || ''));
+  if (!u.cnt) u.cnt = new Map();
+  const nth = (u.cnt.get(c.id) || 0) + 1;
+  if (!exempt && nth > POINTS) { report(m.id, 'once'); return; }
+  u.cnt.set(c.id, nth);
   u.last = now; u.name = m.user || u.name;
   // count the points at once
-  let gain = POINTS * (m.boost ? TEST_BOOST : 1) * (round.double ? 2 : 1);
+  let gain = (exempt ? POINTS : POINTS + 1 - nth) * (m.boost ? TEST_BOOST : 1) * (round.double ? 2 : 1);
+  if (m.bot) gain = Math.min(gain, POINTS);      // the bots never give more than 10 points
   let bonus = 0;
   for (const k of [uid, 'n:' + (m.user || '')]) { const rb = roseBank.get(k); if (rb) { bonus += rb; roseBank.delete(k); } }      // the points account of this viewer (gifts given before the country was typed) goes to this country
   gain += bonus;
@@ -367,9 +375,66 @@ async function handleMessage(m, real = false) {
   pump();
 }
 
+// ---- bot players: 100 invented viewers who type country names so that something always happens ----
+// They step back by themselves: while real viewers write (fill mode: only after a quiet time), while the director is busy, and in regular pauses (the globe is shown whole and the small events come).
+let allCountries = [];
+const bot = {
+  order: [], pos: 0, last: -1, n: 0, sent: 0, nextAt: 0, cycleStart: 0, inPause: false, wave: null, waveAt: 0, lastReal: -1e9, realTimes: [], statAt: 0,
+  noteReal() { const t = performance.now(); this.lastReal = t; this.realTimes.push(t); if (this.realTimes.length > 60) this.realTimes.shift(); },
+  next() {      // all 100 take turns in a mixed order; when all are through, the next mixed round starts (the same bot never writes twice in a row)
+    if (this.pos >= this.order.length) {
+      this.order = BOT_NAMES.map((_, i) => i); for (let i = this.order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [this.order[i], this.order[j]] = [this.order[j], this.order[i]]; }
+      if (this.order[0] === this.last) { const j = 1 + Math.floor(Math.random() * (this.order.length - 1)); [this.order[0], this.order[j]] = [this.order[j], this.order[0]]; }
+      this.pos = 0;
+    }
+    return (this.last = this.order[this.pos++]);
+  },
+  country() {
+    const x = opts.x;
+    if (x.botCountries && Math.random() < 0.6) { const l = String(x.botCountries).split(/[,;\n]/).map(s => s.trim()).filter(Boolean); if (l.length) { const c = findCountry(l[Math.floor(Math.random() * l.length)]); if (c) return c; } }
+    const pick = () => allCountries[Math.floor(Math.random() * allCountries.length)];
+    let best = pick();
+    if (x.botBalance !== false) for (let i = 0; i < 2; i++) { const c = pick(); if (((scores.get(c.id) || {}).pts || 0) < ((scores.get(best.id) || {}).pts || 0)) best = c; }      // balance: of three chosen countries the one with the fewest points
+    return best;
+  },
+  send(text, idx = this.next()) { this.lastText = text; handleMessage({ id: 'bot' + (++this.n), user: BOT_NAMES[idx], uid: 'bot-' + idx, text, avatar: BOT_AVATARS[idx % BOT_AVATARS.length], demo: true, bot: true }); this.sent++; },
+  tick() {
+    const x = opts.x, now = performance.now();
+    if (now - this.statAt > 2000) { this.statAt = now; api.ctl({ type: 'botStat', on: !!x.botsOn, sent: this.sent, why: this.why || '' }); }
+    this.why = '';
+    if (!x.botsOn) return;
+    if (!globe || isPaused() || editing || warmMode || likeWait || titleWait || round.state !== 'play' || round.doomed) { this.why = 'Spiel wartet'; return; }
+    if (now < round.holdUntil) { this.why = 'Rundenstart'; return; }
+    const recent = this.realTimes.filter(t => now - t < 10000).length;
+    if (x.botFill !== false && now - this.lastReal < Math.max(1, +x.botQuiet || 10) * 1000) { this.why = 'echte Zuschauer schreiben'; return; }      // fill mode: only after a quiet time
+    const act = Math.max(5, +x.botActive || 40) * 1000, pau = Math.max(0, +x.botPause || 15) * 1000;
+    if (pau > 0) {      // regular pauses: the camera goes back to the whole globe and the small events (mother ship, cows, a monster that only introduces itself ...) can come
+      if (!this.cycleStart) this.cycleStart = now;
+      const ph = (now - this.cycleStart) % (act + pau);
+      if (ph >= act) { if (!this.inPause) { this.inPause = true; round.showAt = Math.min(round.showAt, now + 9000); } this.why = 'Pause (kleine Ereignisse)'; return; }
+      this.inPause = false;
+    }
+    if (queue.length >= 2 || (busy && queue.length >= 1)) { this.why = 'Bremse: das Spiel zeigt noch Länder'; return; }      // the brake: the camera must not be overwhelmed
+    if (this.wave) {
+      if (now >= this.wave.next) { this.send(this.wave.list[this.wave.i++]); this.wave.next = now + 1100; if (this.wave.i >= this.wave.list.length) { this.wave = null; this.waveAt = now; } }
+      return;
+    }
+    if (x.botWave && now - this.waveAt > Math.max(1, +x.botWaveMin || 5) * 60000 && !queue.length) {      // a wave: a short rush on two countries (the duel bar moves)
+      if (!this.waveAt) { this.waveAt = now; return; }
+      const a = this.country().name, b = this.country().name; this.wave = { list: [a, b, a, b, a, b, a, b], i: 0, next: now }; return;
+    }
+    if (now < this.nextAt) return;
+    const sp = Math.max(0.2, +x.botSpeed || 3) * 1000 * (0.6 + Math.random() * 0.8) * (x.botFill === false ? 1 + 1.5 * recent : 1);      // (without fill mode: the more real viewers write, the slower the bots)
+    this.nextAt = now + sp;
+    const text = x.botMon && Math.random() * 100 < (+x.botMonPct || 0) ? 'MON' : this.country().name;
+    this.send(text);
+  }
+};
+setInterval(() => { try { bot.tick(); } catch (e) { console.error(e); } }, 250);
+
 // ---- rounds ----
 function startRound(forceLets) {
-  const fromResults = round.state === 'results' || forceLets === true;      // (forceLets: after the wait for likes the round starts like after a result screen, with "LET'S GO") if (hitFx) hitFx.reloadExtras();
+  const fromResults = round.state === 'results' || forceLets === true; if (hitFx) hitFx.reloadExtras();      // (forceLets: after the wait for likes the round starts like after a result screen, with "LET'S GO")
   hud.hideTimerBox(false); round.lastRound = false;
   roundSeq++; try { localStorage.setItem('roundSeq', String(roundSeq)); } catch { /* storage not available */ }
   scores.clear(); users.clear(); flushQueue(); hud.setHint('type');
@@ -509,6 +574,7 @@ async function start() {
     load('assets/countries.min.json', 'json'), load('assets/geo.json', 'json'),
     load('assets/geo_f32.bin', 'arraybuffer'), load('assets/geo_u32.bin', 'arraybuffer')
   ]);
+  allCountries = countries;      // (the bots pick from this list)
   const ids = new Map(countries.map(c => [c.id, c]));
   for (const c of countries) for (const n of [c.name, c.admin, c.nameLong]) if (n) byName.set(norm(n), c);
   for (const [n, id] of Object.entries(EXTRA_NAMES)) if (ids.has(id)) byName.set(norm(n), ids.get(id));
@@ -547,7 +613,7 @@ async function start() {
   $('loading').remove();
   const loadMs = Math.round(performance.now() - t0);
   window.WR = {   // for tests
-    globe, fx, hud, hitFx, countries, scores, users, opts, round, handleMessage, stats, queue, loadMs, MONSTERS, startRound, endRound, findCountry, applyLook, runShow, doom, setPaused,
+    bot, globe, fx, hud, hitFx, countries, scores, users, opts, round, handleMessage, stats, queue, loadMs, MONSTERS, startRound, endRound, findCountry, applyLook, runShow, doom, setPaused,
     snap: (q = 0.9) => { globe.update(0); return $('globe').toDataURL('image/jpeg', q); }
   };
   loadWheelIcons();

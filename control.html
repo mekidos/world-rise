@@ -416,11 +416,24 @@
 
 </div></section>
 <section class="blk " data-blk="bots" data-title="Bot-Spieler (virtuelle Zuschauer)"><div class="bb">
-      <p class="hint">Bots sind erfundene Zuschauer, die selbst Ländernamen eintippen, damit im Spiel immer etwas passiert und immer irgendwelche Länder Punkte bekommen. Jede Eingabe eines Bots gibt genau 10 Punkte (nie mehr), Bots verschenken keine Geschenke. Sie laufen in diesem Einstellungsfenster: es muss offen bleiben. Das Tempo ist genau wie bei „Demo“.</p>
+      <p class="hint">Es gibt genau 100 verschiedene Bots mit Namen und einem von zehn kleinen Profilbildern. Sie schreiben abwechselnd in gemischter Reihenfolge ein Land (nie derselbe Bot zweimal hintereinander, erst wenn alle 100 dran waren, beginnt die nächste gemischte Runde). Jede Eingabe gibt höchstens 10 Punkte, Bots verschenken nichts. Sie laufen im Spiel selbst, das Einstellungsfenster muss nicht offen sein.</p>
       <label class="sw"><input type="checkbox" data-xo="botsOn"><span class="tr"><i></i></span><em>Bot-Spieler aktiv</em></label>
       <div class="row"><span>Tempo: eine Nachricht alle</span><input type="range" data-xo="botSpeed" min="0.2" max="30" step="0.1" value="3" style="width:180px"><span class="rv"></span><span>Sekunden</span></div>
       <label class="sw"><input type="checkbox" data-xo="botMon"><span class="tr"><i></i></span><em>Die Bots drücken auch die MON-Taste (tippen „MON“)</em></label>
       <div class="row"><span>Anteil der Eingaben, die „MON“ sind</span><input type="range" data-xo="botMonPct" min="0" max="100" step="1" value="10" style="width:180px"><span class="rv"></span><span>%</span></div>
+      <h4 style="margin:12px 0 4px">Rücksicht auf echte Zuschauer</h4>
+      <label class="sw"><input type="checkbox" data-xo="botFill" checked><span class="tr"><i></i></span><em>Füllmodus: die Bots schreiben nur, wenn eine Weile niemand Echtes geschrieben hat. So kommen sie echten Zuschauern nicht in die Quere.</em></label>
+      <div class="row"><span>Stille, bevor die Bots anfangen</span><input type="number" data-xo="botQuiet" min="1" max="600" value="10" style="width:70px"><span>Sekunden</span></div>
+      <p class="hint">Eine automatische Bremse gibt es immer: Warten noch Länder auf ihre Anzeige, schreibt kein Bot. Ohne Füllmodus werden die Bots langsamer, je mehr echte Zuschauer schreiben.</p>
+      <h4 style="margin:12px 0 4px">Pausen und kleine Ereignisse</h4>
+      <div class="row"><span>Die Bots schreiben</span><input type="number" data-xo="botActive" min="5" max="3600" value="40" style="width:70px"><span>Sekunden, dann Pause</span><input type="number" data-xo="botPause" min="0" max="600" value="15" style="width:70px"><span>Sekunden</span></div>
+      <p class="hint">In der Pause zeigt das Spiel den ganzen Globus, und kleine Ereignisse kommen (Mutterschiff mit Kühen, Raumschiff, ein Monster, das sich nur vorstellt). 0 Sekunden Pause = die Bots schreiben ohne Pause.</p>
+      <h4 style="margin:12px 0 4px">Mehr Abwechslung</h4>
+      <label class="sw"><input type="checkbox" data-xo="botBalance" checked><span class="tr"><i></i></span><em>Ausgleich: die Bots wählen eher Länder mit wenig Punkten, damit nicht eines weit vorn liegt</em></label>
+      <label class="sw"><input type="checkbox" data-xo="botWave"><span class="tr"><i></i></span><em>Wellen: alle paar Minuten ein kurzer Ansturm auf zwei Länder (der Duellbalken bewegt sich)</em></label>
+      <div class="row"><span>Eine Welle alle</span><input type="number" data-xo="botWaveMin" min="1" max="120" value="5" style="width:70px"><span>Minuten</span></div>
+      <label>Eigene Länderliste (Namen mit Komma getrennt, leer = alle Länder)</label>
+      <input type="text" data-xo="botCountries" placeholder="z. B. Germany, Japan, Brazil" style="width:100%">
       <div class="status" id="botStat">aus</div>
 </div></section>
 <section class="blk " data-blk="giftev" data-title="Geschenk löst ein Ereignis aus"><div class="bb">

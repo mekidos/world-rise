@@ -306,7 +306,7 @@ function setResult(id, status) {
   if (testIds && testIds.has(id)) testIds.set(id, status);
   const chip = entries.get(id);
   const ok = status.startsWith('accepted:');
-  const other = { cooldown: ['zu schnell (5-Sekunden-Sperre)', 'warn'], once: ['nur einmal pro Runde (ohne Geschenk)', 'warn'], roundover: ['Runde ist vorbei', 'idle'], paused: ['Spiel ist eingefroren', 'warn'] }[status] || (status.startsWith('next:') ? ['Geschenk: ' + status.slice(5) + ' kommt in der nächsten Runde', 'ok'] : ['kein Land erkannt', 'idle']);
+  const other = { cooldown: ['zu schnell (5-Sekunden-Sperre)', 'warn'], once: ['dieses Land schon 10-mal genannt (keine Punkte mehr)', 'warn'], roundover: ['Runde ist vorbei', 'idle'], paused: ['Spiel ist eingefroren', 'warn'] }[status] || (status.startsWith('next:') ? ['Geschenk: ' + status.slice(5) + ' kommt in der nächsten Runde', 'ok'] : ['kein Land erkannt', 'idle']);
   if (chip) { chip.textContent = ok ? status.slice(9) : other[0]; chip.className = 'chip ' + (ok ? 'ok' : other[1]); }
   if (ok) { cCmd++; $('cntCmd').textContent = cCmd; }
   else if (chip && !status.startsWith('next:')) { dropEntry(chip.parentElement, status === 'roundover' ? 2500 : 6000); entries.delete(id); }      // not counted: nothing more will happen with it
@@ -570,7 +570,8 @@ function gameReady(m) {   // once per LOAD of the game page (also after the game
   cfgReady.then(() => { sendOpts(); window.__xoPush && window.__xoPush(); window.__sendCovers && window.__sendCovers(); api.ctl({ type: 'layout', layout: layCur }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); api.ctl({ type: 'reloadExtras' }); api.musicList().then(l => { music = l; $('musicMode').value = l.mode; drawPlaylist(); playTrack(l.current); }); });
 }
 api.onCtl(m => {
-  if (m.type === 'likeWait') { $('likesStat').textContent = m.on ? 'wartet: ' + m.got + ' / ' + m.need + ' Likes' : ''; }
+  if (m.type === 'botStat') { const e = $('botStat'); if (e) e.textContent = m.on ? 'Bots aktiv: ' + m.sent + ' Nachrichten gesendet' + (m.why ? ' (gerade: ' + m.why + ')' : '') : 'aus'; }
+  else if (m.type === 'likeWait') { $('likesStat').textContent = m.on ? 'wartet: ' + m.got + ' / ' + m.need + ' Likes' : ''; }
   else if (m.type === 'musicState') { $('musicToggle').textContent = m.on ? 'Musik pausieren' : 'Musik fortsetzen'; $('trackPause').textContent = m.on ? 'Pause' : 'Weiter'; }
   else if (m.type === 'musicEnded') {
     if (music.mode === 'list' && music.files.length) { const n = music.files.length; for (let k = 1; k <= n; k++) { const j = (music.current + k) % n; if (!(music.off || []).includes(music.files[j])) { playTrack(j); break; } } }      // switched-off titles are skipped
@@ -642,25 +643,6 @@ $('demoBtn').onclick = () => {
 $('demoQuiet').onclick = () => { demoQuiet = !demoQuiet; $('demoQuiet').textContent = demoQuiet ? 'Demo-Kommentare wieder an' : 'Demo-Kommentare stoppen'; $('demoQuiet').classList.toggle('on', demoQuiet); };
 $('demoWheel').onclick = () => api.ctl({ type: 'wheel' });
 $('demoSpeed').oninput = () => { $('demoLbl').textContent = parseFloat($('demoSpeed').value).toFixed(1); };
-
-// ================= bot players: invented viewers who type country names so that something always happens =================
-{
-  const BOTS = ['Mia', 'Leon', 'Sofia', 'Noah', 'Emma', 'Lukas', 'Aylin', 'Mateo', 'Yuki', 'Omar', 'Chloe', 'Ivan', 'Zara', 'Diego', 'Hana', 'Tom', 'Lena', 'Finn', 'Nora', 'Elias', 'Ida', 'Paul', 'Lea', 'Ben', 'Maya', 'Jonas', 'Amira', 'Felix', 'Clara', 'Theo', 'Ella', 'Jan', 'Luna', 'Ali', 'Anna', 'Max', 'Sara', 'Tim', 'Eva', 'Karl'];
-  let timer = null, seq = 0, sent = 0;
-  const on = () => { const f = document.querySelector('[data-xo="botsOn"]'); return !!(f && f.checked); };
-  const num = (k, d) => { const f = document.querySelector('[data-xo="' + k + '"]'); const v = f ? parseFloat(f.value) : NaN; return Number.isFinite(v) ? v : d; };
-  const tick = () => {
-    timer = null; if (!on()) return;
-    if (!frozen) {
-      const user = 'Bot ' + BOTS[Math.floor(Math.random() * BOTS.length)], mon = document.querySelector('[data-xo="botMon"]');
-      const text = mon && mon.checked && Math.random() * 100 < num('botMonPct', 10) ? 'MON' : nextDemoCountry();
-      api.ctl({ type: 'command', user, uid: 'bot-' + user, text, id: 'bot' + (++seq), demo: true });      // (no log entry, no gifts, 10 points like a normal viewer: demo = the once-per-round rule does not hold back the invented viewers)
-      sent++;
-    }
-    timer = setTimeout(tick, Math.max(0.2, num('botSpeed', 3)) * 1000 * (0.6 + Math.random() * 0.8));
-  };
-  setInterval(() => { if (on() && !timer) tick(); const s = $('botStat'); if (s) s.textContent = on() ? 'Bots laufen: ' + sent + ' Nachrichten gesendet' + (frozen ? ' (Spiel ist angehalten)' : '') : 'aus'; }, 1000);
-}
 
 // ================= own sounds =================
 // the same sound can stand in several groups (it is the same file): the groups only help to find it
