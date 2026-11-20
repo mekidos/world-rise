@@ -1112,6 +1112,21 @@ if ($('optQuality') && api.getQuality) {
   cfgReady.then(c => { const o = c.xopts || {}; for (const f of fields) if (o[f.dataset.xo] !== undefined) { if (f.type === 'checkbox') f.checked = !!o[f.dataset.xo]; else f.value = o[f.dataset.xo]; if (f.type === 'range') rv(f); } window.__xoPush(); });
 }
 
+// ================= choice buttons (instead of pull-down menus): each group belongs to a hidden field with data-xo =================
+{
+  const groups = [...document.querySelectorAll('.choice[data-for]')];
+  const sync = () => {
+    for (const g of groups) { const f = document.querySelector('input[data-xo="' + g.dataset.for + '"]'); if (!f) continue; for (const b of g.querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === String(f.value)); }
+    const by = (document.querySelector('input[data-xo="endBy"]') || {}).value, mn = (document.querySelector('input[data-xo="endMinutes"]') || {}).value, on = document.querySelector('[data-xo="endOn"]');
+    const show = (id, v) => { const e = $(id); if (e) e.style.display = v ? '' : 'none'; };
+    show('endMinBox', by !== 'rounds'); show('endRoundBox', by === 'rounds'); show('endCustomRow', mn === 'custom');
+    if ($('endBox') && on) $('endBox').classList.toggle('off', !on.checked);
+  };
+  for (const g of groups) for (const b of g.querySelectorAll('button')) b.onclick = () => { const f = document.querySelector('input[data-xo="' + g.dataset.for + '"]'); if (!f) return; f.value = b.dataset.v; f.dispatchEvent(new Event('change', { bubbles: true })); sync(); };
+  const on = document.querySelector('[data-xo="endOn"]'); if (on) on.addEventListener('change', sync);
+  sync(); setInterval(sync, 700);      // (the saved values arrive a moment after the start)
+}
+
 // ================= game window size =================
 {
   const show = i => { if (i) $('gwSize').textContent = 'Spielbild jetzt ' + i.w + ' × ' + i.h + ' Pixel (zulässig auf diesem Bildschirm: ' + i.minW + ' bis ' + i.maxW + ' Pixel Breite)'; };
