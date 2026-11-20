@@ -655,7 +655,13 @@ $('demoSpeed').oninput = () => { $('demoLbl').textContent = parseFloat($('demoSp
 }
 function drawSounds(names) {
   document.querySelectorAll('.snd').forEach(row => { const n = (names || {})[row.dataset.snd]; row.children[1].textContent = n || 'eingebaut'; row.children[1].style.color = n ? 'var(--ok)' : ''; });
+  document.querySelectorAll('[data-sndst]').forEach(b => { const n = (names || {})[b.dataset.sndst]; b.textContent = n ? 'eigene Datei: ' + n : 'mitgelieferter Ton'; b.style.color = n ? 'var(--ok)' : ''; });
 }
+document.querySelectorAll('[data-sndplay]').forEach(b => { b.onclick = () => api.ctl({ type: 'sfxTest', name: b.dataset.sndplay }); });
+document.querySelectorAll('[data-sndpick]').forEach(b => { b.onclick = async () => drawSounds(await api.soundPick(b.dataset.sndpick)); });
+document.querySelectorAll('[data-sndclear]').forEach(b => { b.onclick = async () => drawSounds(await api.soundClear(b.dataset.sndclear)); });
+$('stTest').onclick = () => api.ctl({ type: 'doom', kind: 'station' });
+$('mawTest').onclick = () => api.ctl({ type: 'doom', kind: 'maw' });
 document.querySelectorAll('.snd').forEach(row => {
   row.children[2].onclick = async () => drawSounds(await api.soundPick(row.dataset.snd));
   row.children[3].onclick = async () => drawSounds(await api.soundClear(row.dataset.snd));

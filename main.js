@@ -250,14 +250,22 @@ ipcMain.handle('music:play', (_e, i, loop) => {
   catch { return false; }
 });
 // own sound files instead of the built-in sounds (name: 'cheer', 'win', 'point')
-const soundNames = () => { const s = readCfg().sounds || {}; const o = {}; for (const k of Object.keys(s)) o[k] = path.basename(s[k]); return o; };
+const soundNames = () => { const s = readCfg().sounds || {}; const o = {}; for (const k of Object.keys(s)) o[k] = path.basename(s[k]).replace(/^[a-z0-9]+__/i, ''); return o; };
 function sendSound(name) {
   const f = (readCfg().sounds || {})[name];
   try { toGame('ctl', { type: 'sound', name, data: f ? fs.readFileSync(f) : null }); } catch { toGame('ctl', { type: 'sound', name, data: null }); }
 }
 ipcMain.handle('sound:pick', async (_e, name) => {
   const r = await dialog.showOpenDialog(ctlWin, { filters: [{ name: 'Audio', extensions: ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac', 'opus'] }], properties: ['openFile'] });
-  if (!r.canceled && r.filePaths[0]) { writeCfg({ sounds: { ...(readCfg().sounds || {}), [name]: r.filePaths[0] } }); sendSound(name); }
+  if (!r.canceled && r.filePaths[0]) {
+    let f = r.filePaths[0];
+    try {      // copied into the program's own folder "toene"
+      const d = userDir('toene'); fs.mkdirSync(d, { recursive: true });
+      const dest = path.join(d, String(name).replace(/[^a-z0-9]/gi, '') + '__' + path.basename(f).replace(/[^\w .()\-]/g, '_'));
+      fs.copyFileSync(f, dest); f = dest;
+    } catch { /* the original stays in use */ }
+    writeCfg({ sounds: { ...(readCfg().sounds || {}), [name]: f } }); sendSound(name);
+  }
   return soundNames();
 });
 ipcMain.handle('sound:clear', (_e, name) => { const s = { ...(readCfg().sounds || {}) }; delete s[name]; writeCfg({ sounds: s }); sendSound(name); return soundNames(); });
