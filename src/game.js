@@ -939,6 +939,7 @@ function doom(kind = 'station') {
     if (round.no !== no || round.state !== 'play') return;
     round.state = 'over'; flushQueue(); hud.setHint('stop'); hud.setTimer(0); hud.setDouble(false); hud.setMon(null);
     hud.gameOver((x, y, col) => hitFx.pop(x, y, col, 9), opts.overOut); sfx('lead');
+    if (scores.size === 0) { setTimeout(() => { if (round.no === no && round.state === 'over') startRound(); }, 5000); return; }      // nobody scored: no ranking and no podium, the next game starts 5 seconds after the burst (the pieces fly together again in startRound)
     setTimeout(() => {
       if (round.no !== no || round.state !== 'over') return;
       if (globe.rebuild()) sfx('rebuild');

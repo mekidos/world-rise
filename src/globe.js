@@ -1918,6 +1918,17 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       rig.add(headM); modelOn = true;
     }
     mawReload = loadHead; loadHead();
+    // the suction: a pink whirl of light arms and rings that run into the mouth, drawn over the head and over the flying pieces
+    const suckU = { time: timeU, amt: { value: 0 } };
+    const suckFx = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: suckU, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float time; uniform float amt; varying vec2 vUv;
+        void main() { vec2 d = (vUv - 0.5) * 2.0; float r = length(d), a = atan(d.y, d.x);
+          float arms = pow(max(sin(a * 3.0 + log(r + 0.04) * 6.0 + time * 9.0), 0.0), 3.0), ring = pow(max(sin(r * 14.0 + time * 14.0), 0.0), 4.0) * 0.5;
+          float fall = smoothstep(1.0, 0.25, r) * smoothstep(0.0, 0.22, r);
+          vec3 col = mix(vec3(1.0, 0.35, 0.7), vec3(1.0, 0.92, 1.0), arms);
+          gl_FragColor = vec4(col * (arms * 0.85 + ring * 0.45) * fall * amt, 1.0); }` }));
+    suckFx.renderOrder = 48; suckFx.layers.enable(1); suckFx.frustumCulled = false; suckFx.visible = false; suckFx.position.set(-0.02, -0.04, 0.22); suckFx.scale.setScalar(1.7); rig.add(suckFx);
     /** which film runs now: t = time of the monster, fire = it destroys the globe */
     function headFrame(t, fire) {
       let name = 'lauern', t0 = 0;
@@ -1929,7 +1940,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       c.tex.repeat.set(1 / c.cols, 1 / c.rows); c.tex.offset.set((fi % c.cols) / c.cols, 1 - (Math.floor(fi / c.cols) + 1) / c.rows);
       const bs = headM.userData.base, k = c.fa ? CLIPS.lauern.fa / c.fa : 1; return bs;
     }
-    return { g, reset() { g.visible = true; rig.scale.setScalar(1); rig.rotation.z = 0; for (const w of waves) w.visible = false; }, update(t, dt, fire) {
+    return { g, reset() { g.visible = true; rig.scale.setScalar(1); rig.rotation.z = 0; suckFx.visible = false; for (const w of waves) w.visible = false; }, update(t, dt, fire) {
       P0.copy(hover(t, 1.2, 0.32, 0.5)); g.position.copy(P0);
       mouth.lookAt(mw.copy(gL).add(tV3.set(0, 0, 3)).applyMatrix4(camera.matrixWorld)); mouth.position.set(modelOn ? -0.02 : 0, modelOn ? -0.04 : -0.06, modelOn ? 0.2 : 0.19);
       let kiss = 0, open = 0;
@@ -1953,7 +1964,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         }
         if (MON.burst) {
           const s = ease3((t - (hitT + 1.0)) / 2.0); open = Math.max(open, ease3((t - (hitT + 0.85)) / 0.4));
-          rig.scale.setScalar(1 + 0.9 * s);                                          // the more it swallows, the fatter it gets
+          rig.scale.setScalar(1 + 0.9 * s); rig.scale.multiplyScalar(1 + 0.035 * Math.sin(t * 17) * Math.min(1, s * 3));      // the more it swallows, the fatter it gets (and it throbs)
+          suckFx.visible = !MON.done; suckU.amt.value = ease3((t - MON.burstT) / 0.5) * (1 - ease3((t - (hitT + 3.0)) / 0.2)); suckFx.rotation.z = 0;
           const v = ease3((t - (hitT + 2.4)) / 0.8); if (v > 0) { rig.scale.multiplyScalar(1 + 0.06 * Math.sin(t * 70) * v); g.position.x += (Math.random() - 0.5) * 0.04 * v; g.position.y += (Math.random() - 0.5) * 0.04 * v; if (!MON.c1b) { MON.c1b = 1; cue('squeeze'); } }
           if (t > hitT + 3.2 && !MON.done) { MON.done = true; origin.copy(g.getWorldPosition(mw2)); releasePieces(origin); cue('boom'); g.visible = false; breakApart(g, 1.6, 0.9); }      // it bursts like the globe did (only its own pieces; the globe is destroyed just once)
         }
@@ -2214,7 +2226,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   function startMonster(kind, mode, cueFn) {
     if (!monsters[kind] || MON.kind || boom.t >= 0) return false;
     camera.updateMatrixWorld();
-    Object.assign(MON, { kind, mode, t: 0, done: false, cue: cueFn || null, side: Math.random() < 0.5 ? -1 : 1, ang: [-1.0, -0.7, -0.35, 0, 0.35, 0.7, 1.0][Math.floor(Math.random() * 7)], ex: 0, ey: 0, hit: -1, c1: 0, c1b: 0, c2: 0, c3: 0, c4: 0, land: false, split: false, breakAt: 0, burst: false, shat: false, mset: false, stset: false, beamedAway: false });
+    Object.assign(MON, { kind, mode, t: 0, done: false, cue: cueFn || null, side: kind === 'maw' ? 1 : Math.random() < 0.5 ? -1 : 1, ang: [-1.0, -0.7, -0.35, 0, 0.35, 0.7, 1.0][Math.floor(Math.random() * 7)], ex: 0, ey: 0, hit: -1, c1: 0, c1b: 0, c2: 0, c3: 0, c4: 0, land: false, split: false, breakAt: 0, burst: false, shat: false, mset: false, stset: false, beamedAway: false });
     { const q = Math.random() * 2 - 1, n = Math.hypot(0.5 + Math.random() * 0.5, q); MON.ex = -MON.side * (0.5 + Math.random() * 0.5) / n; MON.ey = q / n; }      // a harmless monster leaves the picture in a direction of its own
     clearDebris();
     MON.D = camera.position.length() - 0.95; MON.hh = Math.tan(FOV / 2 * DEG) * MON.D; MON.hw = MON.hh * RENDER_W / RENDER_H;
@@ -2285,7 +2297,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     for (const bb of boomSprites) { bb.position.copy(from); bb.visible = true; }      // flash, shock wave and glow start again at the maw
   }
   function explode(o = {}) {
-    boom.pull = o.pull || null; const org = o.origin || tV3.set(0, 0, 0); frag.position.copy(org); for (const bb of boomSprites) bb.position.copy(org);
+    boom.pull = o.pull || null; for (const m of fragMeshes) { m.renderOrder = o.pull ? 46 : 0; const mt = m.material; if (mt.transparent !== !!o.pull) { mt.transparent = !!o.pull; mt.needsUpdate = true; } }      // (while the maw sucks them in they are drawn over its head, so you see them fly into the mouth)
+    const org = o.origin || tV3.set(0, 0, 0); frag.position.copy(org); for (const bb of boomSprites) bb.position.copy(org);
     for (let i = 0; i < FR; i++) {
       const q = fr[i], kind = i < NR ? 0 : i < NR + NG ? 1 : 2, d = tmp.randomDirection();
       q.p.copy(d).multiplyScalar(1.0 + Math.random() * 0.03); q.p0.copy(q.p);      // the pieces start on the surface of the globe: they are the globe, and when they fly back they form it again (a shell of stones), then the real globe appears
@@ -2335,7 +2348,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     const t = boom.t, k = Math.exp(-0.8 * dt), pw = boom.pull ? boom.pull.getWorldPosition(mE).sub(frag.position) : null, kp = Math.exp(-2.2 * dt);
     for (let i = 0; i < FR; i++) {
       const q = fr[i];
-      if (pw && t > 0.3) { mF.copy(pw).sub(q.p); const d = mF.length(); q.v.multiplyScalar(kp).addScaledVector(mF.normalize(), dt * (4 + t * 7)); q.k = Math.min(q.k, Math.max(0, (d - 0.04) / 0.4)); }      // swallowed
+      if (pw && t > 0.3) { mF.copy(pw).sub(q.p); const d = mF.length(); mF.normalize(); q.v.multiplyScalar(kp).addScaledVector(mF, dt * (4 + t * 7)); q.v.x -= mF.y * dt * 2.6 / (d + 0.3); q.v.y += mF.x * dt * 2.6 / (d + 0.3); q.k = Math.min(q.k, Math.max(0, (d - 0.04) / 0.55)); }      // they spiral into the mouth and shrink on the way      // swallowed
       else q.v.multiplyScalar(k);      // no force back to the middle: the pieces only slow down by themselves and drift apart
       q.p.addScaledVector(q.v, dt);
       fm.compose(q.p, fq.setFromAxisAngle(q.ax, q.sp * t * (0.3 + 0.7 * k)), mG.copy(q.s).multiplyScalar(q.k)); q.m.setMatrixAt(q.j, fm);
