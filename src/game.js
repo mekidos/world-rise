@@ -46,7 +46,7 @@ const opts = {
     kraken: true, golem: true, worm: true, maw: true, frost: true, mypic: true,
     roseBonus: true, wfx_pop: false, monBar: true, monReset: true, wfx_alarm: true, wfx_drop: true, wfx_roll: true, wfx_portal: true, wfx_avatars: true, wfx_intro: true },
   coinPts: 1,      // points per coin of a gift
-  x: { mawLead: 0.4, stationDelay: 0, thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
+  x: { stationOld: true, mawLead: 0.4, stationDelay: 0, thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
   rosePts: 50,
   doomSec: 3,      // seconds between the bursting of the globe and its rebuilding (then the result screen follows)
   mon: { need: 100, gap: 0 },      // the MON bar: how many times the word must be typed, and the pause (seconds) one viewer has to keep
@@ -984,7 +984,7 @@ function doom(kind = 'station') {
   if (round.no !== no || round.state !== 'play') return;
   if (MONSTERS.includes(kind)) {      // each monster destroys the globe in its own way and calls for its sounds itself
     globe.setMawLead(opts.x.mawLead ?? 0.4); globe.setStationDelay(opts.x.stationDelay ?? 0);
-    const ok = globe.monster(kind, 'fire', n => { if (!still()) return; if (kind === 'station' && ['lead', 'charge', 'laser'].includes(n)) return; if (n === 'bang') { sfx('boom'); return; } if (!(kind === 'station' && n === 'boom')) sfx(n);      // (the battle station has its own complete sound: the single sounds stay quiet)
+    const ok = globe.monster(kind, 'fire', n => { if (!still()) return; if (kind === 'station' && ['lead', 'charge', 'laser', 'whoosh'].includes(n)) return; if (kind === 'station' && ['crack', 'boom'].includes(n) && opts.x.stationOld === false) { if (n === 'boom') { pops(); afterBoom(); } return; } if (n === 'bang') { sfx('boom'); return; } sfx(n);      // (the battle station has its own complete sound: the single sounds stay quiet)
  if (n === 'boom') { pops(); afterBoom(); } });
     if (!ok) { round.doomed = false; round.wheelDoom = false; monShow(); }      // (could not start: the game goes on instead of standing still)
     return;

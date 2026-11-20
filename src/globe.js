@@ -2293,6 +2293,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       if (fire) fleetUpdate(t, A, T_BEAM);      // the satellites build up around the globe and shoot with it
       if (t >= T_BEAM && !MON.done) {
         if (!MON.c3) { MON.c3 = 1; cue('laser'); }
+        if (!MON.ck && t > T_BEAM + 0.3) { MON.ck = 1; cue('crack'); }      // the globe starts to wobble and crack
         const s = Math.min(1, (t - T_BEAM) / 1.6), w = 0.004 + 0.12 * Math.pow(s, 1.6), grow = Math.min(1, (t - T_BEAM) / 0.14);
         dir.copy(A).sub(g.position).normalize(); mo.copy(g.position).addScaledVector(dir, 0.19);
         const len = mo.distanceTo(A) * grow;
@@ -2312,7 +2313,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   function startMonster(kind, mode, cueFn) {
     if (!monsters[kind] || MON.kind || boom.t >= 0) return false;
     camera.updateMatrixWorld();
-    Object.assign(MON, { kind, mode, t: 0, done: false, cue: cueFn || null, side: kind === 'maw' ? 1 : Math.random() < 0.5 ? -1 : 1, ang: [-1.0, -0.7, -0.35, 0, 0.35, 0.7, 1.0][Math.floor(Math.random() * 7)], ex: 0, ey: 0, hit: -1, cs: 0, c1: 0, c1b: 0, c2: 0, c3: 0, c4: 0, land: false, split: false, breakAt: 0, burst: false, shat: false, mset: false, stset: false, beamedAway: false });
+    Object.assign(MON, { kind, mode, t: 0, done: false, cue: cueFn || null, side: kind === 'maw' ? 1 : Math.random() < 0.5 ? -1 : 1, ang: [-1.0, -0.7, -0.35, 0, 0.35, 0.7, 1.0][Math.floor(Math.random() * 7)], ex: 0, ey: 0, hit: -1, cs: 0, ck: 0, c1: 0, c1b: 0, c2: 0, c3: 0, c4: 0, land: false, split: false, breakAt: 0, burst: false, shat: false, mset: false, stset: false, beamedAway: false });
     { const q = Math.random() * 2 - 1, n = Math.hypot(0.5 + Math.random() * 0.5, q); MON.ex = -MON.side * (0.5 + Math.random() * 0.5) / n; MON.ey = q / n; }      // a harmless monster leaves the picture in a direction of its own
     clearDebris();
     MON.D = camera.position.length() - 0.95; MON.hh = Math.tan(FOV / 2 * DEG) * MON.D; MON.hw = MON.hh * RENDER_W / RENDER_H;
