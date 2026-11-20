@@ -435,7 +435,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
 
   // ---------- countries ----------
   const res = new THREE.Vector2(RW, RH);
-  const lineMat = new LineMaterial({ color: 0x0a1026, linewidth: 2.0, resolution: res });
+  const lineMat = new LineMaterial({ color: 0xffc800, linewidth: 1.5, resolution: res });      // the borders of all countries: a thin yellow line
   const lineMatHot = new LineMaterial({ color: 0xfff27a, linewidth: 2.4, resolution: res });
   const lineMatGlow = new LineMaterial({ color: 0xffc21a, linewidth: 9, resolution: res, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
   const whiteTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); whiteTex.needsUpdate = true;

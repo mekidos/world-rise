@@ -13,7 +13,7 @@ const DEFAULT_TABS = [
   { id: 'layout', name: 'Einblendungen', blocks: ['layout'] },
   { id: 'chat', name: 'TikTok-Chat', blocks: ['chat'] },
   { id: 'round', name: 'Runde', blocks: ['round'] },
-  { id: 'test', name: 'Test', blocks: ['showall', 'covers', 'test'] },
+  { id: 'test', name: 'Test', blocks: ['showall', 'covers', 'test', 'bots'] },
   { id: 'audio', name: 'Musik und Ton', blocks: ['music', 'sounds', 'audioout'] },
   { id: 'look', name: 'Aussehen', blocks: ['hit', 'giftev', 'ideas', 'details', 'globeev', 'wheelfx', 'monbar', 'avatar', 'picedit', 'cloudpics', 'texts'] },
   { id: 'doomtab', name: 'DOOM', blocks: ['doom', 'wheelfx', 'blackfx', 'wheelicons', 'monbar'] },
@@ -67,7 +67,7 @@ function normalize(saved) {
   }
   if (!t.find(x => x.id === '__gear')) t.unshift({ id: '__gear', name: '\u2699', cols: [] });
   for (const d of DEFAULT_TABS) for (const b of d.blocks) if (!seen.has(b) && !HIDE.has(b)) {      // new blocks go to the tab where they belong by default, or the first tab
-    const x = (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (['doom', 'wheelicons'].includes(b) && t.find(q => /^doom$/i.test(q.name))) || (b === 'covers' && t.find(q => /^aussehen$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
+    const x = (b === 'bots' && t.find(q => /bot/i.test(q.name))) || (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (['doom', 'wheelicons'].includes(b) && t.find(q => /^doom$/i.test(q.name))) || (b === 'covers' && t.find(q => /^aussehen$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
   }
   const gi = t.findIndex(x => x.id === '__gear'); if (gi > 0) t.unshift(...t.splice(gi, 1));
   t[0].name = '\u2699';
@@ -642,6 +642,25 @@ $('demoBtn').onclick = () => {
 $('demoQuiet').onclick = () => { demoQuiet = !demoQuiet; $('demoQuiet').textContent = demoQuiet ? 'Demo-Kommentare wieder an' : 'Demo-Kommentare stoppen'; $('demoQuiet').classList.toggle('on', demoQuiet); };
 $('demoWheel').onclick = () => api.ctl({ type: 'wheel' });
 $('demoSpeed').oninput = () => { $('demoLbl').textContent = parseFloat($('demoSpeed').value).toFixed(1); };
+
+// ================= bot players: invented viewers who type country names so that something always happens =================
+{
+  const BOTS = ['Mia', 'Leon', 'Sofia', 'Noah', 'Emma', 'Lukas', 'Aylin', 'Mateo', 'Yuki', 'Omar', 'Chloe', 'Ivan', 'Zara', 'Diego', 'Hana', 'Tom', 'Lena', 'Finn', 'Nora', 'Elias', 'Ida', 'Paul', 'Lea', 'Ben', 'Maya', 'Jonas', 'Amira', 'Felix', 'Clara', 'Theo', 'Ella', 'Jan', 'Luna', 'Ali', 'Anna', 'Max', 'Sara', 'Tim', 'Eva', 'Karl'];
+  let timer = null, seq = 0, sent = 0;
+  const on = () => { const f = document.querySelector('[data-xo="botsOn"]'); return !!(f && f.checked); };
+  const num = (k, d) => { const f = document.querySelector('[data-xo="' + k + '"]'); const v = f ? parseFloat(f.value) : NaN; return Number.isFinite(v) ? v : d; };
+  const tick = () => {
+    timer = null; if (!on()) return;
+    if (!frozen) {
+      const user = 'Bot ' + BOTS[Math.floor(Math.random() * BOTS.length)], mon = document.querySelector('[data-xo="botMon"]');
+      const text = mon && mon.checked && Math.random() * 100 < num('botMonPct', 10) ? 'MON' : nextDemoCountry();
+      api.ctl({ type: 'command', user, uid: 'bot-' + user, text, id: 'bot' + (++seq), demo: true });      // (no log entry, no gifts, 10 points like a normal viewer: demo = the once-per-round rule does not hold back the invented viewers)
+      sent++;
+    }
+    timer = setTimeout(tick, Math.max(0.2, num('botSpeed', 3)) * 1000 * (0.6 + Math.random() * 0.8));
+  };
+  setInterval(() => { if (on() && !timer) tick(); const s = $('botStat'); if (s) s.textContent = on() ? 'Bots laufen: ' + sent + ' Nachrichten gesendet' + (frozen ? ' (Spiel ist angehalten)' : '') : 'aus'; }, 1000);
+}
 
 // ================= own sounds =================
 // the same sound can stand in several groups (it is the same file): the groups only help to find it
