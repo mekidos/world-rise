@@ -156,13 +156,15 @@ const buffers = {
   mawroar: render(0.05, () => 0),
   // the whole destruction by the battle station as one sound (loaded from assets/sounds/station.mp3)
   stationsnd: render(0.05, () => 0),
+  // the eerie sound that announces a threat (monsters, hero, cat): loaded from assets/sounds/monwarn.mp3
+  monwarn: render(0.05, () => 0),
   // last ten seconds
   tick: render(0.06, t => Math.sin(TAU * 1400 * t) * Math.exp(-t * 70) * 0.4)
 };
 
 // own sound files (chosen in the settings window) replace the built-in sounds
 const builtIn = { ...buffers };
-for (const [nm, file] of [['mawroar', 'maw_roar'], ['stationsnd', 'station']]) { const x = new XMLHttpRequest(); x.open('GET', 'assets/sounds/' + file + '.mp3'); x.responseType = 'arraybuffer';
+for (const [nm, file] of [['mawroar', 'maw_roar'], ['stationsnd', 'station'], ['monwarn', 'monwarn']]) { const x = new XMLHttpRequest(); x.open('GET', 'assets/sounds/' + file + '.mp3'); x.responseType = 'arraybuffer';
   x.onload = () => { if (x.status !== 0 && x.status >= 400) return; actx.decodeAudioData(x.response).then(b => { if (buffers[nm] === builtIn[nm]) buffers[nm] = b; builtIn[nm] = b; }).catch(() => {}); };
   x.send(); }
 export async function setCustomSound(name, bytes) {
@@ -175,7 +177,7 @@ export async function setCustomSound(name, bytes) {
 let activeVoices = 0; const lastPlayed = {};
 const MAX_VOICES = 12;
 const MIN_GAP = { chomp: 0.15, point: 0.05, whoosh: 0.25, lead: 0.8, tick: 0.2 };
-const DUCK = { stationsnd: 0.5, mawroar: 0.6, kiss: 0.2, wave: 0.55, roar: 0.5, punch: 0.65, squeeze: 0.4, crack: 0.3, drill: 0.45, suck: 0.45, chomp: 0.3, freeze: 0.35, beam: 0.3, gong: 0.65, charge: 0.45, laser: 0.5, boom: 0.6, rebuild: 0.5, cheer: 0.5, win: 0.55, lead: 0.4, point: 0.2, whoosh: 0.1, tick: 0.1 };
+const DUCK = { monwarn: 0.4, stationsnd: 0.5, mawroar: 0.6, kiss: 0.2, wave: 0.55, roar: 0.5, punch: 0.65, squeeze: 0.4, crack: 0.3, drill: 0.45, suck: 0.45, chomp: 0.3, freeze: 0.35, beam: 0.3, gong: 0.65, charge: 0.45, laser: 0.5, boom: 0.6, rebuild: 0.5, cheer: 0.5, win: 0.55, lead: 0.4, point: 0.2, whoosh: 0.1, tick: 0.1 };
 export function sfx(name, rate = 1) {
   const now = actx.currentTime;
   if (!buffers[name] || activeVoices >= MAX_VOICES || now - (lastPlayed[name] ?? -9) < (MIN_GAP[name] ?? 0.02)) return;

@@ -344,7 +344,7 @@
 </div></section>
 <section class="blk " data-blk="sounds" data-title="Eigene Töne"><div class="bb">
       <p class="hint">Jeder Ton lässt sich durch eine eigene Datei ersetzen. Möglich sind MP3, WAV, OGG, M4A, AAC, FLAC und OPUS. Kurze Töne (unter 5 Sekunden) funktionieren am besten.</p>
-      <div class="row" id="roarRow" style="flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;padding:8px;border:1px dashed #556;border-radius:6px"><label class="sw" style="margin:0"><input type="checkbox" data-xo="monRoar" checked><span class="tr"><i></i></span><em>Brüllen der Monster (Auftritt und Zerstörung)</em></label><button class="sec" data-sndplay="roar">&#9654; Probe hören</button><button class="sec" data-sndpick="roar">Ton austauschen...</button><button class="sec" data-sndclear="roar">Zurück zum eingebauten Ton</button><b data-sndst="roar" style="font-weight:600"></b><span class="hint" style="flex-basis:100%;margin:0">Eine Sounddatei kannst du auch einfach hierher ziehen (dieses Feld, und ebenso die Tonfelder beim Schlund-Kopf). Sie wird in den Programmordner kopiert.</span></div>
+      <div class="row" id="roarRow" style="flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;padding:8px;border:1px dashed #556;border-radius:6px"><label class="sw" style="margin:0"><input type="checkbox" data-xo="monRoar" checked><span class="tr"><i></i></span><em>Unheimliches Ankündigungs-Geräusch vor dem Auftritt (Kraken, Riesenwurm, Schlund, Meteor, Death Star, Superheld, Lucky Cat; bei Auftritt und Zerstörung)</em></label><button class="sec" data-sndplay="monwarn">&#9654; Probe hören</button><button class="sec" data-sndpick="monwarn">Ton austauschen...</button><button class="sec" data-sndclear="monwarn">Zurück zum eingebauten Ton</button><b data-sndst="monwarn" style="font-weight:600"></b><span class="hint" style="flex-basis:100%;margin:0">Eine Sounddatei kannst du auch einfach hierher ziehen (dieses Feld, und ebenso die Tonfelder beim Schlund-Kopf). Sie wird in den Programmordner kopiert.</span></div>
       <div id="sndList"></div>
 </div></section>
 <section class="blk " data-blk="audioout" data-title="Tonausgabe"><div class="bb">
@@ -383,7 +383,8 @@
         <option value="off">Kein Zusatzeffekt</option>
       </select>
       <p class="hint">Atlantis bekommt immer Seifenblasen, kein anderes Land.</p>
-      <label class="chk"><input type="checkbox" class="flag" data-flag="dust" checked> Staubwolken: dunkle, erdfarbene Wolken ziehen rund um das Land, wenn es hochschnellt (zusätzlich zum gewählten Effekt)</label>
+      <label>Staubwolken am glühenden Rand, wenn das Land hochschnellt (zusätzlich zum gewählten Effekt)</label>
+      <select data-xo="dustStyle"><option value="off">Aus</option><option value="1">1 Erdstaub (braun)</option><option value="2">2 Sandstaub (hell)</option><option value="3">3 Vulkanasche (dunkelgrau)</option><option value="4">4 Rote Wüstenerde</option><option value="5">5 Weiße Rauchwolken</option><option value="6">6 Grauer Betonstaub</option><option value="7">7 Goldener Glitzerstaub</option><option value="8">8 Schlammspritzer</option><option value="9">9 Steinbrocken und Staub</option><option value="10">10 Glut und Asche</option><option value="mix">Abwechselnd (jedes Mal ein anderer Stil)</option></select>
 
 </div></section>
 <section class="blk " data-blk="ideas" data-title="Spielideen"><div class="bb">

@@ -9,6 +9,19 @@ const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
+/** the ten styles of the dust clouds at the rim of a rising country */
+export const DUSTS = [
+  { name: 'Erdstaub (braun)', cols: ['#97774e', '#86683f', '#a88658', '#7a5d38', '#b09060'], size: 1, speed: 1, n: 30, waves: 3, gap: 240, life: [1.1, 2.0], g: 0, rise: -6, al: 1 },
+  { name: 'Sandstaub (hell)', cols: ['#d9bf8a', '#cdb07a', '#e6d0a0', '#c2a56e'], size: 1.1, speed: 1.1, n: 30, waves: 3, gap: 240, life: [1.1, 2.0], g: 0, rise: -10, al: 0.95 },
+  { name: 'Vulkanasche (dunkelgrau)', cols: ['#4a4540', '#5a534c', '#3a3632', '#6a625a'], size: 1.2, speed: 0.9, n: 32, waves: 3, gap: 260, life: [1.4, 2.4], g: 0, rise: -30, al: 0.95 },
+  { name: 'Rote Wüstenerde', cols: ['#b5623a', '#a0522d', '#c97a4a', '#8e4528'], size: 1, speed: 1, n: 30, waves: 3, gap: 240, life: [1.1, 2.0], g: 0, rise: -6, al: 1 },
+  { name: 'Weiße Rauchwolken', cols: ['#f2f2f2', '#e2e2e2', '#ffffff', '#d4d8dc'], size: 1.3, speed: 0.8, n: 26, waves: 3, gap: 260, life: [1.4, 2.4], g: 0, rise: -25, al: 0.85 },
+  { name: 'Grauer Betonstaub', cols: ['#9a9a98', '#8a8a88', '#b0b0ae', '#7c7c7a'], size: 1, speed: 1.1, n: 30, waves: 3, gap: 240, life: [1.0, 1.9], g: 0, rise: 0, al: 0.95 },
+  { name: 'Goldener Glitzerstaub', cols: ['#ffd84a', '#ffe98a', '#ffb800', '#fff3b0'], size: 0.9, speed: 1.1, n: 34, waves: 3, gap: 220, life: [1.0, 1.8], g: 0, rise: -20, al: 0.9, add: true, embers: 0.5 },
+  { name: 'Schlammspritzer', cols: ['#4e3a26', '#5e4630', '#3e2e1e', '#6a523a'], size: 0.7, speed: 1.4, n: 36, waves: 2, gap: 200, life: [0.8, 1.4], g: 520, rise: -80, al: 1, chunks: 0.4 },
+  { name: 'Steinbrocken und Staub', cols: ['#8a7a66', '#7a6c58', '#9c8c76', '#6a5e4c'], size: 0.95, speed: 1.2, n: 30, waves: 3, gap: 220, life: [1.0, 1.8], g: 120, rise: -20, al: 1, chunks: 0.9 },
+  { name: 'Glut und Asche', cols: ['#5a4a40', '#6a5648', '#4a3c34', '#7a645a'], size: 1, speed: 1, n: 30, waves: 3, gap: 240, life: [1.2, 2.2], g: 0, rise: -30, al: 0.95, embers: 0.9 },
+];
 export function createHitFx(hud, globe) {
   const cv = document.createElement('canvas');
   cv.width = 720; cv.height = 1280;
@@ -445,9 +458,9 @@ export function createHitFx(hud, globe) {
         g.strokeStyle = col; g.lineWidth = w * (p.w || 1); g.beginPath(); p.pts.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.stroke();
       }
     } else if (p.k === 'dust') {      // a soft earth-coloured cloud that grows and drifts around the country
-      p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-0.8 * dt); p.vy *= Math.exp(-0.8 * dt);
+      p.vy += (p.g || 0) * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-0.8 * dt); p.vy *= Math.exp(-0.8 * dt);
       const r = p.size * (0.55 + 0.9 * Math.min(1, p.age / (p.life * 0.8))), a = Math.min(1, p.age * 6) * Math.pow(1 - u, 1.3) * p.al;
-      g.globalCompositeOperation = 'source-over'; g.globalAlpha = a;
+      g.globalCompositeOperation = p.add ? 'lighter' : 'source-over'; g.globalAlpha = a;
       const gr = g.createRadialGradient(p.x, p.y, r * 0.1, p.x, p.y, r);
       gr.addColorStop(0, p.color + 'ff'); gr.addColorStop(0.6, p.color + 'cc'); gr.addColorStop(1, p.color + '00');
       g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, r, 0, TAU); g.fill();
@@ -605,15 +618,18 @@ export function createHitFx(hud, globe) {
       return kind;
     },
     /** dark earth-coloured dust clouds all around a country that shoots up (on top of the chosen effect) */
-    dust(id) {
+    /** puffs of dust that come out of the glowing rim at the SIDES of a country (the earth under it is pushed out); v = 1..10 (a style), see DUSTS */
+    dust(id, v = 1) {
       const p = globe.screenPos(id); if (!p || !p.visible) return;
-      const rad = Math.max(12, (p.topY != null ? (p.y - p.topY) * H : 40)), cols = ['#97774e', '#86683f', '#a88658', '#7a5d38', '#b09060'];
-      const sz = Math.max(6, Math.min(26, rad * 0.3)), sp0 = Math.max(20, Math.min(110, rad * 0.9));      // small countries: small puffs that do not travel far
-      // the earth below the country is pushed out at its rim: the puffs start ON the outline and drift outwards, in waves
-      for (let w = 0; w < 3; w++) later(w * 240, () => {
-        for (const o of globe.outline(id, 34)) {
-          const sp = sp0 * rnd(0.5, 1.2);
-          parts.push({ k: 'dust', x: o.x * W + o.ox * sz * 0.3, y: o.y * H + o.oy * sz * 0.3, vx: o.ox * sp, vy: o.oy * sp - 6, life: rnd(1.1, 2.0), age: 0, size: sz * rnd(0.7, 1.3), al: rnd(0.8, 1), color: pick(cols) });
+      const d = DUSTS[(Math.max(1, Math.min(DUSTS.length, +v || 1))) - 1];
+      const rad = Math.max(12, (p.topY != null ? (p.y - p.topY) * H : 40)), sz = Math.max(5, Math.min(26, rad * 0.3)) * d.size, sp0 = Math.max(24, Math.min(120, rad * 0.9)) * d.speed;
+      // the country rises: every wave takes the outline where it is NOW, and the puffs start a little OUTSIDE the rim and travel away from it
+      for (let w = 0; w < d.waves; w++) later(w * d.gap, () => {
+        for (const o of globe.outline(id, d.n)) {
+          const sp = sp0 * rnd(0.5, 1.2), off = sz * 0.9;
+          parts.push({ k: 'dust', x: o.x * W + o.ox * off, y: o.y * H + o.oy * off, vx: o.ox * sp, vy: o.oy * sp + d.rise, g: d.g, add: d.add, life: rnd(d.life[0], d.life[1]), age: 0, size: sz * rnd(0.7, 1.3), al: rnd(0.75, 1) * d.al, color: pick(d.cols) });
+          if (d.chunks && Math.random() < d.chunks) spark(o.x * W + o.ox * off, o.y * H + o.oy * off, o.ox * sp * 1.6, o.oy * sp * 1.6 - 60, { color: pick(d.cols), g: 700, drag: 1.2, life: rnd(0.5, 1.0), size: rnd(3, 6) * d.size });
+          if (d.embers && Math.random() < d.embers) spark(o.x * W + o.ox * off, o.y * H + o.oy * off, o.ox * sp * 1.2, o.oy * sp * 1.2 - 90, { color: pick(['#ffb347', '#ff7a1a', '#ffe08a']), g: -60, drag: 1.0, life: rnd(0.6, 1.3), size: rnd(2, 3.6) });
         }
       });
     },
@@ -651,14 +667,19 @@ export function createHitFx(hud, globe) {
       if (!parts.length && speedA < 0.02) { if (dirty) { g.clearRect(0, 0, W, H); dirty = false; drawn.length = 0; } return; }
       g.clearRect(0, 0, W, H); dirty = true; drawn.length = 0;
       if (speedA >= 0.02) drawSpeed(dt);
+      let catP = null;      // the lucky cat is drawn LAST: nothing can cover it
       for (let i = parts.length - 1; i >= 0; i--) {
-        const p = parts[i]; p.age += dt;
+        const p = parts[i]; if (p.k === 'cat') { catP = p; continue; }
+        p.age += dt;
         const u = p.age / p.life;
         if (u >= 1) { parts.splice(i, 1); p.onEnd && p.onEnd(p); continue; }
         drawParticle(p, dt, u);
       }
+      if (catP) { catP.age += dt; const u = catP.age / catP.life; if (u >= 1) { const k = parts.indexOf(catP); if (k >= 0) parts.splice(k, 1); catP.onEnd && catP.onEnd(catP); } else drawParticle(catP, dt, u); }
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     },
-    clear() { parts.length = 0; timers.length = 0; }
+    clear() { parts.length = 0; timers.length = 0; },
+    /** hides everything of this layer (while the maw is there, nothing may cover its head) */
+    setHidden(on) { cv.style.visibility = on ? 'hidden' : ''; }
   };
 }

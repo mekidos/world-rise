@@ -46,7 +46,7 @@ const opts = {
     kraken: true, golem: true, worm: true, maw: true, frost: true, mypic: true,
     roseBonus: true, wfx_pop: false, monBar: true, monReset: true, wfx_alarm: true, wfx_drop: true, wfx_roll: true, wfx_portal: true, wfx_avatars: true, wfx_intro: true },
   coinPts: 1,      // points per coin of a gift
-  x: { monRoar: true, stationOld: true, mawLead: 0.4, stationDelay: 0, thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
+  x: { dustStyle: '1', monRoar: true, stationOld: true, mawLead: 0.4, stationDelay: 0, thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
   rosePts: 50,
   doomSec: 3,      // seconds between the bursting of the globe and its rebuilding (then the result screen follows)
   mon: { need: 100, gap: 0 },      // the MON bar: how many times the word must be typed, and the pause (seconds) one viewer has to keep
@@ -143,6 +143,9 @@ function winsToday(addId) {
 let randIcon = 'crown';      // icon of the leader when the setting is "at random": a new one in every round
 const RAND_ICONS = ['crown', 'unicorn', 'rocket', 'diamond'];
 let layout = null, editing = false, editAt = 0, lastRes = null;
+let lastMawHide = false;
+const WARN_KINDS = ['kraken', 'worm', 'maw', 'meteor'];      // the eerie announcement sound belongs to these (and to the battle station, the hero and the cat); golem and frost keep the old roar
+const warnSfx = () => { if (opts.x.monRoar !== false) sfx('monwarn'); };
 let globe = null, fx = null, hud = null, hitFx = null, focusId = null, lastActive = 0, viewH = 1, touring = false, idleRef = 0;
 let rankDirty = false, rankAt = 0;
 function drawRanking() {
@@ -271,7 +274,7 @@ async function play(ev, backlog) {
     onCoin: i => sfx('point', 0.9 + i * 0.07),
     onFirst: () => {
       refreshRest();
-      if (opts.flags.dust !== false) { try { hitFx.dust(c.id); } catch (e) { /* only decoration */ } }
+      { const ds = opts.x.dustStyle ?? '1'; if (ds !== 'off') { try { hitFx.dust(c.id, ds === 'mix' ? 1 + Math.floor(Math.random() * 10) : +ds); } catch (e) { /* only decoration */ } } }
       // rise in proportion to how close the camera is, so small countries do not shoot out of the picture
       const hm = opts.height === 'mix' ? HEIGHT_MODES[heightIx++ % HEIGHT_MODES.length] : opts.height === 'stay' ? 'pulse' : opts.height;
       globe.setPulseMode(hm);
@@ -558,6 +561,7 @@ async function start() {
       if (left <= 0) { if (shouldEnd()) endGame(); else startRound(); }
     }
     if (rankDirty && now - rankAt > 220 && round.state === 'play') drawRanking();
+    { const mawOn = globe.monsterKind() === 'maw'; if (mawOn !== lastMawHide) { lastMawHide = mawOn; hitFx.setHidden(mawOn); } }      // the maw is always the top layer: nothing flies over its head
     hitFx.setSpeed(globe.monsterKind() === 'hero' ? globe.spinNow() : 0);      // the speed streaks while the hero makes the globe spin faster
     globe.update(dt);
     hitFx.update(dt);
@@ -772,14 +776,14 @@ const THREATS = [...MONSTERS, 'hero', 'cat'];      // they come when the whole g
 let showBag = [];
 function runShow(kind) {
   if (kind === 'mypic' && !hitFx.hasCustom()) return false;
-  if (kind === 'hero') { globe.hero(false); heroSounds(7); }
-  else if (MONSTERS.includes(kind)) { if (!globe.monster(kind, 'charge', n => { if (n === 'roar' && opts.x.monRoar === false) return; sfx(n, n === 'roar' ? 0.8 + Math.random() * 0.4 : 1); })) return false; }
+  if (kind === 'hero') { globe.hero(false); heroSounds(7); warnSfx(); }
+  else if (MONSTERS.includes(kind)) { if (!globe.monster(kind, 'charge', n => { if (n === 'roar' && WARN_KINDS.includes(kind)) { warnSfx(); return; } if (kind === 'station' && n === 'whoosh') { warnSfx(); return; } sfx(n, n === 'roar' ? 0.8 + Math.random() * 0.4 : 1); })) return false; }
   else if (kind === 'ufo') {
     for (let i = 0; i < 12; i++) { const p = PLACES[kind][Math.floor(Math.random() * PLACES[kind].length)]; if (hitFx.ambient(kind, p[0], p[1])) return true; }
     return false;      // none of the places is on the visible side right now
   }
   else {
-    hitFx.sky(kind);
+    hitFx.sky(kind); if (kind === 'cat') warnSfx();
     if (kind === 'cat') setTimeout(() => { if (round.state === 'play') { globe.spin(3.2); globe.shake(0.02, 0.5); sfx('gong'); } }, 1500);
   }
   return true;
@@ -984,20 +988,20 @@ function doom(kind = 'station') {
   if (round.no !== no || round.state !== 'play') return;
   if (MONSTERS.includes(kind)) {      // each monster destroys the globe in its own way and calls for its sounds itself
     globe.setMawLead(opts.x.mawLead ?? 0.4); globe.setStationDelay(opts.x.stationDelay ?? 0);
-    const ok = globe.monster(kind, 'fire', n => { if (!still()) return; if (n === 'roar' && opts.x.monRoar === false) return; if (kind === 'station' && ['lead', 'charge', 'laser', 'whoosh'].includes(n)) return; if (kind === 'station' && ['crack', 'boom'].includes(n) && opts.x.stationOld === false) { if (n === 'boom') { pops(); afterBoom(); } return; } if (n === 'bang') { sfx('boom'); return; } sfx(n);      // (the battle station has its own complete sound: the single sounds stay quiet)
+    const ok = globe.monster(kind, 'fire', n => { if (!still()) return; if (n === 'roar' && WARN_KINDS.includes(kind)) { warnSfx(); return; } if (kind === 'station' && ['lead', 'charge', 'laser', 'whoosh'].includes(n)) return; if (kind === 'station' && ['crack', 'boom'].includes(n) && opts.x.stationOld === false) { if (n === 'boom') { pops(); afterBoom(); } return; } if (n === 'bang') { sfx('boom'); return; } sfx(n);      // (the battle station has its own complete sound: the single sounds stay quiet)
  if (n === 'boom') { pops(); afterBoom(); } });
     if (!ok) { round.doomed = false; round.wheelDoom = false; monShow(); }      // (could not start: the game goes on instead of standing still)
     return;
   }
   if (kind === 'cat') {      // the lucky cat: the paw burns into the globe, the globe shakes and bursts
     // The cat is drawn on the canvas of the picture effects, which is hidden (with the whole HUD) during a destruction: it is shown for the cat, and the 3-second "nothing is going on" check waits for it.
-    round.catBusy = true; const hc = $('hud').querySelector(':scope > canvas'); if (hc) hc.style.setProperty('visibility', 'visible', 'important');
+    warnSfx(); round.catBusy = true; const hc = $('hud').querySelector(':scope > canvas'); if (hc) hc.style.setProperty('visibility', 'visible', 'important');
     const catDone = () => { round.catBusy = false; if (hc) hc.style.removeProperty('visibility'); }; setTimeout(catDone, 16000);
     hitFx.sky('cat', { destroy: true, onHit: () => { if (!still()) return; globe.shake(0.05, 1.8); sfx('gong'); }, onBoom: () => { setTimeout(catDone, 900); if (!still()) return; globe.blast(); sfx('boom'); pops(); afterBoom(); } });
     return;
   }
   const hero = kind === 'hero', rate = kind === 'eye' ? 0.7 : 1, at = hero ? 5000 : 3250;
-  if (hero) { globe.hero(true); heroSounds(11); }      // (started only in the wide view: see whenOverview)
+  if (hero) { globe.hero(true); heroSounds(11); warnSfx(); }      // (started only in the wide view: see whenOverview)
   else {
     globe.station('fire', kind); sfx('whoosh');
     setTimeout(() => { if (still()) sfx('charge', 2.4 * rate); }, 1350);                  // the weapon charges
