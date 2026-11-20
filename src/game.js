@@ -143,7 +143,7 @@ function winsToday(addId) {
 let randIcon = 'crown';      // icon of the leader when the setting is "at random": a new one in every round
 const RAND_ICONS = ['crown', 'unicorn', 'rocket', 'diamond'];
 let layout = null, editing = false, editAt = 0, lastRes = null;
-let globe = null, fx = null, hud = null, hitFx = null, focusId = null, lastActive = 0, viewH = 1;
+let globe = null, fx = null, hud = null, hitFx = null, focusId = null, lastActive = 0, viewH = 1, touring = false, idleRef = 0;
 let rankDirty = false, rankAt = 0;
 function drawRanking() {
   rankDirty = false; rankAt = performance.now();
@@ -232,6 +232,23 @@ async function pump() {
     api.ctl({ type: 'shown', ids: ev.ids });      // the settings window takes these messages off its list, whatever happened
   }
   busy = false;
+}
+/** nobody has typed for 10 seconds: the camera flies to the best countries of the ranking one after the other (only a view: no points, no lifting), then back to the whole globe */
+async function idleTour() {
+  touring = true; const no = round.no;
+  const stop = () => busy || queue.length || round.state !== 'play' || round.doomed || round.no !== no || isPaused() || editing || warmMode;
+  try {
+    const top = [...scores.values()].sort((a, b) => b.pts - a.pts || a.at - b.at).slice(0, 3);
+    for (const s of top) {
+      if (stop()) break;
+      focusId = s.c.id; globe.focus(s.c.id); viewH = globe.flyTo(s.c.id, opts.cam) || 1; sfx('whoosh');
+      while (globe.isFlying() && !stop()) await sleep(40);
+      for (let t = 0; t < 26 && !stop(); t++) await sleep(100);
+    }
+  } finally {
+    touring = false; idleRef = performance.now();
+    if (!stop() && focusId) { focusId = null; globe.focus(null); globe.overview(); round.showAt = performance.now() + 3200; }
+  }
 }
 async function play(ev, backlog) {
   const c = ev.c, hurry = backlog > 2, rush = backlog > 6;
@@ -531,7 +548,8 @@ async function start() {
       if (opts.headerFx === 'cycle' && now - fxChangedAt > 15000) applyHeaderFx(true);
       playExtras(now, left);
       if (left <= 0) timeUp();
-      else if (focusId && !busy && now - lastActive > 6000) { focusId = null; globe.focus(null); globe.overview(); round.showAt = now + 3200; }
+      else if (focusId && !busy && !touring && now - lastActive > 6000) { focusId = null; globe.focus(null); globe.overview(); round.showAt = now + 3200; idleRef = now; }
+      else if (!focusId && !touring && !busy && !queue.length && !round.doomed && !editing && !warmMode && scores.size && left > 8 && now - Math.max(lastActive, idleRef, round.endsAt - opts.roundSec * 1000) > 10000) idleTour();      // nobody types for 10 seconds: the camera visits the countries of the ranking
     } else if (round.state === 'results') {
       const left = (round.resultsUntil - now) / 1000;
       hud.setNext(left);

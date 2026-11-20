@@ -606,9 +606,9 @@ function nextDemoCountry() {
   return demoBag.pop();
 }
 const DEMO_USERS = ['Mia', 'Leon', 'Sofia', 'Noah', 'Emma', 'Lukas', 'Aylin', 'Mateo', 'Yuki', 'Omar', 'Chloe', 'Ivan', 'Zara', 'Diego', 'Hana', 'Tom'];
-let demoTimer = null, demoLast = '';
+let demoTimer = null, demoLast = '', demoQuiet = false;
 function demoTick() {
-  if (frozen) { demoTimer = setTimeout(demoTick, 400); return; }      // paused game: no demo viewers either
+  if (frozen || demoQuiet) { demoTimer = setTimeout(demoTick, 400); return; }      // (quiet: the demo viewers write nothing, the list that is already there is only worked off)      // paused game: no demo viewers either
   // now and then a second viewer names the country that just came, so rankings and combos have something to show
   const user = DEMO_USERS[Math.floor(Math.random() * DEMO_USERS.length)], r = Math.random() * 100, pc = id => Math.max(0, Math.min(100, +$(id).value || 0));
   if ($('demoGift').checked && Math.random() * 100 < pc('demoGiftPct')) demoGiftSend(user);
@@ -623,6 +623,7 @@ $('demoBtn').onclick = () => {
   if (demoTimer) { clearTimeout(demoTimer); demoTimer = null; $('demoBtn').textContent = 'Demo starten'; }
   else { $('demoBtn').textContent = 'Demo stoppen'; demoTick(); }
 };
+$('demoQuiet').onclick = () => { demoQuiet = !demoQuiet; $('demoQuiet').textContent = demoQuiet ? 'Demo-Kommentare wieder an' : 'Demo-Kommentare stoppen'; $('demoQuiet').classList.toggle('on', demoQuiet); };
 $('demoWheel').onclick = () => api.ctl({ type: 'wheel' });
 $('demoSpeed').oninput = () => { $('demoLbl').textContent = parseFloat($('demoSpeed').value).toFixed(1); };
 

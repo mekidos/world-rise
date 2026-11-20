@@ -607,11 +607,14 @@ export function createHitFx(hud, globe) {
     /** dark earth-coloured dust clouds all around a country that shoots up (on top of the chosen effect) */
     dust(id) {
       const p = globe.screenPos(id); if (!p || !p.visible) return;
-      const cx = p.x * W, cy = p.y * H, rad = Math.max(30, (p.topY != null ? (p.y - p.topY) * H : 60)), cols = ['#5a4630', '#7a6040', '#3c2e20', '#8a7352', '#4a3a28'];
-      for (let i = 0; i < 64; i++) {
-        const a = (i / 64) * TAU + rnd(-0.12, 0.12), d = rad * rnd(0.55, 1.25), sp = rnd(25, 110);
-        parts.push({ k: 'dust', x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d * 0.9, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.8 - 20, life: rnd(1.6, 2.8), age: 0, size: rnd(22, 52) * Math.max(0.7, Math.min(1.8, rad / 70)), al: rnd(0.55, 0.9), color: pick(cols) });
-      }
+      const cx = p.x * W, cy = p.y * H, rad = Math.max(30, (p.topY != null ? (p.y - p.topY) * H : 60)), cols = ['#b08a5a', '#9c7648', '#c19a66', '#a8825a', '#8c6a42', '#c8a878'], k = Math.max(0.7, Math.min(1.8, rad / 70));
+      // the earth below the country is pushed out at its edges: puffs start at the rim and drift OUTWARDS, in waves
+      for (let w = 0; w < 3; w++) later(w * 260, () => {
+        for (let i = 0; i < 26; i++) {
+          const a = (i / 26) * TAU + rnd(-0.14, 0.14), d = rad * rnd(0.85, 1.08), sp = rnd(70, 190) * k, ox = Math.cos(a), oy = Math.sin(a);
+          parts.push({ k: 'dust', x: cx + ox * d, y: cy + oy * d * 0.85, vx: ox * sp, vy: oy * sp * 0.75 - 12, life: rnd(1.5, 2.6), age: 0, size: rnd(16, 38) * k, al: rnd(0.6, 0.95), color: pick(cols) });
+        }
+      });
     },
     /** an event at a place on the globe (longitude, latitude); returns false when the place is not in the picture */
     ambient(kind, lng, lat) {
