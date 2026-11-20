@@ -1,13 +1,13 @@
-Hier liegen die Bilder, die im Spiel durchs Bild fliegen, als SVG-Dateien:
+So ist der Ordner "extras" sortiert:
 
-astronaut.svg  - der Astronaut mit dem Skelett im Helm
-cat_head.svg   - der Katzenkopf
-cat_paw.svg    - die Tatze der Katze
-alien.svg      - das Alien (obere Reihe der marschierenden Aliens)
-invader.svg    - der Pixel-Alien (untere Reihe)
-ufo.svg        - das UFO
-cow.svg        - die Kuh
+bilder          die Bilder, die im Spiel durchs Bild fliegen (Astronaut, Katze, Aliens, UFO, Kuh, Santa ...)
+rad-symbole     die Symbole der Monster auf dem Glücksrad (w_kraken, w_golem ...)
+wolken          die Formwolken (cloud_herz.png ...), PNG mit durchsichtigem Hintergrund
+schlund-filme   die drei Filme des Schlund-Kopfes (Lauern, Fauchen, Saugen), ändern über das Einstellungsfenster
+titelbilder     alle Titelbilder (das Standardbild heißt Standardbild.*)
+abschlussbilder alle Abschlussbilder (das Standardbild heißt Standardbild.*)
+eigene          eigene Bilder, die ab und zu durchs Bild fliegen
+_originale      die Originale von Bildern, die das Programm verkleinert hat
+_sonstiges      Dateien, die das Spiel nicht kennt (hierher sortiert)
 
-So änderst du ein Bild: Ersetze die Datei durch dein eigenes SVG mit demselben Namen. Beim nächsten Rundenstart (oder nach dem nächsten Auftritt) ist das neue Bild im Spiel.
-Das Bild sollte quadratisch oder passend hoch gezeichnet sein (viewBox). Der Hintergrund bleibt durchsichtig.
-Wenn du eine Datei löschst, legt das Programm beim nächsten Start das Original wieder an.
+Am einfachsten änderst du alles im Einstellungsfenster (Tab Aussehen, Bilder-Editor). Löschst du eine mitgelieferte Datei, legt das Programm beim nächsten Start das Original wieder an (Ausnahme: gelöschte Formwolken bleiben gelöscht).

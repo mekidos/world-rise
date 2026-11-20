@@ -1733,7 +1733,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     const stone = phong(0x6d6258, { flatShading: true, specular: 0x222222 }), dark = phong(0x3a332d, { flatShading: true }), lava = new THREE.MeshBasicMaterial({ color: 0xff7a1a });
     const body = new THREE.Group(); body.position.y = 0.17; rig.add(body);      // turns around the hip
     const torso = put3(rockGeo(0.5, 2, 0.18, 5), stone, body, 0, 0.1, 0); torso.scale.set(0.23, 0.2, 0.15);
-    put3(rockGeo(0.5, 1, 0.16, 6), dark, rig, 0, 0.175, 0).scale.set(0.17, 0.08, 0.11);
+    const pelvisOld = put3(rockGeo(0.5, 1, 0.16, 6), dark, rig, 0, 0.175, 0); pelvisOld.scale.set(0.17, 0.08, 0.11);
     const head = new THREE.Group(); head.position.set(0, 0.245, 0.012); body.add(head);
     put3(rockGeo(0.5, 2, 0.14, 8), stone, head).scale.set(0.12, 0.105, 0.11);
     put3(new THREE.BoxGeometry(0.1, 0.02, 0.05), dark, head, 0, 0.024, 0.05).rotation.x = 0.35;
@@ -1748,22 +1748,43 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       return { s, sh, up: mk(stone, 20 + s), low: mk(dark, 30 + s), fist, S: new THREE.Vector3(), E: new THREE.Vector3(), H: new THREE.Vector3() };
     });
     const legs = [-1, 1].map(s => { const foot = put3(rockGeo(0.5, 1, 0.12, 80 + s), dark, rig); foot.scale.set(0.095, 0.04, 0.14); return { s, up: mk(stone, 60 + s), low: mk(dark, 70 + s), foot, K: new THREE.Vector3(), Hp: new THREE.Vector3(), Fp: new THREE.Vector3() }; });
+    // the figure made in Blender (assets/models/golem.glb, tools/blender/build_golem.py): a stone gorilla. Only the looks are swapped: the animation below (pose, arms and legs with two joints, the three blows ...) stays as it was.
+    // Until the model is loaded (or when it cannot be loaded) the old stone figure is used.
+    let thick = { up: 0.085, low: 0.072, lup: 0.095, llow: 0.08 }, stoneOn = false;
+    (async () => {
+      try {
+        const gltf = await new GLTFLoader().loadAsync('assets/models/golem.glb'), m = gltf.scene, by = n => m.getObjectByName(n);
+        const mats = n => /lava|^Eye|Mouth/i.test(n) ? lava : /dark|Pelvis/i.test(n) ? dark : stone;
+        m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.material = mats(o.name); } });
+        body.traverse(o => { if (o.isMesh) o.visible = false; }); pelvisOld.visible = false;      // the old torso, head and shoulder stones go (the shoulder stones stay as invisible anchors for the arms)
+        const torsoN = by('Torso'), headN = by('Head'), pel = by('Pelvis_dark'), shs = by('Shoulder_stone'), shd = by('Shoulder_dark');
+        torsoN.position.set(0, 0.1, 0); torsoN.parent && torsoN.parent.remove(torsoN); body.add(torsoN);
+        headN.position.set(0, 0, 0); headN.parent && headN.parent.remove(headN); headN.scale.setScalar(1.15); head.add(headN);
+        eyes.length = 0; eyes.push(headN.getObjectByName('EyeL'), headN.getObjectByName('EyeR'));
+        pel.position.set(0, 0.175, 0); pel.parent && pel.parent.remove(pel); rig.add(pel);
+        for (const a of arms) { for (const src of [shs, shd]) { const c = src.clone(); c.position.copy(a.sh.position); c.scale.set(1.12 * a.s, 1.12, 1.12); body.add(c); } }
+        const gUp = by('LimbUp').geometry, gLow = by('LimbLow').geometry, gFist = by('Fist').geometry, gFoot = by('Foot').geometry;
+        for (const a of arms) { a.up.geometry = gUp; a.low.geometry = gLow; a.fist.geometry = gFist; a.fist.scale.set(0.15, 0.135, 0.14); }
+        for (const l of legs) { l.up.geometry = gUp; l.low.geometry = gLow; l.foot.geometry = gFoot; l.foot.scale.set(0.115, 0.06, 0.17); }
+        thick = { up: 0.118, low: 0.1, lup: 0.12, llow: 0.1 }; stoneOn = true;
+      } catch (e) { /* the old stone figure stays */ }
+    })();
     const idle = (s, t) => new THREE.Vector3(s * 0.185, 0.2 + Math.sin(t * 1.7 + s) * 0.006, 0.05);
     const raised = s => new THREE.Vector3(s * 0.085, 0.64, 0.0), strike = s => new THREE.Vector3(s * 0.055, 0.0, 0.1), chestPt = s => new THREE.Vector3(s * 0.04, 0.33, 0.1);
     const lerp3 = (a, b, k, out) => out.copy(a).lerp(b, k);
     const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
     /** hands: [left, right] points in the rig's space; lean: the body bends forward (+) or back (-) */
     function pose(hands, lean, crouch) {
-      body.rotation.x = lean; body.position.y = 0.17 - crouch * 0.045; body.updateMatrix();
+      body.rotation.x = lean + (stoneOn ? 0.1 : 0); body.position.y = 0.17 - crouch * 0.045; body.updateMatrix();      // (the gorilla stands a little hunched forward)
       for (let i = 0; i < 2; i++) {
         const a = arms[i]; a.S.copy(a.sh.position).applyMatrix4(body.matrix);
         const H = tmpA.copy(hands[i]), reach = 0.31, d = H.distanceTo(a.S);
         if (d > reach) H.copy(a.S).lerp(hands[i], reach / d);
-        ik2(a.S, H, 0.155, 0.155, poleOut[i], a.E); limb(a.up, a.S, a.E, 0.085); limb(a.low, a.E, H, 0.072); a.fist.position.copy(H);
+        ik2(a.S, H, 0.155, 0.155, poleOut[i], a.E); limb(a.up, a.S, a.E, thick.up); limb(a.low, a.E, H, thick.low); a.fist.position.copy(H);
       }
       for (const l of legs) {
         l.Hp.set(l.s * 0.065, 0.17 - crouch * 0.045, 0); l.Fp.set(l.s * 0.065, 0.02, 0.012);
-        ik2(l.Hp, l.Fp, 0.085, 0.085, poleFwd, l.K); limb(l.up, l.Hp, l.K, 0.095); limb(l.low, l.K, l.Fp, 0.08); l.foot.position.set(l.Fp.x, 0.02, 0.03);
+        ik2(l.Hp, l.Fp, 0.085, 0.085, poleFwd, l.K); limb(l.up, l.Hp, l.K, thick.lup); limb(l.low, l.K, l.Fp, thick.llow); l.foot.position.set(l.Fp.x, 0.02, 0.03);
       }
     }
     const F = new THREE.Vector3(), hit = new THREE.Vector3();
