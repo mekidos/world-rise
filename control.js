@@ -455,7 +455,7 @@ $('monDoom').onclick = () => api.ctl({ type: 'doom', kind: $('monSel').value });
 {      // DOOM tab: summon a certain monster (the wheel always comes first)
   const go = (pick, destroy) => api.ctl({ type: 'wheel', fx: 'all', pick, test: !destroy });
   document.querySelectorAll('[data-dpick]').forEach(b => { b.onclick = () => go(b.dataset.dpick, b.dataset.destroy === '1'); });
-  $('doomRand').onclick = () => go(null, false); $('doomRandD').onclick = () => go(null, true);
+  $('doomSpin').onclick = () => api.ctl({ type: 'wheel' });
   const boxes = () => [...document.querySelectorAll('input[data-flag^="wh_"]')];
   const count = () => { const n = boxes().filter(b => b.checked).length; const e = $('doomCount'); e.textContent = n + ' von ' + boxes().length + ' Monstern sind auf dem Rad' + (n < 2 ? ' (weniger als 2: dann nimmt das Rad alle Monster)' : ''); e.style.color = n < 2 ? '#ff6a74' : ''; };
   const setAll = on => { boxes().forEach(b => { b.checked = on; }); boxes()[0] && boxes()[0].dispatchEvent(new Event('change')); count(); };

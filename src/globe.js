@@ -1069,19 +1069,23 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: it.tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, color: 0xf2f7ff }));
       m.renderOrder = 4; m.visible = false; globeRoot.add(m);
       // the places are spread by the golden angle: whatever number of clouds is shown, they stand far apart (all of them drift east at the same speed, so the distances stay)
-      shapeClouds.push({ m, name: it.name, asp: it.asp, own: it.tex !== undefined && DEFAULT_CLOUDS.indexOf(it.name) < 0, lng: ((i * 0.618034) % 1) * 360 + (Math.random() - 0.5) * 16, lat: (((i * 0.381966 + 0.27) % 1) - 0.5) * 84 + (Math.random() - 0.5) * 8, base: 0.4 + Math.random() * 0.1, rot: (Math.random() - 0.5) * 0.7, t: Math.random() * 20 });
+      shapeClouds.push({ m, name: it.name, asp: it.asp, own: DEFAULT_CLOUDS.indexOf(it.name) < 0, lng: 0, lat: 0, jit: (Math.random() - 0.5) * 14, jlat: (Math.random() - 0.5) * 8, base: 0.34 + Math.random() * 0.08, rot: (Math.random() - 0.5) * 0.7, t: Math.random() * 20 });
     });
   }
   function setCloudOff(list) { cloudOffSet.clear(); for (const n of list || []) cloudOffSet.add(String(n).replace(/^cloud_/, '')); }
   function setCloudScales(map) { cloudScale = {}; for (const [k, v] of Object.entries(map || {})) if (/^cloud_/.test(k)) cloudScale[k.slice(6)] = +v || 1; }
   loadCloudPics();
-  const upN = new THREE.Vector3(0, 1, 0);
+  const upN = new THREE.Vector3(0, 1, 0), CLOUD_LATS = [-18, 26, -4, 36, -32];
+  let cloudMaster = Math.random() * 360;
   function updateShapeClouds(dt) {
     const zoom = Math.max(0, Math.min(1, (cam.h - 2.0) / 2.5));
-    let rank = 0;
+    cloudMaster += dt * 1.6;      // slow drift to the east (all clouds together, so their distances stay)
+    // at most five clouds at the same time, evenly spread round the globe (at least 72 degrees apart) and on different latitudes
+    const act = shapeClouds.filter(c => !cloudOffSet.has(c.name)).slice(0, Math.min(shapeActive, 5));
+    act.forEach((c, i) => { c.lng = cloudMaster + (i / act.length) * 360 + c.jit; c.lat = CLOUD_LATS[i % CLOUD_LATS.length] + c.jlat; });
     for (const c of shapeClouds) {
-      if (cloudOffSet.has(c.name) || rank++ >= shapeActive) { c.m.visible = false; continue; }
-      c.t += dt; c.lng += dt * 1.6;      // slow drift to the east
+      if (!act.includes(c)) { c.m.visible = false; continue; }
+      c.t += dt;
       const dir = unit(c.lng, c.lat), facing = dir.dot(tmp.copy(camera.position).normalize());
       const vis = shapeCloudsOn && zoom > 0.02 && facing > 0.25;
       c.m.visible = vis; if (!vis) continue;
