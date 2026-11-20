@@ -1789,9 +1789,15 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       }
     }
     const F = new THREE.Vector3(), hit = new THREE.Vector3();
-    return { g, reset() { rig.scale.set(1.0, 1.0, 1.0); g.rotation.z = 0; }, update(t, dt, fire) {
-      const sa = Math.sin(MON.ang), ca = Math.cos(MON.ang); g.rotation.z = -MON.ang;      // it lands on a different place of the rim each time
-      F.copy(gL).add(tV3.set(sa, ca, 0));
+    let lastAng = null;
+    return { g, reset() {
+      rig.scale.set(1.0, 1.0, 1.0); g.rotation.z = 0;
+      // every time it lands somewhere else on the side of the globe that we see: at any angle round the globe (also from below, where it stands upside down), on the rim or a little way inside the picture of the globe. Never on the far side.
+      let a; do { a = Math.random() * Math.PI * 2; } while (lastAng !== null && Math.abs(Math.atan2(Math.sin(a - lastAng), Math.cos(a - lastAng))) < 0.9);
+      lastAng = a; MON.ang = a; MON.rho = 0.62 + Math.random() * 0.38;
+    }, update(t, dt, fire) {
+      const sa = Math.sin(MON.ang), ca = Math.cos(MON.ang), rho = MON.rho || 1; g.rotation.z = -MON.ang;
+      F.copy(gL).add(tV3.set(sa * rho, ca * rho, rho < 0.999 ? Math.sqrt(1 - rho * rho) + 0.02 : 0));
       const u = Math.max(0, Math.min(1, (t - 0.2) / 0.7));                 // lands: falls from outside, faster and faster
       g.position.copy(F); g.position.x += sa * 0.95 * (1 - u * u); g.position.y += ca * 0.95 * (1 - u * u);
       if (u >= 1 && !MON.land) { MON.land = true; wob(0.05); cue('punch'); hit.copy(F); flashAt(hit.set(F.x, F.y - 0.02, F.z + 0.05), 0.5); }
