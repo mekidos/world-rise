@@ -91,7 +91,7 @@
   .vrow { display:flex; align-items:center; gap:10px; } .vrow input { flex:1; } .spk { width:44px; height:34px; padding:0; margin:0; font-size:20px; line-height:1; flex:none; } .spk.off { background:#c4283c; color:#fff; }
   .blk.collapsed { height:auto !important; min-height:0 !important; } .blk.collapsed .bb { display:none; } details.sg { margin:6px 0; } details.sg > summary { cursor:pointer; font-weight:700; padding:4px 0; color:var(--muted); } .bh .fold { margin:0 0 0 auto; padding:0 8px; background:none; border:0; color:var(--muted); font-size:16px; cursor:pointer; } .blk.collapsed .bh .fold { transform:rotate(-90deg); }
   #top { display:flex; align-items:center; gap:14px; } #topBtns { display:flex; gap:6px; } #topBtns button { margin:0; padding:4px 12px; } #topBtns button.on { background:var(--ok); color:#04170a; } #topBtns button.off { background:#c2303c; color:#fff; }
-  #topBtns button { box-sizing:border-box; height:32px; white-space:nowrap; } #hdrMute { width:46px; padding:4px 0; font-size:17px; line-height:1; } #hdrPause { width:112px; } #hdrMove { width:132px; } #hdrWarm { width:64px; } #hdrAuto { width:72px; }
+  #topBtns button { box-sizing:border-box; height:32px; white-space:nowrap; } #hdrOv { width:46px; padding:4px 0; font-size:17px; line-height:1; } #hdrOv.on { background:#1f8f4a; color:#fff; } #hdrMute { width:46px; padding:4px 0; font-size:17px; line-height:1; } #hdrPause { width:112px; } #hdrMove { width:132px; } #hdrWarm { width:64px; } #hdrAuto { width:72px; }
   .blk.collapsed { outline:2px solid #38ff5e; outline-offset:-2px; }
   .pic.drop { outline:3px dashed #38ff5e; background:#143a22; }
   .pic.found { outline:3px solid #38ff5e; box-shadow:0 0 14px #38ff5e88; }
@@ -184,12 +184,18 @@
 </head>
 <body>
 <div id="app">
-  <header id="top"><h1>World Rise Einstellungen</h1><span id="topBtns"><button class="sec" id="hdrMute" title="Musik und Effekte mit einem Klick auf 0 % stellen">&#128266;</button><button class="sec" id="hdrPause" title="Pause: das Spiel hält an und alle sichtbaren Teile lassen sich verschieben. Play: es läuft an derselben Stelle weiter.">&#10074;&#10074; Pause</button><button class="sec" id="hdrMove" title="Teile im laufenden Spiel verschieben und vergrößern (im Spielfenster geht auch Strg + Klick)">&#10021; Verschieben</button><button class="sec off" id="hdrWarm" title="Optimierungs-Lauf: das Spiel stoppt, alles wird vorgeladen und vorbereitet, danach startet das Spiel neu. Am besten vor dem LIVE-Start einmal ausführen.">OPT</button><button class="sec off" id="hdrAuto" title="Optimierung beim Start des Spiels: EIN = läuft bei jedem Start automatisch (die Zuschauer sehen nur das Titelbild), AUS = nur per Knopf Optimieren">Start</button></span><span id="warmLine" class="hint" style="margin:0 0 0 12px;white-space:nowrap"></span></header>
+  <header id="top"><h1>World Rise Einstellungen</h1><span id="topBtns"><button class="sec" id="hdrOv" title="Meldungs-Overlay an/aus: ein kleines Fenster mit Lampe (Spiel läuft), Zuschauerzahl und Laufzeit">&#128202;</button><button class="sec" id="hdrMute" title="Musik und Effekte mit einem Klick auf 0 % stellen">&#128266;</button><button class="sec" id="hdrPause" title="Pause: das Spiel hält an und alle sichtbaren Teile lassen sich verschieben. Play: es läuft an derselben Stelle weiter.">&#10074;&#10074; Pause</button><button class="sec" id="hdrMove" title="Teile im laufenden Spiel verschieben und vergrößern (im Spielfenster geht auch Strg + Klick)">&#10021; Verschieben</button><button class="sec off" id="hdrWarm" title="Optimierungs-Lauf: das Spiel stoppt, alles wird vorgeladen und vorbereitet, danach startet das Spiel neu. Am besten vor dem LIVE-Start einmal ausführen.">OPT</button><button class="sec off" id="hdrAuto" title="Optimierung beim Start des Spiels: EIN = läuft bei jedem Start automatisch (die Zuschauer sehen nur das Titelbild), AUS = nur per Knopf Optimieren">Start</button></span><span id="warmLine" class="hint" style="margin:0 0 0 12px;white-space:nowrap"></span></header>
   <div id="gearSrc" style="display:none"><input type="text" id="search" placeholder="Einstellung suchen..."><div id="topStatus" class="status">-</div></div>
   <nav id="tabbar"></nav>
   <main id="panes"></main>
 </div>
 <div id="store" style="display:none">
+<section class="blk " data-blk="overlay" data-title="Meldungs-Overlay (Fenster mit den wichtigsten Meldungen)"><div class="bb">
+      <p class="hint">Ein kleines zusätzliches Fenster, das du zum Beispiel in TikTok LIVE Studio einbinden kannst. Es zeigt in einer Reihe: eine <b>Lampe</b> (grün = ein Spiel läuft, rot = kein Spiel), die <b>Zuschauerzahl</b>, wie lange die <b>Runde</b> schon läuft und wie lange das <b>Spiel</b> schon läuft. Mit dem Knopf im Overlay selbst (oder hier) lässt sich die Leiste auch senkrecht anzeigen.</p>
+      <label class="sw"><input type="checkbox" id="ovOn"><span class="tr"><i></i></span><b id="ovOnT">AUS</b><em>Overlay-Fenster anzeigen (derselbe Schalter sitzt oben neben dem Lautsprecher)</em></label>
+      <label class="sw"><input type="checkbox" id="ovVert"><span class="tr"><i></i></span><b id="ovVertT">waagerecht</b><em>Leiste senkrecht statt waagerecht</em></label>
+      <label class="sw"><input type="checkbox" id="ovTop"><span class="tr"><i></i></span><b id="ovTopT">AUS</b><em>Overlay immer im Vordergrund halten</em></label>
+</div></section>
 <section class="blk " data-blk="gear" data-title="Einstellungen dieses Fensters"><div class="bb">
       <div id="winBox">
       <label>Einstellungsfenster (dieses Fenster)</label><div class="status" id="winSize">-</div>

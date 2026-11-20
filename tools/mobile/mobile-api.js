@@ -110,7 +110,7 @@
 
   if (isTop) { window.HUB = makeHub(); return; }
   const hub = window.parent.HUB;
-  window.MOBILE = { hide: ['livestats', 'chat', 'chatlog', 'audioout'] };      // blocks that exist only in the PC version
+  window.MOBILE = { hide: ['livestats', 'chat', 'chatlog', 'audioout', 'overlay'] };      // blocks that exist only in the PC version
   document.documentElement.classList.add('mobile');
   window.api = hub.apiFor(role, document);
 })();

@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('api', {
   perfSave: (t, fresh) => ipcRenderer.invoke('perf:save', t, fresh), perfOpen: () => ipcRenderer.invoke('perf:open'),
   extraGet: n => ipcRenderer.invoke('extras:get', n),
   cloudList: () => ipcRenderer.invoke('clouds:list'), cloudDel: n => ipcRenderer.invoke('clouds:del', n), cloudAdd: () => ipcRenderer.invoke('clouds:add'), cloudAddData: (f, b) => ipcRenderer.invoke('clouds:addData', f, b),
+  overlayGet: () => ipcRenderer.invoke('overlay:get'), overlaySet: o => ipcRenderer.invoke('overlay:set', o), onOverlay: cb => ipcRenderer.on('overlay', (_e, d) => cb(d)), onOverlayState: cb => ipcRenderer.on('overlay-state', (_e, d) => cb(d)),
+  wheelTemplates: o => ipcRenderer.invoke('wheel:templates', o),
   mawGet: c => ipcRenderer.invoke('maw:get', c), mawSet: (c, b, m) => ipcRenderer.invoke('maw:set', c, b, m), mawRestore: c => ipcRenderer.invoke('maw:restore', c),
   coversList: k => ipcRenderer.invoke('covers:list', k), coversGet: (k, id) => ipcRenderer.invoke('covers:get', k, id), coversAdd: k => ipcRenderer.invoke('covers:add', k), coversAddData: (k, f, b) => ipcRenderer.invoke('covers:addData', k, f, b), coversDel: (k, f) => ipcRenderer.invoke('covers:del', k, f),
   openFolder: n => ipcRenderer.invoke('folder:open', n),

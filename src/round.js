@@ -179,22 +179,27 @@ const CSS = `
   /* "type now": comes when LET'S GO has left, pops up, zooms and pulses, gone after three seconds */
   .rs-title.stop { color:#ff3b3b; text-shadow:0 0 2.5vw #ff2a2a, 0 0.4vw 0.8vw #000; animation:rs-pop .5s cubic-bezier(.2,1.6,.4,1) both, rs-stop 0.9s 0.5s ease-in-out infinite; }
   @keyframes rs-stop { 0%,100% { opacity:1; } 50% { opacity:.55; } }
-  /* podium of the three best players on the result screen */
-  .pod { position:absolute; left:8%; right:44%; top:47.3%; display:flex; align-items:flex-end; justify-content:center; gap:1vw; animation:rs-pop .6s both; }
-  .pod .p { flex:1; min-width:0; text-align:center; font:800 2.3vw "Segoe UI",sans-serif; color:#fff; }
-  .pod .pa { width:7.4vw; height:7.4vw; border-radius:50%; margin:0 auto; background:#223 center/cover no-repeat; border:0.4vw solid #ffd84a; box-shadow:0 0 2vw #ffb300aa; }
-  .pod .p1 .pa { width:9.4vw; height:9.4vw; }
+  /* podium of the three best COUNTRIES on the result screen: the flag is printed on the block (with a little 3D), the players who gave points stand on it */
+  .pod { position:absolute; left:5%; right:41%; top:47.3%; display:flex; align-items:flex-end; justify-content:center; gap:2.4vw; animation:rs-pop .6s both; }
+  .pod .p { flex:1; min-width:0; text-align:center; font:800 2.1vw "Segoe UI",sans-serif; color:#fff; position:relative; }
+  .pod .prow { display:flex; align-items:flex-end; justify-content:center; }
+  .pod .pw { position:relative; flex:none; margin-left:-1.5vw; }
+  .pod .pw:first-child { margin-left:0; }
+  .pod .pa { border-radius:50%; background:#223 center/cover no-repeat; border:0.35vw solid #ffd84a; box-shadow:0 0 1.4vw #ffb300aa; }
+  .pod .pw.best .pa { border-color:#fff3a8; animation:pod-ring 0.75s ease-in-out infinite alternate; }
   .pod .pn { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:0.3vw; text-shadow:0 0.2vw 0.4vw #000; }
-  .pod .pc { color:#7dffb0; font-size:1.9vw; text-shadow:0 0.2vw 0.4vw #000; white-space:nowrap; }
-  .pod .pp { color:#fff27a; font-size:2vw; text-shadow:0 0.2vw 0.4vw #000; }
-  .pod .st { margin-top:0.4vw; border-radius:0.8vw 0.8vw 0 0; font:900 3.6vw/1 "Segoe UI",sans-serif; color:#2a1c00; padding-top:0.6vw; }
-  .pod .p1 .st { height:7vw; background:linear-gradient(#fff3a8,#ffb300); } .pod .p2 .st { height:5vw; background:linear-gradient(#f4f7fb,#9aa7b8); } .pod .p3 .st { height:3.6vw; background:linear-gradient(#f0c39a,#b86a2c); }
+  .pod .pc { color:#7dffb0; font-size:1.8vw; text-shadow:0 0.2vw 0.4vw #000; white-space:nowrap; }
+  .pod .pp { color:#fff27a; font-size:1.9vw; text-shadow:0 0.2vw 0.4vw #000; }
+  .pod .pm { font-size:1.6vw; color:#cfe6ff; text-shadow:0 0.2vw 0.4vw #000; }
+  .pod .st { position:relative; margin:1.2vw 0.6vw 0 0; border-radius:0.5vw; background:#334 center/cover no-repeat; box-shadow:0.9vw 0.8vw 0 #0007, inset 0 0 0 0.2vw #ffffff55; }
+  .pod .st::before { content:''; position:absolute; left:0; right:0; top:-1.7vw; height:1.7vw; background:inherit; background-size:100% 500%; background-position:top; filter:brightness(1.3); transform-origin:bottom; transform:perspective(22vw) rotateX(55deg); border-radius:0.5vw 0.5vw 0 0; }
+  .pod .st::after { content:''; position:absolute; top:0; bottom:0; right:-1.3vw; width:1.3vw; background:inherit; background-size:500% 100%; background-position:right; filter:brightness(0.5); transform-origin:left; transform:perspective(22vw) rotateY(-55deg); }
+  .pod .st .rkn { position:absolute; left:0; right:0; bottom:0.4vw; font:900 3.4vw/1 "Segoe UI",sans-serif; color:#fff; -webkit-text-stroke:0.35vw #000b; paint-order:stroke fill; text-shadow:0 0.2vw 0.5vw #000; }
+  .pod .p1 .st { height:8.4vw; } .pod .p2 .st { height:6.2vw; } .pod .p3 .st { height:4.6vw; }
   .rs.bye .pod { animation:rs-burst .6s ease-in both !important; }
   /* the icon of the leader moves in its own way */
   .rk-row .n, .icw { position:relative; display:inline-block; }
-  .pod .p1 { position:relative; } .pod .picon { position:absolute; right:-0.5vw; top:-1.4vw; font-size:4.6vw; line-height:1; filter:drop-shadow(0 0.3vw 0.5vw #000a); }
-  .pod .p1 .st { background:linear-gradient(110deg,#b77400 0%,#ffd84a 30%,#fffbe0 45%,#ffd84a 60%,#b77400 100%); background-size:260% 100%; animation:pod-gold 1.5s linear infinite; box-shadow:0 0 2.5vw #ffb300; }
-  .pod .p1 .pa { animation:pod-ring 0.75s ease-in-out infinite alternate; }
+  .pod .picon { position:absolute; right:-1.6vw; top:-2vw; font-size:4.2vw; line-height:1; filter:drop-shadow(0 0.3vw 0.5vw #000a); }
   @keyframes pod-gold { from { background-position:130% 0; filter:brightness(1); } 50% { filter:brightness(1.45); } to { background-position:-130% 0; filter:brightness(1); } }
   @keyframes pod-ring { from { box-shadow:0 0 2vw #ffb300aa; } to { box-shadow:0 0 4.5vw #fff3a8, 0 0 1vw #fff; border-color:#fff7c2; } }
   .ic-goat { animation:ic-sway 1.4s ease-in-out infinite; }
@@ -624,15 +629,25 @@ export function createRoundHud(hud) {
         el('pt', row, fmt(c.pts) + ' m');
         list.appendChild(row);
       });
-      if (podium) {      // the three best players stand on a podium (second, first, third)
+      if (podium) {      // the three best countries stand on a podium (second, first, third); on each one stand the players who gave it points, the one with the most in the middle (and a little bigger)
         const pod = el('pod', r); pod.style.animationDelay = (wait + 0.5) + 's';
+        const maxName = Math.max(1, +res.nameLen || 8);
         for (const k of [1, 0, 2]) {
-          const u = podium[k]; if (!u) continue;
-          const b = el('p p' + (k + 1), pod);
-          el('pa', b).style.backgroundImage = `url("${u.avatar || placeholderAvatar(u.name)}")`;
-          if (k === 0) el('picon icw ic-' + iconName, b, rankIcon);      // the same moving icon as in the live ranking
-          el('pn', b, String(u.name));      // (the name was already cut to the length from the settings)
-           el('pp', b, fmt(u.pts) + ' m'); if (u.acct > 0) el('pc', b, '\u{1F4B0} ' + fmt(u.acct)); el('st', b, String(k + 1));
+          const c = res.countries[k]; if (!c) continue;
+          const b = el('p p' + (k + 1), pod), row = el('prow', b), pl = (c.top || []).slice(0, 5), best = pl[0], base = [9.0, 7.4, 6.8][k];
+          // arrangement: [4th, 2nd, BEST, 3rd, 5th]: the best one in the middle, the others alternately to the right and the left
+          const order = []; pl.forEach((u, i) => { if (i === 0) order.push(u); else if (i % 2) order.push(u); else order.unshift(u); });
+          const mid = pl.length ? order.indexOf(best) : 0;
+          // sizes: the best one is biggest; the others are smaller the fewer points they gave; everything is scaled so that the row fits into its column (they overlap a little)
+          const sizes = order.map(u => u === best ? base : Math.max(base * 0.5, base * (0.5 + 0.34 * (best && best.pts > 0 ? Math.sqrt(Math.max(0, u.pts) / best.pts) : 1)))), tot = sizes.reduce((q, z, i) => q + (i ? z * 0.68 : z), 0), fit = Math.min(1, 15.5 / Math.max(1, tot));
+          order.forEach((u, i) => {
+            const isBest = u === best, size = sizes[i] * fit;
+            const w = el('pw' + (isBest ? ' best' : ''), row); w.style.zIndex = String(10 - Math.abs(i - mid)); if (i) w.style.marginLeft = (-0.32 * size) + 'vw';
+            const a = el('pa', w); a.style.width = a.style.height = size + 'vw'; a.style.backgroundImage = `url("${u.avatar || placeholderAvatar(u.name)}")`; a.title = u.name + ' (' + fmt(u.pts) + ' m)';
+            if (isBest && k === 0) el('picon icw ic-' + iconName, w, rankIcon);      // the winner icon: only on the one who gave the most to the winning country
+          });
+          if (best) { el('pn', b, String(best.name).slice(0, maxName)); el('pp', b, fmt(best.pts) + ' m'); if (best.acct > 0) el('pc', b, '\u{1F4B0} ' + fmt(best.acct)); if (c.players > pl.length) el('pm', b, '+' + (c.players - pl.length) + ' more'); }
+          const st = el('st', b); setFlag(st, c); el('rkn', st, String(k + 1));
         }
       }
       if (res.winner) {

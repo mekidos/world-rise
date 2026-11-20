@@ -9,7 +9,7 @@ const cfgReady = api.loadConfig().then(c => { cfg = c || {}; return cfg; });
 // onto another tab, onto "+" (new tab) or onto the free space (a new column at the end). A whole tab can be dropped into another tab in the same way.
 // Tabs can be renamed (double click) and moved. Columns and block heights are resized with the handles.
 const DEFAULT_TABS = [
-  { id: '__gear', name: '\u2699', blocks: ['gear'] },
+  { id: '__gear', name: '\u2699', blocks: ['gear', 'overlay'] },
   { id: 'layout', name: 'Einblendungen', blocks: ['layout'] },
   { id: 'chat', name: 'TikTok-Chat', blocks: ['chat'] },
   { id: 'round', name: 'Runde', blocks: ['round'] },
@@ -1123,6 +1123,22 @@ if ($('cvEditT')) {
   }
   cfgReady.then(c => { if (c.volOld) old = { m: c.volOld.m || 0.05, s: c.volOld.s || 0.05 }; }); api.musicState().then(() => setTimeout(upd, 80)); upd();
   window.__spkUpd = upd;
+}
+
+// ================= overlay window: one switch in the block, one button in the header (next to the speaker) =================
+{
+  const upd = o => {
+    if (!o) return; $('ovOn').checked = !!o.on; $('ovVert').checked = !!o.vertical; $('ovTop').checked = !!o.top;
+    $('ovOnT').textContent = o.on ? 'AN' : 'AUS'; $('ovVertT').textContent = o.vertical ? 'senkrecht' : 'waagerecht'; $('ovTopT').textContent = o.top ? 'AN' : 'AUS';
+    $('hdrOv').classList.toggle('on', !!o.on);
+  };
+  if (api.overlayGet) {
+    api.overlayGet().then(upd); if (api.onOverlayState) api.onOverlayState(upd);
+    $('ovOn').onchange = async () => upd(await api.overlaySet({ on: $('ovOn').checked }));
+    $('ovVert').onchange = async () => upd(await api.overlaySet({ vertical: $('ovVert').checked }));
+    $('ovTop').onchange = async () => upd(await api.overlaySet({ top: $('ovTop').checked }));
+    $('hdrOv').onclick = async () => { const o = await api.overlayGet(); upd(await api.overlaySet({ on: !o.on })); };
+  } else { $('hdrOv').style.display = 'none'; }
 }
 
 // ================= mute button (header): music and effects to 0 % with one click, a second click brings the old volume back =================

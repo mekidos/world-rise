@@ -99,6 +99,7 @@ function createWindows() {
   ctlWin.on('page-title-updated', e => e.preventDefault());
   ctlWin.loadFile('control.html');
   ctlWin.on('closed', () => { ctlWin = null; });
+  if (readCfg().overlayOn) setTimeout(ovOpen, 2800);      // the overlay window comes back when it was open at the end last time
   setTimeout(() => { arrangeWindows(false).catch(() => {}); }, 2600);      // at every start: game window and settings window get their standard sizes and stand side by side (like the button in the settings)
 }
 
@@ -172,7 +173,40 @@ if (!app.requestSingleInstanceLock()) {
 app.on('window-all-closed', () => { stopChat(); app.quit(); });
 
 // Messages between the two windows: game -> settings, settings -> game.
+// ---- the overlay window: a small bar with the most important messages while the game runs (lamp, viewers, round time, run time) ----
+let ovWin = null, gameStatus = null, roundSince = 0, lastRoundState = '';
+const appStart = Date.now();
+function ovCfg() { const c = readCfg(); return { on: !!ovWin && !ovWin.isDestroyed(), vertical: !!c.overlayVertical, top: !!c.overlayTop }; }
+function ovPush() {
+  if (!ovWin || ovWin.isDestroyed()) return;
+  const running = !!gameStatus && ['play', 'results'].includes(gameStatus.round) && !gameStatus.paused;
+  ovWin.webContents.send('overlay', { running, viewers: chatLive ? lastViewers : null, roundSec: running ? (Date.now() - roundSince) / 1000 : 0, upSec: (Date.now() - appStart) / 1000, vertical: !!readCfg().overlayVertical });
+}
+function ovSize() { if (!ovWin || ovWin.isDestroyed()) return; const v = !!readCfg().overlayVertical; ovWin.setContentSize(v ? 260 : 820, v ? 250 : 64); }
+function ovTell() { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-state', ovCfg()); }
+function ovOpen() {
+  if (ovWin && !ovWin.isDestroyed()) { ovWin.show(); return; }
+  const c = readCfg(), v = !!c.overlayVertical;
+  ovWin = new BrowserWindow({ title: 'World Rise Overlay', useContentSize: true, width: v ? 260 : 820, height: v ? 250 : 64, backgroundColor: '#0b0e1a', alwaysOnTop: !!c.overlayTop, autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false } });
+  const b = savedBounds('winOverlay'); if (b) ovWin.setPosition(b.x, b.y);
+  rememberBounds(ovWin, 'winOverlay');
+  ovWin.setMenuBarVisibility(false); ovWin.on('page-title-updated', e => e.preventDefault());
+  ovWin.loadFile('overlay.html'); ovWin.webContents.once('did-finish-load', ovPush);
+  ovWin.on('closed', () => { ovWin = null; writeCfg({ overlayOn: false }); ovTell(); });
+  writeCfg({ overlayOn: true }); ovTell();
+}
+function ovClose() { if (ovWin && !ovWin.isDestroyed()) ovWin.close(); }
+setInterval(ovPush, 1000);
+ipcMain.handle('overlay:get', () => ovCfg());
+ipcMain.handle('overlay:set', (_e, o) => {
+  o = o || {};
+  if (o.vertical != null) { writeCfg({ overlayVertical: !!o.vertical }); ovSize(); ovPush(); }
+  if (o.top != null) { writeCfg({ overlayTop: !!o.top }); if (ovWin && !ovWin.isDestroyed()) ovWin.setAlwaysOnTop(!!o.top); }
+  if (o.on != null) { if (o.on) ovOpen(); else ovClose(); }
+  ovTell(); return ovCfg();
+});
 ipcMain.on('ctl', (e, msg) => {
+  if (win && e.sender === win.webContents && msg && msg.type === 'status') { gameStatus = msg; if (msg.round !== lastRoundState) { if (msg.round === 'play') roundSince = Date.now(); lastRoundState = msg.round; } }
   if (win && e.sender === win.webContents) { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('ctl', msg); }
   else toGame('ctl', msg);
 });
@@ -336,6 +370,15 @@ ipcMain.handle('maw:set', (_e, clip, bytes, meta) => { try { if (!bytes || bytes
 ipcMain.handle('maw:restore', (_e, clip) => { for (const f of mawFiles(clip)) { try { fs.unlinkSync(f); } catch { /* not there */ } } return true; });
 // ---- the clouds: an open list (every cloud_<name>.png in the extras folder); delete = from the game AND from the disk; add = new picture(s)
 const cloudNames = () => { try { return [...new Set(fs.readdirSync(path.join(userDir('extras'), 'wolken')).map(f => /^cloud_([a-z0-9_-]{1,30})\.(png|webp|jpe?g|svg)$/i.exec(f)).filter(Boolean).map(m => m[1].toLowerCase()))].sort(); } catch { return []; } };
+// the drawn symbols of the wheel (they are not files: the program draws them) are saved once as pictures into rad-symbole/_vorlagen: so they can be looked at and used as a template for an own symbol
+ipcMain.handle('wheel:templates', (_e, icons) => {
+  try {
+    const d = path.join(userDir('extras'), 'rad-symbole', '_vorlagen'); fs.mkdirSync(d, { recursive: true }); let n = 0;
+    for (const [k, url] of Object.entries(icons || {})) { if (!/^[a-z_]{2,20}$/.test(k)) continue; const m = /^data:image\/png;base64,(.+)$/.exec(String(url)); if (!m) continue; const f = path.join(d, 'w_' + k + '_vorlage.png'); if (!fs.existsSync(f)) { fs.writeFileSync(f, Buffer.from(m[1], 'base64')); n++; } }
+    const rm = path.join(d, 'LIES MICH.txt'); if (!fs.existsSync(rm)) fs.writeFileSync(rm, 'Das sind die gezeichneten Original-Symbole des Glücksrads als Bild (512 Pixel).\r\nSie dienen nur als Vorlage zum Ansehen: das Spiel benutzt sie nicht.\r\nUm ein Symbol zu ersetzen: im Einstellungsfenster (Tab Aussehen, Bilder-Editor) bei dem Monster auf „Ersetzen...“ klicken (PNG mit durchsichtigem Hintergrund). Die Datei landet dann eine Ebene höher im Ordner rad-symbole als w_<monster>.png.\r\n');
+    return n;
+  } catch { return 0; }
+});
 ipcMain.handle('clouds:list', () => cloudNames());
 ipcMain.handle('clouds:del', (_e, name) => {
   name = String(name).replace(/^cloud_/, ''); if (!/^[a-z0-9_-]{1,30}$/.test(name)) return false;
@@ -390,7 +433,7 @@ ipcMain.handle('monsters:add', async () => {
   if (r.canceled) return 0;
   let n = 0; for (const f of r.filePaths) { fs.copyFileSync(f, path.join(userDir('monsters'), path.basename(f))); n++; } return n;
 });
-ipcMain.handle('folder:show', (_e, kind, name) => { const f = kind === 'custom' ? path.join(customDir(), path.basename(String(name))) : (extraFile(cleanName(name)) || path.join(userDir('extras'), 'x.svg')); if (fs.existsSync(f)) shell.showItemInFolder(f); else shell.openPath(path.dirname(f)); return true; });
+ipcMain.handle('folder:show', (_e, kind, name) => { const f = kind === 'custom' ? path.join(customDir(), path.basename(String(name))) : (extraFile(cleanName(name)) || path.join(extraDir(cleanName(name)), 'x.svg')); if (fs.existsSync(f)) shell.showItemInFolder(f); else shell.openPath(path.dirname(f)); return true; });
 ipcMain.handle('folder:open', (_e, name) => shell.openPath(name === 'custom' ? customDir() : userDir(name === 'monsters' ? 'monsters' : 'extras')));
 const dayFile = key => path.join(statsDir(), key + '.json');
 function readDay(key) { try { return JSON.parse(fs.readFileSync(dayFile(key), 'utf8')); } catch { return { date: key, sessions: [] }; } }

@@ -385,13 +385,13 @@ function results() {
   hitFx.setFace(top.length && top[0].pts > 0 ? top[0].avatar : null);      // the best player of this round becomes the face of the astronaut
   // per country: the five players who gave it the most points
   const countries = ranked.slice(0, 10).map(s => ({ id: s.c.id, name: s.c.name, iso2: s.c.iso2, pts: s.pts, players: s.pl.size,
-    top: [...users.values()].filter(u => u.by.get(s.c.id)).sort((a, b) => b.by.get(s.c.id) - a.by.get(s.c.id)).slice(0, 5).map(u => ({ name: u.name, avatar: u.avatar })) }));
+    top: [...users.entries()].filter(([, u]) => u.by.get(s.c.id)).sort((a, b) => b[1].by.get(s.c.id) - a[1].by.get(s.c.id)).slice(0, 5).map(([k, u]) => ({ name: u.name, avatar: u.avatar, pts: u.by.get(s.c.id), acct: roseBank.get(k) || roseBank.get('n:' + u.name) || 0 })) }));
   // the three best players of the round: they stand on the podium and carry a star in the next round
   const best = [...users.entries()].sort((a, b) => b[1].pts - a[1].pts).slice(0, 3);
   stars = new Set(opts.flags.podium ? best.map(e => e[0]) : []);
   const podium = opts.flags.podium ? best.map(([k, u]) => ({ name: String(u.name).slice(0, Math.max(1, +opts.x.nameLenPodium || 8)), avatar: u.avatar, pts: u.pts, acct: roseBank.get(k) || roseBank.get('n:' + u.name) || 0 })) : null;      // acct: the unused gift points (account) of this player
 
-  return { winner: w ? { id: w.c.id, name: w.c.name, iso2: w.c.iso2, capital: String(w.c.capital || '').replace(/\s+/g, ' '), pts: w.pts, players: w.pl.size, winsToday: winsToday(w.c.id)[w.c.id] } : null, users: top, countries, podium };
+  return { nameLen: Math.max(1, +opts.x.nameLenPodium || 8), winner: w ? { id: w.c.id, name: w.c.name, iso2: w.c.iso2, capital: String(w.c.capital || '').replace(/\s+/g, ' '), pts: w.pts, players: w.pl.size, winsToday: winsToday(w.c.id)[w.c.id] } : null, users: top, countries, podium };
 }
 /** the clock has run out: "GAME OVER" stands on the screen for a moment, then the result screen comes */
 function timeUp() {
@@ -923,6 +923,7 @@ async function loadWheelIcons() {
   }
   setWheelIcons(map);
   try { const icons = {}; for (const k of [...MONSTERS, 'hero', 'cat']) icons[k] = drawnIconURL(k); api.ctl({ type: 'wheelIcons', icons }); } catch (e) { /* the preview is only a help */ }
+  try { if (api.wheelTemplates) { const big = {}; for (const k of [...MONSTERS, 'hero', 'cat']) big[k] = drawnIconURL(k, 512); api.wheelTemplates(big); } } catch (e) { /* only a template for the folder */ }      // the drawn originals as pictures in the folder rad-symbole/_vorlagen, to look at and to use as a template
 }
 function nextShow(now) {
   const f = opts.flags;
