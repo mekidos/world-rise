@@ -190,9 +190,9 @@ export function createHitFx(hud, globe) {
     g.save(); g.beginPath(); g.arc(cx, cy, R * 1.04, 0, TAU); g.clip(); g.lineCap = 'round'; g.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 26; i++) {
       const yy = ((i * 0.6180339) % 1), y = cy - R + yy * 2 * R, ph = (i * 0.37) % 1, sp = 0.6 + ((i * 7) % 5) * 0.18;
-      const x = cx - R * 1.3 + (((speedT * sp * 0.5 + ph) % 1) * 2.6 * R), len = (90 + (i % 4) * 60) * (0.5 + speedA * 1.4);
+      const x = cx + R * 1.3 - (((speedT * sp * 0.5 + ph) % 1) * 2.6 * R), len = (90 + (i % 4) * 60) * (0.5 + speedA * 1.4);
       g.strokeStyle = `rgba(255,255,255,${(0.55 * speedA * (1 - Math.abs(y - cy) / R * 0.55)).toFixed(3)})`; g.lineWidth = 2.5 + (i % 3) * 1.5;
-      g.beginPath(); g.moveTo(x - len, y); g.lineTo(x, y); g.stroke();
+      g.beginPath(); g.moveTo(x + len, y); g.lineTo(x, y); g.stroke();      // (the streaks run from right to left: the direction in which the globe turns under them)
     }
     g.restore();
   }
