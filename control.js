@@ -15,7 +15,7 @@ const DEFAULT_TABS = [
   { id: 'round', name: 'Runde', blocks: ['round'] },
   { id: 'test', name: 'Test', blocks: ['showall', 'covers', 'test'] },
   { id: 'audio', name: 'Musik und Ton', blocks: ['music', 'sounds', 'audioout'] },
-  { id: 'look', name: 'Aussehen', blocks: ['hit', 'ideas', 'details', 'globeev', 'wheelfx', 'monbar', 'avatar', 'picedit', 'cloudpics', 'texts'] },
+  { id: 'look', name: 'Aussehen', blocks: ['hit', 'giftev', 'ideas', 'details', 'globeev', 'wheelfx', 'monbar', 'avatar', 'picedit', 'cloudpics', 'texts'] },
   { id: 'doomtab', name: 'DOOM', blocks: ['doom', 'wheelfx', 'blackfx', 'wheelicons', 'monbar'] },
   { id: 'log', name: 'Chat-Protokoll', blocks: ['livestats', 'demoset', 'roses', 'chatlog'] }
 ];

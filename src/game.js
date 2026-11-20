@@ -46,7 +46,7 @@ const opts = {
     kraken: true, golem: true, worm: true, maw: true, frost: true, mypic: true,
     roseBonus: true, wfx_pop: false, monBar: true, monReset: true, wfx_alarm: true, wfx_drop: true, wfx_roll: true, wfx_portal: true, wfx_avatars: true, wfx_intro: true },
   coinPts: 1,      // points per coin of a gift
-  x: { santaAt: 0, cowsAt: 2.0, titleLikes: false, titleLikesNeed: 100, dustStyle: '1', monRoar: true, stationOld: true, mawLead: 0.4, stationDelay: 0, thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
+  x: { giftEv1Name: 'Corgi', giftEv1Kind: 'santa', giftEv2Name: '', giftEv2Kind: 'off', giftEv3Name: '', giftEv3Kind: 'off', santaAt: 0, cowsAt: 2.0, titleLikes: false, titleLikesNeed: 100, dustStyle: '1', monRoar: true, stationOld: true, mawLead: 0.4, stationDelay: 0, thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
   rosePts: 50,
   doomSec: 3,      // seconds between the bursting of the globe and its rebuilding (then the result screen follows)
   mon: { need: 100, gap: 0 },      // the MON bar: how many times the word must be typed, and the pause (seconds) one viewer has to keep
@@ -143,6 +143,7 @@ function winsToday(addId) {
 let randIcon = 'crown';      // icon of the leader when the setting is "at random": a new one in every round
 const RAND_ICONS = ['crown', 'unicorn', 'rocket', 'diamond'];
 let layout = null, editing = false, editAt = 0, lastRes = null;
+let evHold = false;      // a gift event is waiting for the running country animation to end: no new country starts meanwhile
 let lastMawHide = false, likeWait = false, likesGot = 0, likesDone = false;      // likesDone: the waiting for likes happened already in this run of the game
 const WARN_KINDS = ['kraken', 'worm', 'maw', 'meteor'];      // the eerie announcement sound belongs to these (and to the battle station, the hero and the cat); golem and frost keep the old roar
 const warnSfx = () => { if (opts.x.monRoar !== false) sfx('monwarn'); };
@@ -224,7 +225,7 @@ async function pump() {
   busy = true;
   while (queue.length && round.state === 'play' && !round.doomed) {
     // start of a round: the "how to play" card stands for five seconds; names typed meanwhile are counted and shown afterwards
-    while (performance.now() < round.holdUntil && round.state === 'play') await sleep(60);
+    while ((performance.now() < round.holdUntil || evHold) && round.state === 'play') await sleep(60);
     while (performance.now() < showHoldUntil && round.state === 'play' && !round.doomed) await sleep(100);      // a test appearance is running: the countries wait
     if (!queue.length || round.state !== 'play' || round.doomed) break;
     // busy chat: the event with the most new points goes first (test inputs always stand at the front)
@@ -606,9 +607,28 @@ window.addEventListener('keydown', e => { if (e.key === 'Escape' && layout && la
 // a gift arrives: say thank you in the picture
 // safety net: a gift whose thank-you banner does not come up is reported to the settings window (red entry in the protocol), never silently lost
 api.onGift(async g => {
+  try { giftEventCheck(g); } catch (e) { console.error(e); }
   try { await onGiftInner(g); } catch (e) { console.error(e); api.ctl({ type: 'giftWarn', text: 'Fehler bei Geschenk ' + g.gift + ': ' + (e && e.message || e) }); return; }
   if (opts.flags.thanks && hud && !editing) setTimeout(() => { if (!document.querySelector('#hud .bn.thanks')) api.ctl({ type: 'giftWarn', text: 'Geschenk ' + g.gift + ' von ' + g.user + ' angekommen, aber das Danke-Banner ist nicht zu sehen (Einblendung â€žDank fÃ¼r Geschenkeâ€œ ausgeschaltet?).' }); }, 500);
 });
+/** a certain gift starts an event (e.g. the Corgi sends Santa over the globe): the country that is shown right now is shown to the end, then the camera goes to the whole globe and the event starts */
+function giftEventCheck(g) {
+  const name = String(g.gift || '').toLowerCase(); if (!name) return;
+  for (let i = 1; i <= 3; i++) {
+    const want = String(opts.x['giftEv' + i + 'Name'] || '').trim().toLowerCase(), kind = opts.x['giftEv' + i + 'Kind'];
+    if (want && kind && kind !== 'off' && name.includes(want)) { giftEvent(kind); return; }
+  }
+}
+function giftEvent(kind) {
+  if (evHold || !SHOWS[kind] || round.state !== 'play' || round.doomed) return;
+  evHold = true; const no = round.no, t0 = performance.now();
+  const go = () => {
+    if (round.no !== no || round.state !== 'play' || round.doomed) { evHold = false; return; }
+    if (!playingNow || performance.now() - t0 > 15000) { evHold = false; testShow(kind); return; }      // (the same way as the test button: camera to the whole globe, then the event; the countries wait meanwhile)
+    setTimeout(go, 150);
+  };
+  go();
+}
 async function onGiftInner(g) {
   if (g.uid && g.uid !== 'test') gifters.add(String(g.uid)); if (g.user) gifters.add('n:' + g.user);
   const isRose = /rose/i.test(String(g.gift || ''));
