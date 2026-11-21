@@ -162,7 +162,7 @@ function drawRanking() {
     const fans = id => [...users.values()].filter(u => u.by.get(id)).sort((a, b) => b.by.get(id) - a.by.get(id)).slice(0, 3).map(u => ({ name: u.name, avatar: u.avatar }));
     const lead = list[0].pts, gap = lead - list[1].pts, now = performance.now();
     hud.setDuel(list[0], list[1], { fansA: opts.flags.duelFans !== false ? fans(list[0].id) : [], fansB: opts.flags.duelFans !== false ? fans(list[1].id) : [],
-      hot: opts.flags.duelHot !== false && lead >= 30 && gap / Math.max(1, lead) <= 0.10, swap: opts.flags.duelSwap !== false,
+      hot: opts.flags.duelHot !== false && lead >= 10 && (gap <= 3 || gap / Math.max(1, lead) <= 0.15), swap: opts.flags.duelSwap !== false,
       bonusLeft: duelBonus && duelBonus.id === list[1].id && now < duelBonus.until ? Math.ceil((duelBonus.until - now) / 1000) : 0 });
     // comeback bonus: the country in second place is far behind: for 10 seconds every name typed for it counts double
     if (opts.flags.duelBonus !== false && round.state === 'play' && lead >= 60 && list[1].pts <= lead * 0.6 && now > duelBonusCool) {
@@ -404,7 +404,8 @@ function bigPick() {
   return allCountries[Math.floor(Math.random() * allCountries.length)];
 }
 const isBigEnough = c => { const x = opts.x, min = x.botBigOnly === false ? 0 : Math.max(0, +x.botMinArea || 300); return !min || (countrySize[c.id] ?? 1e9) >= min; };
-let rkKey = '';
+let rkKey = '', bdKey = '';
+if (window.api && window.api.testMode) window.__wr = { handleMessage, scores: () => scores, bonus: () => duelBonus };      // (only in test copies: lets the tests feed the game)
 let duelBonus = null, duelBonusCool = 0;      // the comeback bonus of the duel: { id, until }
 setInterval(() => { if (duelBonus && performance.now() > duelBonus.until) { duelBonus = null; rankDirty = true; } else if (duelBonus) rankDirty = true; }, 1000);
 const BOT_STATES = { aus: 'aus', write: 'schreiben', pause: 'Pause (kleine Ereignisse)', quiet: 'still: echte Zuschauer schreiben', brake: 'Bremse: Länder warten auf ihre Anzeige', low: 'still: genug Länder werden genannt', wait: 'Spiel wartet / Rundenstart', scope: 'aus: nicht im gewählten Einsatz (Live / Test)' };
@@ -1296,6 +1297,7 @@ api.onCtl(m => {
   else if (m.type === 'xopts') { Object.assign(opts.x, m.o || {}); if (!xoSeen) { xoSeen = true; if (opts.x.autoWarm && !warmMode && round.state === 'play') runWarmup(true); else if (gateArmed && opts.x.titleLikes === true && !(window.api && window.api.testMode)) restartGame(); }
     if (titleWait) { titleHoldSec = Math.max(1, +opts.x.titleSec || 6); if (opts.x.titleOn === false) { titleWait = false; setPaused(false); hud.hideCover(); coverKind = ''; round.holdUntil = performance.now() + HOLD_MS; hud.howTo(); } }      // (the title picture is switched off in the settings: the first start did not know that yet)
     if (hud) { const key = ['rkStyle', 'rkX', 'rkY', 'rkZ', 'rkPersp', 'rkScale', 'rkSpin', 'rkSpinAxis', 'rkBgOn', 'rkBg1', 'rkBg2', 'rkBgA', 'rkFrameOn', 'rkFrameColor', 'rkFrameW', 'rkFrameGlow'].map(k => opts.x[k]).join('|'); if (key !== rkKey) { rkKey = key; hud.setRankStyle(opts.x); } }      // (the new version of the Top Countries list)
+    if (globe) { const bk = [opts.x.bdW, opts.x.bdColor, opts.x.bdGlow].join('|'); if (bk !== bdKey) { bdKey = bk; globe.setBorder({ w: opts.x.bdW, color: opts.x.bdColor, glow: opts.x.bdGlow }); } }      // (borders of the countries)
     if (hud && coverKind) { coverTexts(); applyCoverStyle(coverKind); } }      // (the settings arrive a moment after the first start: when the wait for likes is on, the game starts again from the beginning, now with the title picture and the counter)
 
   else if (m.type === 'coverSel') { for (const k of ['title', 'ending']) if (Array.isArray(m[k])) { coverSel[k] = m[k].filter(x => typeof x === 'string'); if (!coverNoInit && m.no) coverNo[k] = +m.no[k] || 0; } coverNoInit = true; }

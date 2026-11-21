@@ -174,6 +174,10 @@ const CSS = `
   .duel .t.bn2 .bonus { display:inline-block; }
   @keyframes duel-bonus { from { transform:scale(1); } to { transform:scale(1.18); } }
   .duel.hot { animation:duel-hot .35s ease-in-out infinite alternate; border-color:#ff9a2a; }
+  .duel.hot::before { content:""; position:absolute; inset:0; z-index:1; pointer-events:none; transform-origin:50% 100%;
+    background:radial-gradient(ellipse 1.7vw 4.6vw at 50% 118%, #ffffc0 0, #ffd21a 30%, #ff5a00 55%, #d4000000 80%) 0 100%/3.6vw 100% repeat-x, radial-gradient(ellipse 1.2vw 3.4vw at 50% 118%, #fff27a 0, #ff8a00 40%, #e0200000 80%) 1.8vw 100%/2.7vw 100% repeat-x;
+    animation:fl-flick .26s ease-in-out infinite alternate; }
+  @keyframes fl-flick { from { transform:scaleY(.8) translateY(6%); opacity:.7; } to { transform:scaleY(1.18) translateY(-4%); opacity:1; } }
   .duel.hot .mid::before { animation:vs-hot .35s ease-in-out infinite alternate; }
   @keyframes duel-hot { from { box-shadow:0 0 2vw #ff7a0088, 0 0.6vw 1.4vw #000c, inset 0 0 1.2vw #000a; filter:brightness(1); } to { box-shadow:0 0 4.5vw #ff4d00, 0 0.6vw 1.4vw #000c, inset 0 0 1.2vw #000a; filter:brightness(1.25); } }
   @keyframes vs-hot { from { box-shadow:0 0 1.6vw #ffb300, 0 0.3vw 0.8vw #000a; transform:translate(-50%,-50%) scale(1); } to { box-shadow:0 0 3.6vw #ff3a00, 0 0 6vw #ff7a00, 0 0.3vw 0.8vw #000a; transform:translate(-50%,-50%) scale(1.14); } }

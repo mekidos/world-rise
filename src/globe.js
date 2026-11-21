@@ -439,7 +439,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   const lineMatHot = new LineMaterial({ color: 0xfff27a, linewidth: 2.4, resolution: res });
   const lineMatGlow = new LineMaterial({ color: 0xffc21a, linewidth: 9, resolution: res, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
   const whiteTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); whiteTex.needsUpdate = true;
-  for (const m of [lineMat, lineMatHot, lineMatGlow]) { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -40; }
+  const baseGlowMat = new LineMaterial({ color: 0xffc800, linewidth: 4, resolution: res, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  for (const m of [lineMat, lineMatHot, lineMatGlow, baseGlowMat]) { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -40; }
   // light for the few normally shaded models (Atlantis)
   const sun = new THREE.DirectionalLight(0xfff4dc, 2.4);
   scene.add(new THREE.AmbientLight(0xbfd8ff, 1.5), sun);
@@ -564,9 +565,10 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     const halo = new LineSegments2(lg, lineMatGlow); halo.visible = false; halo.renderOrder = 3;
     line.scale.setScalar(0.99885); halo.scale.setScalar(0.99885);   // the border lies exactly on the land, so it never floats above small countries
     group.add(side, top, line, halo);
+    let halo2 = null; if (baseGlowMat.opacity > 0) { halo2 = new LineSegments2(lg, baseGlowMat); halo2.scale.setScalar(0.99885); halo2.renderOrder = 1; halo2.frustumCulled = false; group.add(halo2); }      // (glow of the normal border, when switched on)
     globeRoot.add(group);
     byId.set(c.id, {
-      c, group, line, halo, top, side, uTop, uSide,
+      c, group, line, halo, halo2, top, side, uTop, uSide,
       base: fun ? fun.base : 0,       // fun countries: slightly raised, or hidden under the sea (negative)
       dir: unit(c.center[0], c.center[1]), flagReady: false, flagAsked: false, city: null,
       rest: 0, restNow: 0,            // lasting height above the surface
@@ -2488,6 +2490,17 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     setClouds(kind, shapes = false, amount = 1, n = 4) { cloudU.kind.value = kind; shapeCloudsOn = !!shapes; cloudMul = Math.max(0.05, Math.min(1.2, amount)); shapeActive = Math.max(0, Math.min(12, Math.round(n))); },
     setPulseMode(m) { pulseMode = m; },
     setLabels(on) { labelsOn = !!on; },
+    /** the borders of the countries: w = line width, color, glow = strength of the glow (0 = none, 100 = strong) */
+    setBorder(o) {
+      o = o || {}; const w = Math.max(0.2, Math.min(8, +o.w || 1.5)), glow = Math.max(0, Math.min(100, +o.glow || 0));
+      lineMat.linewidth = w; lineMatHot.linewidth = w + 0.9;
+      try { lineMat.color.set(o.color || '#ffc800'); } catch { lineMat.color.set(0xffc800); }
+      baseGlowMat.color.copy(lineMat.color); baseGlowMat.linewidth = w + 2 + glow * 0.12; baseGlowMat.opacity = Math.min(0.9, glow / 100 * 0.9);
+      for (const e of byId.values()) {
+        if (glow > 0 && !e.halo2 && e.line && e.group) { const h = new LineSegments2(e.line.geometry, baseGlowMat); h.scale.setScalar(0.99885); h.renderOrder = 1; h.frustumCulled = false; e.group.add(h); e.halo2 = h; }
+        if (e.halo2) e.halo2.visible = glow > 0;
+      }
+    },
     setMeteors(on) { meteorsOn = !!on; },
     /** o: { night, moon, planes, sats, aurora, sparkle, comet } */
     setExtras(o) {
