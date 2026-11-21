@@ -1153,6 +1153,11 @@ if ($('optQuality') && api.getQuality) {
     if ($('voiceLogClear')) $('voiceLogClear').onclick = () => { box.textContent = ''; first = false; };
     api.onVoiceLog(m => { if (m.kind === 'trigger') { trig[m.name] = Date.now(); add('Bot „' + m.name + '“ hat geschrieben: Follow-Simulation ausgelöst', '#ffd84a'); } else if (m.kind === 'made') add('   Server hat live erzeugt in ' + m.sec.toFixed(1).replace('.', ',') + ' s: ' + m.text); });
     window.__voiceLogStart = name => add('Stimme beginnt: „' + name + '“' + (trig[name] ? '   (' + ((Date.now() - trig[name]) / 1000).toFixed(1).replace('.', ',') + ' s nach dem Schreiben)' : ''), '#7dff6b'); }
+  if ($('voiceSrvStart')) {
+    $('voiceSrvStart').onclick = async () => { st('wird gestartet ...'); const r = await api.voiceServerStart(); st(r.msg); };
+    $('voiceSrvStop').onclick = async () => { const r = await api.voiceServerStop(); st(r.msg); };
+    if ($('voiceCheck2')) $('voiceCheck2').onclick = () => $('voiceCheck').click();
+  }
   if ($('voiceSavedClear')) $('voiceSavedClear').onclick = async () => { if (confirm('Alle gespeicherten Sprachtöne löschen? Sie werden bei Bedarf neu erzeugt.')) st((await api.voiceClearSaved()) + ' Töne gelöscht'); };
   if (sel) { sel.add(new Option('Standard des Servers (Carter)', '')); VOICES.forEach(addVoice); }
   if ($('voiceTestGreet')) {

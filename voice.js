@@ -1,6 +1,6 @@
 // Speech output (experiment): talks to a local VibeVoice-Realtime server (ws://127.0.0.1:3000/stream, 24 kHz mono PCM16) and hands the sound to the game window.
 // Everything is kept in this one file; main.js only calls init() and greet().
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), cp = require('child_process');
 let H = null;      // { cfg(), toGame(), send(), dir(name), countries() }
 const RATE = 24000, MAX_QUEUE = 6;
 let queue = [], bg = [], busy = false, greeted = new Set();      // bg: sounds made quietly in advance while nothing else is to do
@@ -143,8 +143,35 @@ function say(parts, kind) {
   queue.push({ parts, kind, at: Date.now() }); work(); return true;
 }
 const greetParts = n => (n ? [{ text: tplA().replace(/\{name\}/gi, n), key: gkey(n) }, tail()] : [{ text: 'Hi friend, great to see you!', key: gkey('') }]);
+// ---- the speech server (a Python program of its own) can be started and stopped from the settings ----
+let srv = null, srvWatch = null;      // srv: the process that was started from here
+const serverDir = () => { const o = String(opts().voiceServerDir || '').trim(); return o || path.resolve(H.base(), '..', 'VibeVoice'); };
+async function serverUp() { return (await module.exports.check()).ok; }
+async function serverStart() {
+  if (await serverUp()) return { ok: true, msg: 'Der Sprachserver läuft schon.' };
+  if (srv) return { ok: true, msg: 'Der Sprachserver wird gerade gestartet ...' };
+  const dir = serverDir(), py = path.join(dir, '.venv', 'Scripts', 'python.exe'), script = path.join(dir, 'demo', 'vibevoice_realtime_demo.py');
+  if (!fs.existsSync(py) || !fs.existsSync(script)) return { ok: false, msg: 'Server nicht gefunden in: ' + dir + ' (Ordner „VibeVoice“ mit .venv)' };
+  let port = '3000'; try { port = new URL(base().replace(/^ws/, 'http')).port || '3000'; } catch { /* default */ }
+  let out = 'ignore'; try { out = fs.openSync(path.join(dir, 'server.log'), 'w'); } catch { /* no log */ }
+  srv = cp.spawn(py, [script, '--model_path', 'microsoft/VibeVoice-Realtime-0.5B', '--device', 'cuda', '--port', port], { cwd: dir, windowsHide: true, stdio: ['ignore', out, out] });
+  srv.on('exit', () => { srv = null; H.send('voice-status', 'Der Sprachserver wurde beendet'); });
+  srv.on('error', e => { srv = null; H.send('voice-status', 'Der Sprachserver ließ sich nicht starten: ' + (e && e.message || e)); });
+  H.send('voice-status', 'Sprachserver startet, das Modell wird geladen (2 bis 3 Minuten beim ersten Mal) ...');
+  clearInterval(srvWatch); let n = 0;
+  srvWatch = setInterval(async () => { n++; if (!srv) { clearInterval(srvWatch); return; } if (await serverUp()) { clearInterval(srvWatch); H.send('voice-status', 'Sprachserver läuft'); ping(); } else if (n > 100) { clearInterval(srvWatch); H.send('voice-status', 'Der Sprachserver antwortet nach 5 Minuten noch nicht (siehe VibeVoice\\server.log)'); } else if (n % 5 === 0) H.send('voice-status', 'Sprachserver startet ... (' + n * 3 + ' s)'); }, 3000);
+  return { ok: true, msg: 'Sprachserver wird gestartet ...' };
+}
+function serverStop() {
+  clearInterval(srvWatch);
+  if (srv && srv.pid) { try { cp.spawnSync('taskkill', ['/PID', String(srv.pid), '/T', '/F'], { windowsHide: true }); } catch { /* gone */ } srv = null; return { ok: true, msg: 'Sprachserver beendet.' }; }
+  return { ok: false, msg: 'Dieser Server wurde nicht von hier gestartet (z. B. von Hand im Fenster). Schließe dann das Fenster, in dem er läuft.' };
+}
 module.exports = {
-  init(h) { H = h; setTimeout(() => { try { ping(); warm(); } catch { /* optional */ } }, 8000); },
+  serverStart, serverStop, serverStopQuiet() { try { if (srv) serverStop(); } catch { /* quitting */ } }, serverStartedHere: () => !!srv,
+  /** at the start of the program: the server is started when the speech output is on (switch in the settings) */
+  autoStart() { const o = opts(); if (o.voiceServerAuto && (o.voiceFollow || o.voiceCountries)) serverStart(); },
+  init(h) { H = h; setTimeout(() => { try { module.exports.autoStart(); } catch { /* optional */ } }, 4000); setTimeout(() => { try { ping(); warm(); } catch { /* optional */ } }, 8000); },
   /** the game says: nothing is going on (title picture, optimisation run, waiting for the first country name) or a game runs again */
   setIdle(on) { idle = !!on; if (idle) { try { ping(); } catch { /* optional */ } idleFill(); } },
   warm, noteName, botName, testInfo, testClear,

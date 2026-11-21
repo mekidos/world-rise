@@ -617,7 +617,7 @@ ipcMain.handle('stats:deleteDay', (_e, key) => {
 
 // ---------- Speech output (experiment, see voice.js) ----------
 const voice = require('./voice.js');
-voice.init({ cfg: () => readCfg(), toGame: (c, d) => toGame(c, d), send: (c, d) => send(c, d), dir: n => userDir(n), countries: () => JSON.parse(fs.readFileSync(path.join(__dirname, 'assets', 'countries.min.json'), 'utf8')).map(c => ({ id: c.id, name: c.name })) });
+voice.init({ base: () => (app.isPackaged ? path.resolve(path.dirname(process.execPath), '..', '..') : __dirname), cfg: () => readCfg(), toGame: (c, d) => toGame(c, d), send: (c, d) => send(c, d), dir: n => userDir(n), countries: () => JSON.parse(fs.readFileSync(path.join(__dirname, 'assets', 'countries.min.json'), 'utf8')).map(c => ({ id: c.id, name: c.name })) });
 ipcMain.handle('voice:say', (_e, text, key, kind) => kind === 'country' ? voice.country(String(key || ''), String(text || '')) : voice.testGreet(String(text || '')));
 ipcMain.handle('voice:testCountry', (_e, name) => voice.testCountry(String(name || 'Brazil')));
 ipcMain.handle('voice:bot', (_e, name) => voice.botName(String(name || '')));
@@ -625,6 +625,9 @@ ipcMain.handle('voice:testInfo', () => voice.testInfo());
 ipcMain.handle('voice:testClear', () => voice.testClear());
 ipcMain.on('voice:idle', (_e, on) => { try { voice.setIdle(!!on); } catch { /* optional */ } });
 ipcMain.handle('voice:clearSaved', () => voice.clearSaved());
+ipcMain.handle('voice:serverStart', () => voice.serverStart());
+ipcMain.handle('voice:serverStop', () => voice.serverStop());
+app.on('before-quit', () => { try { voice.serverStopQuiet(); } catch { /* quitting */ } });      // (a server that was started from here ends with the program)
 ipcMain.handle('voice:names', () => voice.knownCount());
 ipcMain.handle('voice:clearNames', () => voice.clearKnown());
 ipcMain.handle('voice:check', () => voice.check());
