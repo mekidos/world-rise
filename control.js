@@ -1159,6 +1159,7 @@ if ($('optQuality') && api.getQuality) {
     if ($('voiceCheck2')) $('voiceCheck2').onclick = () => $('voiceCheck').click();
     if ($('voiceDirPick')) $('voiceDirPick').onclick = async () => { const d = await api.voicePickDir(); if (d) { const f = document.querySelector('[data-xo="voiceServerDir"]'); f.value = d; f.dispatchEvent(new Event('change', { bubbles: true })); } };
   }
+  if ($('voiceNamesSoundClear')) $('voiceNamesSoundClear').onclick = async () => { if (confirm('Die gespeicherten Töne aller Namen löschen? Sie werden bei Bedarf neu erzeugt.')) st((await api.voiceClearSaved(true)) + ' Namen-Töne gelöscht'); };
   if ($('voiceSavedClear')) $('voiceSavedClear').onclick = async () => { if (confirm('Alle gespeicherten Sprachtöne löschen? Sie werden bei Bedarf neu erzeugt.')) st((await api.voiceClearSaved()) + ' Töne gelöscht'); };
   if (sel) { sel.add(new Option('Standard des Servers (Carter)', '')); VOICES.forEach(addVoice); }
   if ($('voiceTestGreet')) {

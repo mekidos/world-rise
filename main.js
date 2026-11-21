@@ -624,7 +624,7 @@ ipcMain.handle('voice:bot', (_e, name) => voice.botName(String(name || '')));
 ipcMain.handle('voice:testInfo', () => voice.testInfo());
 ipcMain.handle('voice:testClear', () => voice.testClear());
 ipcMain.on('voice:idle', (_e, on) => { try { voice.setIdle(!!on); } catch { /* optional */ } });
-ipcMain.handle('voice:clearSaved', () => voice.clearSaved());
+ipcMain.handle('voice:clearSaved', (_e, onlyNames) => voice.clearSaved(!!onlyNames));
 ipcMain.handle('voice:serverStart', () => voice.serverStart());
 ipcMain.handle('voice:serverStop', () => voice.serverStop());
 ipcMain.handle('voice:pickDir', async () => { const r = await dialog.showOpenDialog(ctlWin, { title: 'Ordner des Sprachservers (VibeVoice) wählen', properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0]; });

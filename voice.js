@@ -16,24 +16,25 @@ function cleanName(n, block) {
 }
 /** voice quality: fast = little work for the graphics card, high = the standard of the model, max = more calculation steps (finer sound, slower) */
 const QUALITY = { fast: { name: 'fast', q: '&cfg=1.0&steps=3' }, high: { name: 'high', q: '&cfg=1.5' }, max: { name: 'max', q: '&cfg=1.5&steps=10' } };
-const quality = () => QUALITY[opts().voiceQuality] || QUALITY.max;
+const quality = key => QUALITY[(isNameKey(key) ? opts().voiceQualityNames : opts().voiceQuality)] || (isNameKey(key) ? QUALITY.high : QUALITY.max);      // (the name half of a greeting has its own quality; everything else the main one)
+const isNameKey = key => /^g1-/.test(String(key || '')) && !/-newfriend$/.test(String(key || ''));
 const opts = () => ((H && H.cfg().xopts) || {});
 const base = () => String(opts().voiceUrl || 'ws://127.0.0.1:3000').replace(/\/+$/, '');
 
 /** asks the server for one sentence: resolves with a Buffer of PCM16 (or null) */
-function generate(text, tries = 2) {
+function generate(text, tries = 2, key) {
   return new Promise(resolve => {
     let ws, parts = [], done = false, timer;
     const end = v => { if (done) return; done = true; clearTimeout(timer); try { ws && ws.close(); } catch { /* already closed */ } resolve(v); };
     try {
-      const o = opts(), url = base() + '/stream?text=' + encodeURIComponent(text) + quality().q + (o.voiceName ? '&voice=' + encodeURIComponent(o.voiceName) : '');
+      const o = opts(), url = base() + '/stream?text=' + encodeURIComponent(text) + quality(key).q + (o.voiceName ? '&voice=' + encodeURIComponent(o.voiceName) : '');
       ws = new WebSocket(url); ws.binaryType = 'arraybuffer';
       timer = setTimeout(() => { H.send('voice-status', 'Zu langsam (über 25 s): der Satz wird nicht gesprochen. Die Grafikkarte ist wohl überlastet.'); parts = []; end(null); }, 25000);      // (a cut-off sentence is worse than none)
       const limit = Math.max(8, text.split(/\s+/).length * 1.2) * 48000;      // (a sentence much longer than it should be: the model ran away; it is thrown away and the server is told to stop)
       let got = 0;
       ws.onmessage = ev => { if (typeof ev.data !== 'string') { const b = Buffer.from(ev.data); got += b.length; parts.push(b); if (got > limit) { parts = []; H.send('voice-status', 'Satz verworfen: das Modell hat sich verlaufen (zu lang)'); end(null); } } };
       ws.onerror = () => end(parts.length ? Buffer.concat(parts) : null);
-      ws.onclose = ev => { if (ev.code === 1013 && tries > 0 && !parts.length) { done = true; clearTimeout(timer); setTimeout(() => generate(text, tries - 1).then(resolve), 1200); } else end(parts.length ? Buffer.concat(parts) : null); };
+      ws.onclose = ev => { if (ev.code === 1013 && tries > 0 && !parts.length) { done = true; clearTimeout(timer); setTimeout(() => generate(text, tries - 1, key).then(resolve), 1200); } else end(parts.length ? Buffer.concat(parts) : null); };
     } catch { end(null); }
   });
 }
@@ -42,7 +43,7 @@ const tplA = () => String(opts().voiceGreetA || 'Hi {name}!'), tplB = () => Stri
 const gkey = n => 'g1-' + hash(n ? tplA() : 'nf') + '-' + (n ? n.toLowerCase().replace(/[^a-z0-9À-ſ]+/g, '_') : 'newfriend');      // (the first half is kept per name and wording: the same name is instant the next time)
 const tail = () => ({ key: 'g2-' + hash(tplB()), text: tplB() });      // (the second half never changes: it is made once and then comes from the saved sounds)
 const testDir = () => path.join(H.dir('stimme'), 'test');      // the sounds of the bot names (a test): kept apart, so they are easy to delete
-const cacheFile = (key, test) => path.join(test ? testDir() : H.dir('stimme'), (key + '-' + (opts().voiceName || 'standard') + '-' + quality().name).replace(/[^A-Za-z0-9_-]/g, '_') + '.pcm');      // (each voice has its own saved sounds)
+const cacheFile = (key, test) => path.join(test ? testDir() : H.dir('stimme'), (key + '-' + (opts().voiceName || 'standard') + '-' + quality(key).name).replace(/[^A-Za-z0-9_-]/g, '_') + '.pcm');      // (each voice has its own saved sounds)
 const readCache = (key, test) => { try { const b = fs.readFileSync(cacheFile(key, test)); return b.length ? b : null; } catch { return null; } };
 const writeCache = (key, pcm, test) => { try { fs.mkdirSync(test ? testDir() : H.dir('stimme'), { recursive: true }); fs.writeFileSync(cacheFile(key, test), pcm); } catch { /* the saved sounds are optional */ } };
 /** sound in the first 50 ms: speech starts later, this is the short music the model sometimes makes at the very beginning */
@@ -62,13 +63,13 @@ function lively(pcm) {
   return 12 * Math.log2(p90 / p10) + 8 * (sd / mean);
 }
 /** makes a sound: with takes > 1 several versions are made and the most lively one is kept (a take that starts with noise is not taken) */
-async function makeSound(text, takes) {
+async function makeSound(text, takes, key) {
   takes = Math.max(1, Math.min(6, takes | 0 || 1));
-  if (takes === 1) { let pcm = await generate(text); if (pcm && leadNoise(pcm)) { H.send('voice-status', 'Geräusch am Anfang erkannt, wird neu erzeugt: ' + text); const again = await generate(text); if (again && again.length) pcm = again; } return pcm; }
+  if (takes === 1) { let pcm = await generate(text, 2, key); if (pcm && leadNoise(pcm)) { H.send('voice-status', 'Geräusch am Anfang erkannt, wird neu erzeugt: ' + text); const again = await generate(text, 2, key); if (again && again.length) pcm = again; } return pcm; }
   let best = null, bestScore = -1e9, scores = [];
   for (let t = 0; t < takes; t++) {
     H.send('voice-status', 'erzeuge Version ' + (t + 1) + ' von ' + takes + ': ' + text);
-    const pcm = await generate(text); if (!pcm || !pcm.length) { if (!t) return null; continue; }
+    const pcm = await generate(text, 2, key); if (!pcm || !pcm.length) { if (!t) return null; continue; }
     const sc = lively(pcm) - (leadNoise(pcm) ? 100 : 0); scores.push(sc.toFixed(1));
     if (sc > bestScore) { bestScore = sc; best = pcm; }
   }
@@ -79,7 +80,7 @@ async function makeSound(text, takes) {
 async function partPcm(p, takes) {
   if (p.key) { const c = readCache(p.key, p.test); if (c) { p.fromCache = true; return c; } }
   H.send('voice-status', 'erzeuge: ' + p.text + ' ...'); const t0 = Date.now();
-  let pcm = await makeSound(p.text, p.live || p.test ? 1 : takes);
+  let pcm = await makeSound(p.text, p.live || p.test ? 1 : takes, p.key);
   if (p.live) { H.send('voice-status', 'live erzeugt in ' + ((Date.now() - t0) / 1000).toFixed(1).replace('.', ',') + ' s: ' + p.text); H.send('voice-log', { kind: 'made', sec: (Date.now() - t0) / 1000, text: p.text }); } if (pcm && pcm.length && p.key) writeCache(p.key, pcm, p.test); return pcm;
 }
 /** cuts the quiet part at the start and at the end of a sentence (the model leaves up to a second of silence there), so two halves join without a gap */
@@ -158,7 +159,7 @@ async function idleFill() {
     for (const it of items) {
       if (!idle) break; while (busy || queue.length) { await new Promise(r => setTimeout(r, 400)); if (!idle) break; } if (!idle) break;
       if (readCache(it.key)) continue;
-      const pcm = await makeSound(it.text, +opts().voiceTakes || 3); if (pcm && pcm.length) { writeCache(it.key, pcm); made++; } else break;
+      const pcm = await makeSound(it.text, +opts().voiceTakes || 3, it.key); if (pcm && pcm.length) { writeCache(it.key, pcm); made++; } else break;
     }
     if (made) H.send('voice-status', 'Im Wartezustand vorab erzeugt: ' + made + ' Töne');
   } finally { filling = false; }
@@ -214,7 +215,7 @@ module.exports = {
   warm, noteName, botName, testInfo, testClear,
   knownCount() { return Object.keys(loadKnown()).length; },
   /** deletes all saved voice sounds (not the list of names and not the bot test sounds) */
-  clearSaved() { let n = 0; try { const d = H.dir('stimme'); for (const f of fs.readdirSync(d)) if (/\.pcm$/i.test(f)) { try { fs.unlinkSync(path.join(d, f)); n++; } catch { /* in use */ } } } catch { /* none */ } return n; },
+  clearSaved(onlyNames) { let n = 0; try { const d = H.dir('stimme'); for (const f of fs.readdirSync(d)) if (/\.pcm$/i.test(f) && (!onlyNames || (/^g1-/.test(f) && !/newfriend/.test(f)))) { try { fs.unlinkSync(path.join(d, f)); n++; } catch { /* in use */ } } } catch { /* none */ } return n; },
   clearKnown() { known = {}; saveKnownSoon(); return 0; },
   /** a new follower: "Welcome {name}!" (only the name is made new) + "Thank you for being here!" (saved) (once per name and program run) */
   greet(name) {
@@ -234,7 +235,7 @@ module.exports = {
     list = [tail(), { text: 'Hi friend, great to see you!', key: gkey('') }].concat(names.map(x => ({ text: tplA().replace(/\{name\}/gi, x), key: gkey(x) })), list.map(c => ({ key: 'c-' + c.id, text: 'And the country is ' + c.name + '!' })));
     let n = 0, fail = 0;
     for (const c of list) {
-      if (!readCache(c.key)) { const pcm = await makeSound(c.text, +opts().voiceTakes || 3); if (pcm && pcm.length) writeCache(c.key, pcm); else { fail++; if (fail >= 3 && n === 0) return { done: 0, total: list.length, error: true }; } }
+      if (!readCache(c.key)) { const pcm = await makeSound(c.text, +opts().voiceTakes || 3, c.key); if (pcm && pcm.length) writeCache(c.key, pcm); else { fail++; if (fail >= 3 && n === 0) return { done: 0, total: list.length, error: true }; } }
       n++; progress && progress(n, list.length);
     }
     return { done: n, total: list.length, error: false };
