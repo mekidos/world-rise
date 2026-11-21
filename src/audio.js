@@ -199,6 +199,18 @@ export function sfx(name, rate = 1) {
   src.start();
 }
 
+/** the voice: a block of PCM16 mono (little-endian) is played through the effects bus (the music gets quieter meanwhile); resolves when it has ended */
+export function playPcm(bytes, rate = 24000, vol = 0.8) {
+  return new Promise(res => {
+    try {
+      const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), n = Math.floor(u8.byteLength / 2), dv = new DataView(u8.buffer, u8.byteOffset, n * 2);
+      const buf = actx.createBuffer(1, n, rate), ch = buf.getChannelData(0); for (let i = 0; i < n; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
+      const g = actx.createGain(); g.gain.value = vol; bus.duck(0.3, 0.09, buf.duration + 0.2);
+      const src = actx.createBufferSource(); src.buffer = buf; src.connect(g); g.connect(bus.sfxGain); src.onended = () => res(); src.start();
+    } catch { res(); }
+  });
+}
+
 // ---- Music (real pause: continues where it stopped) ----
 let musicBuf = null, musicSrc = null, musicOn = true, musicOffset = 0, musicStartedAt = 0, musicLoop = true, musicEnded = null;
 function stopMusic() { if (musicSrc) { try { musicSrc.stop(); } catch {} musicSrc = null; } }

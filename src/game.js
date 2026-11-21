@@ -11,7 +11,7 @@ import { createLayout, LAYOUT_ITEMS } from './layout.js';
 import { createWheel, WHEEL_ITEMS, setWheelIcons, drawnIconURL } from './wheel.js';
 import { giftEmoji, giftTier } from './giftart.js';
 import { blackfx, BF_LIST } from './blackfx.js';
-import { sfx, setMusic, toggleMusic, setVolumes, currentLevel, audioState, setCustomSound } from './audio.js';
+import { sfx, playPcm, setMusic, toggleMusic, setVolumes, currentLevel, audioState, setCustomSound } from './audio.js';
 
 const api = window.api;
 const $ = id => document.getElementById(id);
@@ -292,6 +292,7 @@ async function play(ev, backlog) {
     onCoin: i => sfx('point', 0.9 + i * 0.07),
     onFirst: () => {
       refreshRest();
+      if (opts.x.voiceCountries === true && !(window.api && window.api.testMode)) try { window.api.voiceSay(c.name, c.id, 'country'); } catch (e) { /* only decoration */ }
       { const x = opts.x, id = c.id; try {      // the extra optical actions on the country that rises (each can be switched on and off)
         if (x.lfx_rim === true) globe.rimBlink(id);
         if (x.lfx_breathe === true) globe.breathe(id);
@@ -406,6 +407,7 @@ function bigPick() {
 }
 const isBigEnough = c => { const x = opts.x, min = x.botBigOnly === false ? 0 : Math.max(0, +x.botMinArea || 300); return !min || (countrySize[c.id] ?? 1e9) >= min; };
 let rkKey = '', bdKey = '';
+const voiceQ = []; let voiceBusy = false;
 { const x = new XMLHttpRequest(); x.open('GET', 'buildinfo.json'); x.responseType = 'json';      // the version number stands in the corner for the first seconds after the start only (the picture goes to the viewers)
   x.onload = () => { const b = x.response; if (!b) return; const e = document.createElement('div'); e.textContent = 'Version ' + b.build + '  ' + b.time; e.style.cssText = 'position:fixed;left:1vw;bottom:0.8vw;z-index:99;font:700 2.4vw "Segoe UI",sans-serif;color:#fff;background:#000a;padding:0.3vw 1.2vw;border-radius:1vw;pointer-events:none;transition:opacity 1.5s'; document.body.appendChild(e); setTimeout(() => { e.style.opacity = '0'; }, 8000); setTimeout(() => e.remove(), 10000); }; x.send(); }
 if (window.api && window.api.testMode) window.__wr = { doom: k => doom(k), handleMessage, scores: () => scores, bonus: () => duelBonus };      // (only in test copies: lets the tests feed the game)
@@ -1266,6 +1268,7 @@ function playExtras(now, left) {
 api.onCtl(m => {
   if (cleanMode && ['show', 'doom', 'monAdd', 'monReset', 'wheel', 'wheelTest', 'testShow', 'gift'].includes(m.type)) return;      // the clean globe view: no actions from outside
   if (m.type === 'command') handleMessage(m);
+  else if (m.type === 'voice') { voiceQ.push(m); if (voiceQ.length > 6) voiceQ.shift(); if (!voiceBusy) { voiceBusy = true; (async () => { while (voiceQ.length) { const v = voiceQ.shift(); await playPcm(v.pcm, v.rate, v.vol); } voiceBusy = false; })(); } }      // (speech output: one sentence after the other, never over each other)
   else if (m.type === 'music') setMusic(m.data, m.loop !== false, () => api.ctl({ type: 'musicEnded' }));
   else if (m.type === 'musicToggle') api.ctl({ type: 'musicState', on: toggleMusic() });
   else if (m.type === 'vol') setVolumes(m.music, m.sfx);

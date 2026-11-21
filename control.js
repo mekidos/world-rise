@@ -14,7 +14,7 @@ const DEFAULT_TABS = [
   { id: 'chat', name: 'TikTok-Chat', blocks: ['chat'] },
   { id: 'round', name: 'Runde', blocks: ['round'] },
   { id: 'test', name: 'Test', blocks: ['showall', 'covers', 'test', 'bots', 'botsim', 'bottest'] },
-  { id: 'new1', name: '1', blocks: ['duel2', 'landfx', 'rknew', 'borders', 'sat'] },      // everything that is new is first put into the tab called "1" (there it is easy to find)
+  { id: 'new1', name: '1', blocks: ['duel2', 'landfx', 'rknew', 'borders', 'sat', 'voice'] },      // everything that is new is first put into the tab called "1" (there it is easy to find)
   { id: 'audio', name: 'Musik und Ton', blocks: ['music', 'sounds', 'audioout'] },
   { id: 'look', name: 'Aussehen', blocks: ['hit', 'giftev', 'ideas', 'details', 'globeev', 'wheelfx', 'monbar', 'avatar', 'picedit', 'cloudpics', 'texts'] },
   { id: 'doomtab', name: 'DOOM', blocks: ['doom', 'wheelfx', 'blackfx', 'wheelicons', 'monbar'] },
@@ -68,7 +68,7 @@ function normalize(saved) {
   }
   if (!t.find(x => x.id === '__gear')) t.unshift({ id: '__gear', name: '\u2699', cols: [] });
   for (const d of DEFAULT_TABS) for (const b of d.blocks) if (!seen.has(b) && !HIDE.has(b)) {      // new blocks go to the tab where they belong by default, or the first tab
-    const x = (['duel2', 'landfx', 'rknew', 'borders', 'sat'].includes(b) && t.find(q => q.name.trim() === '1')) || (['bots', 'botsim', 'bottest'].includes(b) && t.find(q => /bot/i.test(q.name))) || (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (['doom', 'wheelicons'].includes(b) && t.find(q => /^doom$/i.test(q.name))) || (b === 'covers' && t.find(q => /^aussehen$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
+    const x = (['duel2', 'landfx', 'rknew', 'borders', 'sat', 'voice'].includes(b) && t.find(q => q.name.trim() === '1')) || (['bots', 'botsim', 'bottest'].includes(b) && t.find(q => /bot/i.test(q.name))) || (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (['doom', 'wheelicons'].includes(b) && t.find(q => /^doom$/i.test(q.name))) || (b === 'covers' && t.find(q => /^aussehen$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
   }
   const gi = t.findIndex(x => x.id === '__gear'); if (gi > 0) t.unshift(...t.splice(gi, 1));
   t[0].name = '\u2699';
@@ -1132,6 +1132,19 @@ if ($('optQuality') && api.getQuality) {
     sw.checked = false; t.textContent = 'AUS';      // always starts OFF
     sw.onchange = () => { t.textContent = sw.checked ? 'AN' : 'AUS'; api.ctl({ type: 'perf', on: sw.checked }); if (!sw.checked) { $('perfLive').textContent = 'Aus. Der letzte Bericht liegt im Ordner „leistung“.'; $('perfLive').style.color = ''; } else $('perfLive').textContent = 'Messung läuft ...'; };
     $('perfOpen').onclick = () => api.perfOpen();
+  }
+}
+
+// ================= speech output (experiment) =================
+{
+  const st = t => { const e = $('voiceStat'); if (e) e.textContent = t; };
+  if ($('voiceTestGreet')) {
+    $('voiceTestGreet').onclick = async () => { st('wird gesprochen ...'); st((await api.voiceSay($('voiceTestName').value, '', 'greet')) ? 'in der Warteschlange' : 'Warteschlange voll'); };
+    $('voiceTestCountry').onclick = async () => { st('wird gesprochen ...'); await api.voiceTestCountry('Brazil'); };
+    $('voiceCheck').onclick = async () => { st('prüfe ...'); const r = await api.voiceCheck(); st(r.ok ? 'Server läuft. Stimmen: ' + (r.voices.slice(0, 8).join(', ') || '-') + ' (Standard: ' + r.def + ')' : 'Server nicht erreichbar (' + r.error + ')'); };
+    $('voicePregen').onclick = async () => { st('erzeuge ...'); const r = await api.voicePregen(); st(r.error ? 'Server nicht erreichbar' : 'fertig: ' + r.done + ' von ' + r.total + ' Ländern'); };
+    api.onVoiceProgress(p => st('erzeuge ' + p.done + ' / ' + p.total));
+    api.onVoiceStatus(t => st(t));
   }
 }
 

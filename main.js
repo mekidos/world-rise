@@ -613,6 +613,14 @@ ipcMain.handle('stats:deleteDay', (_e, key) => {
   return true;
 });
 
+// ---------- Speech output (experiment, see voice.js) ----------
+const voice = require('./voice.js');
+voice.init({ cfg: () => readCfg(), toGame: (c, d) => toGame(c, d), send: (c, d) => send(c, d), dir: n => userDir(n), countries: () => JSON.parse(fs.readFileSync(path.join(__dirname, 'assets', 'countries.min.json'), 'utf8')).map(c => ({ id: c.id, name: c.name })) });
+ipcMain.handle('voice:say', (_e, text, key, kind) => kind === 'country' ? voice.country(String(key || ''), String(text || '')) : voice.testGreet(String(text || '')));
+ipcMain.handle('voice:testCountry', (_e, name) => voice.testCountry(String(name || 'Brazil')));
+ipcMain.handle('voice:check', () => voice.check());
+ipcMain.handle('voice:pregen', () => voice.pregen((d, t) => send('voice-progress', { done: d, total: t })));
+
 // ---------- Chat ----------
 async function startChat(username) {
   stopChat(true);
@@ -638,6 +646,7 @@ async function startChat(username) {
     lastViewers = Number(d.total ?? d.viewerCount ?? 0);
     send('viewers', { count: lastViewers, visitors: Number(d.totalUser ?? 0) });
   });
+  tiktok.on(WebcastEvent.FOLLOW, d => { try { const u = d.user || {}; voice.greet(u.nickname || u.displayId || u.uniqueId || ''); } catch { /* the greeting is only decoration */ } });      // a new follower is greeted by voice
   tiktok.on(WebcastEvent.LIKE, d => { toGame('ctl', { type: 'likes', add: Math.max(1, Number(d.likeCount) || 1), total: Number(d.totalLikeCount) || 0 }); });      // taps on the screen
   tiktok.on(WebcastEvent.GIFT, d => {
     // gifts that can be sent in a row ("combo") report every step: count them once, when the row has ended

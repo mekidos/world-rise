@@ -446,6 +446,18 @@
       <p class="hint">Wie kräftig die Farben der Länder auf dem Globus sind: ganz links grau, in der Mitte (100 %) wie bisher, rechts besonders bunt.</p>
       <div class="row"><span>Farbsättigung (stufenlos)</span><input type="range" data-xo="landSat" min="0" max="250" step="1" value="100" style="width:240px"><span class="rv"></span><span>%</span></div>
 </div></section>
+<section class="blk " data-blk="voice" data-title="Sprachausgabe (Experiment)"><div class="bb">
+      <p class="hint">Eine englische KI-Stimme (VibeVoice-Realtime-0.5B, MIT-Lizenz) spricht Begrüßungen und Ländernamen. Sie läuft als eigener lokaler Server (Python, PyTorch, Grafikkarte) und muss vorher gestartet sein. Ohne Server passiert nichts, das Spiel läuft normal weiter. <b>Wichtig:</b> Eine KI-Stimme sollte im Stream als solche gekennzeichnet werden, und bei kommerzieller Nutzung rät Microsoft zu eigenen Tests.</p>
+      <label class="sw"><input type="checkbox" data-xo="voiceFollow"><span class="tr"><i></i></span><em>Neue Follower begrüßen: „Welcome {Name}, thank you for being here!“ (jeder Name nur einmal je Programmstart)</em></label>
+      <label class="sw"><input type="checkbox" data-xo="voiceCountries"><span class="tr"><i></i></span><em>Ländernamen sprechen („And the country is …!“), wenn ein Land gezeigt wird (Experiment)</em></label>
+      <div class="row"><span>Server-Adresse</span><input type="text" data-xo="voiceUrl" value="ws://127.0.0.1:3000" style="width:210px"><span>Stimme</span><input type="text" data-xo="voiceName" placeholder="leer = Standard" style="width:150px"></div>
+      <div class="row"><span>Lautstärke der Stimme</span><input type="range" data-xo="voiceVol" min="0" max="150" step="1" value="80" style="width:180px"><span class="rv"></span><span>%</span></div>
+      <label>Sperrliste (Wörter, die in einem Namen nicht gesprochen werden; durch Komma oder Zeilen getrennt. Solche Namen werden zu „new friend“)</label>
+      <textarea data-xo="voiceBlock" rows="2" style="width:100%"></textarea>
+      <div class="row" style="margin-top:8px"><input type="text" id="voiceTestName" value="Anna" style="width:130px"><button class="sec" id="voiceTestGreet">Begrüßung testen</button><button class="sec" id="voiceTestCountry">Ländernamen testen (Brazil)</button></div>
+      <div class="row"><button class="sec" id="voiceCheck">Server prüfen</button><button class="sec" id="voicePregen" title="Erzeugt den Ton aller Länder einmal im Voraus und speichert ihn. Dann gibt es später keine Wartezeit.">Alle Ländernamen vorab erzeugen</button><span id="voiceStat" class="hint" style="margin:0"></span></div>
+      <p class="hint">Server starten (einmalig installiert mit <code>pip install -e .[streamingtts]</code>): <code>python demo/vibevoice_realtime_demo.py --model_path microsoft/VibeVoice-Realtime-0.5B</code>. Namen mit Emojis, Unterstrichen oder fremden Schriftzeichen werden bereinigt, ein leerer Rest ergibt „Welcome, new friend!“. Alles läuft in einer Warteschlange, nichts überlappt.</p>
+</div></section>
 <section class="blk " data-blk="duel2" data-title="Duell-Balken: neue Zusätze"><div class="bb">
       <p class="hint">Vier Zusätze für den Duell-Balken (Platz 1 gegen Platz 2). Der Balken selbst wird bei „Spielideen“ eingeschaltet. Jeder Zusatz lässt sich einzeln an- und ausschalten.</p>
       <label class="chk"><input type="checkbox" class="flag" data-flag="duelBonus" checked> Duell: Comeback-Bonus (das weit zurückliegende Land bekommt 10 Sekunden doppelte Punkte, mit Anzeige am Balken)</label>
