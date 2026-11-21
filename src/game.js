@@ -322,6 +322,7 @@ const roseBank = new Map();      // the points account of every viewer (gifts no
 async function handleMessage(m, real = false) {
   if (real || m.boost || m.sim) bot.noteReal();      // a real viewer (or the test field, or the viewer simulation) writes: the bots step back
   if (isPaused() || editing || warmMode) { report(m.id, 'paused'); return; }
+  if (standbyOn && !m.bot && globe && findCountry(m.text)) { carry.push({ ...m, uid: String(m.uid || m.user || '?') }); startRound(true); return; }      // waiting for the start: the first valid country name (chat, test field or demo) starts the game and counts as the first point
   if (round.state !== 'play' || round.doomed) {
     // result screen: plain names do not count, but a viewer who gave a gift gets the country shown at the start of the next round
     const key = String(m.uid || m.user || '?'), c2 = (round.state === 'results' || round.state === 'over') && (gifters.has(key) || gifters.has('n:' + m.user)) && globe && findCountry(m.text);
