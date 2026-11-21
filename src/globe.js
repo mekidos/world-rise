@@ -2635,6 +2635,16 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       e.pulseT = retrigger(e.pulseT); e.pulseAmp = amp;
       if (punch) { punchT = retrigger(punchT); punchAmt = punch; }
     },
+    /** the outer rim of a country flashes up a few times (a bright additive line along the border) */
+    rimBlink(id) {
+      const e = byId.get(id); if (!e || !e.halo) return;
+      if (!e.blink) {
+        const m = new LineMaterial({ color: 0xffe08a, linewidth: 12, resolution: res, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+        m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -40;
+        const l = new LineSegments2(e.halo.geometry, m); l.scale.setScalar(0.99885); l.renderOrder = 4; l.frustumCulled = false; e.group.add(l); e.blink = l;
+      }
+      e.blinkT = 0; e.blink.visible = true;
+    },
     focus(id) { for (const [k, e] of byId) e.focus = k === id; },
     /** short camera jolt (zoom in and back) */
     punch(amt = 0.08) { punchT = retrigger(punchT); punchAmt = amt; },
@@ -2742,6 +2752,11 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
           e.line.renderOrder = hot ? 2 : 0;
         }
         e.halo.visible = env > 0.02;
+        if (e.blinkT >= 0 && e.blink) {      // the rim flashes: three quick flashes that fade
+          e.blinkT += dt; const u = e.blinkT / 1.7;
+          if (u >= 1) { e.blink.visible = false; e.blinkT = -1; }
+          else { const on = Math.sin(u * Math.PI * 6) > 0 ? 1 : 0.12; e.blink.material.opacity = on * (1 - 0.55 * u); e.blink.material.linewidth = 9 + 7 * on; }
+        }
       }
       // neon border: the colour runs through the neon colours, the glow breathes
       const hue = (timeU.value * 0.3) % 1;

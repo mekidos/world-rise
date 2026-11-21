@@ -154,16 +154,16 @@ const CSS = `
   .rd-x2.on { display:block; }
   @keyframes rd-x2 { from { transform:translateX(-50%) scale(1); } to { transform:translateX(-50%) scale(1.12); box-shadow:0 0 3vw #ff2a00; } }
   /* duel of the two leading countries */
-  .duel { position:absolute; left:5%; right:5%; top:10.2%; height:8.6vw; border-radius:3.6vw; overflow:hidden; display:none; background:#070b1e; border:0.4vw solid #ffe9a8; box-shadow:0 0 2.4vw #ffb30088, 0 0.6vw 1.4vw #000c, inset 0 0 1.2vw #000a; font:900 2.5vw "Segoe UI",sans-serif; color:#fff; }
+  .duel { position:absolute; left:5%; right:5%; top:10.2%; height:5.2vw; border-radius:2.6vw; overflow:hidden; display:none; background:#070b1e; border:0.4vw solid #ffe9a8; box-shadow:0 0 2.4vw #ffb30088, 0 0.6vw 1.4vw #000c, inset 0 0 1.2vw #000a; font:900 2.5vw "Segoe UI",sans-serif; color:#fff; }
   .duel::after { content:""; position:absolute; inset:0 0 50% 0; background:linear-gradient(#ffffff55,#ffffff00); pointer-events:none; border-radius:2.6vw 2.6vw 0 0; }
   .duel.on { display:block; }
-  .duel .gp { position:absolute; bottom:0.7vw; left:50%; transform:translateX(-50%); z-index:3; padding:0.1vw 1.4vw; border-radius:2vw; background:#0b1026dd; border:0.2vw solid #ffe9a8; font:800 2vw "Segoe UI",sans-serif; color:#ffe9a8; white-space:nowrap; text-shadow:0 0.15vw 0.3vw #000; box-shadow:0 0.3vw 0.8vw #000a; transition:left .6s cubic-bezier(.2,.9,.3,1); }
+  .duel .gp { display:none; position:absolute; bottom:0.7vw; left:50%; transform:translateX(-50%); z-index:3; padding:0.1vw 1.4vw; border-radius:2vw; background:#0b1026dd; border:0.2vw solid #ffe9a8; font:800 2vw "Segoe UI",sans-serif; color:#ffe9a8; white-space:nowrap; text-shadow:0 0.15vw 0.3vw #000; box-shadow:0 0.3vw 0.8vw #000a; transition:left .6s cubic-bezier(.2,.9,.3,1); }
   .duel .a { position:absolute; left:0; top:0; bottom:0; width:50%; background:repeating-linear-gradient(115deg,#ffffff22 0 1.2vw,#ffffff00 1.2vw 2.4vw) 0 0/200% 100%, linear-gradient(90deg,#ff7a00,#ffc21a); animation:duel-run 1.4s linear infinite; transition:width .6s cubic-bezier(.2,.9,.3,1); box-shadow:0.8vw 0 1.6vw #ffb300aa; }
   .duel .b { position:absolute; inset:0; background:repeating-linear-gradient(115deg,#ffffff1c 0 1.2vw,#ffffff00 1.2vw 2.4vw) 0 0/200% 100%, linear-gradient(90deg,#1a6bff,#6a5cff); animation:duel-run 1.4s linear infinite reverse; }
   @keyframes duel-run { to { background-position:-2.4vw 0, 0 0; } }
   .duel .mid { position:absolute; top:-0.3vw; bottom:-0.3vw; width:0.8vw; margin-left:-0.4vw; left:50%; background:#fff; box-shadow:0 0 1.6vw #fff, 0 0 3.6vw #ffe9a8; transition:left .6s cubic-bezier(.2,.9,.3,1); }
-  .duel .mid::before { content:"VS"; position:absolute; left:50%; top:2.7vw; transform:translate(-50%,-50%); width:5.6vw; height:5.6vw; line-height:5.6vw; text-align:center; border-radius:50%; font:900 2.5vw "Segoe UI",sans-serif; color:#3a1f00; background:radial-gradient(circle at 35% 30%,#fffbe0,#ffc21a 60%,#c77a00); border:0.35vw solid #fff; box-shadow:0 0 1.6vw #ffb300, 0 0.3vw 0.8vw #000a; letter-spacing:0; }
-  .duel .t { position:absolute; top:0; height:5.4vw; display:flex; align-items:center; gap:1vw; white-space:nowrap; text-shadow:0 0.2vw 0.5vw #000, 0 0 0.8vw #0008; z-index:2; }
+  .duel .mid::before { content:"VS"; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:5.6vw; height:5.6vw; line-height:5.6vw; text-align:center; border-radius:50%; font:900 2.5vw "Segoe UI",sans-serif; color:#3a1f00; background:radial-gradient(circle at 35% 30%,#fffbe0,#ffc21a 60%,#c77a00); border:0.35vw solid #fff; box-shadow:0 0 1.6vw #ffb300, 0 0.3vw 0.8vw #000a; letter-spacing:0; }
+  .duel .t { position:absolute; top:0; bottom:0; display:flex; align-items:center; gap:1vw; white-space:nowrap; text-shadow:0 0.2vw 0.5vw #000, 0 0 0.8vw #0008; z-index:2; }
   #hud.monster > *:not(.wheel):not(.lay-edit):not([class^="wh-"]):not(.bn.thanks):not(.bg-word) { visibility:hidden !important; }
   #hud.doomed .rd-timer:not(.next), #hud.doomed .rd-hurry, #hud.doomed .rd-x2, #hud.doomed .monbar { display:none !important; }
   .duel .t .crown { font-size:3.6vw; line-height:1; filter:drop-shadow(0 0.2vw 0.3vw #000); animation:rk-crown 1.6s ease-in-out infinite; }
@@ -537,8 +537,7 @@ export function createRoundHud(hud) {
       duel.classList.add('on');
       const share = Math.max(8, Math.min(92, a.pts / (a.pts + b.pts) * 100));
       duel.querySelector('.a').style.width = share + '%'; duel.querySelector('.mid').style.left = share + '%';
-      const gp = a.pts - b.pts; const dgap = duel.querySelector('.gp'); dgap.textContent = 'LEAD  ' + fmt(gp) + ' m  \u00B7  ' + (a.pts > 0 ? Math.round(gp / a.pts * 100) : 0) + ' %'; dgap.style.left = share + '%';
-      const tl = duel.querySelector('.t.l'), tr = duel.querySelector('.t.r');
+      const gp = a.pts - b.pts;       const tl = duel.querySelector('.t.l'), tr = duel.querySelector('.t.r');
       if (duelIds !== a.id + '|' + b.id) {
         duelIds = a.id + '|' + b.id;
         for (const [box, c] of [[tl, a], [tr, b]]) { const sp = box.querySelector('span'); box.querySelector('em').textContent = c.code || ''; box.querySelector('em').style.display = c.code ? '' : 'none'; sp.textContent = ''; sp.style.background = ''; sp.style.backgroundImage = ''; setFlag(sp, c); }

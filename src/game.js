@@ -47,7 +47,7 @@ const opts = {
     kraken: true, golem: true, worm: true, maw: true, frost: true, mypic: true,
     roseBonus: true, wfx_pop: false, monBar: true, monReset: true, wfx_alarm: true, wfx_drop: true, wfx_roll: true, wfx_portal: true, wfx_avatars: true, wfx_intro: true },
   coinPts: 1,      // points per coin of a gift
-  x: { botScope: 'always', botLow: true, botLowN: 6, botQueue: 1, botPauseOn: true, botMonCapOn: true, botMonCap: 70, simOn: false, simPreset: 'low', simViewers: 20, simGifts: true, botsOn: false, botSpeed: 6, botMon: false, botMonPct: 10, botFill: true, botQuiet: 10, botBalance: true, botActive: 40, botPause: 15, botWave: false, botWaveMin: 5, botCountries: '', endOn: false, endBy: 'minutes', endMinutes: 60, endCustom: 5, giftEv1Name: 'Corgi', giftEv1Kind: 'santa', giftEv2Name: '', giftEv2Kind: 'off', giftEv3Name: '', giftEv3Kind: 'off', santaAt: 0, cowsAt: 2.0, titleLikes: false, titleLikesNeed: 100, dustStyle: '1', monRoar: true, stationOld: true, mawLead: 0.4, stationDelay: 0, thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
+  x: { landFx: 'rim', botScope: 'always', botLow: true, botLowN: 6, botQueue: 1, botPauseOn: true, botMonCapOn: true, botMonCap: 70, simOn: false, simPreset: 'low', simViewers: 20, simGifts: true, botsOn: false, botSpeed: 6, botMon: false, botMonPct: 10, botFill: true, botQuiet: 10, botBalance: true, botActive: 40, botPause: 15, botWave: false, botWaveMin: 5, botCountries: '', endOn: false, endBy: 'minutes', endMinutes: 60, endCustom: 5, giftEv1Name: 'Corgi', giftEv1Kind: 'santa', giftEv2Name: '', giftEv2Kind: 'off', giftEv3Name: '', giftEv3Kind: 'off', santaAt: 0, cowsAt: 2.0, titleLikes: false, titleLikesNeed: 100, dustStyle: '1', monRoar: true, stationOld: true, mawLead: 0.4, stationDelay: 0, thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
   rosePts: 50,
   doomSec: 3,      // seconds between the bursting of the globe and its rebuilding (then the result screen follows)
   mon: { need: 100, gap: 0 },      // the MON bar: how many times the word must be typed, and the pause (seconds) one viewer has to keep
@@ -280,7 +280,10 @@ async function play(ev, backlog) {
     onCoin: i => sfx('point', 0.9 + i * 0.07),
     onFirst: () => {
       refreshRest();
-      { const ds = opts.x.dustStyle ?? '1'; if (ds !== 'off') { try { hitFx.dust(c.id, ds === 'mix' ? 1 + Math.floor(Math.random() * 10) : +ds); } catch (e) { /* only decoration */ } } }
+      { const lf = String(opts.x.landFx ?? 'rim'); try {      // the extra effect on the country that rises: the rim flashes (standard) or one of the dust styles
+        const kind = lf === 'mix' ? (Math.random() < 0.5 ? 'rim' : 'd' + (1 + Math.floor(Math.random() * 10))) : lf;
+        if (kind === 'rim') globe.rimBlink(c.id); else if (/^d\d+$/.test(kind)) hitFx.dust(c.id, +kind.slice(1));
+      } catch (e) { /* only decoration */ } }
       // rise in proportion to how close the camera is, so small countries do not shoot out of the picture
       const hm = opts.height === 'mix' ? HEIGHT_MODES[heightIx++ % HEIGHT_MODES.length] : opts.height === 'stay' ? 'pulse' : opts.height;
       globe.setPulseMode(hm);
