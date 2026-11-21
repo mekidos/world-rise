@@ -1154,8 +1154,12 @@ if ($('optQuality') && api.getQuality) {
     api.onVoiceLog(m => { if (m.kind === 'trigger') { trig[m.name] = Date.now(); add('Bot „' + m.name + '“ hat geschrieben: Follow-Simulation ausgelöst', '#ffd84a'); } else if (m.kind === 'made') add('   Server hat live erzeugt in ' + m.sec.toFixed(1).replace('.', ',') + ' s: ' + m.text); });
     window.__voiceLogStart = name => add('Stimme beginnt: „' + name + '“' + (trig[name] ? '   (' + ((Date.now() - trig[name]) / 1000).toFixed(1).replace('.', ',') + ' s nach dem Schreiben)' : ''), '#7dff6b'); }
   if ($('voiceSrvStart')) {
-    $('voiceSrvStart').onclick = async () => { st('wird gestartet ...'); const r = await api.voiceServerStart(); st(r.msg); };
-    $('voiceSrvStop').onclick = async () => { const r = await api.voiceServerStop(); st(r.msg); };
+    let startedAt = 0, lampBusy = false;      // the lamp shows what the (invisible) server does: off / starting / running
+    const lamp = async () => { if (lampBusy) return; lampBusy = true; try { const r = await api.voiceCheck(), e = $('voiceLamp'); if (!e) return; const starting = !r.ok && startedAt && Date.now() - startedAt < 6 * 60000;
+      e.style.background = r.ok ? '#1f9d55' : starting ? '#c98a00' : '#a52a3a'; e.textContent = r.ok ? '● Server läuft' : starting ? '● Server startet (' + Math.round((Date.now() - startedAt) / 1000) + ' s) ...' : '● Server aus'; if (r.ok) startedAt = 0; } finally { lampBusy = false; } };
+    setInterval(lamp, 3000); lamp();
+    $('voiceSrvStart').onclick = async () => { st('wird gestartet ...'); startedAt = Date.now(); const r = await api.voiceServerStart(); st(r.msg); if (!r.ok) startedAt = 0; lamp(); };
+    $('voiceSrvStop').onclick = async () => { const r = await api.voiceServerStop(); startedAt = 0; st(r.msg); lamp(); };
     if ($('voiceCheck2')) $('voiceCheck2').onclick = () => $('voiceCheck').click();
     if ($('voiceDirPick')) $('voiceDirPick').onclick = async () => { const d = await api.voicePickDir(); if (d) { const f = document.querySelector('[data-xo="voiceServerDir"]'); f.value = d; f.dispatchEvent(new Event('change', { bubbles: true })); } };
   }
