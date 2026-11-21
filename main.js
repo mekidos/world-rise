@@ -51,16 +51,18 @@ function createWindows() {
   // Game window as tall as the screen allows: LIVE Studio captures the window's real pixels.
   const wa = screen.getPrimaryDisplay().workArea;
   const contentH = Math.max(640, wa.height - 50), contentW = Math.round(contentH * 9 / 16);
+  const HIDDEN = !!process.env.WR_HIDDEN;      // for tests: the windows stand far outside the screen (not in the taskbar, no focus): nothing is seen, everything still runs and can be checked
   win = new BrowserWindow({
-    title: 'World Rise Game', useContentSize: true, width: contentW, height: contentH, x: wa.x + 10, y: wa.y + 5,
+    title: 'World Rise Game', useContentSize: true, width: contentW, height: contentH, x: HIDDEN ? -20000 : wa.x + 10, y: wa.y + 5, show: !HIDDEN, skipTaskbar: HIDDEN, focusable: !HIDDEN,
     backgroundColor: '#05060f', webPreferences: prefs
   });
+  if (HIDDEN) win.once('ready-to-show', () => win.showInactive());
   const [fw, fh] = win.getSize(), [cw, ch] = win.getContentSize();
   win.setAspectRatio(9 / 16, { width: fw - cw, height: fh - ch });
   win.setMinimumSize(GAME_MIN_W, Math.round(GAME_MIN_W * 16 / 9));      // never smaller than the whole picture needs
-  const gb = savedBounds('winGame'); if (gb) win.setBounds({ x: gb.x, y: gb.y, width: gb.width, height: gb.height });
-  { const gs = readCfg().gameStd; if (gs && gs.w) setGameW(gs.w, false); }      // the size set in the settings window (standard size of the game window); the place is the remembered one
-  rememberBounds(win, 'winGame');
+  const gb = savedBounds('winGame'); if (gb && !HIDDEN) win.setBounds({ x: gb.x, y: gb.y, width: gb.width, height: gb.height });
+  { const gs = readCfg().gameStd; if (gs && gs.w && !HIDDEN) setGameW(gs.w, false); }      // the size set in the settings window (standard size of the game window); the place is the remembered one
+  if (!HIDDEN) rememberBounds(win, 'winGame');
   win.on('page-title-updated', e => e.preventDefault()); // keep the title stable for LIVE Studio
   win.setMenuBarVisibility(false);
   win.loadFile('game.html');
@@ -72,7 +74,7 @@ function createWindows() {
   win.on('closed', () => { win = null; app.quit(); });
 
   ctlWin = new BrowserWindow({
-    title: 'World Rise Settings', width: 1350, height: 940, x: wa.x + contentW + 40, y: wa.y + 5, show: false,
+    title: 'World Rise Settings', width: 1350, height: 940, x: HIDDEN ? -20000 : wa.x + contentW + 40, y: wa.y + 5, show: false, skipTaskbar: HIDDEN, focusable: !HIDDEN,
     backgroundColor: '#14141c', webPreferences: prefs
   });
   ctlWin.setMinimumSize(900, 620);
@@ -91,16 +93,16 @@ function createWindows() {
     ctlWin.setBounds({ x: Math.max(a.x, Math.min(at.x, a.x + a.width - w)), y: Math.max(a.y, Math.min(at.y, a.y + a.height - h)), width: w, height: h });
   };
   place();
-  ctlWin.once('ready-to-show', () => { place(); ctlWin.show(); });
-  for (const ms of [300, 900, 2000]) setTimeout(() => { if (ctlWin && !ctlWin.isDestroyed() && !ctlWin.userSized) { const [cw, ch] = ctlWin.getSize(), Z = wantSz(); if (cw !== Z.w || (ch !== Z.h && !(ch < Z.h))) place(); } }, ms);
+  ctlWin.once('ready-to-show', () => { if (HIDDEN) { ctlWin.showInactive(); return; } place(); ctlWin.show(); });
+  if (!HIDDEN) for (const ms of [300, 900, 2000]) setTimeout(() => { if (ctlWin && !ctlWin.isDestroyed() && !ctlWin.userSized) { const [cw, ch] = ctlWin.getSize(), Z = wantSz(); if (cw !== Z.w || (ch !== Z.h && !(ch < Z.h))) place(); } }, ms);
   ctlWin.userSized = false;
-  rememberBounds(ctlWin, 'winSettings');
+  if (!HIDDEN) rememberBounds(ctlWin, 'winSettings');
   ctlWin.setMenuBarVisibility(false);
   ctlWin.on('page-title-updated', e => e.preventDefault());
   ctlWin.loadFile('control.html');
   ctlWin.on('closed', () => { ctlWin = null; });
   if (readCfg().overlayOn) setTimeout(ovOpen, 2800);      // the overlay window comes back when it was open at the end last time
-  setTimeout(() => { arrangeWindows(false).catch(() => {}); }, 2600);      // at every start: game window and settings window get their standard sizes and stand side by side (like the button in the settings)
+  if (!HIDDEN) setTimeout(() => { arrangeWindows(false).catch(() => {}); }, 2600);      // at every start: game window and settings window get their standard sizes and stand side by side (like the button in the settings)
 }
 
 // the orange button in the settings window: back to the standard size, keeping the place
