@@ -4,7 +4,7 @@
 const CSS = `
   .fx-layer { position:absolute; inset:0; overflow:hidden; }
   .fx-avatar { position:absolute; left:0; top:0; width:calc(15.3vw * var(--as, 1)); height:calc(15.3vw * var(--as, 1)); margin:calc(-7.65vw * var(--as, 1)) 0 0 calc(-7.65vw * var(--as, 1)); border-radius:50%;
-    border:calc(0.9vw * var(--as, 1)) solid #ff8a00; box-shadow:0 0 0.9vw #ff8a00, 0 0 2.4vw #ff8a0099, 0 0.8vw 2vw #0009; background:#223 center/cover no-repeat; will-change:transform; }
+    border:calc(var(--abw, 0.9vw) * var(--as, 1)) solid var(--ac, #ff8a00); box-shadow:0 0 calc(0.9vw * var(--ag, 1)) var(--ac, #ff8a00), 0 0 calc(2.4vw * var(--ag, 1)) color-mix(in srgb, var(--ac, #ff8a00) 60%, transparent), 0 0.8vw 2vw #0009; background:#223 center/cover no-repeat; will-change:transform; }
   .fx-flame { position:absolute; right:-2.4vw; bottom:-1.2vw; display:flex; align-items:center; gap:0.2vw; padding:0.1vw 1vw 0.1vw 0.6vw; border-radius:3vw; background:#2a0a00ee; border:0.35vw solid #ff9d2e; font:900 4.2vw/1.1 "Segoe UI",sans-serif; color:#ffe14a; box-shadow:0 0 2vw #ff6a00; animation:fx-flame .5s ease-in-out infinite alternate; }
   .fx-flame span { font-size:5.2vw; }
   @keyframes fx-flame { from { transform:scale(1) rotate(-3deg); } to { transform:scale(1.12) rotate(3deg); } }

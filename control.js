@@ -501,8 +501,20 @@ function drawPlaylist() {
   if (!music.files.length) { sel.add(new Option('Noch keine Musik ausgewählt', '')); return; }
   music.files.forEach((name, i) => sel.add(new Option(((music.off || []).includes(name) ? '\u2716 ' : '') + (i + 1) + '. ' + name, i)));
   sel.value = String(Math.min(music.current, music.files.length - 1));
-  syncTrackUi();
+  syncTrackUi(); fillScene();
 }
+let sceneMusic = {}, curScene = 'game', sceneActive = false;      // the music that belongs to a picture: { game, title, end } = file names ('' = the playlist goes on)
+const SCENE_SEL = { game: 'sceneGame', title: 'sceneTitle', end: 'sceneEnd' };
+function fillScene() {
+  for (const [k, id] of Object.entries(SCENE_SEL)) { const s = $(id); if (!s) continue; s.textContent = ''; s.add(new Option(k === 'game' ? 'Wie die Wiedergabeliste (alle Titel)' : 'Wie die Wiedergabeliste (Musik läuft weiter)', '')); for (const n of music.files) s.add(new Option(n, n)); s.value = music.files.includes(sceneMusic[k]) ? sceneMusic[k] : ''; }
+}
+function applyScene() {
+  const key = curScene === 'title' ? 'title' : curScene === 'ending' ? 'end' : 'game', name = sceneMusic[key], i = music.files.indexOf(name);
+  if (name && i >= 0) { api.musicPlay(i, true); sceneActive = true; }
+  else if (sceneActive) { sceneActive = false; playTrack(music.current); }
+}
+for (const [k, id] of Object.entries(SCENE_SEL)) { const s = $(id); if (s) s.onchange = () => { sceneMusic[k] = s.value; api.saveConfig({ sceneMusic }); applyScene(); }; }
+cfgReady.then(c => { sceneMusic = c.sceneMusic || {}; fillScene(); });
 function syncTrackUi() {
   const i = parseInt($('trackSel').value, 10), name = music.files[i];
   $('trackOn').checked = !(music.off || []).includes(name); $('trackOn').disabled = isNaN(i);
@@ -594,6 +606,7 @@ api.onCtl(m => {
   }
   else if (m.type === 'likeWait') { $('likesStat').textContent = m.on ? 'wartet: ' + m.got + ' / ' + m.need + ' Likes' : ''; }
   else if (m.type === 'musicState') { $('musicToggle').textContent = m.on ? 'Musik pausieren' : 'Musik fortsetzen'; $('trackPause').textContent = m.on ? 'Pause' : 'Weiter'; }
+  else if (m.type === 'scene') { if (m.scene !== curScene) { curScene = m.scene; applyScene(); } }
   else if (m.type === 'musicEnded') {
     if (music.mode === 'list' && music.files.length) { const n = music.files.length; for (let k = 1; k <= n; k++) { const j = (music.current + k) % n; if (!(music.off || []).includes(music.files[j])) { playTrack(j); break; } } }      // switched-off titles are skipped
   }
@@ -1126,6 +1139,14 @@ if ($('optQuality') && api.getQuality) {
   }
 }
 
+// ================= auto start switch (top, next to the loudspeaker) =================
+{
+  const b = $('hdrStart'), c = $('autoStartChk');
+  const paint = () => { b.textContent = c.checked ? '\u25B6 Auto-Start: AN' : '\u25B6 Auto-Start: AUS'; b.classList.toggle('on', c.checked); };
+  b.onclick = () => { c.checked = !c.checked; c.dispatchEvent(new Event('change', { bubbles: true })); paint(); };
+  paint(); setInterval(paint, 700);      // (the saved value arrives a moment after the start)
+}
+
 // ================= extra settings sent to the game (fields with data-xo) =================
 {
   const fields = [...document.querySelectorAll('[data-xo]')];
@@ -1140,7 +1161,7 @@ if ($('optQuality') && api.getQuality) {
     if (ok) ok.onclick = () => { rkSaved = rkNow(); push(); msg.textContent = 'Gespeichert: so bleibt die Liste auch beim nächsten Start.'; setTimeout(() => { msg.textContent = ''; }, 4000); };
     if (rs) rs.onclick = () => { for (const f of RKF) { if (f.type === 'checkbox') f.checked = RKDEF.get(f); else f.value = RKDEF.get(f); if (f.type === 'range') rv(f); } rkSaved = rkNow(); push(); msg.textContent = 'Zurückgesetzt auf die ursprünglichen Werte.'; setTimeout(() => { msg.textContent = ''; }, 4000); }; }
   for (const f of fields) f.addEventListener('change', push);
-  { let t = null; for (const f of fields) if (/^(rk|bd|landSat)/.test(f.dataset.xo) && (f.type === 'range' || f.type === 'color')) f.addEventListener('input', () => { clearTimeout(t); t = setTimeout(push, 60); }); }      // (the list is seen while a slider or a colour moves)
+  { let t = null; for (const f of fields) if (/^(rk|bd|landSat|avRing)/.test(f.dataset.xo) && (f.type === 'range' || f.type === 'color')) f.addEventListener('input', () => { clearTimeout(t); t = setTimeout(push, 60); }); }      // (the list is seen while a slider or a colour moves)
   window.__xoPush = () => api.ctl({ type: 'xopts', o: collect() });
   cfgReady.then(c => { const o = c.xopts || {}; for (const f of fields) if (o[f.dataset.xo] !== undefined) { if (f.type === 'checkbox') f.checked = !!o[f.dataset.xo]; else f.value = o[f.dataset.xo]; if (f.type === 'range') rv(f); } rkSaved = rkNow(); window.__xoPush(); });
 }

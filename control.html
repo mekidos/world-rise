@@ -184,7 +184,7 @@
 </head>
 <body>
 <div id="app">
-  <header id="top"><h1>World Rise Einstellungen</h1><span id="topBtns"><button class="sec" id="hdrOv" title="Meldungs-Overlay an/aus: ein kleines Fenster mit Lampe (Spiel läuft), Zuschauerzahl und Laufzeit">&#128202;</button><button class="sec" id="hdrMute" title="Musik und Effekte mit einem Klick auf 0 % stellen">&#128266;</button><button class="sec" id="hdrPause" title="Pause: das Spiel hält an und alle sichtbaren Teile lassen sich verschieben. Play: es läuft an derselben Stelle weiter.">&#10074;&#10074; Pause</button><button class="sec" id="hdrMove" title="Teile im laufenden Spiel verschieben und vergrößern (im Spielfenster geht auch Strg + Klick)">&#10021; Verschieben</button><button class="sec off" id="hdrWarm" title="Optimierungs-Lauf: das Spiel stoppt, alles wird vorgeladen und vorbereitet, danach startet das Spiel neu. Am besten vor dem LIVE-Start einmal ausführen.">OPT</button><button class="sec off" id="hdrAuto" title="Optimierung beim Start des Spiels: EIN = läuft bei jedem Start automatisch (die Zuschauer sehen nur das Titelbild), AUS = nur per Knopf Optimieren">Start</button></span><span id="warmLine" class="hint" style="margin:0 0 0 12px;white-space:nowrap"></span></header>
+  <header id="top"><h1>World Rise Einstellungen</h1><span id="topBtns"><button class="sec" id="hdrOv" title="Meldungs-Overlay an/aus: ein kleines Fenster mit Lampe (Spiel läuft), Zuschauerzahl und Laufzeit">&#128202;</button><button class="sec" id="hdrMute" title="Musik und Effekte mit einem Klick auf 0 % stellen">&#128266;</button><button class="sec" id="hdrStart" title="Aus: nach dem Titelbild wartet das Spiel, bis du „Neue Runde starten“ drückst. An: nach dem Titelbild startet sofort ein Spiel.">&#9654; Auto-Start: AUS</button><input type="checkbox" data-xo="autoStart" id="autoStartChk" style="display:none"><button class="sec" id="hdrPause" title="Pause: das Spiel hält an und alle sichtbaren Teile lassen sich verschieben. Play: es läuft an derselben Stelle weiter.">&#10074;&#10074; Pause</button><button class="sec" id="hdrMove" title="Teile im laufenden Spiel verschieben und vergrößern (im Spielfenster geht auch Strg + Klick)">&#10021; Verschieben</button><button class="sec off" id="hdrWarm" title="Optimierungs-Lauf: das Spiel stoppt, alles wird vorgeladen und vorbereitet, danach startet das Spiel neu. Am besten vor dem LIVE-Start einmal ausführen.">OPT</button><button class="sec off" id="hdrAuto" title="Optimierung beim Start des Spiels: EIN = läuft bei jedem Start automatisch (die Zuschauer sehen nur das Titelbild), AUS = nur per Knopf Optimieren">Start</button></span><span id="warmLine" class="hint" style="margin:0 0 0 12px;white-space:nowrap"></span></header>
   <div id="gearSrc" style="display:none"><input type="text" id="search" placeholder="Einstellung suchen..."><div id="topStatus" class="status">-</div></div>
   <nav id="tabbar"></nav>
   <main id="panes"></main>
@@ -350,6 +350,11 @@
         <option value="list">Alle Titel nacheinander abspielen</option>
         <option value="one">Nur den gewählten Titel wiederholen</option>
       </select>
+      <label>Musik je nach Bildschirm</label>
+      <div class="row"><span style="width:210px">Normaler Spielbetrieb</span><select id="sceneGame" style="flex:1"></select></div>
+      <div class="row"><span style="width:210px">Titelbild (und Warten, solange kein Spiel läuft)</span><select id="sceneTitle" style="flex:1"></select></div>
+      <div class="row"><span style="width:210px">Abschlussbild</span><select id="sceneEnd" style="flex:1"></select></div>
+      <p class="hint">Beim Wechsel des Bildes wechselt auch die Musik. „Wie die Wiedergabeliste“ lässt die Musik einfach weiterlaufen. Die Titel kommen aus der Liste oben.</p>
       <div class="vols">
         <div><label>Lautstärke Musik: <b id="musicPct">5</b> %</label><div class="vrow"><button type="button" class="spk" id="musicSpk" title="Klick: Musik auf 0 % (stumm). Noch einmal klicken: der alte Wert kommt zurück">&#128266;</button><input type="range" id="musicVol" min="0" max="1" step="0.01" value="0.05"></div></div>
         <div><label>Lautstärke Effekte: <b id="sfxPct">5</b> %</label><div class="vrow"><button type="button" class="spk" id="sfxSpk" title="Klick: Effekte auf 0 % (stumm). Noch einmal klicken: der alte Wert kommt zurück">&#128266;</button><input type="range" id="sfxVol" min="0" max="1" step="0.01" value="0.05"></div></div>
@@ -669,6 +674,10 @@
       <label>Presets</label>
       <div class="row"><select id="avPre"></select><button class="sec" id="avLoad" style="margin:0">Laden</button><button class="sec" id="avDel" style="margin:0">Löschen</button></div>
       <div class="row" style="margin-top:6px"><input type="text" id="avName" placeholder="Name für ein neues Preset" style="flex:1"><button class="sec" id="avSave" style="margin:0">Speichern</button></div>
+      <b class="eh" style="display:block;margin-top:10px">Rahmen um das Profilbild (der orange Ring)</b>
+      <div class="row"><span>Dicke</span><input type="range" data-xo="avRingW" min="0" max="3" step="0.05" value="0.9" style="width:200px"><span class="rv" data-zero="kein Rahmen"></span><span>vw</span></div>
+      <div class="row"><span>Farbe</span><input type="color" data-xo="avRingColor" value="#ff8a00" style="width:60px;height:30px;padding:0"></div>
+      <div class="row"><span>Leuchtkraft</span><input type="range" data-xo="avRingGlow" min="0" max="300" step="1" value="100" style="width:200px"><span class="rv" data-zero="aus"></span><span>%</span></div>
       <p class="hint">Die Größe gilt für das Profilbild mit den Münzen, das über dem Land erscheint. Die kleinen Bilder unter dem Landesschild sind davon unabhängig.</p>
 </div></section>
 <section class="blk wide" data-blk="picedit" data-title="Bilder (Editor)"><div class="bb">

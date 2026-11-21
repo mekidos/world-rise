@@ -518,6 +518,7 @@ setInterval(() => { try { sim.tick(); } catch (e) { console.error(e); } }, 250);
 
 // ---- rounds ----
 function startRound(forceLets) {
+  standbyOn = false;
   const fromResults = round.state === 'results' || forceLets === true; if (hitFx) hitFx.reloadExtras();      // (forceLets: after the wait for likes the round starts like after a result screen, with "LET'S GO")
   hud.hideTimerBox(false); round.lastRound = false;
   roundSeq++; try { localStorage.setItem('roundSeq', String(roundSeq)); } catch { /* storage not available */ }
@@ -569,6 +570,14 @@ function beginTitleHold() {
   titleWait = true; setPaused(true); const t0 = Date.now();
   const iv = setInterval(() => { if (!titleWait) { clearInterval(iv); return; } if (Date.now() - t0 >= Math.max(1, titleHoldSec) * 1000) { clearInterval(iv); endLikeWait(); } }, 200);      // (real time: the game clock stands still)
 }
+let standbyOn = false, sceneNow = '';      // standbyOn: the title picture is over, but no game was started yet (the "auto start" switch in the settings is off)
+/** no game is running: the globe stands calm, nothing counts, until "Start new round" is pressed in the settings */
+function standby() {
+  standbyOn = true; round.state = 'ended'; hud.hideResults(true); globe.setLeader(null); hud.setRanking([]); hud.setTimer(0); hud.hideTimerBox(true); hud.setHint('type'); hud.setDuel();
+  focusId = null; globe.focus(null); globe.overview(1.2);
+}
+// which part of the program is on the screen (the settings window plays the music chosen for it): title picture or waiting = 'title', closing picture = 'ending', else 'game'
+setInterval(() => { const s = (coverKind === 'title' || standbyOn) ? 'title' : (coverKind === 'ending' || (round.state === 'ended' && !standbyOn)) ? 'ending' : 'game'; if (s !== sceneNow) { sceneNow = s; api.ctl({ type: 'scene', scene: s }); } }, 400);
 function beginLikeWait() { likeWait = true; likesGot = 0; paintLikes(); setPaused(true); }
 function endLikeWait() {
   if (!likeWait && !titleWait) return; if (likeWait) likesDone = true; likeWait = false; titleWait = false; gateArmed = false; paintLikes(); clearTimeout(coverTimer);
@@ -576,7 +585,7 @@ function endLikeWait() {
   const cv = $('hud').querySelector('.cv'); if (cv) cv.style.transition = 'opacity 2.2s ease';      // the picture fades out slowly, the globe appears behind it
   round.holdUntil = performance.now() + 4000; round.showAt = performance.now() + 8000; hud.hideCover();
   const no = round.no;
-  setTimeout(() => { if (round.no !== no || likeWait) return; if (cv) cv.style.transition = ''; coverKind = ''; startRound(true); }, 2300);      // then a normal start with "LET'S GO"
+  setTimeout(() => { if (round.no !== no || likeWait) return; if (cv) cv.style.transition = ''; coverKind = ''; if (opts.x.autoStart !== true && !(window.api && window.api.testMode)) { standby(); return; } startRound(true); }, 2300);      // then a normal start with "LET'S GO"
 }
 /** everything that is going on is stopped and the game starts from the very beginning: the title picture (and the wait for likes, when it is switched on) comes first */
 function restartGame() {
@@ -757,6 +766,7 @@ async function start() {
       if (left <= 0) { if (shouldEnd()) endGame(); else startRound(); }
     }
     if (rankDirty && now - rankAt > 220 && round.state === 'play') drawRanking();
+    hitFx.setSantaHidden(!!focusId || globe.camHeight() <= 5.8);      // (Santa flies high above the globe: not seen while the camera looks at a country)
     { const mawOn = globe.monsterKind() === 'maw'; if (mawOn !== lastMawHide) { lastMawHide = mawOn; hitFx.setHidden(mawOn); } }      // the maw is always the top layer: nothing flies over its head
     hitFx.setSpeed(globe.monsterKind() === 'hero' ? globe.spinNow() : 0);      // the speed streaks while the hero makes the globe spin faster
     globe.update(dt);
@@ -1297,6 +1307,7 @@ api.onCtl(m => {
   else if (m.type === 'xopts') { Object.assign(opts.x, m.o || {}); if (!xoSeen) { xoSeen = true; if (opts.x.autoWarm && !warmMode && round.state === 'play') runWarmup(true); else if (gateArmed && opts.x.titleLikes === true && !(window.api && window.api.testMode)) restartGame(); }
     if (titleWait) { titleHoldSec = Math.max(1, +opts.x.titleSec || 6); if (opts.x.titleOn === false) { titleWait = false; setPaused(false); hud.hideCover(); coverKind = ''; round.holdUntil = performance.now() + HOLD_MS; hud.howTo(); } }      // (the title picture is switched off in the settings: the first start did not know that yet)
     if (hud) { const key = ['rkStyle', 'rkX', 'rkY', 'rkZ', 'rkPersp', 'rkScale', 'rkSpin', 'rkSpinAxis', 'rkBgOn', 'rkBg1', 'rkBg2', 'rkBgA', 'rkFrameOn', 'rkFrameColor', 'rkFrameW', 'rkFrameGlow'].map(k => opts.x[k]).join('|'); if (key !== rkKey) { rkKey = key; hud.setRankStyle(opts.x); } }      // (the new version of the Top Countries list)
+    { const r = document.documentElement.style, x = opts.x, n = (v, d) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v); r.setProperty('--abw', n(x.avRingW, 0.9) + 'vw'); r.setProperty('--ac', x.avRingColor || '#ff8a00'); r.setProperty('--ag', String(n(x.avRingGlow, 100) / 100)); }      // (ring round the profile picture)
     if (globe) { const bk = [opts.x.bdW, opts.x.bdColor, opts.x.bdGlow, opts.x.landSat].join('|'); if (bk !== bdKey) { bdKey = bk; globe.setBorder({ w: opts.x.bdW, color: opts.x.bdColor, glow: opts.x.bdGlow }); globe.setSaturation(opts.x.landSat); } }      // (borders of the countries)
     if (hud && coverKind) { coverTexts(); applyCoverStyle(coverKind); } }      // (the settings arrive a moment after the first start: when the wait for likes is on, the game starts again from the beginning, now with the title picture and the counter)
 
@@ -1305,7 +1316,7 @@ api.onCtl(m => {
   else if (m.type === 'previewItems') previewItems(Array.isArray(m.keys) ? m.keys : [], !!m.clean);
   else if (m.type === 'layoutEdit') setEditing(m.on, m.scene === 'results' || m.scene === 'events' ? m.scene : 'play', m.only);
   else if (editing) return;      // no new round etc. while the texts are being moved
-  else if (m.type === 'newRound') startRound();
+  else if (m.type === 'newRound') startRound(standbyOn ? true : undefined);
   else if (m.type === 'wheel') startWheel(m.fx && m.fx !== 'all' ? m.fx : null, m.pick || null, !!m.test, m.bf || null, m.wx || null, m.zoom || null);
   else if (m.type === 'monAdd') { if (m.full) monAdd(opts.mon.need); else monAdd(+m.n || 1); }
   else if (m.type === 'monReset') { mon.n = 0; mon.seen.clear(); monShow(); }

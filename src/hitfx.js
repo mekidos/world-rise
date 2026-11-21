@@ -308,9 +308,10 @@ export function createHitFx(hud, globe) {
   }
   /** the magic trail behind the sleigh (as in the films): fine gold glitter, twinkling stars and a soft shimmering glow; everything stays where it was born and fades slowly while the sleigh flies on */
   const TRAIL_COL = ['#fff6c8', '#ffffff', '#ffd84a', '#ffe9a0', '#bfe4ff', '#ffc2ec'];
+  let santaHidden = false;
   function santaTrail(p, w, h, dt) {
     const bb = picBox(p.pic), ox = p.x + (bb.x1 - 0.5) * w - w * 0.012, oy = p.y + (bb.ry - 0.5 + 0.1) * h;
-    const on = Math.min(1, p.age * 2.5, (1 - p.age / p.life) * 5);      // (it starts a moment after the sleigh appeared and stops when the sleigh fades out)
+    const on = santaHidden ? 0 : Math.min(1, p.age * 2.5, (1 - p.age / p.life) * 5);      // (while the camera looks at a country the sleigh is not seen and leaves no trail, the presents still fall) (it starts a moment after the sleigh appeared and stops when the sleigh fades out)
     p.acc = (p.acc || 0) + dt * 230 * on;
     const moved = Math.abs(p.vx) * dt;
     while (p.acc >= 1) { p.acc -= 1; sparkle(ox, oy, h, 0.045, moved); }
@@ -509,6 +510,7 @@ export function createHitFx(hud, globe) {
       const h = p.size * (scales[p.pic.file] || 1), w = h * p.pic.width / p.pic.height;
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, u * 12, (1 - u) * 12);
       if (p.pic.file === 'santa') santaTrail(p, w, h, dt);      // (drawn before the picture: the sparkles sit behind the sleigh)
+      if (p.pic.file === 'santa' && santaHidden) { drawn.push({ name: p.pic.file, x: p.x, y: p.y, w: 0, h: 0 }); return; }      // (the sleigh keeps its place and flies on unseen)
       g.save(); g.translate(p.x, p.y); g.rotate(p.rot);
       const ar = p.pic.width / p.pic.height;
       if (p.pic.file === 'astronaut' && ar > 0.74 && ar < 0.78) drawAstronaut(p, w, h); else if (p.pic.file === 'santa') drawSanta(p, w, h); else g.drawImage(p.pic, -w / 2, -h / 2, w, h);
@@ -715,6 +717,7 @@ export function createHitFx(hud, globe) {
     },
     clear() { parts.length = 0; timers.length = 0; },
     /** hides everything of this layer (while the maw is there, nothing may cover its head) */
+    setSantaHidden(on) { santaHidden = !!on; },
     setHidden(on) { cv.style.visibility = on ? 'hidden' : ''; }
   };
 }
