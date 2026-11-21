@@ -31,48 +31,55 @@ function generate(text, tries = 2) {
     } catch { end(null); }
   });
 }
-const gkey = n => 'g-' + (n ? n.toLowerCase().replace(/[^a-z0-9À-ſ]+/g, '_') : 'newfriend');      // (greetings are kept too: the same name is instant the next time)
+const gkey = n => 'g1-' + (n ? n.toLowerCase().replace(/[^a-z0-9\u00c0-\u017f]+/g, '_') : 'newfriend');      // (the first half of a greeting, "Welcome {name}!", is kept per name: the same name is instant the next time)
+const TAIL = { key: 'g2-tail', text: 'Thank you for being here!' };      // (the second half never changes: it is made once and then comes from the saved sounds)
 const cacheFile = key => path.join(H.dir('stimme'), (key + '-' + (opts().voiceName || 'standard')).replace(/[^A-Za-z0-9_-]/g, '_') + '.pcm');      // (each voice has its own saved sounds)
-
+const readCache = key => { try { const b = fs.readFileSync(cacheFile(key)); return b.length ? b : null; } catch { return null; } };
+const writeCache = (key, pcm) => { try { fs.mkdirSync(H.dir('stimme'), { recursive: true }); fs.writeFileSync(cacheFile(key), pcm); } catch { /* the saved sounds are optional */ } };
+/** one part of a sentence: from the saved sounds, or made by the server (and saved) */
+async function partPcm(p) {
+  if (p.key) { const c = readCache(p.key); if (c) { p.fromCache = true; return c; } }
+  H.send('voice-status', 'erzeuge: ' + p.text + ' ...');
+  const pcm = await generate(p.text); if (pcm && pcm.length && p.key) writeCache(p.key, pcm); return pcm;
+}
 async function work() {
   if (busy) return; busy = true;
   while (queue.length) {
-    const it = queue.shift(); let pcm = null;
-    try {
-      if (it.key) { try { pcm = fs.readFileSync(cacheFile(it.key)); it.fromCache = true; } catch { /* not made yet */ } }
-      if (!pcm) { H.send('voice-status', 'erzeuge: ' + it.text + ' ...'); pcm = await generate(it.text); if (pcm && pcm.length && it.key) { try { fs.mkdirSync(H.dir('stimme'), { recursive: true }); fs.writeFileSync(cacheFile(it.key), pcm); } catch { /* cache is optional */ } } }
-    } catch { pcm = null; }
-    if (pcm && pcm.length) { H.toGame('ctl', { type: 'voice', pcm, rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); H.send('voice-status', 'gesprochen: ' + it.text + (it.fromCache ? ' (aus dem Speicher)' : '')); }
-    else H.send('voice-status', 'Kein Ton vom Sprachserver (läuft er? Adresse stimmt?)');
+    const it = queue.shift();      // it.parts: the pieces of one sentence; each is sent as soon as it is ready (the first one starts to play while the next is made)
+    for (const p of it.parts) {
+      let pcm = null; try { pcm = await partPcm(p); } catch { pcm = null; }
+      if (pcm && pcm.length) { H.toGame('ctl', { type: 'voice', pcm, rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); H.send('voice-status', 'gesprochen: ' + p.text + (p.fromCache ? ' (aus dem Speicher)' : '')); }
+      else { H.send('voice-status', 'Kein Ton vom Sprachserver (läuft er? Adresse stimmt?)'); break; }
+    }
   }
   busy = false;
 }
-function say(text, key, kind) {
+function say(parts, kind) {
   if (queue.length >= MAX_QUEUE || (kind === 'country' && (queue.length >= 2 || busy))) return false;      // (nothing piles up: when it is too much, the new one is dropped)
-  queue.push({ text, key }); work(); return true;
+  queue.push({ parts }); work(); return true;
 }
+const greetParts = n => (n ? [{ text: 'Welcome ' + n + '!', key: gkey(n) }, TAIL] : [{ text: 'Welcome, new friend!', key: gkey('') }]);
 module.exports = {
   init(h) { H = h; },
-  /** a new follower: "Welcome {name}, thank you for being here!" (once per name and program run) */
+  /** a new follower: "Welcome {name}!" (only the name is made new) + "Thank you for being here!" (saved) (once per name and program run) */
   greet(name) {
     const o = opts(); if (!o.voiceFollow) return false;
     const n = cleanName(name, o.voiceBlock), k = (n || '#').toLowerCase(); if (n && greeted.has(k)) return false; if (n) greeted.add(k);
-    return say(n ? 'Welcome ' + n + ', thank you for being here!' : 'Welcome, new friend!', gkey(n), 'greet');
+    return say(greetParts(n), 'greet');
   },
-  testGreet(name) { const n = cleanName(name, opts().voiceBlock); return say(n ? 'Welcome ' + n + ', thank you for being here!' : 'Welcome, new friend!', gkey(n), 'greet'); },
+  testGreet(name) { return say(greetParts(cleanName(name, opts().voiceBlock)), 'greet'); },
   /** a country name (fixed text: the sound is made once and kept in the folder "stimme") */
-  country(id, name) { if (!opts().voiceCountries) return false; return say('And the country is ' + name + '!', 'c-' + id, 'country'); },
-  testCountry(name) { return say('And the country is ' + name + '!', null, 'greet'); },
+  country(id, name) { if (!opts().voiceCountries) return false; return say([{ text: 'And the country is ' + name + '!', key: 'c-' + id }], 'country'); },
+  testCountry(name) { return say([{ text: 'And the country is ' + name + '!' }], 'greet'); },
   cleanName,
-  /** makes the sound of every country in advance (so nothing has to wait during the game) */
+  /** makes the sounds of every country, of the fixed half of the greeting and of the names in the list in advance (so nothing has to wait later) */
   async pregen(progress) {
     let list = []; try { list = H.countries(); } catch { /* none */ }
     const names = String(opts().voiceNames || '').split(/[\n,;]+/).map(x => cleanName(x, opts().voiceBlock)).filter(Boolean);
-    list = list.map(c => ({ key: 'c-' + c.id, text: 'And the country is ' + c.name + '!' })).concat([{ key: gkey(''), text: 'Welcome, new friend!' }], names.map(x => ({ key: gkey(x), text: 'Welcome ' + x + ', thank you for being here!' })));
+    list = [TAIL, { text: 'Welcome, new friend!', key: gkey('') }].concat(names.map(x => ({ text: 'Welcome ' + x + '!', key: gkey(x) })), list.map(c => ({ key: 'c-' + c.id, text: 'And the country is ' + c.name + '!' })));
     let n = 0, fail = 0;
     for (const c of list) {
-      const key = c.key; let have = false; try { have = fs.statSync(cacheFile(key)).size > 0; } catch { /* missing */ }
-      if (!have) { const pcm = await generate(c.text); if (pcm && pcm.length) { try { fs.mkdirSync(H.dir('stimme'), { recursive: true }); fs.writeFileSync(cacheFile(key), pcm); } catch { fail++; } } else { fail++; if (fail >= 3 && n === 0) return { done: 0, total: list.length, error: true }; } }
+      if (!readCache(c.key)) { const pcm = await generate(c.text); if (pcm && pcm.length) writeCache(c.key, pcm); else { fail++; if (fail >= 3 && n === 0) return { done: 0, total: list.length, error: true }; } }
       n++; progress && progress(n, list.length);
     }
     return { done: n, total: list.length, error: false };
