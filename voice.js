@@ -36,14 +36,15 @@ const hash = s => { let h = 5381; for (const ch of String(s)) h = ((h * 33) ^ ch
 const tplA = () => String(opts().voiceGreetA || 'Hi {name}!'), tplB = () => String(opts().voiceGreetB || 'Great to see you, thank you for being here!');      // (the two halves of the greeting can be changed in the settings)
 const gkey = n => 'g1-' + hash(n ? tplA() : 'nf') + '-' + (n ? n.toLowerCase().replace(/[^a-z0-9À-ſ]+/g, '_') : 'newfriend');      // (the first half is kept per name and wording: the same name is instant the next time)
 const tail = () => ({ key: 'g2-' + hash(tplB()), text: tplB() });      // (the second half never changes: it is made once and then comes from the saved sounds)
-const cacheFile = key => path.join(H.dir('stimme'), (key + '-' + (opts().voiceName || 'standard')).replace(/[^A-Za-z0-9_-]/g, '_') + '.pcm');      // (each voice has its own saved sounds)
-const readCache = key => { try { const b = fs.readFileSync(cacheFile(key)); return b.length ? b : null; } catch { return null; } };
-const writeCache = (key, pcm) => { try { fs.mkdirSync(H.dir('stimme'), { recursive: true }); fs.writeFileSync(cacheFile(key), pcm); } catch { /* the saved sounds are optional */ } };
+const testDir = () => path.join(H.dir('stimme'), 'test');      // the sounds of the bot names (a test): kept apart, so they are easy to delete
+const cacheFile = (key, test) => path.join(test ? testDir() : H.dir('stimme'), (key + '-' + (opts().voiceName || 'standard')).replace(/[^A-Za-z0-9_-]/g, '_') + '.pcm');      // (each voice has its own saved sounds)
+const readCache = (key, test) => { try { const b = fs.readFileSync(cacheFile(key, test)); return b.length ? b : null; } catch { return null; } };
+const writeCache = (key, pcm, test) => { try { fs.mkdirSync(test ? testDir() : H.dir('stimme'), { recursive: true }); fs.writeFileSync(cacheFile(key, test), pcm); } catch { /* the saved sounds are optional */ } };
 /** one part of a sentence: from the saved sounds, or made by the server (and saved) */
 async function partPcm(p) {
-  if (p.key) { const c = readCache(p.key); if (c) { p.fromCache = true; return c; } }
+  if (p.key) { const c = readCache(p.key, p.test); if (c) { p.fromCache = true; return c; } }
   H.send('voice-status', 'erzeuge: ' + p.text + ' ...');
-  const pcm = await generate(p.text); if (pcm && pcm.length && p.key) writeCache(p.key, pcm); return pcm;
+  const pcm = await generate(p.text); if (pcm && pcm.length && p.key) writeCache(p.key, pcm, p.test); return pcm;
 }
 /** cuts the quiet part at the start and at the end of a sentence (the model leaves up to a second of silence there), so two halves join without a gap */
 function trimSilence(pcm) {
@@ -82,6 +83,18 @@ function noteName(raw) {
   if (opts().voicePrefetch !== false && opts().voiceFollow) { const p = greetParts(n); if (!readCache(p[0].key) && bg.length < 60 && !bg.some(it => it.parts[0].key === p[0].key)) { bg.push({ parts: p, silent: true }); work(); } }
   return isNew;
 }
+/** a name of a bot or of the viewer simulation (a test of this speech system): once per name; the sound is made in advance (and spoken, when switched on) and kept in the folder stimme/test */
+const botSeen = new Set();
+function botName(raw) {
+  if (!H) return false; const o = opts(); if (!o.voiceBots) return false;
+  const n = cleanName(raw, o.voiceBlock), k = n.toLowerCase(); if (!n || botSeen.has(k)) return false; botSeen.add(k);
+  const p = greetParts(n); p[0] = { ...p[0], test: true };
+  if (o.voiceBotsSpeak) return say(p, 'greet');
+  if (bg.length < 60 && !readCache(p[0].key, true)) { bg.push({ parts: [p[0]], silent: true }); work(); }
+  return true;
+}
+function testInfo() { try { const f = fs.readdirSync(testDir()); let b = 0; for (const x of f) { try { b += fs.statSync(path.join(testDir(), x)).size; } catch { /* gone */ } } return { files: f.length, bytes: b }; } catch { return { files: 0, bytes: 0 }; } }
+function testClear() { let n = 0; try { for (const x of fs.readdirSync(testDir())) { try { fs.unlinkSync(path.join(testDir(), x)); n++; } catch { /* in use */ } } } catch { /* no folder */ } botSeen.clear(); return n; }
 function say(parts, kind) {
   if (queue.length >= MAX_QUEUE || (kind === 'country' && (queue.length >= 2 || busy))) return false;      // (nothing piles up: when it is too much, the new one is dropped)
   if (kind === 'greet' && parts.length > 1 && !readCache(parts[1].key)) queue.push({ parts: [parts[1]], silent: true });      // (the fixed half is not saved yet: it is made first, so there is no gap later)
@@ -90,7 +103,7 @@ function say(parts, kind) {
 const greetParts = n => (n ? [{ text: tplA().replace(/\{name\}/gi, n), key: gkey(n) }, tail()] : [{ text: 'Hi friend, great to see you!', key: gkey('') }]);
 module.exports = {
   init(h) { H = h; setTimeout(() => { try { warm(); } catch { /* optional */ } }, 8000); },
-  warm, noteName,
+  warm, noteName, botName, testInfo, testClear,
   knownCount() { return Object.keys(loadKnown()).length; },
   clearKnown() { known = {}; saveKnownSoon(); return 0; },
   /** a new follower: "Welcome {name}!" (only the name is made new) + "Thank you for being here!" (saved) (once per name and program run) */

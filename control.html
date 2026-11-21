@@ -458,6 +458,10 @@
       <div class="row"><input type="text" data-xo="voiceGreetA" value="Hi {name}!" style="flex:1"><input type="text" data-xo="voiceGreetB" value="Great to see you, thank you for being here!" style="flex:1"></div>
       <label class="sw"><input type="checkbox" data-xo="voicePrefetch" checked><span class="tr"><i></i></span><em>Namen aller Mitspieler dauerhaft merken und ihre Begrüßung im Hintergrund vorab erzeugen (kommt der Zuschauer wieder, geht es schneller)</em></label>
       <div class="row"><span id="voiceNameCount" class="hint" style="margin:0">Gemerkte Namen: ?</span><button class="sec" id="voiceNamesClear" title="Löscht nur die Liste der gemerkten Namen, nicht die gespeicherten Töne">Namenliste leeren</button></div>
+      <b class="eh">Test mit den Bot-Namen</b>
+      <label class="sw"><input type="checkbox" data-xo="voiceBots"><span class="tr"><i></i></span><em>Die Namen der Bots und der Zuschauer-Simulation ausprobieren: ihre Begrüßung wird (einmal je Name) im Hintergrund erzeugt. Diese Namen werden nicht in die Liste der echten Mitspieler übernommen.</em></label>
+      <label class="sw"><input type="checkbox" data-xo="voiceBotsSpeak"><span class="tr"><i></i></span><em>… und beim ersten Auftritt des Bots auch aussprechen (wie bei einem neuen Follower)</em></label>
+      <div class="row"><span id="voiceTestInfo" class="hint" style="margin:0">Test-Töne: ?</span><button class="sec" id="voiceTestClear" title="Löscht alle Töne der Bot-Namen (Ordner stimme/test). Die Töne der echten Zuschauer bleiben.">Test-Töne der Bots löschen</button></div>
       <label>Namen für die Begrüßung vorab erzeugen (z. B. deine Stammzuschauer, einer pro Zeile oder durch Komma getrennt)</label>
       <textarea data-xo="voiceNames" rows="2" style="width:100%" placeholder="z. B. Anna, Tom, Maria"></textarea>
       <div class="row" style="margin-top:8px"><input type="text" id="voiceTestName" value="Anna" style="width:130px"><button class="sec" id="voiceTestGreet">Begrüßung testen</button><button class="sec" id="voiceTestCountry">Ländernamen testen (Brazil)</button></div>

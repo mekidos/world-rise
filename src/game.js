@@ -320,7 +320,9 @@ function isCaptain(uid, id) {
 function leaderId() { let best = null; for (const s of scores.values()) if (!best || s.pts > best.pts || (s.pts === best.pts && s.at < best.at)) best = s; return best ? best.c.id : null; }
 
 const roseBank = new Map();      // the points account of every viewer (gifts not yet used for a country): key -> points. It stays over the rounds until it is used, or until the game is started anew
+const botVoiced = new Set();
 async function handleMessage(m, real = false) {
+  if ((m.bot || m.sim || m.demo) && opts.x.voiceBots === true && m.user && !botVoiced.has(m.user)) { botVoiced.add(m.user); try { window.api.voiceBot(m.user); } catch (e) { /* optional */ } }      // (test of the speech output with the names of the bots)
   if (real || m.boost || m.sim) bot.noteReal();      // a real viewer (or the test field, or the viewer simulation) writes: the bots step back
   if (isPaused() || editing || warmMode) { report(m.id, 'paused'); return; }
   if (standbyOn && !m.bot && globe && findCountry(m.text)) { carry.push({ ...m, uid: String(m.uid || m.user || '?') }); startRound(true); return; }      // waiting for the start: the first valid country name (chat, test field or demo) starts the game and counts as the first point
