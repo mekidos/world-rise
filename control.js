@@ -1139,8 +1139,9 @@ if ($('optQuality') && api.getQuality) {
 {
   const st = t => { const e = $('voiceStat'); if (e) e.textContent = t; };
   if ($('voiceTestGreet')) {
-    $('voiceTestGreet').onclick = async () => { st('wird gesprochen ...'); st((await api.voiceSay($('voiceTestName').value, '', 'greet')) ? 'in der Warteschlange' : 'Warteschlange voll'); };
-    $('voiceTestCountry').onclick = async () => { st('wird gesprochen ...'); await api.voiceTestCountry('Brazil'); };
+    const alive = async () => { st('prüfe den Sprachserver ...'); const r = await api.voiceCheck(); if (!r.ok) st('Kein Sprachserver gefunden unter ' + (document.querySelector('[data-xo="voiceUrl"]').value || 'ws://127.0.0.1:3000') + '. Er muss zuerst gestartet werden (siehe Hinweis unten). Fehler: ' + r.error); return r.ok; };
+    $('voiceTestGreet').onclick = async () => { if (!await alive()) return; st('wird erzeugt und gesprochen ...'); st((await api.voiceSay($('voiceTestName').value, '', 'greet')) ? 'in der Warteschlange' : 'Warteschlange voll'); };
+    $('voiceTestCountry').onclick = async () => { if (!await alive()) return; st('wird erzeugt und gesprochen ...'); await api.voiceTestCountry('Brazil'); };
     $('voiceCheck').onclick = async () => { st('prüfe ...'); const r = await api.voiceCheck(); st(r.ok ? 'Server läuft. Stimmen: ' + (r.voices.slice(0, 8).join(', ') || '-') + ' (Standard: ' + r.def + ')' : 'Server nicht erreichbar (' + r.error + ')'); };
     $('voicePregen').onclick = async () => { st('erzeuge ...'); const r = await api.voicePregen(); st(r.error ? 'Server nicht erreichbar' : 'fertig: ' + r.done + ' von ' + r.total + ' Ländern'); };
     api.onVoiceProgress(p => st('erzeuge ' + p.done + ' / ' + p.total));
