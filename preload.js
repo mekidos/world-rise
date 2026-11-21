@@ -65,6 +65,8 @@ contextBridge.exposeInMainWorld('api', {
   voicePickDir: () => ipcRenderer.invoke('voice:pickDir'),
   voiceServerStart: () => ipcRenderer.invoke('voice:serverStart'),
   voiceServerStop: () => ipcRenderer.invoke('voice:serverStop'),
+  gpuMem: () => ipcRenderer.invoke('perf:gpu'),
+  voicePregenTest: names => ipcRenderer.invoke('voice:pregenTest', names),
   voiceNames: () => ipcRenderer.invoke('voice:names'),
   voiceClearNames: () => ipcRenderer.invoke('voice:clearNames'),
   voiceCheck: () => ipcRenderer.invoke('voice:check'),

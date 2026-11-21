@@ -14,7 +14,7 @@ const DEFAULT_TABS = [
   { id: 'chat', name: 'TikTok-Chat', blocks: ['chat'] },
   { id: 'round', name: 'Runde', blocks: ['round'] },
   { id: 'test', name: 'Test', blocks: ['showall', 'covers', 'test', 'bots', 'botsim', 'bottest'] },
-  { id: 'new1', name: '1', blocks: ['duel2', 'landfx', 'rknew', 'borders', 'sat', 'voice'] },      // everything that is new is first put into the tab called "1" (there it is easy to find)
+  { id: 'new1', name: '1', blocks: ['duel2', 'landfx', 'rknew', 'borders', 'sat', 'voice', 'fps'] },      // everything that is new is first put into the tab called "1" (there it is easy to find)
   { id: 'audio', name: 'Musik und Ton', blocks: ['music', 'sounds', 'audioout'] },
   { id: 'look', name: 'Aussehen', blocks: ['hit', 'giftev', 'ideas', 'details', 'globeev', 'wheelfx', 'monbar', 'avatar', 'picedit', 'cloudpics', 'texts'] },
   { id: 'doomtab', name: 'DOOM', blocks: ['doom', 'wheelfx', 'blackfx', 'wheelicons', 'monbar'] },
@@ -68,7 +68,7 @@ function normalize(saved) {
   }
   if (!t.find(x => x.id === '__gear')) t.unshift({ id: '__gear', name: '\u2699', cols: [] });
   for (const d of DEFAULT_TABS) for (const b of d.blocks) if (!seen.has(b) && !HIDE.has(b)) {      // new blocks go to the tab where they belong by default, or the first tab
-    const x = (['duel2', 'landfx', 'rknew', 'borders', 'sat', 'voice'].includes(b) && t.find(q => q.name.trim() === '1')) || (['bots', 'botsim', 'bottest'].includes(b) && t.find(q => /bot/i.test(q.name))) || (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (['doom', 'wheelicons'].includes(b) && t.find(q => /^doom$/i.test(q.name))) || (b === 'covers' && t.find(q => /^aussehen$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
+    const x = (['duel2', 'landfx', 'rknew', 'borders', 'sat', 'voice', 'fps'].includes(b) && t.find(q => q.name.trim() === '1')) || (['bots', 'botsim', 'bottest'].includes(b) && t.find(q => /bot/i.test(q.name))) || (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (['doom', 'wheelicons'].includes(b) && t.find(q => /^doom$/i.test(q.name))) || (b === 'covers' && t.find(q => /^aussehen$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
   }
   const gi = t.findIndex(x => x.id === '__gear'); if (gi > 0) t.unshift(...t.splice(gi, 1));
   t[0].name = '\u2699';
@@ -1164,6 +1164,7 @@ if ($('optQuality') && api.getQuality) {
     if ($('voiceDirPick')) $('voiceDirPick').onclick = async () => { const d = await api.voicePickDir(); if (d) { const f = document.querySelector('[data-xo="voiceServerDir"]'); f.value = d; f.dispatchEvent(new Event('change', { bubbles: true })); } };
   }
   if ($('voiceNamesSoundClear')) $('voiceNamesSoundClear').onclick = async () => { if (confirm('Die gespeicherten Töne aller Namen löschen? Sie werden bei Bedarf neu erzeugt.')) st((await api.voiceClearSaved(true)) + ' Namen-Töne gelöscht'); };
+  if ($('voicePregenTest')) $('voicePregenTest').onclick = async () => { st('erzeuge die Namen ...'); const r = await api.voicePregenTest(DEMO_USERS); st(r.error ? 'Server nicht erreichbar' : 'fertig: ' + r.done + ' von ' + r.total + ' Namen (Test-Ordner)'); };
   if ($('voiceSavedClear')) $('voiceSavedClear').onclick = async () => { if (confirm('Alle gespeicherten Sprachtöne löschen? Sie werden bei Bedarf neu erzeugt.')) st((await api.voiceClearSaved()) + ' Töne gelöscht'); };
   if (sel) { sel.add(new Option('Standard des Servers (Carter)', '')); VOICES.forEach(addVoice); }
   if ($('voiceTestGreet')) {

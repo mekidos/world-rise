@@ -3,6 +3,7 @@
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 let H = null;      // { cfg(), toGame(), send(), dir(name), countries() }
 const RATE = 24000, MAX_QUEUE = 6;
+let sickUntil = 0;      // after a sentence took too long the server is left alone for a while (it is overloaded; more requests would only pile up behind it)
 let queue = [], bg = [], busy = false, greeted = new Set();      // bg: sounds made quietly in advance while nothing else is to do
 let known = null, knownTimer = null;      // every name that ever played (kept in the folder stimme, file namen.json)
 
@@ -29,7 +30,7 @@ function generate(text, tries = 2, key) {
     try {
       const o = opts(), url = base() + '/stream?text=' + encodeURIComponent(text) + quality(key).q + (o.voiceName ? '&voice=' + encodeURIComponent(o.voiceName) : '');
       ws = new WebSocket(url); ws.binaryType = 'arraybuffer';
-      timer = setTimeout(() => { H.send('voice-status', 'Zu langsam (über 25 s): der Satz wird nicht gesprochen. Die Grafikkarte ist wohl überlastet.'); parts = []; end(null); }, 25000);      // (a cut-off sentence is worse than none)
+      timer = setTimeout(() => { sickUntil = Date.now() + 45000; H.send('voice-status', 'Zu langsam (über 25 s): der Satz wird nicht gesprochen. Der Server ist überlastet (Grafikspeicher voll?), er bekommt 45 Sekunden Pause.'); parts = []; end(null); }, 25000);      // (a cut-off sentence is worse than none)
       const limit = Math.max(8, text.split(/\s+/).length * 1.2) * 48000;      // (a sentence much longer than it should be: the model ran away; it is thrown away and the server is told to stop)
       let got = 0;
       ws.onmessage = ev => { if (typeof ev.data !== 'string') { const b = Buffer.from(ev.data); got += b.length; parts.push(b); if (got > limit) { parts = []; H.send('voice-status', 'Satz verworfen: das Modell hat sich verlaufen (zu lang)'); end(null); } } };
@@ -76,9 +77,11 @@ async function makeSound(text, takes, key) {
   if (best) H.send('voice-status', 'lebhafteste Version gewählt (Werte ' + scores.join(' / ') + '): ' + text);
   return best;
 }
+const it_silent = p => !!p.bgItem;
 /** one part of a sentence: from the saved sounds, or made by the server (and saved) */
 async function partPcm(p, takes) {
   if (p.key) { const c = readCache(p.key, p.test); if (c) { p.fromCache = true; return c; } }
+  if (Date.now() < sickUntil && !it_silent(p)) { H.send('voice-status', 'Server überlastet: ' + p.text + ' wird nicht erzeugt'); return null; }
   H.send('voice-status', 'erzeuge: ' + p.text + ' ...'); const t0 = Date.now();
   let pcm = await makeSound(p.text, p.live || p.test ? 1 : takes, p.key);
   if (p.live) { H.send('voice-status', 'live erzeugt in ' + ((Date.now() - t0) / 1000).toFixed(1).replace('.', ',') + ' s: ' + p.text); H.send('voice-log', { kind: 'made', sec: (Date.now() - t0) / 1000, text: p.text }); } if (pcm && pcm.length && p.key) writeCache(p.key, pcm, p.test); return pcm;
@@ -119,7 +122,7 @@ function noteName(raw) {
   if (!H) return; const n = cleanName(raw, opts().voiceBlock); if (!n) return;
   const k = loadKnown(), id = n.toLowerCase(), isNew = !k[id];
   k[id] = { n, last: Date.now(), c: ((k[id] && k[id].c) || 0) + 1 }; saveKnownSoon();
-  if (opts().voicePrefetch !== false && opts().voiceFollow) { const p = greetParts(n); if (!readCache(p[0].key) && bg.length < 60 && !bg.some(it => it.parts[0].key === p[0].key)) { bg.push({ parts: p, silent: true }); work(); } }
+  if (opts().voicePrefetch !== false && opts().voiceFollow && (idle || opts().voiceLiveGen === true)) { const p = greetParts(n); if (!readCache(p[0].key) && bg.length < 60 && !bg.some(it => it.parts[0].key === p[0].key)) { p.forEach(q => { q.bgItem = true; }); bg.push({ parts: p, silent: true }); work(); } }
   return isNew;
 }
 /** a name of a bot or of the viewer simulation (a test of this speech system): once per name; the sound is made in advance (and spoken, when switched on) and kept in the folder stimme/test */
@@ -142,7 +145,7 @@ function botName(raw) {
 }
 function testInfo() { try { const f = fs.readdirSync(testDir()); let b = 0; for (const x of f) { try { b += fs.statSync(path.join(testDir(), x)).size; } catch { /* gone */ } } return { files: f.length, bytes: b }; } catch { return { files: 0, bytes: 0 }; } }
 function testClear() { simSeen.clear(); let n = 0; try { for (const x of fs.readdirSync(testDir())) { try { fs.unlinkSync(path.join(testDir(), x)); n++; } catch { /* in use */ } } } catch { /* no folder */ } botSeen.clear(); return n; }
-let idle = false, filling = false;
+let idle = false, filling = false, stopT = null;
 const voiceOn = () => { const o = opts(); return !!(o.voiceFollow || o.voiceCountries || o.voiceBots || o.voiceBotsFollow); };
 /** a throw-away sentence: the first request after the start is slow (the model wakes up), so it is asked once beforehand */
 let pinged = 0;
@@ -151,6 +154,8 @@ function ping() { if (!voiceOn() || Date.now() - pinged < 120000) return; pinged
 async function idleFill() {
   if (filling || opts().voiceIdleFill === false || !voiceOn()) return; filling = true;
   try {
+    for (let i = 0; i < 70 && idle && !(await serverUp()); i++) await new Promise(r => setTimeout(r, 3000));      // (the server may be starting: wait for it)
+    if (!idle) return;
     let countries = []; try { countries = opts().voiceCountries ? H.countries() : []; } catch { /* none */ }
     const items = [tail(), { text: 'Hi friend, great to see you!', key: gkey('') }];
     for (const v of Object.values(loadKnown())) items.push({ text: tplA().replace(/\{name\}/gi, v.n), key: gkey(v.n) });
@@ -211,7 +216,11 @@ module.exports = {
   autoStart() { const o = opts(); if (o.voiceServerAuto && (o.voiceFollow || o.voiceCountries)) serverStart(); },
   init(h) { H = h; setTimeout(() => { try { module.exports.autoStart(); } catch { /* optional */ } }, 4000); setTimeout(() => { try { ping(); warm(); } catch { /* optional */ } }, 8000); },
   /** the game says: nothing is going on (title picture, optimisation run, waiting for the first country name) or a game runs again */
-  setIdle(on) { idle = !!on; if (idle) { try { ping(); } catch { /* optional */ } idleFill(); } },
+  setIdle(on) {
+    idle = !!on; const o = opts();
+    if (idle) { clearTimeout(stopT); if (o.voiceServerWaitingOnly && voiceOn()) serverStart(); try { ping(); } catch { /* optional */ } idleFill(); }
+    else if (o.voiceServerWaitingOnly) { clearTimeout(stopT); stopT = setTimeout(() => { if (!idle) { const r = serverStop(); if (r.ok) H.send('voice-status', 'Spiel läuft: der Sprachserver wurde beendet (gibt Grafikspeicher frei)'); } }, 6000); }
+  },
   warm, noteName, botName, testInfo, testClear,
   knownCount() { return Object.keys(loadKnown()).length; },
   /** deletes all saved voice sounds (not the list of names and not the bot test sounds) */
@@ -221,11 +230,30 @@ module.exports = {
   greet(name) {
     const o = opts(); if (!o.voiceFollow) return false;
     const n = cleanName(name, o.voiceBlock), k = (n || '#').toLowerCase(); if (n && greeted.has(k)) return false; if (n) greeted.add(k);
-    return say(greetParts(n), 'greet');
+    const parts = greetParts(n);
+    if (n && o.voiceLiveGen !== true && !readCache(parts[0].key)) {      // the name is new and has no sound yet: it is kept for the waiting time, now only the saved general greeting is spoken
+      noteName(name); return say(greetParts(''), 'greet');
+    }
+    return say(parts, 'greet');
   },
   testGreet(name) { return say(greetParts(cleanName(name, opts().voiceBlock)), 'greet'); },
   /** a country name (fixed text: the sound is made once and kept in the folder "stimme") */
-  country(id, name) { if (!opts().voiceCountries) return false; return say([{ text: 'And the country is ' + name + '!', key: 'c-' + id }], 'country'); },
+  country(id, name) {
+    if (!opts().voiceCountries) return false; const key = 'c-' + id, c = readCache(key);
+    if (c) { H.toGame('ctl', { type: 'voice', kind: 'country', mark: null, pcm: trimSilence(c), rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); return true; }      // (a saved country name does not wait for anything: it goes straight to the game)
+    return say([{ text: 'And the country is ' + name + '!', key }], 'country');
+  },
+  /** the greeting sounds of the bots, the demo players and the viewer simulation (a test: kept in the folder stimme/test) */
+  async pregenTest(names, progress) {
+    const list = [...new Set(names.map(x => cleanName(x, opts().voiceBlock)).filter(Boolean))]; let n = 0, fail = 0;
+    const t = tail(); if (!readCache(t.key)) { const p = await makeSound(t.text, 1, t.key); if (p && p.length) writeCache(t.key, p); }
+    for (const nm of list) {
+      const key = gkey(nm);
+      if (!readCache(key, true)) { const pcm = await makeSound(tplA().replace(/\{name\}/gi, nm), 1, key); if (pcm && pcm.length) writeCache(key, pcm, true); else { fail++; if (fail >= 3 && !n) return { done: 0, total: list.length, error: true }; } }
+      n++; progress && progress(n, list.length);
+    }
+    return { done: n, total: list.length, error: false };
+  },
   testCountry(name) { return say([{ text: 'And the country is ' + name + '!' }], 'greet'); },
   cleanName,
   /** makes the sounds of every country, of the fixed half of the greeting and of the names in the list in advance (so nothing has to wait later) */

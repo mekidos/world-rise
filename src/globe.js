@@ -2505,6 +2505,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       for (const l of e.gold) l.visible = true;
     },
     /** the borders of the countries: w = line width, color, glow = strength of the glow (0 = none, 100 = strong) */
+    /** numbers for the FPS display: draw calls, triangles and how many textures / geometries live in the graphics memory (growing numbers = a leak) */
+    stats() { const i = renderer.info; return { calls: i.render.calls, tris: i.render.triangles, tex: i.memory.textures, geo: i.memory.geometries }; },
     setBorder(o) {
       o = o || {}; const w = Math.max(0.2, Math.min(8, +o.w || 1.5)), glow = Math.max(0, Math.min(100, +o.glow || 0));
       lineMat.linewidth = w; lineMatHot.linewidth = w + 0.9;

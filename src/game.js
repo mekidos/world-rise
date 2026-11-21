@@ -236,14 +236,15 @@ async function avatarFor(m) {
 const queue = [];
 let busy = false;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-let playingNow = false, lastDm = false, lastAward = null;
+let playingNow = false, lastDm = false, lastAward = null, monShowUntil = 0;      // monShowUntil: end of the appearance of a monster or the hero (the countries wait for it)
 async function pump() {
   if (busy) return;
   busy = true;
   while (queue.length && round.state === 'play' && !round.doomed) {
     // start of a round: the "how to play" card stands for five seconds; names typed meanwhile are counted and shown afterwards
     while ((performance.now() < round.holdUntil || evHold) && round.state === 'play') await sleep(60);
-    while (performance.now() < showHoldUntil && round.state === 'play' && !round.doomed) await sleep(100);      // a test appearance is running: the countries wait
+    while ((performance.now() < showHoldUntil || performance.now() < monShowUntil || (monShowUntil && globe.monsterActive())) && round.state === 'play' && !round.doomed) await sleep(100);      // an appearance (test, or a monster / the hero on the stage): the camera does not zoom to a country until it is completely gone
+    if (monShowUntil && performance.now() >= monShowUntil && !globe.monsterActive()) monShowUntil = 0;
     if (!queue.length || round.state !== 'play' || round.doomed) break;
     // busy chat: the event with the most new points goes first (test inputs always stand at the front)
     let pickAt = 0;
@@ -409,10 +410,25 @@ function bigPick() {
 }
 const isBigEnough = c => { const x = opts.x, min = x.botBigOnly === false ? 0 : Math.max(0, +x.botMinArea || 300); return !min || (countrySize[c.id] ?? 1e9) >= min; };
 let rkKey = '', bdKey = '';
+// ---- FPS display (switch in the settings, tab 1): how fast the picture really runs, the worst single frame and what lives in the graphics memory ----
+let fpsEl = null, fpsLast = 0, fpsFrames = 0, fpsWorst = 0, fpsT0 = 0, fpsGpu = '', fpsGpuAt = 0;
+function fpsTick(t) {
+  if (!opts.x.fpsOn) { if (fpsEl) { fpsEl.remove(); fpsEl = null; fpsLast = 0; } return; }
+  if (!fpsEl) { fpsEl = document.createElement('div'); fpsEl.style.cssText = 'position:fixed;left:0.8vw;top:0.8vw;z-index:9999;font:700 2.1vw/1.3 Consolas,monospace;color:#7dff6b;background:#000b;padding:0.5vw 1.2vw;border-radius:1vw;pointer-events:none;white-space:pre'; document.body.appendChild(fpsEl); fpsT0 = t; fpsFrames = 0; fpsWorst = 0; }
+  if (fpsLast) { const d = t - fpsLast; fpsFrames++; if (d > fpsWorst) fpsWorst = d; } fpsLast = t;
+  if (t - fpsT0 >= 500) {
+    const fps = fpsFrames / ((t - fpsT0) / 1000); let s = { calls: 0, tris: 0, tex: 0, geo: 0 }; try { s = globe.stats(); } catch (e) { /* no globe yet */ }
+    const mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0;
+    fpsEl.style.color = fps >= 50 ? '#7dff6b' : fps >= 30 ? '#ffd84a' : '#ff6b6b';
+    fpsEl.textContent = 'FPS ' + fps.toFixed(0) + '   schlechtester Frame ' + fpsWorst.toFixed(0) + ' ms\nAufrufe ' + s.calls + '  Dreiecke ' + (s.tris / 1000).toFixed(0) + ' k\nTexturen ' + s.tex + '  Geometrien ' + s.geo + '\nJS-Speicher ' + mem + ' MB' + (fpsGpu ? '  GPU-Prozess ' + fpsGpu + ' MB' : '');
+    fpsT0 = t; fpsFrames = 0; fpsWorst = 0;
+    if (t - fpsGpuAt > 2000) { fpsGpuAt = t; try { window.api.gpuMem().then(v => { fpsGpu = v || ''; }).catch(() => {}); } catch (e) { /* optional */ } }
+  }
+}
 const voiceQ = []; let voiceBusy = false;
 { const x = new XMLHttpRequest(); x.open('GET', 'buildinfo.json'); x.responseType = 'json';      // the version number stands in the corner for the first seconds after the start only (the picture goes to the viewers)
   x.onload = () => { const b = x.response; if (!b) return; const e = document.createElement('div'); e.textContent = 'Version ' + b.build + '  ' + b.time; e.style.cssText = 'position:fixed;left:1vw;bottom:0.8vw;z-index:99;font:700 2.4vw "Segoe UI",sans-serif;color:#fff;background:#000a;padding:0.3vw 1.2vw;border-radius:1vw;pointer-events:none;transition:opacity 1.5s'; document.body.appendChild(e); setTimeout(() => { e.style.opacity = '0'; }, 8000); setTimeout(() => e.remove(), 10000); }; x.send(); }
-if (window.api && window.api.testMode) window.__wr = { doom: k => doom(k), handleMessage, scores: () => scores, bonus: () => duelBonus };      // (only in test copies: lets the tests feed the game)
+if (window.api && window.api.testMode) window.__wr = { stats: () => globe.stats(), doom: k => doom(k), handleMessage, scores: () => scores, bonus: () => duelBonus };      // (only in test copies: lets the tests feed the game)
 let duelBonus = null, duelBonusCool = 0;      // the comeback bonus of the duel: { id, until }
 setInterval(() => { if (duelBonus && performance.now() > duelBonus.until) { duelBonus = null; rankDirty = true; } else if (duelBonus) rankDirty = true; }, 1000);
 const BOT_STATES = { aus: 'aus', write: 'schreiben', pause: 'Pause (kleine Ereignisse)', quiet: 'still: echte Zuschauer schreiben', brake: 'Bremse: Länder warten auf ihre Anzeige', low: 'still: genug Länder werden genannt', wait: 'Spiel wartet / Rundenstart', scope: 'aus: nicht im gewählten Einsatz (Live / Test)' };
@@ -506,7 +522,7 @@ const sim = { nextGift: 0, trend: [], trendAt: 0, last: new Map(), n: 0, viewers
   tick() {
     const x = opts.x;
     if (!x.simOn) { if (this.wasOn) { this.wasOn = false; api.simViewers(0); } return; }
-    this.wasOn = true; const now = performance.now(), N = Math.max(1, +x.simViewers || 20);
+    this.wasOn = true; const now = performance.now(), N = Math.min(100, Math.max(1, +x.simViewers || 20));
     if (now - this.viewersAt > 2000) { this.viewersAt = now; api.simViewers(Math.round(N * (0.9 + Math.random() * 0.2))); }
     if (!globe || isPaused() || editing || warmMode || likeWait || titleWait || round.state !== 'play' || round.doomed) return;
     const rate = this.rate(N);
@@ -737,6 +753,7 @@ async function start() {
   function frame() {
     requestAnimationFrame(frame);
     const cap = +opts.x.fpsCap || 0, t = performance.now();
+    fpsTick(t);
     if (cap > 0 && t - lastDraw < 1000 / cap - 2) return;      // frame rate limit (phone version: saves power and gives the stream program room)
     if (lastDraw) adaptive(t - lastDraw); lastDraw = t;
     try { frameBody(); } catch (e) { console.error(e); if (frameErrs++ < 3) api.ctl({ type: 'giftWarn', text: 'Interner Fehler im Spiel: ' + (e && e.message || e) + ' (' + String(e && e.stack || '').split(String.fromCharCode(10))[1] + ')' }); }
@@ -1200,7 +1217,8 @@ function nextShow(now) {
   const at = showBag.findIndex(ok);
   if (at < 0) { round.showAt = now + 4000; return; }
   const kind = showBag.splice(at, 1)[0];
-  round.showAt = runShow(kind) ? now + SHOWS[kind] + rndBetween(1800, 3800) : now + 400;
+  const started = runShow(kind); round.showAt = started ? now + SHOWS[kind] + rndBetween(1800, 3800) : now + 400;
+  if (started && (kind === 'hero' || MONSTERS.includes(kind))) monShowUntil = performance.now() + (SHOWS[kind] || 8000) + 500;
 }
 /** whooshes of the hero, quicker and quicker */
 function heroSounds(n) { const no = round.no; let t = 0; for (let i = 0; i < n; i++) { t += Math.max(260, 900 - i * 130); setTimeout(() => { if (round.no === no && round.state !== 'results') sfx('whoosh', 1 + i * 0.12); }, t); } }
@@ -1274,8 +1292,10 @@ api.onCtl(m => {
   if (cleanMode && ['show', 'doom', 'monAdd', 'monReset', 'wheel', 'wheelTest', 'testShow', 'gift'].includes(m.type)) return;      // the clean globe view: no actions from outside
   if (m.type === 'command') handleMessage(m);
   else if (m.type === 'voiceMark') { if (m.kind === 'trigger') sfx('tick'); }      // (test of the speech output: the bot has just written)
-  else if (m.type === 'voice') { if (m.kind === 'country' && (voiceBusy || voiceQ.length)) return; voiceQ.push(m);      // (a country name is dropped when something is still being spoken: it would come too late)
-    if (voiceQ.length > 6) voiceQ.shift(); if (!voiceBusy) { voiceBusy = true; (async () => { while (voiceQ.length) { const v = voiceQ.shift(); if (v.mark) { if (opts.x.voiceBotsMark !== false) { try { hud.banner({ kind: 'event', small: 'NEW FOLLOWER (TEST)', text: v.mark.name, ms: 2600 }); } catch (e) { /* only decoration */ } } api.ctl({ type: 'voiceLog', kind: 'start', name: v.mark.name }); } await playPcm(v.pcm, v.rate, v.vol); } voiceBusy = false; })(); } }      // (speech output: one sentence after the other, never over each other)
+  else if (m.type === 'voice') {      // speech output: a country name always goes first (a greeting waits); only the newest country name is kept, one that has waited too long is skipped
+    if (m.kind === 'country') { for (let i = voiceQ.length - 1; i >= 0; i--) if (voiceQ[i].kind === 'country') voiceQ.splice(i, 1); m.at = performance.now(); voiceQ.unshift(m); }
+    else { voiceQ.push(m); if (voiceQ.length > 6) voiceQ.shift(); }
+    if (!voiceBusy) { voiceBusy = true; (async () => { while (voiceQ.length) { const v = voiceQ.shift(); if (v.kind === 'country' && performance.now() - v.at > 4000) continue; if (v.mark) { if (opts.x.voiceBotsMark !== false) { try { hud.banner({ kind: 'event', small: 'NEW FOLLOWER (TEST)', text: v.mark.name, ms: 2600 }); } catch (e) { /* only decoration */ } } api.ctl({ type: 'voiceLog', kind: 'start', name: v.mark.name }); } await playPcm(v.pcm, v.rate, v.vol); } voiceBusy = false; })(); } }
   else if (m.type === 'music') setMusic(m.data, m.loop !== false, () => api.ctl({ type: 'musicEnded' }));
   else if (m.type === 'musicToggle') api.ctl({ type: 'musicState', on: toggleMusic() });
   else if (m.type === 'vol') setVolumes(m.music, m.sfx);

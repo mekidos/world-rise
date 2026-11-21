@@ -629,6 +629,12 @@ ipcMain.handle('voice:serverStart', () => voice.serverStart());
 ipcMain.handle('voice:serverStop', () => voice.serverStop());
 ipcMain.handle('voice:pickDir', async () => { const r = await dialog.showOpenDialog(ctlWin, { title: 'Ordner des Sprachservers (VibeVoice) wählen', properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0]; });
 app.on('before-quit', () => { try { if (!process.env.WR_HIDDEN) voice.serverStopQuiet(); } catch { /* quitting */ } });      // (a server that was started from here ends with the program)
+ipcMain.handle('perf:gpu', () => { try { const g = app.getAppMetrics().find(p => p.type === 'GPU'); return g ? Math.round(g.memory.workingSetSize / 1024) : null; } catch { return null; } });
+ipcMain.handle('voice:pregenTest', (_e, demoNames) => {
+  let bots = []; try { const t = fs.readFileSync(path.join(__dirname, 'src', 'botdata.js'), 'utf8'), m = /BOT_NAMES\s*=\s*\[([\s\S]*?)\]/.exec(t); bots = (m ? m[1].match(/'[^']*'|"[^"]*"/g) || [] : []).map(x => x.slice(1, -1)); } catch { /* none */ }
+  const sims = []; for (let i = 0; i < 100; i++) if (bots.length) sims.push(bots[(i * 7 + 3) % bots.length].toLowerCase() + (10 + (i * 13) % 89));      // (the names of the viewer simulation: the same formula as in the game)
+  return voice.pregenTest([...bots, ...(Array.isArray(demoNames) ? demoNames : []), ...sims].map(String), (d, t) => send('voice-progress', { done: d, total: t }));
+});
 ipcMain.handle('voice:names', () => voice.knownCount());
 ipcMain.handle('voice:clearNames', () => voice.clearKnown());
 ipcMain.handle('voice:check', () => voice.check());
