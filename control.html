@@ -413,6 +413,29 @@
       <p class="hint">Atlantis bekommt immer Seifenblasen, kein anderes Land.</p>
 
 </div></section>
+<section class="blk " data-blk="rknew" data-title="Top-Liste: neue Version (drehbar, Hintergrund, Rahmen)"><div class="bb">
+      <p class="hint">Die Liste „Top Countries“ gibt es in zwei Versionen. Es ist immer nur eine sichtbar. Die alte bleibt unverändert, die neue kann im Raum gedreht werden, einen frei gefärbten Hintergrund und einen Rahmen bekommen und stufenlos in der Größe verändert werden. Rahmen und Hintergrund drehen mit.</p>
+      <b class="eh">Welche Version?</b>
+      <input type="hidden" data-xo="rkStyle" value="classic">
+      <div class="choice" data-for="rkStyle"><button type="button" data-v="classic">Alte Version</button><button type="button" data-v="v2">Neue Version</button></div>
+      <b class="eh">Drehung im Raum (nur neue Version)</b>
+      <div class="row"><span>Kippen vor/zurück (X)</span><input type="range" data-xo="rkX" min="0" max="360" step="1" value="0" style="width:180px"><span class="rv"></span><span>°</span></div>
+      <div class="row"><span>Drehen um die Hochachse (Y)</span><input type="range" data-xo="rkY" min="0" max="360" step="1" value="0" style="width:180px"><span class="rv"></span><span>°</span></div>
+      <div class="row"><span>Kreiseln flach (Z)</span><input type="range" data-xo="rkZ" min="0" max="360" step="1" value="0" style="width:180px"><span class="rv"></span><span>°</span></div>
+      <div class="row"><span>Perspektive (kleiner = stärkere Tiefe)</span><input type="range" data-xo="rkPersp" min="20" max="200" step="1" value="70" style="width:180px"><span class="rv"></span></div>
+      <div class="row"><span>Dauerdrehung</span><input type="range" data-xo="rkSpin" min="-180" max="180" step="1" value="0" style="width:180px"><span class="rv" data-zero="aus"></span><span>° pro Sekunde (0 = aus)</span></div>
+      <input type="hidden" data-xo="rkSpinAxis" value="y">
+      <div class="choice" data-for="rkSpinAxis"><button type="button" data-v="x">Dauerdrehung um X</button><button type="button" data-v="y">um Y</button><button type="button" data-v="z">um Z</button></div>
+      <b class="eh">Größe</b>
+      <div class="row"><span>Größe stufenlos</span><input type="range" data-xo="rkScale" min="30" max="250" step="1" value="100" style="width:200px"><span class="rv"></span><span>%</span></div>
+      <b class="eh">Hintergrund</b>
+      <label class="sw"><input type="checkbox" data-xo="rkBgOn"><span class="tr"><i></i></span><em>Hintergrund hinter der Liste einblenden (Farbverlauf zwischen zwei frei gewählten Farben)</em></label>
+      <div class="row"><span>Farbe 1</span><input type="color" data-xo="rkBg1" value="#1a2a6c" style="width:60px;height:30px;padding:0"><span>Farbe 2</span><input type="color" data-xo="rkBg2" value="#b21f1f" style="width:60px;height:30px;padding:0"><span>Deckkraft</span><input type="range" data-xo="rkBgA" min="0" max="100" step="1" value="85" style="width:120px"><span class="rv"></span><span>%</span></div>
+      <b class="eh">Rahmen</b>
+      <label class="sw"><input type="checkbox" data-xo="rkFrameOn"><span class="tr"><i></i></span><em>Rahmen um die Liste (dreht mit der Liste mit)</em></label>
+      <div class="row"><span>Farbe</span><input type="color" data-xo="rkFrameColor" value="#ffd84a" style="width:60px;height:30px;padding:0"><span>Dicke</span><input type="range" data-xo="rkFrameW" min="0.1" max="2" step="0.05" value="0.4" style="width:120px"><span class="rv"></span><span>vw</span></div>
+      <label class="sw"><input type="checkbox" data-xo="rkFrameGlow"><span class="tr"><i></i></span><em>Rahmen leuchtet (Neon)</em></label>
+</div></section>
 <section class="blk " data-blk="duel2" data-title="Duell-Balken: neue Zusätze"><div class="bb">
       <p class="hint">Vier Zusätze für den Duell-Balken (Platz 1 gegen Platz 2). Der Balken selbst wird bei „Spielideen“ eingeschaltet. Jeder Zusatz lässt sich einzeln an- und ausschalten.</p>
       <label class="chk"><input type="checkbox" class="flag" data-flag="duelBonus" checked> Duell: Comeback-Bonus (das weit zurückliegende Land bekommt 10 Sekunden doppelte Punkte, mit Anzeige am Balken)</label>

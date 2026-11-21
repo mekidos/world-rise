@@ -14,7 +14,7 @@ const DEFAULT_TABS = [
   { id: 'chat', name: 'TikTok-Chat', blocks: ['chat'] },
   { id: 'round', name: 'Runde', blocks: ['round'] },
   { id: 'test', name: 'Test', blocks: ['showall', 'covers', 'test', 'bots', 'botsim', 'bottest'] },
-  { id: 'new1', name: '1', blocks: ['duel2', 'landfx'] },      // everything that is new is first put into the tab called "1" (there it is easy to find)
+  { id: 'new1', name: '1', blocks: ['duel2', 'landfx', 'rknew'] },      // everything that is new is first put into the tab called "1" (there it is easy to find)
   { id: 'audio', name: 'Musik und Ton', blocks: ['music', 'sounds', 'audioout'] },
   { id: 'look', name: 'Aussehen', blocks: ['hit', 'giftev', 'ideas', 'details', 'globeev', 'wheelfx', 'monbar', 'avatar', 'picedit', 'cloudpics', 'texts'] },
   { id: 'doomtab', name: 'DOOM', blocks: ['doom', 'wheelfx', 'blackfx', 'wheelicons', 'monbar'] },
@@ -68,7 +68,7 @@ function normalize(saved) {
   }
   if (!t.find(x => x.id === '__gear')) t.unshift({ id: '__gear', name: '\u2699', cols: [] });
   for (const d of DEFAULT_TABS) for (const b of d.blocks) if (!seen.has(b) && !HIDE.has(b)) {      // new blocks go to the tab where they belong by default, or the first tab
-    const x = (['duel2', 'landfx'].includes(b) && t.find(q => q.name.trim() === '1')) || (['bots', 'botsim', 'bottest'].includes(b) && t.find(q => /bot/i.test(q.name))) || (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (['doom', 'wheelicons'].includes(b) && t.find(q => /^doom$/i.test(q.name))) || (b === 'covers' && t.find(q => /^aussehen$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
+    const x = (['duel2', 'landfx', 'rknew'].includes(b) && t.find(q => q.name.trim() === '1')) || (['bots', 'botsim', 'bottest'].includes(b) && t.find(q => /bot/i.test(q.name))) || (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (['doom', 'wheelicons'].includes(b) && t.find(q => /^doom$/i.test(q.name))) || (b === 'covers' && t.find(q => /^aussehen$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
   }
   const gi = t.findIndex(x => x.id === '__gear'); if (gi > 0) t.unshift(...t.splice(gi, 1));
   t[0].name = '\u2699';
@@ -1135,6 +1135,7 @@ if ($('optQuality') && api.getQuality) {
   const collect = () => { const o = {}; for (const f of fields) { const v = val(f); if (v !== undefined) o[f.dataset.xo] = v; } return o; };
   const push = () => { const o = collect(); api.saveConfig({ xopts: o }); api.ctl({ type: 'xopts', o }); };
   for (const f of fields) f.addEventListener('change', push);
+  { let t = null; for (const f of fields) if (/^rk/.test(f.dataset.xo) && (f.type === 'range' || f.type === 'color')) f.addEventListener('input', () => { clearTimeout(t); t = setTimeout(push, 60); }); }      // (the list is seen while a slider or a colour moves)
   window.__xoPush = () => api.ctl({ type: 'xopts', o: collect() });
   cfgReady.then(c => { const o = c.xopts || {}; for (const f of fields) if (o[f.dataset.xo] !== undefined) { if (f.type === 'checkbox') f.checked = !!o[f.dataset.xo]; else f.value = o[f.dataset.xo]; if (f.type === 'range') rv(f); } window.__xoPush(); });
 }

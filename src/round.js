@@ -291,6 +291,11 @@ const CSS = `
   /* ---- live ranking of the countries, top right ---- */
   .rk { position:absolute; right:1.4%; top:15.8%; width:36vw; font-family:"Segoe UI",sans-serif; filter:drop-shadow(0 0.5vw 1vw #0009); transition:opacity .3s; }
   .rk.empty { opacity:0; }
+  /* the new version of the list (switchable in the settings): turnable in space, own background, own frame, any size */
+  .rk.v2 { box-sizing:border-box; transform-origin:50% 50%; transform:perspective(var(--rkp,70vw)) rotateX(var(--rkx,0deg)) rotateY(var(--rky,0deg)) rotateZ(var(--rkz,0deg)) scale(var(--rks,1)); padding:var(--rkpad,0); border-radius:var(--rkrad,1.6vw); }
+  .rk.v2.bg { background:var(--rkbg); }
+  .rk.v2.bg .rk-title { background:transparent; } .rk.v2.bg .rk-rows { background:transparent; }
+  .rk.v2.fr { border:var(--rkbw,0.4vw) solid var(--rkbc,#ffd84a); box-shadow:var(--rkglow,none); }
   .rk-title { font:800 1.85vw "Segoe UI",sans-serif; letter-spacing:.2em; color:#ffd84a; text-align:center; background:#0b1026f0; border-radius:1.3vw 1.3vw 0 0; padding:0.55vw 0 0.5vw; border-bottom:0.2vw solid #ffd84a66; }
   .rk-rows { position:relative; transition:height .4s; background:#0b102680; border-radius:0 0 1.3vw 1.3vw; overflow:hidden; }
   .rk-row { position:absolute; left:0; right:0; top:0; height:3.55vw; display:flex; align-items:center; gap:0.9vw; padding:0 1.1vw 0 0.5vw; background:#0b1026e0;
@@ -377,6 +382,11 @@ export function createRoundHud(hud) {
   const rank = document.createElement('div'); rank.className = 'rk empty';
   rank.innerHTML = '<div class="rk-title">TOP COUNTRIES</div><div class="rk-rows"></div>';
   const rankRows = rank.lastChild, rankEls = new Map();
+  const rankSpin = {      // the list can turn all the time (degrees per second round one axis); the angles of the settings are the start
+    on: false, base: { x: 0, y: 0, z: 0 }, speed: 0, axis: 'y', t0: 0,
+    apply(t) { const a = { ...this.base }; a[this.axis] = (a[this.axis] + this.speed * t) % 360; rank.style.setProperty('--rkx', a.x.toFixed(2) + 'deg'); rank.style.setProperty('--rky', a.y.toFixed(2) + 'deg'); rank.style.setProperty('--rkz', a.z.toFixed(2) + 'deg'); },
+    tick: () => { if (!rankSpin.on) return; rankSpin.apply((performance.now() - rankSpin.t0) / 1000); requestAnimationFrame(rankSpin.tick); }
+  };
   hud.insertBefore(rank, hud.firstChild);      // below the profile pictures
   const x2 = document.createElement('div'); x2.className = 'rd-x2'; x2.textContent = 'DOUBLE POINTS \u00D72';
   const duel = document.createElement('div'); duel.className = 'duel';
@@ -470,6 +480,22 @@ export function createRoundHud(hud) {
     },
     /** the clock box is hidden (the last round of the game: nothing counts down any more) */
     hideTimerBox(on) { timerBox.style.display = on ? 'none' : ''; },
+    /** the new version of the Top Countries list: o = the settings (rkStyle 'v2' = new, anything else = the old one) */
+    setRankStyle(o) {
+      o = o || {}; const on = o.rkStyle === 'v2';
+      for (const k of ['--rkp', '--rkx', '--rky', '--rkz', '--rks', '--rkbg', '--rkbw', '--rkbc', '--rkglow', '--rkpad', '--rkrad']) rank.style.removeProperty(k);
+      rank.classList.toggle('v2', on); rank.classList.remove('bg', 'fr'); rankSpin.on = false;
+      if (!on) return;
+      const hexA = (h, a) => { const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(h || '')); return m ? `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})` : 'transparent'; };
+      const n = (v, d) => (Number.isFinite(+v) && v !== '' && v != null ? +v : d);
+      rankSpin.base = { x: n(o.rkX, 0), y: n(o.rkY, 0), z: n(o.rkZ, 0) }; rankSpin.speed = n(o.rkSpin, 0); rankSpin.axis = o.rkSpinAxis || 'y'; rankSpin.t0 = performance.now();
+      rank.style.setProperty('--rkp', n(o.rkPersp, 70) + 'vw'); rank.style.setProperty('--rks', (n(o.rkScale, 100) / 100).toFixed(3));
+      rankSpin.apply(0);
+      if (o.rkBgOn) { rank.classList.add('bg'); rank.style.setProperty('--rkbg', `linear-gradient(135deg, ${hexA(o.rkBg1 || '#1a2a6c', n(o.rkBgA, 85) / 100)}, ${hexA(o.rkBg2 || '#b21f1f', n(o.rkBgA, 85) / 100)})`); }
+      if (o.rkFrameOn) { rank.classList.add('fr'); rank.style.setProperty('--rkbw', n(o.rkFrameW, 0.4) + 'vw'); rank.style.setProperty('--rkbc', o.rkFrameColor || '#ffd84a'); if (o.rkFrameGlow) rank.style.setProperty('--rkglow', `0 0 1.4vw ${o.rkFrameColor || '#ffd84a'}, inset 0 0 1.2vw ${hexA(o.rkFrameColor || '#ffd84a', 0.5)}`); }
+      if (o.rkBgOn || o.rkFrameOn) rank.style.setProperty('--rkpad', '1vw');
+      if (rankSpin.speed) { rankSpin.on = true; requestAnimationFrame(rankSpin.tick); }
+    },
     /** result screen: the same clock, moved to the top, counts down to the next round */
     setNext(sec) {
       const t = clock(sec);
