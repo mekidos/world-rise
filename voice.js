@@ -31,7 +31,7 @@ function generate(text, tries = 2) {
     } catch { end(null); }
   });
 }
-const cacheFile = key => path.join(H.dir('stimme'), key.replace(/[^A-Za-z0-9_-]/g, '_') + '.pcm');
+const cacheFile = key => path.join(H.dir('stimme'), (key + '-' + (opts().voiceName || 'standard')).replace(/[^A-Za-z0-9_-]/g, '_') + '.pcm');      // (each voice has its own saved sounds)
 
 async function work() {
   if (busy) return; busy = true;
