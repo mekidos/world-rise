@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 let H = null;      // { cfg(), toGame(), send(), dir(name), countries() }
 const RATE = 24000, MAX_QUEUE = 6;
-function logLine(s) { try { const f = path.join(H.dir('stimme'), 'protokoll.txt'); try { if (fs.statSync(f).size > 2e6) fs.renameSync(f, f + '.alt'); } catch { /* new file */ } fs.appendFileSync(f, new Date().toLocaleString('de-DE') + '  ' + s + '\n'); } catch { /* optional */ } }
+function logLine(s) { try { const f = path.join(H.dir('stimme'), 'protokoll.txt'); try { fs.mkdirSync(path.dirname(f), { recursive: true }); } catch { /* exists */ } try { if (fs.statSync(f).size > 2e6) fs.renameSync(f, f + '.alt'); } catch { /* new file */ } fs.appendFileSync(f, new Date().toLocaleString('de-DE') + '  ' + s + '\n'); } catch { /* optional */ } }
 let sickUntil = 0;      // after a sentence took too long the server is left alone for a while (it is overloaded; more requests would only pile up behind it)
 let queue = [], bg = [], busy = false, greeted = new Set();      // bg: sounds made quietly in advance while nothing else is to do
 let known = null, knownTimer = null;      // every name that ever played (kept in the folder stimme, file namen.json)
