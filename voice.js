@@ -3,7 +3,8 @@
 const fs = require('fs'), path = require('path');
 let H = null;      // { cfg(), toGame(), send(), dir(name), countries() }
 const RATE = 24000, MAX_QUEUE = 6;
-let queue = [], busy = false, greeted = new Set();
+let queue = [], bg = [], busy = false, greeted = new Set();      // bg: sounds made quietly in advance while nothing else is to do
+let known = null, knownTimer = null;      // every name that ever played (kept in the folder stimme, file namen.json)
 
 /** a viewer name made safe for the voice: no emojis, no underscores, only latin letters, digits, space . ' - ; empty or blocked names become "new friend" */
 function cleanName(n, block) {
@@ -53,8 +54,8 @@ function trimSilence(pcm) {
 }
 async function work() {
   if (busy) return; busy = true;
-  while (queue.length) {
-    const it = queue.shift();      // it.parts: the pieces of one sentence; each is sent as soon as it is ready (the first one starts to play while the next is made)
+  while (queue.length || bg.length) {
+    const it = queue.length ? queue.shift() : bg.shift();      // it.parts: the pieces of one sentence; each is sent as soon as it is ready (the first one starts to play while the next is made)
     for (const p of it.parts) {
       let pcm = null; try { pcm = await partPcm(p); } catch { pcm = null; }
       if (it.silent) continue;      // (only made in advance and saved)
@@ -70,6 +71,17 @@ function warm() {
   const need = [tail(), { text: 'Hi friend, great to see you!', key: gkey('') }].filter(p => !readCache(p.key));
   if (need.length && queue.length < MAX_QUEUE) { queue.push({ parts: need, silent: true }); work(); }
 }
+const namesFile = () => path.join(H.dir('stimme'), 'namen.json');
+function loadKnown() { if (known) return known; try { known = JSON.parse(fs.readFileSync(namesFile(), 'utf8')); } catch { known = {}; } return known; }
+function saveKnownSoon() { clearTimeout(knownTimer); knownTimer = setTimeout(() => { try { fs.mkdirSync(H.dir('stimme'), { recursive: true }); fs.writeFileSync(namesFile(), JSON.stringify(known)); } catch { /* optional */ } }, 3000); }
+/** a viewer took part (chat or gift): the name is kept for good, and the greeting sound for it is made quietly in advance (when nothing else is to do) */
+function noteName(raw) {
+  if (!H) return; const n = cleanName(raw, opts().voiceBlock); if (!n) return;
+  const k = loadKnown(), id = n.toLowerCase(), isNew = !k[id];
+  k[id] = { n, last: Date.now(), c: ((k[id] && k[id].c) || 0) + 1 }; saveKnownSoon();
+  if (opts().voicePrefetch !== false && opts().voiceFollow) { const p = greetParts(n); if (!readCache(p[0].key) && bg.length < 60 && !bg.some(it => it.parts[0].key === p[0].key)) { bg.push({ parts: p, silent: true }); work(); } }
+  return isNew;
+}
 function say(parts, kind) {
   if (queue.length >= MAX_QUEUE || (kind === 'country' && (queue.length >= 2 || busy))) return false;      // (nothing piles up: when it is too much, the new one is dropped)
   if (kind === 'greet' && parts.length > 1 && !readCache(parts[1].key)) queue.push({ parts: [parts[1]], silent: true });      // (the fixed half is not saved yet: it is made first, so there is no gap later)
@@ -78,7 +90,9 @@ function say(parts, kind) {
 const greetParts = n => (n ? [{ text: tplA().replace(/\{name\}/gi, n), key: gkey(n) }, tail()] : [{ text: 'Hi friend, great to see you!', key: gkey('') }]);
 module.exports = {
   init(h) { H = h; setTimeout(() => { try { warm(); } catch { /* optional */ } }, 8000); },
-  warm,
+  warm, noteName,
+  knownCount() { return Object.keys(loadKnown()).length; },
+  clearKnown() { known = {}; saveKnownSoon(); return 0; },
   /** a new follower: "Welcome {name}!" (only the name is made new) + "Thank you for being here!" (saved) (once per name and program run) */
   greet(name) {
     const o = opts(); if (!o.voiceFollow) return false;
@@ -93,7 +107,7 @@ module.exports = {
   /** makes the sounds of every country, of the fixed half of the greeting and of the names in the list in advance (so nothing has to wait later) */
   async pregen(progress) {
     let list = []; try { list = H.countries(); } catch { /* none */ }
-    const names = String(opts().voiceNames || '').split(/[\n,;]+/).map(x => cleanName(x, opts().voiceBlock)).filter(Boolean);
+    const names = [...new Set(String(opts().voiceNames || '').split(/[\n,;]+/).map(x => cleanName(x, opts().voiceBlock)).filter(Boolean).concat(Object.values(loadKnown()).map(v => v.n)))];      // (the names from the list and every name that ever played)
     list = [tail(), { text: 'Hi friend, great to see you!', key: gkey('') }].concat(names.map(x => ({ text: tplA().replace(/\{name\}/gi, x), key: gkey(x) })), list.map(c => ({ key: 'c-' + c.id, text: 'And the country is ' + c.name + '!' })));
     let n = 0, fail = 0;
     for (const c of list) {

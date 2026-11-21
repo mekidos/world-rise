@@ -1143,6 +1143,7 @@ if ($('optQuality') && api.getQuality) {
   const label = v => { const m = /^([a-z]+)-(.+?)_(man|woman)$/.exec(v); return m ? (LANG[m[1]] || m[1]) + ': ' + m[2] + ' (' + (m[3] === 'man' ? 'Mann' : 'Frau') + ')' : v; };
   const sel = $('voiceName');
   const addVoice = v => { if (sel && ![...sel.options].some(o => o.value === v)) sel.add(new Option(label(v), v)); };
+  { const cnt = async () => { const n = await api.voiceNames(); const e = $('voiceNameCount'); if (e) e.textContent = 'Gemerkte Namen: ' + n; }; if ($('voiceNamesClear')) { $('voiceNamesClear').onclick = async () => { await api.voiceClearNames(); cnt(); }; cnt(); setInterval(cnt, 15000); } }
   if (sel) { sel.add(new Option('Standard des Servers (Carter)', '')); VOICES.forEach(addVoice); }
   if ($('voiceTestGreet')) {
     const alive = async () => { st('prüfe den Sprachserver ...'); const r = await api.voiceCheck(); if (!r.ok) st('Kein Sprachserver gefunden unter ' + (document.querySelector('[data-xo="voiceUrl"]').value || 'ws://127.0.0.1:3000') + '. Er muss zuerst gestartet werden (siehe Hinweis unten). Fehler: ' + r.error); return r.ok; };

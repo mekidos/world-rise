@@ -618,6 +618,8 @@ const voice = require('./voice.js');
 voice.init({ cfg: () => readCfg(), toGame: (c, d) => toGame(c, d), send: (c, d) => send(c, d), dir: n => userDir(n), countries: () => JSON.parse(fs.readFileSync(path.join(__dirname, 'assets', 'countries.min.json'), 'utf8')).map(c => ({ id: c.id, name: c.name })) });
 ipcMain.handle('voice:say', (_e, text, key, kind) => kind === 'country' ? voice.country(String(key || ''), String(text || '')) : voice.testGreet(String(text || '')));
 ipcMain.handle('voice:testCountry', (_e, name) => voice.testCountry(String(name || 'Brazil')));
+ipcMain.handle('voice:names', () => voice.knownCount());
+ipcMain.handle('voice:clearNames', () => voice.clearKnown());
 ipcMain.handle('voice:check', () => voice.check());
 ipcMain.handle('voice:pregen', () => voice.pregen((d, t) => send('voice-progress', { done: d, total: t })));
 
@@ -631,6 +633,7 @@ async function startChat(username) {
   tiktok.on(WebcastEvent.CHAT, d => {
     // tiktok-live-connector v2: the text is in `content` (older versions used `comment`)
     const u = d.user || {};
+    try { voice.noteName(u.nickname || u.displayId || u.uniqueId || ''); } catch { /* optional */ }
     send('chat', {
       id: 'c' + (++chatSeq),
       delayMs: (Number(d.common?.createTime) > 0) ? Math.max(0, Date.now() - Number(d.common.createTime)) : null,

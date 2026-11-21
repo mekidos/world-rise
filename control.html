@@ -456,6 +456,8 @@
       <textarea data-xo="voiceBlock" rows="2" style="width:100%"></textarea>
       <label>Begrüßungstext in zwei Hälften (englisch; {name} wird durch den Namen ersetzt). Die zweite Hälfte ändert sich nie und kommt aus dem Speicher. Hinweis: Greift der Text mit „Welcome“ an, erzeugt das Modell oft ein kurzes Musikgeräusch am Anfang. Ohne „Welcome“ passiert das viel seltener.</label>
       <div class="row"><input type="text" data-xo="voiceGreetA" value="Hi {name}!" style="flex:1"><input type="text" data-xo="voiceGreetB" value="Great to see you, thank you for being here!" style="flex:1"></div>
+      <label class="sw"><input type="checkbox" data-xo="voicePrefetch" checked><span class="tr"><i></i></span><em>Namen aller Mitspieler dauerhaft merken und ihre Begrüßung im Hintergrund vorab erzeugen (kommt der Zuschauer wieder, geht es schneller)</em></label>
+      <div class="row"><span id="voiceNameCount" class="hint" style="margin:0">Gemerkte Namen: ?</span><button class="sec" id="voiceNamesClear" title="Löscht nur die Liste der gemerkten Namen, nicht die gespeicherten Töne">Namenliste leeren</button></div>
       <label>Namen für die Begrüßung vorab erzeugen (z. B. deine Stammzuschauer, einer pro Zeile oder durch Komma getrennt)</label>
       <textarea data-xo="voiceNames" rows="2" style="width:100%" placeholder="z. B. Anna, Tom, Maria"></textarea>
       <div class="row" style="margin-top:8px"><input type="text" id="voiceTestName" value="Anna" style="width:130px"><button class="sec" id="voiceTestGreet">Begrüßung testen</button><button class="sec" id="voiceTestCountry">Ländernamen testen (Brazil)</button></div>

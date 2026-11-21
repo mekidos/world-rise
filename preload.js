@@ -57,6 +57,8 @@ contextBridge.exposeInMainWorld('api', {
   onChatStatus: cb => on('chat-status', cb),
   voiceSay: (text, key, kind) => ipcRenderer.invoke('voice:say', text, key, kind),
   voiceTestCountry: name => ipcRenderer.invoke('voice:testCountry', name),
+  voiceNames: () => ipcRenderer.invoke('voice:names'),
+  voiceClearNames: () => ipcRenderer.invoke('voice:clearNames'),
   voiceCheck: () => ipcRenderer.invoke('voice:check'),
   voicePregen: () => ipcRenderer.invoke('voice:pregen'),
   onVoiceProgress: cb => on('voice-progress', cb),
