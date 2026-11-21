@@ -369,7 +369,7 @@ export function createHitFx(hud, globe) {
       const side = Math.random() < 0.5 ? 1 : -1;
       parts.push({ k: 'pic', pic: custom.find(c => c.file === file) || custom[Math.floor(Math.random() * custom.length)], x: side > 0 ? -190 : W + 190, y: rnd(0.3, 0.55) * H, vx: side * 120, vy: rnd(-12, 12), rot: rnd(-0.4, 0.4), vr: side * rnd(0.1, 0.3), size: 320, life: 9.2, age: 0 });
     },
-    cat(o) { parts.push({ k: 'cat', y: rnd(0.42, 0.5) * H, life: o && o.destroy ? 12 : 5.6, age: 0, destroy: !!(o && o.destroy), onHit: o && o.onHit, onBoom: o && o.onBoom }); },      // a giant cat gives the globe a push
+    cat(o) { parts.push({ k: 'cat', y: rnd(0.42, 0.5) * H, life: o && o.destroy ? 12 : 5.6, age: 0, destroy: !!(o && o.destroy), onHit: o && o.onHit, onBoom: o && o.onBoom, onHead: o && o.onHead }); },      // a giant cat gives the globe a push
     invaders() { parts.push({ k: 'inv', y: 0.29 * H, life: 8.2, age: 0 }); },           // little invaders march across the sky
     cows() {                   // a mother ship hovers over the globe and drops the cows back down to Earth
       const side = Math.random() < 0.5 ? 1 : -1, cows = [];
@@ -518,6 +518,7 @@ export function createHitFx(hud, globe) {
       const dst = p.destroy;      // the cat that destroys: the paw stays on the globe, burns in, the globe bursts
       const inn = Math.min(1, p.age / 1.6), out = dst ? 0 : Math.max(0, (p.age - 4.2) / 1.0), e = (inn * inn * (3 - 2 * inn)) * (1 - out * out);      // (it glides in slowly and smoothly: it must be seen coming)
       const cx = W + 200 - e * 280, hit = Math.max(0, Math.min(1, (p.age - 1.85) / 0.38)), back = dst ? 0 : Math.max(0, Math.min(1, (p.age - 2.45) / 0.5));
+      if (dst && p.age >= 1.6 && !p.headCb) { p.headCb = true; p.onHead && p.onHead(); }      // the head is fully in the picture now
       if (dst && p.age > 2.7 && !p.hitCb) { p.hitCb = true; p.onHit && p.onHit(); }
       if (dst && p.age > 4.4 && !p.boomed) { p.boomed = true; p.onBoom && p.onBoom(); p.life = p.age + 0.6; }
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;

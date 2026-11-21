@@ -405,7 +405,7 @@ function bigPick() {
 }
 const isBigEnough = c => { const x = opts.x, min = x.botBigOnly === false ? 0 : Math.max(0, +x.botMinArea || 300); return !min || (countrySize[c.id] ?? 1e9) >= min; };
 let rkKey = '', bdKey = '';
-if (window.api && window.api.testMode) window.__wr = { handleMessage, scores: () => scores, bonus: () => duelBonus };      // (only in test copies: lets the tests feed the game)
+if (window.api && window.api.testMode) window.__wr = { doom: k => doom(k), handleMessage, scores: () => scores, bonus: () => duelBonus };      // (only in test copies: lets the tests feed the game)
 let duelBonus = null, duelBonusCool = 0;      // the comeback bonus of the duel: { id, until }
 setInterval(() => { if (duelBonus && performance.now() > duelBonus.until) { duelBonus = null; rankDirty = true; } else if (duelBonus) rankDirty = true; }, 1000);
 const BOT_STATES = { aus: 'aus', write: 'schreiben', pause: 'Pause (kleine Ereignisse)', quiet: 'still: echte Zuschauer schreiben', brake: 'Bremse: Länder warten auf ihre Anzeige', low: 'still: genug Länder werden genannt', wait: 'Spiel wartet / Rundenstart', scope: 'aus: nicht im gewählten Einsatz (Live / Test)' };
@@ -1219,7 +1219,7 @@ function doom(kind = 'station') {
     // The cat is drawn on the canvas of the picture effects, which is hidden (with the whole HUD) during a destruction: it is shown for the cat, and the 3-second "nothing is going on" check waits for it.
     warnSfx(); round.catBusy = true; const hc = $('hud').querySelector(':scope > canvas'); if (hc) hc.style.setProperty('visibility', 'visible', 'important');
     const catDone = () => { round.catBusy = false; if (hc) hc.style.removeProperty('visibility'); }; setTimeout(catDone, 16000);
-    hitFx.sky('cat', { destroy: true, onHit: () => { if (!still()) return; globe.shake(0.05, 1.8); sfx('gong'); }, onBoom: () => { setTimeout(catDone, 900); if (!still()) return; globe.blast(); sfx('boom'); pops(); afterBoom(); } });
+    hitFx.sky('cat', { destroy: true, onHead: () => { if (still()) sfx('catsnd'); }, onHit: () => { if (!still()) return; globe.shake(0.05, 1.8); sfx('gong'); }, onBoom: () => { setTimeout(catDone, 900); if (!still()) return; globe.blast(); sfx('boom'); pops(); afterBoom(); } });
     return;
   }
   const hero = kind === 'hero', rate = kind === 'eye' ? 0.7 : 1, at = hero ? 5000 : 3250;
