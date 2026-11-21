@@ -1139,6 +1139,10 @@ if ($('optQuality') && api.getQuality) {
   }
 }
 
+// ================= version number (counted up at every build of the program) =================
+{ const x = new XMLHttpRequest(); x.open('GET', 'buildinfo.json'); x.responseType = 'json';
+  x.onload = () => { const b = x.response; if (b && $('verTag')) $('verTag').textContent = 'Version ' + b.build + ' · gebaut ' + b.time; }; x.send(); }
+
 // ================= auto start switch (top, next to the loudspeaker) =================
 {
   const b = $('hdrStart'), c = $('autoStartChk');
