@@ -168,6 +168,18 @@ const CSS = `
   #hud.doomed .rd-timer:not(.next), #hud.doomed .rd-hurry, #hud.doomed .rd-x2, #hud.doomed .monbar { display:none !important; }
   .duel .t .crown { font-size:3.6vw; line-height:1; filter:drop-shadow(0 0.2vw 0.3vw #000); animation:rk-crown 1.6s ease-in-out infinite; }
   .duel .t.l { left:1.4vw; } .duel .t.r { right:1.4vw; }
+  .duel .fans { display:flex; align-items:center; padding-left:0.8vw; } .duel .fans u { width:3.4vw; height:3.4vw; border-radius:50%; background:#223 center/cover no-repeat; border:0.2vw solid #fff; margin-left:-0.9vw; box-shadow:0 0.15vw 0.4vw #000a; } .duel .fans u:first-child { margin-left:0; }
+  .duel .t.r .fans { padding-left:0; padding-right:0.8vw; flex-direction:row-reverse; } .duel .t.r .fans u { margin-left:0; margin-right:-0.9vw; } .duel .t.r .fans u:first-child { margin-right:0; }
+  .duel .bonus { display:none; align-self:center; padding:0 1vw; border-radius:1vw; background:#ffe14a; color:#3a1f00; font:900 2.2vw "Segoe UI",sans-serif; box-shadow:0 0 1.6vw #ffb300; animation:duel-bonus .5s ease-in-out infinite alternate; }
+  .duel .t.bn2 .bonus { display:inline-block; }
+  @keyframes duel-bonus { from { transform:scale(1); } to { transform:scale(1.18); } }
+  .duel.hot { animation:duel-hot .35s ease-in-out infinite alternate; border-color:#ff9a2a; }
+  .duel.hot .mid::before { animation:vs-hot .35s ease-in-out infinite alternate; }
+  @keyframes duel-hot { from { box-shadow:0 0 2vw #ff7a0088, 0 0.6vw 1.4vw #000c, inset 0 0 1.2vw #000a; filter:brightness(1); } to { box-shadow:0 0 4.5vw #ff4d00, 0 0.6vw 1.4vw #000c, inset 0 0 1.2vw #000a; filter:brightness(1.25); } }
+  @keyframes vs-hot { from { box-shadow:0 0 1.6vw #ffb300, 0 0.3vw 0.8vw #000a; transform:translate(-50%,-50%) scale(1); } to { box-shadow:0 0 3.6vw #ff3a00, 0 0 6vw #ff7a00, 0 0.3vw 0.8vw #000a; transform:translate(-50%,-50%) scale(1.14); } }
+  .duel.swap .mid::before { animation:vs-flash .9s ease-out 1; } .duel.swap .t { animation:t-swap .9s ease-out 1; }
+  @keyframes vs-flash { 0% { transform:translate(-50%,-50%) scale(1); filter:brightness(1); } 25% { transform:translate(-50%,-50%) scale(1.6) rotate(12deg); filter:brightness(2.4); } 100% { transform:translate(-50%,-50%) scale(1); filter:brightness(1); } }
+  @keyframes t-swap { 0% { transform:translateX(0) scale(1); } 30% { transform:translateX(var(--sw,3vw)) scale(1.12); } 100% { transform:translateX(0) scale(1); } }
   .duel .t em { font-style:normal; font-weight:900; letter-spacing:.08em; background:#0008; border-radius:0.7vw; padding:0 0.9vw; font-size:2.2vw; }
   .duel .t span { width:5.6vw; height:4vw; border-radius:0.6vw; background:center/cover no-repeat; box-shadow:0 0 0 0.12vw #fff8; display:inline-flex; align-items:center; justify-content:center; font-size:2vw; }
   /* how to play */
@@ -368,14 +380,14 @@ export function createRoundHud(hud) {
   hud.insertBefore(rank, hud.firstChild);      // below the profile pictures
   const x2 = document.createElement('div'); x2.className = 'rd-x2'; x2.textContent = 'DOUBLE POINTS \u00D72';
   const duel = document.createElement('div'); duel.className = 'duel';
-  duel.innerHTML = '<div class="b"></div><div class="a"></div><div class="mid"></div><div class="gp"></div><div class="t l"><span></span><em></em><i></i></div><div class="t r"><i></i><em></em><span></span></div>';
+  duel.innerHTML = '<div class="b"></div><div class="a"></div><div class="mid"></div><div class="gp"></div><div class="t l"><span></span><em></em><i></i><div class="fans"></div></div><div class="t r"><div class="fans"></div><b class="bonus">x2</b><i></i><em></em><span></span></div>';
   duel.querySelectorAll('i').forEach(e => { e.style.fontStyle = 'normal'; });
   const monEl = document.createElement('div'); monEl.className = 'monbar';
   const MON_HTML = '<div class="mb-top"><b>Type \u201CMON\u201D to summon the Wheel of DOOM</b></div><div class="mb-skulls">' + '<s class="sk"><b></b></s>'.repeat(10) + '</div><em class="mb-n">0 / 100</em>';
   const paintMon = (p, txt) => { monEl.querySelectorAll('.sk b').forEach((q, i) => q.style.setProperty('--f', (Math.max(0, Math.min(1, p * 10 - i)) * 100) + '%')); monEl.querySelector('.mb-n').textContent = txt; };
   monEl.innerHTML = MON_HTML;
   hud.append(head, duel, timerBox, hurry, x2, monEl);
-  let duelIds = '', bannerEl = null, iconName = 'crown';
+  let duelLead = '', duelIds = '', bannerEl = null, iconName = 'crown';
   const timerText = timerBox.querySelector('span');
   let results = null, lastClock = '', rankIcon = RANK_ICONS.crown;
   const setNo = (el, i) => { el.textContent = rankNo(i); el.className = 'n' + (i === 0 ? ' ic-' + iconName : ''); };
@@ -532,8 +544,8 @@ export function createRoundHud(hud) {
     },
     monPulse() { monEl.classList.remove('pulse'); void monEl.offsetWidth; monEl.classList.add('pulse'); },      // every MON: only the box lights up red
     /** a, b: {id, name, iso2, pts} of the two leading countries, or nothing to hide the bar */
-    setDuel(a, b) {
-      if (!a || !b) { duel.classList.remove('on'); duelIds = ''; return; }
+    setDuel(a, b, ex = {}) {
+      if (!a || !b) { duel.classList.remove('on'); duelIds = ''; duelLead = ''; return; }
       duel.classList.add('on');
       const share = Math.max(8, Math.min(92, a.pts / (a.pts + b.pts) * 100));
       duel.querySelector('.a').style.width = share + '%'; duel.querySelector('.mid').style.left = share + '%';
@@ -543,6 +555,12 @@ export function createRoundHud(hud) {
         for (const [box, c] of [[tl, a], [tr, b]]) { const sp = box.querySelector('span'); box.querySelector('em').textContent = c.code || ''; box.querySelector('em').style.display = c.code ? '' : 'none'; sp.textContent = ''; sp.style.background = ''; sp.style.backgroundImage = ''; setFlag(sp, c); }
       }
       tl.querySelector('i').textContent = fmt(a.pts) + ' m'; tr.querySelector('i').textContent = fmt(b.pts) + ' m';
+      const drawFans = (box, list) => { const f = box.querySelector('.fans'), key = (list || []).map(q => q.name + (q.avatar ? '1' : '0')).join('|'); if (f.dataset.k === key) return; f.dataset.k = key; f.textContent = ''; for (const q of (list || [])) { const u = document.createElement('u'); u.style.backgroundImage = `url("${q.avatar || placeholderAvatar(q.name)}")`; u.title = q.name; f.appendChild(u); } };
+      drawFans(tl, ex.fansA); drawFans(tr, ex.fansB);      // the best three supporters of each country
+      duel.classList.toggle('hot', !!ex.hot);      // head to head: the bar burns
+      tr.classList.toggle('bn2', ex.bonusLeft > 0); if (ex.bonusLeft > 0) tr.querySelector('.bonus').textContent = 'x2  ' + ex.bonusLeft + 's';      // comeback bonus of the country in second place
+      if (duelLead && duelLead !== a.id && ex.swap && duelIds.startsWith(a.id + '|')) { duel.classList.remove('swap'); void duel.offsetWidth; duel.classList.add('swap'); setTimeout(() => duel.classList.remove('swap'), 1000); }      // the lead changed: the VS flashes, the flags shake
+      duelLead = a.id;
       if (!tl.querySelector('.crown')) { const cr = document.createElement('b'); cr.className = 'crown'; cr.textContent = '\u{1F451}'; tl.insertBefore(cr, tl.querySelector('span')); }      // the king's crown: left of the flag of the leader
     },
     howTo() {

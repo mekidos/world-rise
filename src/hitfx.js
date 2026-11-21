@@ -466,6 +466,16 @@ export function createHitFx(hud, globe) {
       const gr = g.createRadialGradient(p.x, p.y, r * 0.1, p.x, p.y, r);
       gr.addColorStop(0, p.color + 'ff'); gr.addColorStop(0.6, p.color + 'cc'); gr.addColorStop(1, p.color + '00');
       g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, r, 0, TAU); g.fill();
+    } else if (p.k === 'lfx') {      // extra optical actions on a rising country: they are fixed to the country (they follow it when the camera moves)
+      const q = p.id ? globe.screenPos(p.id) : null; if (p.id && (!q || !q.visible)) return;
+      const cx = q ? q.x * W : 0, cy = q ? q.y * H : 0, kk = q ? Math.max(0.2, (q.topY != null ? (q.y - q.topY) * H : p.rad0) / p.rad0) : 1, rad = (p.rad0 || 40) * kk;
+      g.globalCompositeOperation = 'lighter';
+      if (p.t === 'ring') { const r = rad * (0.5 + 1.7 * u); g.globalAlpha = (1 - u) * 0.9; g.strokeStyle = p.c; g.lineWidth = Math.max(1.5, 9 * (1 - u)); g.beginPath(); g.ellipse(cx, cy, r, r * 0.82, 0, 0, TAU); g.stroke(); }
+      else if (p.t === 'flash') { const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rad * 1.5); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.globalAlpha = Math.pow(1 - u, 2) * 0.8; g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, rad * 1.5, 0, TAU); g.fill(); }
+      else if (p.t === 'beam') { const w = rad * (1.0 - 0.4 * u), gr = g.createLinearGradient(0, 0, 0, cy); gr.addColorStop(0, 'rgba(255,240,170,0)'); gr.addColorStop(1, 'rgba(255,240,170,0.85)'); g.globalAlpha = u < 0.2 ? u / 0.2 : (1 - u) / 0.8; g.fillStyle = gr; g.fillRect(cx - w / 2, 0, w, cy + rad * 0.3); g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillRect(cx - w * 0.15, 0, w * 0.3, cy + rad * 0.3); }
+      else if (p.t === 'scan') { const y = cy - rad + 2 * rad * u, hh = rad * 0.22, gr = g.createLinearGradient(0, y - hh, 0, y + hh); gr.addColorStop(0, 'rgba(80,230,255,0)'); gr.addColorStop(0.5, 'rgba(120,240,255,0.9)'); gr.addColorStop(1, 'rgba(80,230,255,0)'); g.globalAlpha = Math.sin(Math.PI * u) * 0.9; g.fillStyle = gr; g.fillRect(cx - rad * 1.15, y - hh, rad * 2.3, hh * 2); g.strokeStyle = 'rgba(200,255,255,0.9)'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx - rad * 1.15, y); g.lineTo(cx + rad * 1.15, y); g.stroke(); }
+      else if (p.t === 'cracks') { g.globalAlpha = u < 0.3 ? 1 : (1 - u) / 0.7; g.strokeStyle = '#ff9a2a'; g.lineWidth = 1 + 3 * (1 - u); g.lineCap = 'round'; for (const pl of p.lines) { g.beginPath(); pl.forEach(([dx, dy], i) => { const px = cx + dx * kk, py = cy + dy * kk; if (i) g.lineTo(px, py); else g.moveTo(px, py); }); g.stroke(); } }
+      else if (p.t === 'bolt') { if (p.age < p.delay) return; const fl = Math.random() < 0.7 ? 1 : 0.35; g.globalAlpha = fl * (1 - u); g.lineJoin = 'round'; g.strokeStyle = '#6fa8ff'; g.lineWidth = 9; g.beginPath(); p.pts.forEach(([px, py], i) => { if (i) g.lineTo(px, py); else g.moveTo(px, py); }); g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = 2.5; g.stroke(); }
     } else if (p.k === 'bubble') {
       p.x += (p.vx + Math.sin(p.age * 4 + p.ph) * 40) * dt; p.y += p.vy * dt;
       const r = p.size * (0.6 + 0.4 * Math.min(1, u * 4));
@@ -621,6 +631,27 @@ export function createHitFx(hud, globe) {
     },
     /** dark earth-coloured dust clouds all around a country that shoots up (on top of the chosen effect) */
     /** puffs of dust that come out of the glowing rim at the SIDES of a country (the earth under it is pushed out); v = 1..10 (a style), see DUSTS */
+    /** which: ring, wave, flash, beam, scan, cracks, sparks, glitter, lightning (the rim blink and the breathing are done by the globe itself) */
+    landFx(id, which) {
+      const p = globe.screenPos(id); if (!p || !p.visible) return;
+      const cx = p.x * W, cy = p.y * H, rad = Math.max(14, (p.topY != null ? (p.y - p.topY) * H : 40)), base = { id, rad0: rad, age: 0 };
+      if (which === 'ring') parts.push({ ...base, k: 'lfx', t: 'ring', life: 1.1, c: '#ffe9a8' });
+      else if (which === 'wave') for (let i = 0; i < 3; i++) later(i * 150, () => parts.push({ ...base, k: 'lfx', t: 'ring', life: 1.25, c: 'hsl(' + (i * 120 + 20) + ' 100% 60%)' }));
+      else if (which === 'flash') parts.push({ ...base, k: 'lfx', t: 'flash', life: 0.55 });
+      else if (which === 'beam') parts.push({ ...base, k: 'lfx', t: 'beam', life: 1.2 });
+      else if (which === 'scan') parts.push({ ...base, k: 'lfx', t: 'scan', life: 1.3 });
+      else if (which === 'cracks') {
+        const lines = globe.outline(id, 9).map(o => { let x = o.x * W - cx, y = o.y * H - cy; const pl = [[x, y]]; for (let i = 0; i < 4; i++) { x = x * 0.82 + rnd(-8, 8); y = y * 0.82 + rnd(-8, 8); pl.push([x, y]); } return pl; });
+        parts.push({ ...base, k: 'lfx', t: 'cracks', life: 1.4, lines });
+      }
+      else if (which === 'sparks') for (let w = 0; w < 3; w++) later(w * 160, () => { for (const o of globe.outline(id, 14)) { const sp = rnd(80, 240); spark(o.x * W, o.y * H, o.ox * sp, o.oy * sp - 40, { color: pick(['#fff3b0', '#ffd84a', '#ffffff']), g: 320, drag: 1.4, life: rnd(0.5, 1.0), size: rnd(2.5, 4.2) }); } });
+      else if (which === 'glitter') for (let i = 0; i < 44; i++) later(i * 28, () => { const a = rnd(0, TAU), d = Math.sqrt(Math.random()) * rad * 0.9; spark(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8, rnd(-18, 18), rnd(-90, -30), { color: pick(['#ffffff', '#ffe98a', '#ffd84a']), g: -20, drag: 1.0, life: rnd(1.0, 1.8), size: rnd(3, 5.5), tail: 0 }); });
+      else if (which === 'lightning') for (let k = 0; k < 3; k++) {
+        const o = globe.outline(id, 1)[0]; if (!o) continue;
+        const tx = o.x * W, ty = o.y * H, pts = [[tx + rnd(-70, 70), 0]]; for (let i = 1; i < 8; i++) pts.push([tx + (pts[0][0] - tx) * (1 - i / 8) + rnd(-26, 26), ty * i / 8 + rnd(-10, 10)]); pts.push([tx, ty]);
+        parts.push({ k: 'lfx', t: 'bolt', rad0: rad, age: 0, life: 0.45, delay: k * 0.22, pts });
+      }
+    },
     dust(id, v = 1) {
       const d = DUSTS[(Math.max(1, Math.min(DUSTS.length, +v || 1))) - 1];
       // the country is pushed up out of the ground: while it rises, puffs come out of its rim all around (the outline is taken where it is NOW), start a little outside and travel away from it.

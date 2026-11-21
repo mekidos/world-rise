@@ -411,8 +411,20 @@
         <option value="off">Kein Zusatzeffekt</option>
       </select>
       <p class="hint">Atlantis bekommt immer Seifenblasen, kein anderes Land.</p>
-      <label>Zusatzeffekt am Land, wenn es hochschnellt (zusätzlich zum gewählten Effekt)</label>
-      <select data-xo="landFx"><option value="rim" selected>Rand blinkt kurz auf (leuchtende Ränder)</option><option value="off">Aus</option><option value="d1">Staub: Erdstaub (braun)</option><option value="d2">Staub: Sandstaub (hell)</option><option value="d3">Staub: Vulkanasche (dunkelgrau)</option><option value="d4">Staub: Rote Wüstenerde</option><option value="d5">Staub: Weiße Rauchwolken</option><option value="d6">Staub: Grauer Betonstaub</option><option value="d7">Staub: Goldener Glitzerstaub</option><option value="d8">Staub: Schlammspritzer</option><option value="d9">Staub: Steinbrocken und Staub</option><option value="d10">Staub: Glut und Asche</option><option value="mix">Abwechselnd (Rand blinkt oder ein Staub-Stil)</option></select>
+      <b class="eh">Zusatzeffekte am Land, wenn es hochschnellt (jeder einzeln an- oder ausschaltbar, auch mehrere zugleich)</b>
+      <label class="chk"><input type="checkbox" data-xo="lfx_rim" checked> Rand blinkt kurz auf (leuchtende Ränder)</label>
+      <label class="chk"><input type="checkbox" data-xo="lfx_ring"> Schockwellen-Ring läuft vom Land nach außen</label>
+      <label class="chk"><input type="checkbox" data-xo="lfx_flash"> Weißer Blitz über dem ganzen Land</label>
+      <label class="chk"><input type="checkbox" data-xo="lfx_sparks"> Funken sprühen am Rand</label>
+      <label class="chk"><input type="checkbox" data-xo="lfx_wave"> Bunte Farbwelle (drei Ringe in Regenbogenfarben)</label>
+      <label class="chk"><input type="checkbox" data-xo="lfx_beam"> Lichtsäule von oben auf das Land</label>
+      <label class="chk"><input type="checkbox" data-xo="lfx_cracks"> Leuchtende Risse laufen vom Rand ins Land</label>
+      <label class="chk"><input type="checkbox" data-xo="lfx_breathe"> Das Land atmet (schwillt zweimal an)</label>
+      <label class="chk"><input type="checkbox" data-xo="lfx_glitter"> Glitzer und Sterne steigen aus dem Land auf</label>
+      <label class="chk"><input type="checkbox" data-xo="lfx_lightning"> Blitze schlagen rund um das Land ein</label>
+      <label class="chk"><input type="checkbox" data-xo="lfx_scan"> Hologramm-Scan streicht über das Land</label>
+      <label style="margin-top:8px">Staubwolken (zusätzlich, ein Stil)</label>
+      <select data-xo="landFx"><option value="off" selected>Aus</option><option value="d1">Erdstaub (braun)</option><option value="d2">Sandstaub (hell)</option><option value="d3">Vulkanasche (dunkelgrau)</option><option value="d4">Rote Wüstenerde</option><option value="d5">Weiße Rauchwolken</option><option value="d6">Grauer Betonstaub</option><option value="d7">Goldener Glitzerstaub</option><option value="d8">Schlammspritzer</option><option value="d9">Steinbrocken und Staub</option><option value="d10">Glut und Asche</option><option value="mix">Abwechselnd (jedes Mal ein anderer Stil)</option></select>
 
 </div></section>
 <section class="blk " data-blk="bots" data-title="Bot-Spieler (virtuelle Zuschauer)"><div class="bb">
@@ -483,6 +495,10 @@
             <label class="chk"><input type="checkbox" class="flag" data-flag="howTo" checked> Spielanleitung 5 Sekunden vor jeder Runde (die Uhr startet danach)</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="thanks" checked> Dank für Geschenke einblenden</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="duel"> Duell-Balken: Platz 1 gegen Platz 2</label>
+            <label class="chk" style="margin-left:22px"><input type="checkbox" class="flag" data-flag="duelBonus" checked> Duell: Comeback-Bonus (das weit zurückliegende Land bekommt 10 Sekunden doppelte Punkte, mit Anzeige am Balken)</label>
+            <label class="chk" style="margin-left:22px"><input type="checkbox" class="flag" data-flag="duelHot" checked> Duell: Kopf-an-Kopf-Flamme (liegen die Länder dicht beisammen, brennt der Balken)</label>
+            <label class="chk" style="margin-left:22px"><input type="checkbox" class="flag" data-flag="duelFans" checked> Duell: die drei besten Unterstützer mit Profilbild bei jedem Land</label>
+            <label class="chk" style="margin-left:22px"><input type="checkbox" class="flag" data-flag="duelSwap" checked> Duell: Führungswechsel (das VS blitzt auf, die Flaggen schütteln sich)</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="podium"> Podest der 3 besten Spieler im Endbild, Stern vor ihrem Namen in der nächsten Runde</label>
           </div>
         </div>

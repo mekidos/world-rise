@@ -2645,6 +2645,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       }
       e.blinkT = 0; e.blink.visible = true;
     },
+    breathe(id) { const e = byId.get(id); if (e) e.breatheT = 0; },
     focus(id) { for (const [k, e] of byId) e.focus = k === id; },
     /** short camera jolt (zoom in and back) */
     punch(amt = 0.08) { punchT = retrigger(punchT); punchAmt = amt; },
@@ -2718,7 +2719,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         e.pulseT += dt;
         const env = pulseEnv(e.pulseT);
         if (Math.abs(e.rest - e.restNow) > 1e-5) e.restNow += (e.rest - e.restNow) * k;
-        const s = 1 + e.base * (1 - Math.min(1, env * 1.6)) + e.restNow + e.pulseAmp * env;
+        let br = 0; if (e.breatheT >= 0) { e.breatheT += dt; if (e.breatheT >= 1.8) e.breatheT = -1; else br = 0.012 * Math.sin(e.breatheT / 1.8 * Math.PI * 4) * (1 - e.breatheT / 1.8); }      // "breathing": the country swells twice
+        const s = 1 + e.base * (1 - Math.min(1, env * 1.6)) + e.restNow + e.pulseAmp * env + br;
         if (Math.abs(s - e.scale) > 1e-6) {
           e.scale = s;
           e.group.scale.setScalar(s);

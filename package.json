@@ -7,7 +7,8 @@
   "scripts": {
     "bundle": "esbuild src/game.js --bundle --format=iife --outfile=game.bundle.js --log-level=warning",
     "start": "npm run bundle && electron .",
-    "pack": "npm run bundle && electron-packager . WorldRise --platform=win32 --arch=x64 --out=dist --overwrite --prune=true --ignore=\"^/(data-src|tools|src|dist|preview)\""
+    "pack": "npm run bundle && electron-packager . WorldRise --platform=win32 --arch=x64 --out=dist --overwrite --prune=true --ignore=\"^/(data-src|tools|src|dist|preview)\"",
+    "pack:next": "npm run bundle && electron-packager . WorldRise --platform=win32 --arch=x64 --out=dist-next --overwrite --prune=true --ignore=\"^/(data-src|tools|src|dist|preview)\""
   },
   "license": "MIT",
   "dependencies": {

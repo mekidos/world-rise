@@ -47,7 +47,7 @@ const opts = {
     kraken: true, golem: true, worm: true, maw: true, frost: true, mypic: true,
     roseBonus: true, wfx_pop: false, monBar: true, monReset: true, wfx_alarm: true, wfx_drop: true, wfx_roll: true, wfx_portal: true, wfx_avatars: true, wfx_intro: true },
   coinPts: 1,      // points per coin of a gift
-  x: { landFx: 'rim', botScope: 'always', botLow: true, botLowN: 6, botQueue: 1, botPauseOn: true, botMonCapOn: true, botMonCap: 70, simOn: false, simPreset: 'low', simViewers: 20, simGifts: true, botsOn: false, botSpeed: 6, botMon: false, botMonPct: 10, botFill: true, botQuiet: 10, botBalance: true, botActive: 40, botPause: 15, botWave: false, botWaveMin: 5, botCountries: '', endOn: false, endBy: 'minutes', endMinutes: 60, endCustom: 5, giftEv1Name: 'Corgi', giftEv1Kind: 'santa', giftEv2Name: '', giftEv2Kind: 'off', giftEv3Name: '', giftEv3Kind: 'off', santaAt: 0, cowsAt: 2.0, titleLikes: false, titleLikesNeed: 100, dustStyle: '1', monRoar: true, stationOld: true, mawLead: 0.4, stationDelay: 0, thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
+  x: { landFx: 'off', lfx_rim: true, botScope: 'always', botLow: true, botLowN: 6, botQueue: 1, botPauseOn: true, botMonCapOn: true, botMonCap: 70, simOn: false, simPreset: 'low', simViewers: 20, simGifts: true, botsOn: false, botSpeed: 6, botMon: false, botMonPct: 10, botFill: true, botQuiet: 10, botBalance: true, botActive: 40, botPause: 15, botWave: false, botWaveMin: 5, botCountries: '', endOn: false, endBy: 'minutes', endMinutes: 60, endCustom: 5, giftEv1Name: 'Corgi', giftEv1Kind: 'santa', giftEv2Name: '', giftEv2Kind: 'off', giftEv3Name: '', giftEv3Kind: 'off', santaAt: 0, cowsAt: 2.0, titleLikes: false, titleLikesNeed: 100, dustStyle: '1', monRoar: true, stationOld: true, mawLead: 0.4, stationDelay: 0, thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
   rosePts: 50,
   doomSec: 3,      // seconds between the bursting of the globe and its rebuilding (then the result screen follows)
   mon: { need: 100, gap: 0 },      // the MON bar: how many times the word must be typed, and the pause (seconds) one viewer has to keep
@@ -158,7 +158,18 @@ function drawRanking() {
   const list = [...scores.values()].sort((a, b) => b.pts - a.pts || a.at - b.at).slice(0, 10)
     .map(s => ({ id: s.c.id, name: s.c.name, iso2: s.c.iso2, code: codeOf(s.c), pts: s.pts, players: s.pl.size }));
   hud.setRanking(list);
-  if (opts.flags.duel && list.length >= 2) hud.setDuel(list[0], list[1]); else hud.setDuel();
+  if (opts.flags.duel && list.length >= 2) {
+    const fans = id => [...users.values()].filter(u => u.by.get(id)).sort((a, b) => b.by.get(id) - a.by.get(id)).slice(0, 3).map(u => ({ name: u.name, avatar: u.avatar }));
+    const lead = list[0].pts, gap = lead - list[1].pts, now = performance.now();
+    hud.setDuel(list[0], list[1], { fansA: opts.flags.duelFans !== false ? fans(list[0].id) : [], fansB: opts.flags.duelFans !== false ? fans(list[1].id) : [],
+      hot: opts.flags.duelHot !== false && lead >= 30 && gap / Math.max(1, lead) <= 0.10, swap: opts.flags.duelSwap !== false,
+      bonusLeft: duelBonus && duelBonus.id === list[1].id && now < duelBonus.until ? Math.ceil((duelBonus.until - now) / 1000) : 0 });
+    // comeback bonus: the country in second place is far behind: for 10 seconds every name typed for it counts double
+    if (opts.flags.duelBonus !== false && round.state === 'play' && lead >= 60 && list[1].pts <= lead * 0.6 && now > duelBonusCool) {
+      duelBonus = { id: list[1].id, until: now + 10000 }; duelBonusCool = now + 50000; rankDirty = true;
+      hud.banner({ kind: 'event', small: 'COMEBACK BONUS  x2  FOR 10 SECONDS', text: list[1].name, icon: { id: list[1].id, iso2: list[1].iso2 }, ms: 2800 }); sfx('lead');
+    }
+  } else hud.setDuel();
 }
 /** three-letter code of a country, as it can be typed in the chat */
 const codeOf = c => (/^[A-Z]{3}$/.test(c.iso3 || '') ? c.iso3 : '');
@@ -280,9 +291,11 @@ async function play(ev, backlog) {
     onCoin: i => sfx('point', 0.9 + i * 0.07),
     onFirst: () => {
       refreshRest();
-      { const lf = String(opts.x.landFx ?? 'rim'); try {      // the extra effect on the country that rises: the rim flashes (standard) or one of the dust styles
-        const kind = lf === 'mix' ? (Math.random() < 0.5 ? 'rim' : 'd' + (1 + Math.floor(Math.random() * 10))) : lf;
-        if (kind === 'rim') globe.rimBlink(c.id); else if (/^d\d+$/.test(kind)) hitFx.dust(c.id, +kind.slice(1));
+      { const x = opts.x, id = c.id; try {      // the extra optical actions on the country that rises (each can be switched on and off)
+        if (x.lfx_rim === true) globe.rimBlink(id);
+        if (x.lfx_breathe === true) globe.breathe(id);
+        for (const k of ['ring', 'flash', 'sparks', 'wave', 'beam', 'cracks', 'glitter', 'lightning', 'scan']) if (x['lfx_' + k] === true) hitFx.landFx(id, k);
+        const lf = String(x.landFx || 'off'); if (/^d\d+$/.test(lf) || lf === 'mix') hitFx.dust(id, lf === 'mix' ? 1 + Math.floor(Math.random() * 10) : +lf.slice(1));
       } catch (e) { /* only decoration */ } }
       // rise in proportion to how close the camera is, so small countries do not shoot out of the picture
       const hm = opts.height === 'mix' ? HEIGHT_MODES[heightIx++ % HEIGHT_MODES.length] : opts.height === 'stay' ? 'pulse' : opts.height;
@@ -337,6 +350,7 @@ async function handleMessage(m, real = false) {
   u.last = now; u.name = m.user || u.name;
   // count the points at once
   let gain = (exempt ? POINTS : POINTS + 1 - nth) * (m.boost ? TEST_BOOST : 1) * (round.double ? 2 : 1);
+  if (duelBonus && performance.now() < duelBonus.until && c.id === duelBonus.id && !m.bot) gain *= 2;      // comeback bonus
   if (m.bot) gain = Math.min(gain, POINTS);      // the bots never give more than 10 points
   let bonus = 0;
   for (const k of [uid, 'n:' + (m.user || '')]) { const rb = roseBank.get(k); if (rb) { bonus += rb; roseBank.delete(k); } }      // the points account of this viewer (gifts given before the country was typed) goes to this country
@@ -382,6 +396,8 @@ async function handleMessage(m, real = false) {
 // ---- bot players: 100 invented viewers who type country names so that something always happens ----
 // They step back by themselves: when the real viewers already name enough countries, while real viewers write (fill mode: only after a quiet time), while the director is busy, and in regular pauses (the globe is shown whole and the small events come).
 let allCountries = [];
+let duelBonus = null, duelBonusCool = 0;      // the comeback bonus of the duel: { id, until }
+setInterval(() => { if (duelBonus && performance.now() > duelBonus.until) { duelBonus = null; rankDirty = true; } else if (duelBonus) rankDirty = true; }, 1000);
 const BOT_STATES = { aus: 'aus', write: 'schreiben', pause: 'Pause (kleine Ereignisse)', quiet: 'still: echte Zuschauer schreiben', brake: 'Bremse: Länder warten auf ihre Anzeige', low: 'still: genug Länder werden genannt', wait: 'Spiel wartet / Rundenstart', scope: 'aus: nicht im gewählten Einsatz (Live / Test)' };
 const bot = {
   order: [], pos: 0, last: -1, n: 0, sent: 0, nextAt: 0, cycleStart: 0, inPause: false, wave: null, waveAt: 0, lastReal: -1e9, realTimes: [], countryTimes: [], statAt: 0, live: false,

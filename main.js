@@ -173,6 +173,17 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(createWindows);
 }
 app.on('window-all-closed', () => { stopChat(); app.quit(); });
+// A new version that was built while the game was running waits in the folder "dist-next". When the running game ends, it replaces the old one (the next start has the new version).
+app.on('quit', () => {
+  try {
+    if (!app.isPackaged) return;
+    const live = path.dirname(process.execPath), root = path.resolve(live, '..', '..'), next = path.join(root, 'dist-next', 'WorldRise-win32-x64');
+    if (path.basename(live) !== 'WorldRise-win32-x64' || !fs.existsSync(path.join(next, 'WorldRise.exe'))) return;
+    const old = path.join(root, 'dist-old'), cmdFile = path.join(require('os').tmpdir(), 'worldrise-swap.cmd');
+    fs.writeFileSync(cmdFile, ['@echo off', 'ping 127.0.0.1 -n 6 >nul', 'rmdir /s /q "' + old + '" 2>nul', 'move "' + live + '" "' + old + '" >nul', 'if errorlevel 1 exit /b', 'move "' + next + '" "' + live + '" >nul', 'if errorlevel 1 move "' + old + '" "' + live + '" >nul', 'rmdir /s /q "' + path.join(root, 'dist-next') + '" 2>nul', ''].join('\r\n'));
+    require('child_process').spawn('cmd.exe', ['/c', cmdFile], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  } catch { /* the swap is only a convenience */ }
+});
 
 // Messages between the two windows: game -> settings, settings -> game.
 // ---- the overlay window: a small bar with the most important messages while the game runs (lamp, viewers, round time, run time) ----
