@@ -26,7 +26,9 @@ function generate(text, tries = 2) {
       const o = opts(), url = base() + '/stream?text=' + encodeURIComponent(text) + '&cfg=1.5' + (o.voiceName ? '&voice=' + encodeURIComponent(o.voiceName) : '');
       ws = new WebSocket(url); ws.binaryType = 'arraybuffer';
       timer = setTimeout(() => end(parts.length ? Buffer.concat(parts) : null), 25000);
-      ws.onmessage = ev => { if (typeof ev.data !== 'string') parts.push(Buffer.from(ev.data)); };
+      const limit = Math.max(8, text.split(/\s+/).length * 1.2) * 48000;      // (a sentence much longer than it should be: the model ran away; it is thrown away and the server is told to stop)
+      let got = 0;
+      ws.onmessage = ev => { if (typeof ev.data !== 'string') { const b = Buffer.from(ev.data); got += b.length; parts.push(b); if (got > limit) { parts = []; H.send('voice-status', 'Satz verworfen: das Modell hat sich verlaufen (zu lang)'); end(null); } } };
       ws.onerror = () => end(parts.length ? Buffer.concat(parts) : null);
       ws.onclose = ev => { if (ev.code === 1013 && tries > 0 && !parts.length) { done = true; clearTimeout(timer); setTimeout(() => generate(text, tries - 1).then(resolve), 1200); } else end(parts.length ? Buffer.concat(parts) : null); };
     } catch { end(null); }
@@ -44,7 +46,7 @@ const writeCache = (key, pcm, test) => { try { fs.mkdirSync(test ? testDir() : H
 async function partPcm(p) {
   if (p.key) { const c = readCache(p.key, p.test); if (c) { p.fromCache = true; return c; } }
   H.send('voice-status', 'erzeuge: ' + p.text + ' ...'); const t0 = Date.now();
-  const pcm = await generate(p.text); if (p.live) H.send('voice-status', 'live erzeugt in ' + ((Date.now() - t0) / 1000).toFixed(1).replace('.', ',') + ' s: ' + p.text); if (pcm && pcm.length && p.key) writeCache(p.key, pcm, p.test); return pcm;
+  const pcm = await generate(p.text); if (p.live) { H.send('voice-status', 'live erzeugt in ' + ((Date.now() - t0) / 1000).toFixed(1).replace('.', ',') + ' s: ' + p.text); H.send('voice-log', { kind: 'made', sec: (Date.now() - t0) / 1000, text: p.text }); } if (pcm && pcm.length && p.key) writeCache(p.key, pcm, p.test); return pcm;
 }
 /** cuts the quiet part at the start and at the end of a sentence (the model leaves up to a second of silence there), so two halves join without a gap */
 function trimSilence(pcm) {
@@ -60,7 +62,7 @@ async function work() {
     for (const p of it.parts) {
       let pcm = null; try { pcm = await partPcm(p); } catch { pcm = null; }
       if (it.silent) continue;      // (only made in advance and saved)
-      if (pcm && pcm.length) { pcm = trimSilence(pcm); H.toGame('ctl', { type: 'voice', pcm, rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); H.send('voice-status', 'gesprochen: ' + p.text + (p.fromCache ? ' (aus dem Speicher)' : '')); }
+      if (pcm && pcm.length) { pcm = trimSilence(pcm); H.toGame('ctl', { type: 'voice', mark: p.mark || null, pcm, rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); H.send('voice-status', 'gesprochen: ' + p.text + (p.fromCache ? ' (aus dem Speicher)' : '')); }
       else { H.send('voice-status', 'Kein Ton vom Sprachserver (läuft er? Adresse stimmt?)'); break; }
     }
   }
@@ -91,7 +93,9 @@ function botName(raw) {
   // a brand new follower is simulated: the greeting is made LIVE (nothing is taken from the saved sounds, nothing is saved), at most every few seconds like real followers; this shows whether the game stutters meanwhile
   if (o.voiceBotsFollow && !simSeen.has(k) && Date.now() - lastSim >= Math.max(3, +o.voiceBotsFollowSec || 15) * 1000) {
     simSeen.add(k); lastSim = Date.now(); H.send('voice-status', 'Simulierter neuer Follower: ' + n);
-    say(greetParts(n).map((p, i) => (i === 0 ? { text: p.text, key: null, live: true } : p)), 'greet');
+    H.send('voice-log', { kind: 'trigger', name: n });      // (the settings window writes it into the list with the time)
+    if (o.voiceBotsMark !== false) H.toGame('ctl', { type: 'voiceMark', kind: 'trigger', name: n });      // (a short tick in the game: the moment the bot wrote)
+    say(greetParts(n).map((p, i) => (i === 0 ? { text: p.text, key: null, live: true, mark: { sim: true, name: n } } : p)), 'greet');
   }
   if (!o.voiceBots || botSeen.has(k)) return false; botSeen.add(k);
   const p = greetParts(n); p[0] = { ...p[0], test: true };

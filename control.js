@@ -602,6 +602,7 @@ api.onCtl(m => {
   }
   else if (m.type === 'likeWait') { $('likesStat').textContent = m.on ? 'wartet: ' + m.got + ' / ' + m.need + ' Likes' : ''; }
   else if (m.type === 'musicState') { $('musicToggle').textContent = m.on ? 'Musik pausieren' : 'Musik fortsetzen'; }
+  else if (m.type === 'voiceLog') { if (window.__voiceLogStart && m.kind === 'start') window.__voiceLogStart(m.name); }
   else if (m.type === 'scene') { clearTimeout(sceneTimer); sceneTimer = setTimeout(() => { if (m.scene !== curScene) { curScene = m.scene; applyScene(); } else if (!playing) applyScene(); }, 700); }      // (only when the picture stays: short flickers do not change the music)
   else if (m.type === 'musicEnded') {
     nextInScene();
@@ -1146,6 +1147,12 @@ if ($('optQuality') && api.getQuality) {
   { const cnt = async () => { const n = await api.voiceNames(); const e = $('voiceNameCount'); if (e) e.textContent = 'Gemerkte Namen: ' + n; }; if ($('voiceNamesClear')) { $('voiceNamesClear').onclick = async () => { await api.voiceClearNames(); cnt(); }; cnt(); setInterval(cnt, 15000); } }
   { const info = async () => { const r = await api.voiceTestInfo(); const e = $('voiceTestInfo'); if (e) e.textContent = 'Test-Töne der Bots: ' + r.files + ' Dateien, ' + (r.bytes / 1048576).toFixed(1).replace('.', ',') + ' MB'; };
     if ($('voiceTestClear')) { $('voiceTestClear').onclick = async () => { const n = await api.voiceTestClear(); st(n + ' Test-Töne gelöscht'); info(); }; info(); setInterval(info, 10000); } }
+  { const box = $('voiceLog'); let first = true; const trig = {};      // the list: when the bot wrote, how long the server needed, when the voice began
+    const tm = d => d.toLocaleTimeString('de-DE') + ',' + String(d.getMilliseconds()).padStart(3, '0').slice(0, 1);
+    const add = (txt, cls) => { if (!box) return; if (first) { box.textContent = ''; first = false; } const d = document.createElement('div'); d.textContent = tm(new Date()) + '  ' + txt; if (cls) d.style.color = cls; box.appendChild(d); while (box.childNodes.length > 80) box.removeChild(box.firstChild); box.scrollTop = box.scrollHeight; };
+    if ($('voiceLogClear')) $('voiceLogClear').onclick = () => { box.textContent = ''; first = false; };
+    api.onVoiceLog(m => { if (m.kind === 'trigger') { trig[m.name] = Date.now(); add('Bot „' + m.name + '“ hat geschrieben: Follow-Simulation ausgelöst', '#ffd84a'); } else if (m.kind === 'made') add('   Server hat live erzeugt in ' + m.sec.toFixed(1).replace('.', ',') + ' s: ' + m.text); });
+    window.__voiceLogStart = name => add('Stimme beginnt: „' + name + '“' + (trig[name] ? '   (' + ((Date.now() - trig[name]) / 1000).toFixed(1).replace('.', ',') + ' s nach dem Schreiben)' : ''), '#7dff6b'); }
   if (sel) { sel.add(new Option('Standard des Servers (Carter)', '')); VOICES.forEach(addVoice); }
   if ($('voiceTestGreet')) {
     const alive = async () => { st('prüfe den Sprachserver ...'); const r = await api.voiceCheck(); if (!r.ok) st('Kein Sprachserver gefunden unter ' + (document.querySelector('[data-xo="voiceUrl"]').value || 'ws://127.0.0.1:3000') + '. Er muss zuerst gestartet werden (siehe Hinweis unten). Fehler: ' + r.error); return r.ok; };

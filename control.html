@@ -462,7 +462,11 @@
       <label class="sw"><input type="checkbox" data-xo="voiceBots"><span class="tr"><i></i></span><em>Die Namen der Bots und der Zuschauer-Simulation ausprobieren: ihre Begrüßung wird (einmal je Name) im Hintergrund erzeugt. Diese Namen werden nicht in die Liste der echten Mitspieler übernommen.</em></label>
       <label class="sw"><input type="checkbox" data-xo="voiceBotsSpeak"><span class="tr"><i></i></span><em>… und beim ersten Auftritt des Bots auch aussprechen (wie bei einem neuen Follower)</em></label>
       <label class="sw"><input type="checkbox" data-xo="voiceBotsFollow"><span class="tr"><i></i></span><em>Neue Follower simulieren: Ein Bot gilt als völlig neuer Follower, seine Begrüßung wird LIVE erzeugt (nichts kommt aus dem Speicher, nichts wird gespeichert). So siehst du, ob das Spiel dabei stottert. Die Statuszeile zeigt, wie lange die Erzeugung dauerte.</em></label>
+      <label class="sw"><input type="checkbox" data-xo="voiceBotsMark" checked><span class="tr"><i></i></span><em>Markierung zum Auswerten: ein kurzes Ticken im Moment, in dem der Bot schreibt, und ein Banner „NEW FOLLOWER (TEST)“ im Spiel, sobald die Stimme beginnt</em></label>
       <div class="row"><span>Abstand zwischen simulierten Followern</span><input type="number" data-xo="voiceBotsFollowSec" min="3" max="600" value="15" style="width:70px"><span>Sekunden</span></div>
+      <b class="eh">Protokoll der simulierten Follower (mit Uhrzeit)</b>
+      <div id="voiceLog" style="max-height:170px;overflow:auto;font:12px Consolas,monospace;background:#101018;border:1px solid var(--line);border-radius:6px;padding:6px;white-space:pre-wrap">Noch nichts. Schalte „Neue Follower simulieren“ ein und starte ein Spiel mit Bots.</div>
+      <div class="row"><button class="sec" id="voiceLogClear">Protokoll leeren</button></div>
       <div class="row"><span id="voiceTestInfo" class="hint" style="margin:0">Test-Töne: ?</span><button class="sec" id="voiceTestClear" title="Löscht alle Töne der Bot-Namen (Ordner stimme/test). Die Töne der echten Zuschauer bleiben.">Test-Töne der Bots löschen</button></div>
       <label>Namen für die Begrüßung vorab erzeugen (z. B. deine Stammzuschauer, einer pro Zeile oder durch Komma getrennt)</label>
       <textarea data-xo="voiceNames" rows="2" style="width:100%" placeholder="z. B. Anna, Tom, Maria"></textarea>

@@ -64,6 +64,7 @@ contextBridge.exposeInMainWorld('api', {
   voiceClearNames: () => ipcRenderer.invoke('voice:clearNames'),
   voiceCheck: () => ipcRenderer.invoke('voice:check'),
   voicePregen: () => ipcRenderer.invoke('voice:pregen'),
+  onVoiceLog: cb => on('voice-log', cb),
   onVoiceProgress: cb => on('voice-progress', cb),
   onVoiceStatus: cb => on('voice-status', cb)
 });
