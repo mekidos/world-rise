@@ -320,6 +320,7 @@ const CSS = `
   .cvl-b { margin-top:1.6vw; height:3vw; border-radius:2vw; background:#0008; border:0.35vw solid #ffffffcc; overflow:hidden; box-shadow:0 0 2vw #ff2d55aa; }
   .cvl-b i { display:block; height:100%; width:0; background:linear-gradient(90deg,#ff2d55,#ff8a5c); transition:width .4s; }
   .cv .cvbg { position:absolute; inset:0; background:center/cover no-repeat; }
+  .cv .cvbg video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
   .cv .cvh, .cv .cvs { position:absolute; width:94%; left:50%; top:12%; transform:translate(-50%,-50%); text-align:center; }
   .cv.edit { pointer-events:auto; } .cv.edit .cvh, .cv.edit .cvs { cursor:move; outline:0.4vw dashed #38ff5e; background:#38ff5e22; user-select:none; }
   .cv .cvh { line-height:1.05; letter-spacing:.03em; color:#fff; -webkit-text-stroke:0.5vw #0b1a3a; paint-order:stroke fill; text-shadow:0 0 5vw #4aa8ff, 0 1vw 1vw #000a; }
@@ -364,6 +365,15 @@ function setFlag(el, c) {
   else if (c.iso2) el.style.backgroundImage = 'url("node_modules/flag-icons/flags/4x3/' + c.iso2.toLowerCase() + '.svg")';
 }
 
+/** the background of the title / closing picture: a picture, or a short film that plays in a loop (no sound) */
+function paintCoverBg(e, src) {
+  const bg = e.querySelector('.cvbg'), isVid = /^data:video\//.test(String(src));
+  if (isVid) {
+    let v = bg.querySelector('video'); if (!v) { v = document.createElement('video'); v.muted = true; v.defaultMuted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.setAttribute('muted', ''); bg.appendChild(v); }
+    bg.style.backgroundImage = ''; if (v.dataset.k !== String(src).length + ':' + String(src).slice(-40)) { v.dataset.k = String(src).length + ':' + String(src).slice(-40); v.src = src; }
+    const p = v.play(); if (p && p.catch) p.catch(() => { /* played again at the next try */ });
+  } else { const v = bg.querySelector('video'); if (v) { try { v.pause(); } catch (x) { /* gone */ } v.remove(); } bg.style.backgroundImage = 'url("' + src + '")'; }
+}
 export function createRoundHud(hud) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
   // header: one element per letter, so effects can run through the text
@@ -609,10 +619,10 @@ export function createRoundHud(hud) {
       e.querySelector('.wpd').textContent = detail || ''; e.querySelector('.bar i').style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
     },
     /** title / closing picture over the whole game picture */
-    setCoverImage(img) { const e = hud.querySelector('.cv'); if (e && img) e.querySelector('.cvbg').style.backgroundImage = 'url("' + img + '")'; },
+    setCoverImage(img) { const e = hud.querySelector('.cv'); if (e && img) paintCoverBg(e, img); },
     showCover(img, head, sub, instant) {
       let e = hud.querySelector('.cv'); if (!e) { e = document.createElement('div'); e.className = 'cv'; e.innerHTML = '<div class="cvbg"></div><div class="cvh"></div><div class="cvs"></div>'; hud.appendChild(e); }
-      hud.appendChild(e); if (img) e.querySelector('.cvbg').style.backgroundImage = 'url("' + img + '")';
+      hud.appendChild(e); if (img) paintCoverBg(e, img);
       e.querySelector('.cvh').textContent = head || ''; e.querySelector('.cvs').textContent = sub || '';
       if (instant) { e.style.transition = 'none'; e.classList.add('on'); void e.offsetWidth; requestAnimationFrame(() => { e.style.transition = ''; }); } else { void e.offsetWidth; e.classList.add('on'); }
     },

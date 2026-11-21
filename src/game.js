@@ -1323,7 +1323,7 @@ api.onCtl(m => {
     if (globe) { const bk = [opts.x.bdW, opts.x.bdColor, opts.x.bdGlow, opts.x.landSat].join('|'); if (bk !== bdKey) { bdKey = bk; globe.setBorder({ w: opts.x.bdW, color: opts.x.bdColor, glow: opts.x.bdGlow }); globe.setSaturation(opts.x.landSat); } }      // (borders of the countries)
     if (hud && coverKind) { coverTexts(); applyCoverStyle(coverKind); } }      // (the settings arrive a moment after the first start: when the wait for likes is on, the game starts again from the beginning, now with the title picture and the counter)
 
-  else if (m.type === 'coverSel') { for (const k of ['title', 'ending']) if (Array.isArray(m[k])) { coverSel[k] = m[k].filter(x => typeof x === 'string'); if (!coverNoInit && m.no) coverNo[k] = +m.no[k] || 0; } coverNoInit = true; }
+  else if (m.type === 'coverSel') { for (const k of ['title', 'ending']) if (Array.isArray(m[k])) { coverSel[k] = m[k].filter(x => typeof x === 'string'); if (!coverNoInit && m.no) coverNo[k] = +m.no[k] || 0; } coverNoInit = true; if (coverKind && !warmMode) coverImage(coverKind, true).then(img => { if (img && coverKind) hud.setCoverImage(img); }); }      // (the choice arrives a moment after the start: a picture that is already shown is changed to the chosen one)
   else if (m.type === 'monPct') monAdd(Math.max(1, Math.round(opts.mon.need * (+m.pct || 25) / 100)));      // MON button of the phone: fills the MON bar by a part
   else if (m.type === 'previewItems') previewItems(Array.isArray(m.keys) ? m.keys : [], !!m.clean);
   else if (m.type === 'layoutEdit') setEditing(m.on, m.scene === 'results' || m.scene === 'events' ? m.scene : 'play', m.only);

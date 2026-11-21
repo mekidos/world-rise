@@ -384,7 +384,8 @@ const putExtra = (name, bufIn, ext) => {
 ipcMain.handle('extras:get', (_e, name) => { try { const f = extraFile(cleanName(name)); return f ? dataUrl(f) : null; } catch { return null; } });
 // ---- editor for the pictures and monster files (settings window) ----
 const EXTRA_NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'ufo_drop', 'cow', 'santa', 'satellite', 'hero', 'title', 'ending', 'w_kraken', 'w_golem', 'w_worm', 'w_maw', 'w_frost', 'w_meteor', 'w_station', 'w_hero', 'w_cat', 'cloud_heart', 'cloud_star', 'cloud_cat', 'cloud_rabbit', 'cloud_fish', 'cloud_smiley', 'cloud_moon', 'cloud_paw'];
-const IMG_EXT = /\.(svg|png|jpg|jpeg|webp)$/i, MIME = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
+const IMG_EXT = /\.(svg|png|jpg|jpeg|webp)$/i, MIME = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', mp4: 'video/mp4', webm: 'video/webm' };
+const VID_EXT = /\.(mp4|webm)$/i, COVER_EXT = /\.(svg|png|jpg|jpeg|webp|mp4|webm)$/i;      // (the title and closing picture can also be a short film that plays in a loop, without sound)
 const customDir = () => { const d = path.join(userDir('extras'), 'eigene'); fs.mkdirSync(d, { recursive: true }); return d; };
 const dataUrl = f => 'data:' + (MIME[path.extname(f).slice(1).toLowerCase()] || 'application/octet-stream') + ';base64,' + fs.readFileSync(f).toString('base64');
 // ---- several title / ending pictures: the standard picture (title.* / ending.*) and the files in the folders "titelbilder" / "abschlussbilder"; the settings choose which ones are shown ----
@@ -392,18 +393,19 @@ const coverDir = kind => { const d = path.join(userDir('extras'), kind === 'endi
 ipcMain.handle('covers:list', (_e, kind) => {
   try {
     const out = [], std = extraFile(kind === 'ending' ? 'ending' : 'title'); if (std) out.push({ id: 'std', file: 'Standardbild', url: dataUrl(std) });
-    for (const f of fs.readdirSync(coverDir(kind)).filter(f => IMG_EXT.test(f) && !/^Standardbild\./i.test(f)).slice(0, 40)) out.push({ id: f, file: f, url: dataUrl(path.join(coverDir(kind), f)) });
+    for (const f of fs.readdirSync(coverDir(kind)).filter(f => COVER_EXT.test(f) && !/^Standardbild\./i.test(f)).slice(0, 40)) out.push(VID_EXT.test(f) ? { id: f, file: f, video: true, url: null } : { id: f, file: f, url: dataUrl(path.join(coverDir(kind), f)) });      // (a film is not sent along: it would be too big for the list)
     return out;
   } catch { return []; }
 });
 ipcMain.handle('covers:get', (_e, kind, id) => { try { return dataUrl(path.join(coverDir(kind), path.basename(String(id)))); } catch { return null; } });
 ipcMain.handle('covers:add', async (_e, kind) => {
-  const r = await dialog.showOpenDialog(ctlWin, { title: 'Bilder wählen', filters: [{ name: 'Bilder', extensions: ['jpg', 'jpeg', 'png', 'webp', 'svg'] }], properties: ['openFile', 'multiSelections'] });
+  const r = await dialog.showOpenDialog(ctlWin, { title: 'Bilder wählen', filters: [{ name: 'Bilder und kurze Filme', extensions: ['jpg', 'jpeg', 'png', 'webp', 'svg', 'mp4', 'webm'] }], properties: ['openFile', 'multiSelections'] });
   if (r.canceled) return 0;
-  let n = 0; for (const f of r.filePaths) { fs.writeFileSync(path.join(coverDir(kind), path.basename(f)), shrinkBuf(fs.readFileSync(f), path.extname(f).slice(1).toLowerCase(), 1920)); n++; } return n;
+  let n = 0; for (const f of r.filePaths) { const b = fs.readFileSync(f); if (VID_EXT.test(f)) { if (b.length > 60e6) continue; fs.writeFileSync(path.join(coverDir(kind), path.basename(f)), b); } else fs.writeFileSync(path.join(coverDir(kind), path.basename(f)), shrinkBuf(b, path.extname(f).slice(1).toLowerCase(), 1920)); n++; } return n;
 });
 ipcMain.handle('covers:addData', (_e, kind, file, bytes) => {
-  const f = path.basename(String(file)); if (!IMG_EXT.test(f) || !bytes || bytes.length > 12e6) return false;
+  const f = path.basename(String(file)); if (!COVER_EXT.test(f) || !bytes || bytes.length > (VID_EXT.test(f) ? 60e6 : 12e6)) return false;
+  if (VID_EXT.test(f)) { fs.writeFileSync(path.join(coverDir(kind), f), Buffer.from(bytes)); return true; }
   fs.writeFileSync(path.join(coverDir(kind), f), shrinkBuf(Buffer.from(bytes), path.extname(f).slice(1).toLowerCase(), 1920)); return true;
 });
 ipcMain.handle('covers:del', (_e, kind, file) => { try { fs.unlinkSync(path.join(coverDir(kind), path.basename(String(file)))); return true; } catch { return false; } });
