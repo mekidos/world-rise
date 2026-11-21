@@ -624,6 +624,7 @@ ipcMain.handle('voice:bot', (_e, name) => voice.botName(String(name || '')));
 ipcMain.handle('voice:testInfo', () => voice.testInfo());
 ipcMain.handle('voice:testClear', () => voice.testClear());
 ipcMain.on('voice:idle', (_e, on) => { try { voice.setIdle(!!on); } catch { /* optional */ } });
+ipcMain.handle('voice:clearSaved', () => voice.clearSaved());
 ipcMain.handle('voice:names', () => voice.knownCount());
 ipcMain.handle('voice:clearNames', () => voice.clearKnown());
 ipcMain.handle('voice:check', () => voice.check());

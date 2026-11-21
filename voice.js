@@ -14,6 +14,9 @@ function cleanName(n, block) {
   if (words.some(w => low.includes(w))) return '';
   return s;
 }
+/** voice quality: fast = little work for the graphics card, high = the standard of the model, max = more calculation steps (finer sound, slower) */
+const QUALITY = { fast: { name: 'fast', q: '&cfg=1.0&steps=3' }, high: { name: 'high', q: '&cfg=1.5' }, max: { name: 'max', q: '&cfg=1.5&steps=10' } };
+const quality = () => QUALITY[opts().voiceQuality] || QUALITY.max;
 const opts = () => ((H && H.cfg().xopts) || {});
 const base = () => String(opts().voiceUrl || 'ws://127.0.0.1:3000').replace(/\/+$/, '');
 
@@ -23,7 +26,7 @@ function generate(text, tries = 2) {
     let ws, parts = [], done = false, timer;
     const end = v => { if (done) return; done = true; clearTimeout(timer); try { ws && ws.close(); } catch { /* already closed */ } resolve(v); };
     try {
-      const o = opts(), url = base() + '/stream?text=' + encodeURIComponent(text) + (o.voiceQuality === 'high' ? '&cfg=1.5' : '&cfg=1.0&steps=3') + (o.voiceName ? '&voice=' + encodeURIComponent(o.voiceName) : '');
+      const o = opts(), url = base() + '/stream?text=' + encodeURIComponent(text) + quality().q + (o.voiceName ? '&voice=' + encodeURIComponent(o.voiceName) : '');
       ws = new WebSocket(url); ws.binaryType = 'arraybuffer';
       timer = setTimeout(() => { H.send('voice-status', 'Zu langsam (über 25 s): der Satz wird nicht gesprochen. Die Grafikkarte ist wohl überlastet.'); parts = []; end(null); }, 25000);      // (a cut-off sentence is worse than none)
       const limit = Math.max(8, text.split(/\s+/).length * 1.2) * 48000;      // (a sentence much longer than it should be: the model ran away; it is thrown away and the server is told to stop)
@@ -39,7 +42,7 @@ const tplA = () => String(opts().voiceGreetA || 'Hi {name}!'), tplB = () => Stri
 const gkey = n => 'g1-' + hash(n ? tplA() : 'nf') + '-' + (n ? n.toLowerCase().replace(/[^a-z0-9À-ſ]+/g, '_') : 'newfriend');      // (the first half is kept per name and wording: the same name is instant the next time)
 const tail = () => ({ key: 'g2-' + hash(tplB()), text: tplB() });      // (the second half never changes: it is made once and then comes from the saved sounds)
 const testDir = () => path.join(H.dir('stimme'), 'test');      // the sounds of the bot names (a test): kept apart, so they are easy to delete
-const cacheFile = (key, test) => path.join(test ? testDir() : H.dir('stimme'), (key + '-' + (opts().voiceName || 'standard')).replace(/[^A-Za-z0-9_-]/g, '_') + '.pcm');      // (each voice has its own saved sounds)
+const cacheFile = (key, test) => path.join(test ? testDir() : H.dir('stimme'), (key + '-' + (opts().voiceName || 'standard') + '-' + quality().name).replace(/[^A-Za-z0-9_-]/g, '_') + '.pcm');      // (each voice has its own saved sounds)
 const readCache = (key, test) => { try { const b = fs.readFileSync(cacheFile(key, test)); return b.length ? b : null; } catch { return null; } };
 const writeCache = (key, pcm, test) => { try { fs.mkdirSync(test ? testDir() : H.dir('stimme'), { recursive: true }); fs.writeFileSync(cacheFile(key, test), pcm); } catch { /* the saved sounds are optional */ } };
 /** sound in the first 50 ms: speech starts later, this is the short music the model sometimes makes at the very beginning */
@@ -146,6 +149,8 @@ module.exports = {
   setIdle(on) { idle = !!on; if (idle) { try { ping(); } catch { /* optional */ } idleFill(); } },
   warm, noteName, botName, testInfo, testClear,
   knownCount() { return Object.keys(loadKnown()).length; },
+  /** deletes all saved voice sounds (not the list of names and not the bot test sounds) */
+  clearSaved() { let n = 0; try { const d = H.dir('stimme'); for (const f of fs.readdirSync(d)) if (/\.pcm$/i.test(f)) { try { fs.unlinkSync(path.join(d, f)); n++; } catch { /* in use */ } } } catch { /* none */ } return n; },
   clearKnown() { known = {}; saveKnownSoon(); return 0; },
   /** a new follower: "Welcome {name}!" (only the name is made new) + "Thank you for being here!" (saved) (once per name and program run) */
   greet(name) {
