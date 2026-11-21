@@ -657,7 +657,7 @@ function nextDemoCountry() {
   if (!demoBag.length) { const min = demoBigOnly(); demoBag = DEMO_COUNTRIES.filter(n => !min || (DEMO_SIZE.get(n) ?? 1e9) >= min); for (let i = demoBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [demoBag[i], demoBag[j]] = [demoBag[j], demoBag[i]]; } }
   return demoBag.pop();
 }
-const DEMO_USERS = ['Mia', 'Leon', 'Sofia', 'Noah', 'Emma', 'Lukas', 'Aylin', 'Mateo', 'Yuki', 'Omar', 'Chloe', 'Ivan', 'Zara', 'Diego', 'Hana', 'Tom'];
+const DEMO_USERS = ['Mia', 'Leon', 'Sofia', 'Noah', 'Emma', 'Lukas', 'Aylin', 'Mateo', 'Yuki', 'Omar'];      // (10 demo players)
 let demoTimer = null, demoLast = '', demoQuiet = false;
 function demoTick() {
   if (frozen || demoQuiet) { demoTimer = setTimeout(demoTick, 400); return; }      // (quiet: the demo viewers write nothing, the list that is already there is only worked off)      // paused game: no demo viewers either

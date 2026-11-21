@@ -477,7 +477,7 @@
       <b class="eh">Protokoll der simulierten Follower (mit Uhrzeit)</b>
       <div id="voiceLog" style="max-height:170px;overflow:auto;font:12px Consolas,monospace;background:#101018;border:1px solid var(--line);border-radius:6px;padding:6px;white-space:pre-wrap">Noch nichts. Schalte „Neue Follower simulieren“ ein und starte ein Spiel mit Bots.</div>
       <div class="row"><button class="sec" id="voiceLogClear">Protokoll leeren</button></div>
-      <div class="row"><button class="sec" id="voicePregenTest" title="Erzeugt die Begrüßung „Hi {Name}!“ für alle 100 Bots, die Demo-Spieler und die 100 Namen der Zuschauer-Simulation im Voraus. Die Töne liegen im Test-Ordner und lassen sich mit „Test-Töne der Bots löschen“ wieder entfernen.">Namen der Bots, Demo und Simulation vorab erzeugen</button></div>
+      <div class="row"><button class="sec" id="voicePregenTest" title="Erzeugt die Begrüßung „Hi {Name}!“ für alle 25 Bots, die 10 Demo-Spieler und die Namen der Zuschauer-Simulation im Voraus. Die Töne liegen im Test-Ordner und lassen sich mit „Test-Töne der Bots löschen“ wieder entfernen.">Namen der Bots, Demo und Simulation vorab erzeugen</button></div>
       <div class="row"><span id="voiceTestInfo" class="hint" style="margin:0">Test-Töne: ?</span><button class="sec" id="voiceTestClear" title="Löscht alle Töne der Bot-Namen (Ordner stimme/test). Die Töne der echten Zuschauer bleiben.">Test-Töne der Bots löschen</button></div>
       <label>Namen für die Begrüßung vorab erzeugen (z. B. deine Stammzuschauer, einer pro Zeile oder durch Komma getrennt)</label>
       <textarea data-xo="voiceNames" rows="2" style="width:100%" placeholder="z. B. Anna, Tom, Maria"></textarea>
@@ -507,7 +507,7 @@
 </div></section>
 <section class="blk " data-blk="bots" data-title="Bot-Spieler (virtuelle Zuschauer)"><div class="bb">
       <div class="status" id="botMonitor">Bot-Monitor: aus</div>
-      <p class="hint">Es gibt genau 100 verschiedene Bots mit Namen und einem von zehn kleinen Profilbildern. Sie schreiben abwechselnd in gemischter Reihenfolge ein Land (nie derselbe Bot zweimal hintereinander). Jede Eingabe gibt 10 Punkte, Bots verschenken nichts. Sie laufen im Spiel selbst, das Einstellungsfenster muss nicht offen sein.</p>
+      <p class="hint">Es gibt genau 25 verschiedene Bots mit Namen und einem von zehn kleinen Profilbildern. Sie schreiben abwechselnd in gemischter Reihenfolge ein Land (nie derselbe Bot zweimal hintereinander). Jede Eingabe gibt 10 Punkte, Bots verschenken nichts. Sie laufen im Spiel selbst, das Einstellungsfenster muss nicht offen sein.</p>
       <label class="sw"><input type="checkbox" data-xo="botsOn"><span class="tr"><i></i></span><em>Bot-Spieler aktiv</em></label>
       <b class="eh">Wann dürfen die Bots mitspielen?</b>
       <input type="hidden" data-xo="botScope" value="always">
