@@ -43,8 +43,8 @@ const writeCache = (key, pcm, test) => { try { fs.mkdirSync(test ? testDir() : H
 /** one part of a sentence: from the saved sounds, or made by the server (and saved) */
 async function partPcm(p) {
   if (p.key) { const c = readCache(p.key, p.test); if (c) { p.fromCache = true; return c; } }
-  H.send('voice-status', 'erzeuge: ' + p.text + ' ...');
-  const pcm = await generate(p.text); if (pcm && pcm.length && p.key) writeCache(p.key, pcm, p.test); return pcm;
+  H.send('voice-status', 'erzeuge: ' + p.text + ' ...'); const t0 = Date.now();
+  const pcm = await generate(p.text); if (p.live) H.send('voice-status', 'live erzeugt in ' + ((Date.now() - t0) / 1000).toFixed(1).replace('.', ',') + ' s: ' + p.text); if (pcm && pcm.length && p.key) writeCache(p.key, pcm, p.test); return pcm;
 }
 /** cuts the quiet part at the start and at the end of a sentence (the model leaves up to a second of silence there), so two halves join without a gap */
 function trimSilence(pcm) {
@@ -84,17 +84,23 @@ function noteName(raw) {
   return isNew;
 }
 /** a name of a bot or of the viewer simulation (a test of this speech system): once per name; the sound is made in advance (and spoken, when switched on) and kept in the folder stimme/test */
-const botSeen = new Set();
+const botSeen = new Set(), simSeen = new Set(); let lastSim = 0;
 function botName(raw) {
-  if (!H) return false; const o = opts(); if (!o.voiceBots) return false;
-  const n = cleanName(raw, o.voiceBlock), k = n.toLowerCase(); if (!n || botSeen.has(k)) return false; botSeen.add(k);
+  if (!H) return false; const o = opts();
+  const n = cleanName(raw, o.voiceBlock), k = n.toLowerCase(); if (!n) return false;
+  // a brand new follower is simulated: the greeting is made LIVE (nothing is taken from the saved sounds, nothing is saved), at most every few seconds like real followers; this shows whether the game stutters meanwhile
+  if (o.voiceBotsFollow && !simSeen.has(k) && Date.now() - lastSim >= Math.max(3, +o.voiceBotsFollowSec || 15) * 1000) {
+    simSeen.add(k); lastSim = Date.now(); H.send('voice-status', 'Simulierter neuer Follower: ' + n);
+    say(greetParts(n).map((p, i) => (i === 0 ? { text: p.text, key: null, live: true } : p)), 'greet');
+  }
+  if (!o.voiceBots || botSeen.has(k)) return false; botSeen.add(k);
   const p = greetParts(n); p[0] = { ...p[0], test: true };
   if (o.voiceBotsSpeak) return say(p, 'greet');
   if (bg.length < 60 && !readCache(p[0].key, true)) { bg.push({ parts: [p[0]], silent: true }); work(); }
   return true;
 }
 function testInfo() { try { const f = fs.readdirSync(testDir()); let b = 0; for (const x of f) { try { b += fs.statSync(path.join(testDir(), x)).size; } catch { /* gone */ } } return { files: f.length, bytes: b }; } catch { return { files: 0, bytes: 0 }; } }
-function testClear() { let n = 0; try { for (const x of fs.readdirSync(testDir())) { try { fs.unlinkSync(path.join(testDir(), x)); n++; } catch { /* in use */ } } } catch { /* no folder */ } botSeen.clear(); return n; }
+function testClear() { simSeen.clear(); let n = 0; try { for (const x of fs.readdirSync(testDir())) { try { fs.unlinkSync(path.join(testDir(), x)); n++; } catch { /* in use */ } } } catch { /* no folder */ } botSeen.clear(); return n; }
 function say(parts, kind) {
   if (queue.length >= MAX_QUEUE || (kind === 'country' && (queue.length >= 2 || busy))) return false;      // (nothing piles up: when it is too much, the new one is dropped)
   if (kind === 'greet' && parts.length > 1 && !readCache(parts[1].key)) queue.push({ parts: [parts[1]], silent: true });      // (the fixed half is not saved yet: it is made first, so there is no gap later)
