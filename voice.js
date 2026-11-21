@@ -32,7 +32,7 @@ function generate(text, tries = 2) {
   });
 }
 const hash = s => { let h = 5381; for (const ch of String(s)) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0; return h.toString(36); };
-const tplA = () => String(opts().voiceGreetA || 'Hi {name}, great to see you!'), tplB = () => String(opts().voiceGreetB || 'Thank you for being here!');      // (the two halves of the greeting can be changed in the settings)
+const tplA = () => String(opts().voiceGreetA || 'Hi {name}!'), tplB = () => String(opts().voiceGreetB || 'Great to see you, thank you for being here!');      // (the two halves of the greeting can be changed in the settings)
 const gkey = n => 'g1-' + hash(n ? tplA() : 'nf') + '-' + (n ? n.toLowerCase().replace(/[^a-z0-9À-ſ]+/g, '_') : 'newfriend');      // (the first half is kept per name and wording: the same name is instant the next time)
 const tail = () => ({ key: 'g2-' + hash(tplB()), text: tplB() });      // (the second half never changes: it is made once and then comes from the saved sounds)
 const cacheFile = key => path.join(H.dir('stimme'), (key + '-' + (opts().voiceName || 'standard')).replace(/[^A-Za-z0-9_-]/g, '_') + '.pcm');      // (each voice has its own saved sounds)
@@ -44,25 +44,41 @@ async function partPcm(p) {
   H.send('voice-status', 'erzeuge: ' + p.text + ' ...');
   const pcm = await generate(p.text); if (pcm && pcm.length && p.key) writeCache(p.key, pcm); return pcm;
 }
+/** cuts the quiet part at the start and at the end of a sentence (the model leaves up to a second of silence there), so two halves join without a gap */
+function trimSilence(pcm) {
+  const w = 240, n = Math.floor(pcm.length / 2), loud = i => { let m = 0; for (let j = i; j < Math.min(n, i + w); j++) m = Math.max(m, Math.abs(pcm.readInt16LE(j * 2))); return m > 350; };
+  let a = 0; while (a < n && !loud(a)) a += w; let b = n; while (b > a && !loud(b - w)) b -= w;
+  a = Math.max(0, a - 480); b = Math.min(n, b + 960);      // (a little air is kept: 20 ms in front, 40 ms behind)
+  return b - a > 2400 ? pcm.subarray(a * 2, b * 2) : pcm;
+}
 async function work() {
   if (busy) return; busy = true;
   while (queue.length) {
     const it = queue.shift();      // it.parts: the pieces of one sentence; each is sent as soon as it is ready (the first one starts to play while the next is made)
     for (const p of it.parts) {
       let pcm = null; try { pcm = await partPcm(p); } catch { pcm = null; }
-      if (pcm && pcm.length) { H.toGame('ctl', { type: 'voice', pcm, rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); H.send('voice-status', 'gesprochen: ' + p.text + (p.fromCache ? ' (aus dem Speicher)' : '')); }
+      if (it.silent) continue;      // (only made in advance and saved)
+      if (pcm && pcm.length) { pcm = trimSilence(pcm); H.toGame('ctl', { type: 'voice', pcm, rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); H.send('voice-status', 'gesprochen: ' + p.text + (p.fromCache ? ' (aus dem Speicher)' : '')); }
       else { H.send('voice-status', 'Kein Ton vom Sprachserver (läuft er? Adresse stimmt?)'); break; }
     }
   }
   busy = false;
 }
+/** makes the fixed half of the greeting (and "friend") in advance, so the second half follows at once, without waiting for the server */
+function warm() {
+  const o = opts(); if (!o.voiceFollow) return;
+  const need = [tail(), { text: 'Hi friend, great to see you!', key: gkey('') }].filter(p => !readCache(p.key));
+  if (need.length && queue.length < MAX_QUEUE) { queue.push({ parts: need, silent: true }); work(); }
+}
 function say(parts, kind) {
   if (queue.length >= MAX_QUEUE || (kind === 'country' && (queue.length >= 2 || busy))) return false;      // (nothing piles up: when it is too much, the new one is dropped)
+  if (kind === 'greet' && parts.length > 1 && !readCache(parts[1].key)) queue.push({ parts: [parts[1]], silent: true });      // (the fixed half is not saved yet: it is made first, so there is no gap later)
   queue.push({ parts }); work(); return true;
 }
 const greetParts = n => (n ? [{ text: tplA().replace(/\{name\}/gi, n), key: gkey(n) }, tail()] : [{ text: 'Hi friend, great to see you!', key: gkey('') }]);
 module.exports = {
-  init(h) { H = h; },
+  init(h) { H = h; setTimeout(() => { try { warm(); } catch { /* optional */ } }, 8000); },
+  warm,
   /** a new follower: "Welcome {name}!" (only the name is made new) + "Thank you for being here!" (saved) (once per name and program run) */
   greet(name) {
     const o = opts(); if (!o.voiceFollow) return false;

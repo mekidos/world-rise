@@ -1138,11 +1138,17 @@ if ($('optQuality') && api.getQuality) {
 // ================= speech output (experiment) =================
 {
   const st = t => { const e = $('voiceStat'); if (e) e.textContent = t; };
+  const LANG = { en: 'Englisch', in: 'Englisch (Indien)', de: 'Deutsch', fr: 'Französisch', it: 'Italienisch', jp: 'Japanisch', kr: 'Koreanisch', nl: 'Niederländisch', pl: 'Polnisch', pt: 'Portugiesisch', sp: 'Spanisch' };
+  const VOICES = ['en-Carter_man', 'en-Davis_man', 'en-Frank_man', 'en-Mike_man', 'en-Emma_woman', 'en-Grace_woman', 'in-Samuel_man', 'de-Spk0_man', 'de-Spk1_woman', 'fr-Spk0_man', 'fr-Spk1_woman', 'it-Spk0_woman', 'it-Spk1_man', 'jp-Spk0_man', 'jp-Spk1_woman', 'kr-Spk0_woman', 'kr-Spk1_man', 'nl-Spk0_man', 'nl-Spk1_woman', 'pl-Spk0_man', 'pl-Spk1_woman', 'pt-Spk0_woman', 'pt-Spk1_man', 'sp-Spk0_woman', 'sp-Spk1_man'];
+  const label = v => { const m = /^([a-z]+)-(.+?)_(man|woman)$/.exec(v); return m ? (LANG[m[1]] || m[1]) + ': ' + m[2] + ' (' + (m[3] === 'man' ? 'Mann' : 'Frau') + ')' : v; };
+  const sel = $('voiceName');
+  const addVoice = v => { if (sel && ![...sel.options].some(o => o.value === v)) sel.add(new Option(label(v), v)); };
+  if (sel) { sel.add(new Option('Standard des Servers (Carter)', '')); VOICES.forEach(addVoice); }
   if ($('voiceTestGreet')) {
     const alive = async () => { st('prüfe den Sprachserver ...'); const r = await api.voiceCheck(); if (!r.ok) st('Kein Sprachserver gefunden unter ' + (document.querySelector('[data-xo="voiceUrl"]').value || 'ws://127.0.0.1:3000') + '. Er muss zuerst gestartet werden (siehe Hinweis unten). Fehler: ' + r.error); return r.ok; };
     $('voiceTestGreet').onclick = async () => { if (!await alive()) return; st('wird erzeugt und gesprochen ...'); st((await api.voiceSay($('voiceTestName').value, '', 'greet')) ? 'in der Warteschlange' : 'Warteschlange voll'); };
     $('voiceTestCountry').onclick = async () => { if (!await alive()) return; st('wird erzeugt und gesprochen ...'); await api.voiceTestCountry('Brazil'); };
-    $('voiceCheck').onclick = async () => { st('prüfe ...'); const r = await api.voiceCheck(); if (r.ok && $('voiceList')) { $('voiceList').textContent = ''; for (const v of r.voices) { const o = document.createElement('option'); o.value = v; $('voiceList').appendChild(o); } } st(r.ok ? 'Server läuft. Stimmen: ' + (r.voices.slice(0, 8).join(', ') || '-') + ' (Standard: ' + r.def + ')' : 'Server nicht erreichbar (' + r.error + ')'); };
+    $('voiceCheck').onclick = async () => { st('prüfe ...'); const r = await api.voiceCheck(); if (r.ok) r.voices.forEach(addVoice); st(r.ok ? 'Server läuft. Stimmen: ' + (r.voices.slice(0, 8).join(', ') || '-') + ' (Standard: ' + r.def + ')' : 'Server nicht erreichbar (' + r.error + ')'); };
     $('voicePregen').onclick = async () => { st('erzeuge ...'); const r = await api.voicePregen(); st(r.error ? 'Server nicht erreichbar' : 'fertig: ' + r.done + ' von ' + r.total + ' Sätzen'); };
     api.onVoiceProgress(p => st('erzeuge ' + p.done + ' / ' + p.total));
     api.onVoiceStatus(t => st(t));
