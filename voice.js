@@ -31,6 +31,7 @@ function generate(text, tries = 2) {
     } catch { end(null); }
   });
 }
+const gkey = n => 'g-' + (n ? n.toLowerCase().replace(/[^a-z0-9À-ſ]+/g, '_') : 'newfriend');      // (greetings are kept too: the same name is instant the next time)
 const cacheFile = key => path.join(H.dir('stimme'), (key + '-' + (opts().voiceName || 'standard')).replace(/[^A-Za-z0-9_-]/g, '_') + '.pcm');      // (each voice has its own saved sounds)
 
 async function work() {
@@ -38,10 +39,10 @@ async function work() {
   while (queue.length) {
     const it = queue.shift(); let pcm = null;
     try {
-      if (it.key) { try { pcm = fs.readFileSync(cacheFile(it.key)); } catch { /* not made yet */ } }
-      if (!pcm) { pcm = await generate(it.text); if (pcm && pcm.length && it.key) { try { fs.mkdirSync(H.dir('stimme'), { recursive: true }); fs.writeFileSync(cacheFile(it.key), pcm); } catch { /* cache is optional */ } } }
+      if (it.key) { try { pcm = fs.readFileSync(cacheFile(it.key)); it.fromCache = true; } catch { /* not made yet */ } }
+      if (!pcm) { H.send('voice-status', 'erzeuge: ' + it.text + ' ...'); pcm = await generate(it.text); if (pcm && pcm.length && it.key) { try { fs.mkdirSync(H.dir('stimme'), { recursive: true }); fs.writeFileSync(cacheFile(it.key), pcm); } catch { /* cache is optional */ } } }
     } catch { pcm = null; }
-    if (pcm && pcm.length) H.toGame('ctl', { type: 'voice', pcm, rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) });
+    if (pcm && pcm.length) { H.toGame('ctl', { type: 'voice', pcm, rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); H.send('voice-status', 'gesprochen: ' + it.text + (it.fromCache ? ' (aus dem Speicher)' : '')); }
     else H.send('voice-status', 'Kein Ton vom Sprachserver (läuft er? Adresse stimmt?)');
   }
   busy = false;
@@ -56,9 +57,9 @@ module.exports = {
   greet(name) {
     const o = opts(); if (!o.voiceFollow) return false;
     const n = cleanName(name, o.voiceBlock), k = (n || '#').toLowerCase(); if (n && greeted.has(k)) return false; if (n) greeted.add(k);
-    return say(n ? 'Welcome ' + n + ', thank you for being here!' : 'Welcome, new friend!', null, 'greet');
+    return say(n ? 'Welcome ' + n + ', thank you for being here!' : 'Welcome, new friend!', gkey(n), 'greet');
   },
-  testGreet(name) { const n = cleanName(name, opts().voiceBlock); return say(n ? 'Welcome ' + n + ', thank you for being here!' : 'Welcome, new friend!', null, 'greet'); },
+  testGreet(name) { const n = cleanName(name, opts().voiceBlock); return say(n ? 'Welcome ' + n + ', thank you for being here!' : 'Welcome, new friend!', gkey(n), 'greet'); },
   /** a country name (fixed text: the sound is made once and kept in the folder "stimme") */
   country(id, name) { if (!opts().voiceCountries) return false; return say('And the country is ' + name + '!', 'c-' + id, 'country'); },
   testCountry(name) { return say('And the country is ' + name + '!', null, 'greet'); },
@@ -66,10 +67,12 @@ module.exports = {
   /** makes the sound of every country in advance (so nothing has to wait during the game) */
   async pregen(progress) {
     let list = []; try { list = H.countries(); } catch { /* none */ }
+    const names = String(opts().voiceNames || '').split(/[\n,;]+/).map(x => cleanName(x, opts().voiceBlock)).filter(Boolean);
+    list = list.map(c => ({ key: 'c-' + c.id, text: 'And the country is ' + c.name + '!' })).concat([{ key: gkey(''), text: 'Welcome, new friend!' }], names.map(x => ({ key: gkey(x), text: 'Welcome ' + x + ', thank you for being here!' })));
     let n = 0, fail = 0;
     for (const c of list) {
-      const key = 'c-' + c.id; let have = false; try { have = fs.statSync(cacheFile(key)).size > 0; } catch { /* missing */ }
-      if (!have) { const pcm = await generate('And the country is ' + c.name + '!'); if (pcm && pcm.length) { try { fs.mkdirSync(H.dir('stimme'), { recursive: true }); fs.writeFileSync(cacheFile(key), pcm); } catch { fail++; } } else { fail++; if (fail >= 3 && n === 0) return { done: 0, total: list.length, error: true }; } }
+      const key = c.key; let have = false; try { have = fs.statSync(cacheFile(key)).size > 0; } catch { /* missing */ }
+      if (!have) { const pcm = await generate(c.text); if (pcm && pcm.length) { try { fs.mkdirSync(H.dir('stimme'), { recursive: true }); fs.writeFileSync(cacheFile(key), pcm); } catch { fail++; } } else { fail++; if (fail >= 3 && n === 0) return { done: 0, total: list.length, error: true }; } }
       n++; progress && progress(n, list.length);
     }
     return { done: n, total: list.length, error: false };

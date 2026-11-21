@@ -454,8 +454,10 @@
       <div class="row"><span>Lautstärke der Stimme</span><input type="range" data-xo="voiceVol" min="0" max="150" step="1" value="80" style="width:180px"><span class="rv"></span><span>%</span></div>
       <label>Sperrliste (Wörter, die in einem Namen nicht gesprochen werden; durch Komma oder Zeilen getrennt. Solche Namen werden zu „new friend“)</label>
       <textarea data-xo="voiceBlock" rows="2" style="width:100%"></textarea>
+      <label>Namen für die Begrüßung vorab erzeugen (z. B. deine Stammzuschauer, einer pro Zeile oder durch Komma getrennt)</label>
+      <textarea data-xo="voiceNames" rows="2" style="width:100%" placeholder="z. B. Anna, Tom, Maria"></textarea>
       <div class="row" style="margin-top:8px"><input type="text" id="voiceTestName" value="Anna" style="width:130px"><button class="sec" id="voiceTestGreet">Begrüßung testen</button><button class="sec" id="voiceTestCountry">Ländernamen testen (Brazil)</button></div>
-      <div class="row"><button class="sec" id="voiceCheck">Server prüfen</button><button class="sec" id="voicePregen" title="Erzeugt den Ton aller Länder einmal im Voraus und speichert ihn. Dann gibt es später keine Wartezeit.">Alle Ländernamen vorab erzeugen</button><span id="voiceStat" class="hint" style="margin:0"></span></div>
+      <div class="row"><button class="sec" id="voiceCheck">Server prüfen</button><button class="sec" id="voicePregen" title="Erzeugt den Ton aller Länder, von „Welcome, new friend!“ und der Namen oben einmal im Voraus und speichert ihn. Dann gibt es später keine Wartezeit.">Länder und Begrüßungen vorab erzeugen</button><span id="voiceStat" class="hint" style="margin:0"></span></div>
       <p class="hint">Server starten (einmalig installiert mit <code>pip install -e .[streamingtts]</code>): <code>python demo/vibevoice_realtime_demo.py --model_path microsoft/VibeVoice-Realtime-0.5B</code>. Namen mit Emojis, Unterstrichen oder fremden Schriftzeichen werden bereinigt, ein leerer Rest ergibt „Welcome, new friend!“. Alles läuft in einer Warteschlange, nichts überlappt.</p>
 </div></section>
 <section class="blk " data-blk="duel2" data-title="Duell-Balken: neue Zusätze"><div class="bb">

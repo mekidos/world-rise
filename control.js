@@ -1143,7 +1143,7 @@ if ($('optQuality') && api.getQuality) {
     $('voiceTestGreet').onclick = async () => { if (!await alive()) return; st('wird erzeugt und gesprochen ...'); st((await api.voiceSay($('voiceTestName').value, '', 'greet')) ? 'in der Warteschlange' : 'Warteschlange voll'); };
     $('voiceTestCountry').onclick = async () => { if (!await alive()) return; st('wird erzeugt und gesprochen ...'); await api.voiceTestCountry('Brazil'); };
     $('voiceCheck').onclick = async () => { st('prüfe ...'); const r = await api.voiceCheck(); if (r.ok && $('voiceList')) { $('voiceList').textContent = ''; for (const v of r.voices) { const o = document.createElement('option'); o.value = v; $('voiceList').appendChild(o); } } st(r.ok ? 'Server läuft. Stimmen: ' + (r.voices.slice(0, 8).join(', ') || '-') + ' (Standard: ' + r.def + ')' : 'Server nicht erreichbar (' + r.error + ')'); };
-    $('voicePregen').onclick = async () => { st('erzeuge ...'); const r = await api.voicePregen(); st(r.error ? 'Server nicht erreichbar' : 'fertig: ' + r.done + ' von ' + r.total + ' Ländern'); };
+    $('voicePregen').onclick = async () => { st('erzeuge ...'); const r = await api.voicePregen(); st(r.error ? 'Server nicht erreichbar' : 'fertig: ' + r.done + ' von ' + r.total + ' Sätzen'); };
     api.onVoiceProgress(p => st('erzeuge ' + p.done + ' / ' + p.total));
     api.onVoiceStatus(t => st(t));
   }
