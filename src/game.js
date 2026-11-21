@@ -47,7 +47,7 @@ const opts = {
     kraken: true, golem: true, worm: true, maw: true, frost: true, mypic: true,
     roseBonus: true, wfx_pop: false, monBar: true, monReset: true, wfx_alarm: true, wfx_drop: true, wfx_roll: true, wfx_portal: true, wfx_avatars: true, wfx_intro: true },
   coinPts: 1,      // points per coin of a gift
-  x: { landFx: 'off', lfx_rim: true, botScope: 'always', botLow: true, botLowN: 6, botQueue: 1, botPauseOn: true, botMonCapOn: true, botMonCap: 70, simOn: false, simPreset: 'low', simViewers: 20, simGifts: true, botsOn: false, botSpeed: 6, botMon: false, botMonPct: 10, botFill: true, botQuiet: 10, botBalance: true, botActive: 40, botPause: 15, botWave: false, botWaveMin: 5, botCountries: '', endOn: false, endBy: 'minutes', endMinutes: 60, endCustom: 5, giftEv1Name: 'Corgi', giftEv1Kind: 'santa', giftEv2Name: '', giftEv2Kind: 'off', giftEv3Name: '', giftEv3Kind: 'off', santaAt: 0, cowsAt: 2.0, titleLikes: false, titleLikesNeed: 100, dustStyle: '1', monRoar: true, stationOld: true, mawLead: 0.4, stationDelay: 0, thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
+  x: { botBigOnly: true, botMinArea: 300, landFx: 'off', lfx_rim: true, botScope: 'always', botLow: true, botLowN: 6, botQueue: 1, botPauseOn: true, botMonCapOn: true, botMonCap: 70, simOn: false, simPreset: 'low', simViewers: 20, simGifts: true, botsOn: false, botSpeed: 6, botMon: false, botMonPct: 10, botFill: true, botQuiet: 10, botBalance: true, botActive: 40, botPause: 15, botWave: false, botWaveMin: 5, botCountries: '', endOn: false, endBy: 'minutes', endMinutes: 60, endCustom: 5, giftEv1Name: 'Corgi', giftEv1Kind: 'santa', giftEv2Name: '', giftEv2Kind: 'off', giftEv3Name: '', giftEv3Kind: 'off', santaAt: 0, cowsAt: 2.0, titleLikes: false, titleLikesNeed: 100, dustStyle: '1', monRoar: true, stationOld: true, mawLead: 0.4, stationDelay: 0, thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
   rosePts: 50,
   doomSec: 3,      // seconds between the bursting of the globe and its rebuilding (then the result screen follows)
   mon: { need: 100, gap: 0 },      // the MON bar: how many times the word must be typed, and the pause (seconds) one viewer has to keep
@@ -395,7 +395,15 @@ async function handleMessage(m, real = false) {
 
 // ---- bot players: 100 invented viewers who type country names so that something always happens ----
 // They step back by themselves: when the real viewers already name enough countries, while real viewers write (fill mode: only after a quiet time), while the director is busy, and in regular pauses (the globe is shown whole and the small events come).
-let allCountries = [];
+let allCountries = [], countrySize = {};      // countrySize: id -> the largest piece of the country in km2 (assets/country_size.json)
+{ const z = new XMLHttpRequest(); z.open('GET', 'assets/country_size.json'); z.responseType = 'json'; z.onload = () => { if (z.response) countrySize = z.response; }; z.send(); }
+/** a random country for the artificial players: only large ones (the size is set in the bot block); a small country or small islands would look poor when the camera shows them */
+function bigPick() {
+  const x = opts.x, min = x.botBigOnly === false ? 0 : Math.max(0, +x.botMinArea || 300);
+  for (let i = 0; i < 60; i++) { const c = allCountries[Math.floor(Math.random() * allCountries.length)]; if (!min || (countrySize[c.id] ?? 1e9) >= min) return c; }
+  return allCountries[Math.floor(Math.random() * allCountries.length)];
+}
+const isBigEnough = c => { const x = opts.x, min = x.botBigOnly === false ? 0 : Math.max(0, +x.botMinArea || 300); return !min || (countrySize[c.id] ?? 1e9) >= min; };
 let duelBonus = null, duelBonusCool = 0;      // the comeback bonus of the duel: { id, until }
 setInterval(() => { if (duelBonus && performance.now() > duelBonus.until) { duelBonus = null; rankDirty = true; } else if (duelBonus) rankDirty = true; }, 1000);
 const BOT_STATES = { aus: 'aus', write: 'schreiben', pause: 'Pause (kleine Ereignisse)', quiet: 'still: echte Zuschauer schreiben', brake: 'Bremse: Länder warten auf ihre Anzeige', low: 'still: genug Länder werden genannt', wait: 'Spiel wartet / Rundenstart', scope: 'aus: nicht im gewählten Einsatz (Live / Test)' };
@@ -417,8 +425,8 @@ const bot = {
   },
   country() {
     const x = opts.x;
-    if (x.botCountries && Math.random() < 0.6) { const l = String(x.botCountries).split(/[,;\n]/).map(s => s.trim()).filter(Boolean); if (l.length) { const c = findCountry(l[Math.floor(Math.random() * l.length)]); if (c) return c; } }
-    const pick = () => allCountries[Math.floor(Math.random() * allCountries.length)];
+    if (x.botCountries && Math.random() < 0.6) { const l = String(x.botCountries).split(/[,;\n]/).map(s => s.trim()).filter(Boolean); if (l.length) { const c = findCountry(l[Math.floor(Math.random() * l.length)]); if (c && isBigEnough(c)) return c; } }
+    const pick = () => bigPick();
     let best = pick();
     if (x.botBalance !== false) for (let i = 0; i < 2; i++) { const c = pick(); if (((scores.get(c.id) || {}).pts || 0) < ((scores.get(best.id) || {}).pts || 0)) best = c; }      // balance: of three chosen countries the one with the fewest points
     return best;
@@ -473,11 +481,11 @@ const sim = { nextGift: 0, trend: [], trendAt: 0, last: new Map(), n: 0, viewers
   },
   text(i) {
     const now = performance.now();
-    if (now - this.trendAt > 40000) { this.trendAt = now; this.trend = [0, 1, 2].map(() => allCountries[Math.floor(Math.random() * allCountries.length)]); }
+    if (now - this.trendAt > 40000) { this.trendAt = now; this.trend = [0, 1, 2].map(() => bigPick()); }
     const r = Math.random();
     if (r < 0.05) return 'MON';
     if (r < 0.15) return SIM_CHAT[Math.floor(Math.random() * SIM_CHAT.length)];
-    let c = this.last.has(i) && Math.random() < 0.15 ? this.last.get(i) : Math.random() < 0.4 ? this.trend[Math.floor(Math.random() * 3)] : allCountries[Math.floor(Math.random() * allCountries.length)];
+    let c = this.last.has(i) && Math.random() < 0.15 ? this.last.get(i) : Math.random() < 0.4 ? this.trend[Math.floor(Math.random() * 3)] : bigPick();
     if (!c) return 'hello';
     this.last.set(i, c);
     const f = Math.random();

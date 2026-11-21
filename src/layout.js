@@ -38,6 +38,7 @@ export const LAYOUT_ITEMS = [
 const CSS = `
   .lay-edit { position:absolute; inset:0; z-index:999; pointer-events:auto; cursor:default; }
   .lay-box { position:absolute; border:0.3vw dashed #38ff5e; background:#38ff5e14; border-radius:0.6vw; cursor:move; box-sizing:border-box; }
+  .lay-box.sel { border-style:solid; box-shadow:0 0 0 0.35vw #fff7, 0 0 1.6vw #38ff5e; }
   .lay-box:hover, .lay-box.drag { background:#38ff5e30; border-style:solid; }
   .lay-box b { position:absolute; left:0; top:-3.2vw; font:700 2vw "Segoe UI",sans-serif; color:#04170a; background:#38ff5e; padding:0.2vw 0.9vw; border-radius:0.5vw; white-space:nowrap; pointer-events:none; }
   .lay-box i { position:absolute; right:-1.3vw; bottom:-1.3vw; width:2.6vw; height:2.6vw; background:#38ff5e; border:0.3vw solid #04170a; border-radius:50%; cursor:nwse-resize; }
@@ -110,19 +111,28 @@ export function createLayout(hud, o) {
     }
     edit.raf = requestAnimationFrame(frame);
   }
+  function selectBox(k) { if (!edit) return; edit.sel = k; for (const [kk, b] of Object.entries(edit.boxes)) b.classList.toggle('sel', kk === k); }
+  window.addEventListener('keydown', ev => {      // arrow keys: move the picked picture bit by bit (the value is saved a moment later)
+    if (!edit || !edit.sel || !/^Arrow(Left|Right|Up|Down)$/.test(ev.key)) return;
+    const k = edit.sel, v = get(k), st = ev.shiftKey ? 0.5 : ev.altKey ? 0.02 : 0.1;
+    ev.preventDefault();
+    put(k, { ...v, x: v.x + (ev.key === 'ArrowRight' ? st : ev.key === 'ArrowLeft' ? -st : 0), y: v.y + (ev.key === 'ArrowDown' ? st : ev.key === 'ArrowUp' ? -st : 0) });
+    edit.wLast = Date.now(); edit.wDirty = true;
+    if (!edit.wIv) { const ed = edit; ed.wIv = setInterval(() => { if (ed.wDirty && Date.now() - ed.wLast > 300) { ed.wDirty = false; clearInterval(ed.wIv); ed.wIv = null; o.changed(lay); } }, 100); }
+  });
   function start(sc, only) {
     scene = sc || 'play'; onlyKeys = Array.isArray(only) && only.length ? only : null;
     if (edit) { cancelAnimationFrame(edit.raf); edit.root.remove(); edit = null; }      // restart with another selection
     hud.classList.add('lay-on');
     const root = document.createElement('div'); root.className = 'lay-edit';
     const help = document.createElement('div'); help.className = 'lay-help';
-    help.textContent = 'Verschieben: ziehen · Größe: Mausrad oder grünen Punkt ziehen · Doppelklick: zurück an den Anfang';
+    help.textContent = 'Verschieben: ziehen, dann Pfeiltasten für Feinarbeit (Umschalt: größer, Alt: winzig) · Größe: Mausrad oder grünen Punkt · Doppelklick: zurück';
     edit = { root, boxes: {} };
     for (const [k, , name] of LAYOUT_ITEMS) {
       const box = document.createElement('div'); box.className = 'lay-box';
       box.innerHTML = '<b></b><i></i>'; box.firstChild.textContent = name;
       box.addEventListener('pointerdown', ev => {
-        ev.preventDefault(); box.setPointerCapture(ev.pointerId); box.classList.add('drag');
+        ev.preventDefault(); box.setPointerCapture(ev.pointerId); box.classList.add('drag'); selectBox(k);      // (the picked one can be moved on with the arrow keys)
         const H = hud.getBoundingClientRect(), v0 = { ...get(k) }, x0 = ev.clientX, y0 = ev.clientY, sizing = ev.target.tagName === 'I';
         const r = box.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, d0 = Math.hypot(x0 - cx, y0 - cy) || 1;
         const move = e2 => {

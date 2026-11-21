@@ -411,6 +411,17 @@
         <option value="off">Kein Zusatzeffekt</option>
       </select>
       <p class="hint">Atlantis bekommt immer Seifenblasen, kein anderes Land.</p>
+
+</div></section>
+<section class="blk " data-blk="duel2" data-title="Duell-Balken: neue Zusätze"><div class="bb">
+      <p class="hint">Vier Zusätze für den Duell-Balken (Platz 1 gegen Platz 2). Der Balken selbst wird bei „Spielideen“ eingeschaltet. Jeder Zusatz lässt sich einzeln an- und ausschalten.</p>
+      <label class="chk"><input type="checkbox" class="flag" data-flag="duelBonus" checked> Duell: Comeback-Bonus (das weit zurückliegende Land bekommt 10 Sekunden doppelte Punkte, mit Anzeige am Balken)</label>
+      <label class="chk"><input type="checkbox" class="flag" data-flag="duelHot" checked> Duell: Kopf-an-Kopf-Flamme (liegen die Länder dicht beisammen, brennt der Balken)</label>
+      <label class="chk"><input type="checkbox" class="flag" data-flag="duelFans" checked> Duell: die drei besten Unterstützer mit Profilbild bei jedem Land</label>
+      <label class="chk"><input type="checkbox" class="flag" data-flag="duelSwap" checked> Duell: Führungswechsel (das VS blitzt auf, die Flaggen schütteln sich)</label>
+</div></section>
+<section class="blk " data-blk="landfx" data-title="Zehn Effekte am Land"><div class="bb">
+      <p class="hint">Was zusätzlich passiert, wenn ein Land Punkte bekommt und hochschnellt. Schalte beliebig viele gleichzeitig ein.</p>
       <b class="eh">Zusatzeffekte am Land, wenn es hochschnellt (jeder einzeln an- oder ausschaltbar, auch mehrere zugleich)</b>
       <label class="chk"><input type="checkbox" data-xo="lfx_rim" checked> Rand blinkt kurz auf (leuchtende Ränder)</label>
       <label class="chk"><input type="checkbox" data-xo="lfx_ring"> Schockwellen-Ring läuft vom Land nach außen</label>
@@ -425,7 +436,6 @@
       <label class="chk"><input type="checkbox" data-xo="lfx_scan"> Hologramm-Scan streicht über das Land</label>
       <label style="margin-top:8px">Staubwolken (zusätzlich, ein Stil)</label>
       <select data-xo="landFx"><option value="off" selected>Aus</option><option value="d1">Erdstaub (braun)</option><option value="d2">Sandstaub (hell)</option><option value="d3">Vulkanasche (dunkelgrau)</option><option value="d4">Rote Wüstenerde</option><option value="d5">Weiße Rauchwolken</option><option value="d6">Grauer Betonstaub</option><option value="d7">Goldener Glitzerstaub</option><option value="d8">Schlammspritzer</option><option value="d9">Steinbrocken und Staub</option><option value="d10">Glut und Asche</option><option value="mix">Abwechselnd (jedes Mal ein anderer Stil)</option></select>
-
 </div></section>
 <section class="blk " data-blk="bots" data-title="Bot-Spieler (virtuelle Zuschauer)"><div class="bb">
       <div class="status" id="botMonitor">Bot-Monitor: aus</div>
@@ -453,6 +463,9 @@
       <div class="choice" data-for="botMonLevel"><button type="button" data-v="soft">Sanft</button><button type="button" data-v="mid">Mittel</button><button type="button" data-v="strong">Stark</button></div>
       <label class="sw"><input type="checkbox" data-xo="botMonCapOn" checked><span class="tr"><i></i></span><em>Obergrenze: die Bots füllen die MON-Leiste nur bis zu diesem Stand (den Rest müssen echte Zuschauer schaffen, damit das Glücksrad nicht zu früh kommt)</em></label>
       <div class="row"><span>Höchstens</span><input type="number" data-xo="botMonCap" min="1" max="100" value="70" style="width:70px"><span>% der Leiste</span></div>
+      <b class="eh">Welche Länder?</b>
+      <label class="sw"><input type="checkbox" data-xo="botBigOnly" checked><span class="tr"><i></i></span><em>Alle künstlichen Spieler (Bots, Zuschauer-Simulation, Demo) vergeben Punkte nur an große Länder. Kleine Länder und kleine Inseln sehen von der Kamera gezeigt nicht gut aus.</em></label>
+      <div class="row"><span>Größtes zusammenhängendes Stück mindestens</span><input type="number" data-xo="botMinArea" min="1" max="100000" value="300" style="width:80px"><span>km² (Andorra ≈ 440 ist noch dabei, Aruba ≈ 150 nicht; mehrere kleine Inseln zählen als klein)</span></div>
       <b class="eh">Mehr Abwechslung</b>
       <label class="sw"><input type="checkbox" data-xo="botBalance" checked><span class="tr"><i></i></span><em>Ausgleich: die Bots wählen eher Länder mit wenig Punkten, damit nicht eines weit vorn liegt</em></label>
       <label class="sw"><input type="checkbox" data-xo="botWave"><span class="tr"><i></i></span><em>Wellen: alle paar Minuten ein kurzer Ansturm auf zwei Länder (der Duellbalken bewegt sich)</em></label>
@@ -495,10 +508,6 @@
             <label class="chk"><input type="checkbox" class="flag" data-flag="howTo" checked> Spielanleitung 5 Sekunden vor jeder Runde (die Uhr startet danach)</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="thanks" checked> Dank für Geschenke einblenden</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="duel"> Duell-Balken: Platz 1 gegen Platz 2</label>
-            <label class="chk" style="margin-left:22px"><input type="checkbox" class="flag" data-flag="duelBonus" checked> Duell: Comeback-Bonus (das weit zurückliegende Land bekommt 10 Sekunden doppelte Punkte, mit Anzeige am Balken)</label>
-            <label class="chk" style="margin-left:22px"><input type="checkbox" class="flag" data-flag="duelHot" checked> Duell: Kopf-an-Kopf-Flamme (liegen die Länder dicht beisammen, brennt der Balken)</label>
-            <label class="chk" style="margin-left:22px"><input type="checkbox" class="flag" data-flag="duelFans" checked> Duell: die drei besten Unterstützer mit Profilbild bei jedem Land</label>
-            <label class="chk" style="margin-left:22px"><input type="checkbox" class="flag" data-flag="duelSwap" checked> Duell: Führungswechsel (das VS blitzt auf, die Flaggen schütteln sich)</label>
             <label class="chk"><input type="checkbox" class="flag" data-flag="podium"> Podest der 3 besten Spieler im Endbild, Stern vor ihrem Namen in der nächsten Runde</label>
           </div>
         </div>

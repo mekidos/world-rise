@@ -14,6 +14,7 @@ const DEFAULT_TABS = [
   { id: 'chat', name: 'TikTok-Chat', blocks: ['chat'] },
   { id: 'round', name: 'Runde', blocks: ['round'] },
   { id: 'test', name: 'Test', blocks: ['showall', 'covers', 'test', 'bots', 'botsim', 'bottest'] },
+  { id: 'new1', name: '1', blocks: ['duel2', 'landfx'] },      // everything that is new is first put into the tab called "1" (there it is easy to find)
   { id: 'audio', name: 'Musik und Ton', blocks: ['music', 'sounds', 'audioout'] },
   { id: 'look', name: 'Aussehen', blocks: ['hit', 'giftev', 'ideas', 'details', 'globeev', 'wheelfx', 'monbar', 'avatar', 'picedit', 'cloudpics', 'texts'] },
   { id: 'doomtab', name: 'DOOM', blocks: ['doom', 'wheelfx', 'blackfx', 'wheelicons', 'monbar'] },
@@ -67,7 +68,7 @@ function normalize(saved) {
   }
   if (!t.find(x => x.id === '__gear')) t.unshift({ id: '__gear', name: '\u2699', cols: [] });
   for (const d of DEFAULT_TABS) for (const b of d.blocks) if (!seen.has(b) && !HIDE.has(b)) {      // new blocks go to the tab where they belong by default, or the first tab
-    const x = (['bots', 'botsim', 'bottest'].includes(b) && t.find(q => /bot/i.test(q.name))) || (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (['doom', 'wheelicons'].includes(b) && t.find(q => /^doom$/i.test(q.name))) || (b === 'covers' && t.find(q => /^aussehen$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
+    const x = (['duel2', 'landfx'].includes(b) && t.find(q => q.name.trim() === '1')) || (['bots', 'botsim', 'bottest'].includes(b) && t.find(q => /bot/i.test(q.name))) || (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (['doom', 'wheelicons'].includes(b) && t.find(q => /^doom$/i.test(q.name))) || (b === 'covers' && t.find(q => /^aussehen$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
   }
   const gi = t.findIndex(x => x.id === '__gear'); if (gi > 0) t.unshift(...t.splice(gi, 1));
   t[0].name = '\u2699';
@@ -636,10 +637,14 @@ setInterval(() => { if (Date.now() - lastStatusAt > 2000) $('audioStatus').textC
 // Demo: all countries of the game, shuffled; every country comes once before any comes a second time.
 let DEMO_COUNTRIES = ['Germany', 'Brazil', 'Japan', 'South Africa', 'Mexico', 'France', 'Kenya', 'India', 'Peru', 'Norway'];
 (() => { const x = new XMLHttpRequest(); x.open('GET', 'assets/countries.min.json'); x.responseType = 'json';
-  x.onload = () => { if (Array.isArray(x.response) && x.response.length) { DEMO_COUNTRIES = x.response.map(c => c.name); demoBag = []; } }; x.send(); })();
+  x.onload = () => { if (Array.isArray(x.response) && x.response.length) { const all = x.response; DEMO_COUNTRIES = all.map(c => c.name); demoBag = [];
+    const z = new XMLHttpRequest(); z.open('GET', 'assets/country_size.json'); z.responseType = 'json';      // the size of the largest piece of every country (km2): the demo only uses large countries
+    z.onload = () => { if (z.response) { DEMO_SIZE = new Map(all.map(c => [c.name, z.response[c.id] ?? 1e9])); demoBag = []; } }; z.send(); } }; x.send(); })();
+let DEMO_SIZE = new Map();
+const demoBigOnly = () => { const f = document.querySelector('[data-xo="botBigOnly"]'), m = document.querySelector('[data-xo="botMinArea"]'); return f && !f.checked ? 0 : (parseFloat(m && m.value) || 300); };
 let demoBag = [];
 function nextDemoCountry() {
-  if (!demoBag.length) { demoBag = DEMO_COUNTRIES.slice(); for (let i = demoBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [demoBag[i], demoBag[j]] = [demoBag[j], demoBag[i]]; } }
+  if (!demoBag.length) { const min = demoBigOnly(); demoBag = DEMO_COUNTRIES.filter(n => !min || (DEMO_SIZE.get(n) ?? 1e9) >= min); for (let i = demoBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [demoBag[i], demoBag[j]] = [demoBag[j], demoBag[i]]; } }
   return demoBag.pop();
 }
 const DEMO_USERS = ['Mia', 'Leon', 'Sofia', 'Noah', 'Emma', 'Lukas', 'Aylin', 'Mateo', 'Yuki', 'Omar', 'Chloe', 'Ivan', 'Zara', 'Diego', 'Hana', 'Tom'];
@@ -1091,7 +1096,7 @@ if ($('optQuality') && api.getQuality) {
   const SA = [["head", "Hinweis-Text: Ländername im Chat eintippen", "play"], ["timer", "Timer", "play"], ["hurry", "HURRY UP", "play"], ["rank", "Top Countries", "play"], ["x2", "Doppelte Punkte", "play"], ["duel", "Duell-Balken", "play"], ["howto", "How to Play", "play"], ["banner", "Einblendung (New Leader, Combo, Dank)", "play"], ["fxName", "Ländername beim Anflug", "play"], ["fxPill", "Land-Schild mit Punkten", "play"], ["bnCombo", "Combo Breaker", "events"], ["bnThanks", "Dank für Geschenke", "events"], ["bnDouble", "Letzte 30 Sekunden", "events"], ["monbar", "MON-Balken", "events"], ["whAlarm", "WHEEL OF DOOM (Alarm)", "events"], ["whIntro", "Monster stellt sich vor", "events"], ["wheel", "Glücksrad", "events"], ["timerNext", "Timer nächste Runde", "results"], ["num", "Große Countdown-Zahl", "results"], ["rsTitle", "ROUND OVER", "results"], ["rsWinner", "Gewinner-Leiste", "results"], ["rsSub", "Überschrift der Liste", "results"], ["rsList", "Länderliste", "results"], ["pod", "Podest", "results"], ["rsChamp", "Sieger-Name unten", "results"], ["trophy", "3D-Land", "results"], ["flag", "Flagge", "results"]], SC = {"play": "Spielansicht", "events": "Einblendungen", "results": "Endbild"}, box = $('saList'), sel = new Set();
   if (box) {
     let sendT = null;
-    const send = () => { clearTimeout(sendT); sendT = setTimeout(() => api.ctl({ type: 'previewItems', keys: [...sel], clean: $('saClean').checked && (sel.size > 0 || on) }), 180); };      // several clicks in a row = one update
+    const send = () => { clearTimeout(sendT); sendT = setTimeout(() => { api.ctl({ type: 'previewItems', keys: [...sel], clean: $('saClean').checked && (sel.size > 0 || on) }); api.saveConfig({ previewSel: [...sel] }); }, 180); };      // (the choice is saved at once: no button needed)      // several clicks in a row = one update
     let on = false;
     for (const sc of ['play', 'events', 'results']) {
       const h = document.createElement('h4'); h.textContent = SC[sc]; h.style.margin = '10px 0 4px'; box.appendChild(h);
@@ -1106,6 +1111,7 @@ if ($('optQuality') && api.getQuality) {
     $('saEnd').onclick = () => { on = false; $('saClean').checked = false; $('saSwT').textContent = 'AUS'; clearTimeout(sendT); box.querySelectorAll('input').forEach(i => { i.checked = false; }); sel.clear(); api.ctl({ type: 'previewItems', keys: [], clean: false }); };
     $('saClean').checked = false; $('saSwT').textContent = 'AUS';      // the switch always starts OFF (red)
     $('saClean').onchange = () => { $('saSwT').textContent = $('saClean').checked ? 'AN' : 'AUS'; if ($('saClean').checked) { on = true; send(); } else { on = false; sel.clear(); box.querySelectorAll('input').forEach(i => { i.checked = false; }); clearTimeout(sendT); api.ctl({ type: 'previewItems', keys: [], clean: false }); } };      // the globe-only view starts at once, also without a ticked overlay
+    $('saSave').style.display = 'none'; $('saInfo').textContent = 'Alles wird sofort automatisch gespeichert (Auswahl und Positionen). Verschieben: ziehen, danach mit den Pfeiltasten feiner (Umschalt: größere Schritte, Alt: ganz kleine).';
     $('saSave').onclick = () => { api.saveConfig({ layout: layCur, previewSel: [...sel] }); $('saInfo').textContent = 'Gespeichert (' + sel.size + ' Einblendungen, Positionen übernommen).'; setTimeout(() => { $('saInfo').textContent = ''; }, 4000); };
   }
 }
