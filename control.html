@@ -91,7 +91,7 @@
   .vrow { display:flex; align-items:center; gap:10px; } .vrow input { flex:1; } .spk { width:44px; height:34px; padding:0; margin:0; font-size:20px; line-height:1; flex:none; } .spk.off { background:#c4283c; color:#fff; }
   .blk.collapsed { height:auto !important; min-height:0 !important; } .blk.collapsed .bb { display:none; } details.sg { margin:6px 0; } details.sg > summary { cursor:pointer; font-weight:700; padding:4px 0; color:var(--muted); } .bh .fold { margin:0 0 0 auto; padding:0 8px; background:none; border:0; color:var(--muted); font-size:16px; cursor:pointer; } .blk.collapsed .bh .fold { transform:rotate(-90deg); }
   #top { display:flex; align-items:center; gap:14px; } #topBtns { display:flex; gap:6px; } #topBtns button { margin:0; padding:4px 12px; } #topBtns button.on { background:var(--ok); color:#04170a; } #topBtns button.off { background:#c2303c; color:#fff; }
-  #topBtns button { box-sizing:border-box; height:32px; white-space:nowrap; } .blk.musicDrop, .musicDrop { outline:2px dashed #4da3ff; outline-offset:-3px; background:#4da3ff14; } #demoQuiet.on { background:#c4283c; color:#fff; } .choice { display:flex; gap:6px; margin:4px 0 10px; } .choice.wrap { flex-wrap:wrap; } .choice button { padding:7px 12px; font-size:14px; } .choice button.on { background:#1f8f4a; color:#fff; box-shadow:0 0 0 2px #7dffb0aa; } .eh { display:block; margin:10px 0 2px; } #endBox.off { opacity:.45; } #hdrOv { width:46px; padding:4px 0; font-size:17px; line-height:1; } #hdrOv.on { background:#1f8f4a; color:#fff; } #hdrMute { width:46px; padding:4px 0; font-size:17px; line-height:1; } #hdrPause { width:112px; } #hdrMove { width:132px; } #hdrWarm { width:64px; } #hdrAuto { width:72px; }
+  #topBtns button { box-sizing:border-box; height:32px; white-space:nowrap; } .blk.musicDrop, .musicDrop { outline:2px dashed #4da3ff; outline-offset:-3px; background:#4da3ff14; } #demoQuiet.on { background:#c4283c; color:#fff; } .choice { display:flex; gap:6px; margin:4px 0 10px; } .choice.wrap { flex-wrap:wrap; } .choice button { padding:7px 12px; font-size:14px; } .choice button.on { background:#1f8f4a; color:#fff; box-shadow:0 0 0 2px #7dffb0aa; } .eh { display:block; margin:10px 0 2px; } #endBox.off { opacity:.45; } .tbl { width:100%; border-collapse:collapse; font-size:12px; margin-top:6px; } .tbl td, .tbl th { border-bottom:1px solid #334; padding:3px 5px; text-align:left; } #hdrOv { width:46px; padding:4px 0; font-size:17px; line-height:1; } #hdrOv.on { background:#1f8f4a; color:#fff; } #hdrMute { width:46px; padding:4px 0; font-size:17px; line-height:1; } #hdrPause { width:112px; } #hdrMove { width:132px; } #hdrWarm { width:64px; } #hdrAuto { width:72px; }
   .blk.collapsed { outline:2px solid #38ff5e; outline-offset:-2px; }
   .pic.drop { outline:3px dashed #38ff5e; background:#143a22; }
   .pic.found { outline:3px solid #38ff5e; box-shadow:0 0 14px #38ff5e88; }
@@ -416,25 +416,54 @@
 
 </div></section>
 <section class="blk " data-blk="bots" data-title="Bot-Spieler (virtuelle Zuschauer)"><div class="bb">
-      <p class="hint">Es gibt genau 100 verschiedene Bots mit Namen und einem von zehn kleinen Profilbildern. Sie schreiben abwechselnd in gemischter Reihenfolge ein Land (nie derselbe Bot zweimal hintereinander, erst wenn alle 100 dran waren, beginnt die nächste gemischte Runde). Jede Eingabe gibt höchstens 10 Punkte, Bots verschenken nichts. Sie laufen im Spiel selbst, das Einstellungsfenster muss nicht offen sein.</p>
+      <div class="status" id="botMonitor">Bot-Monitor: aus</div>
+      <p class="hint">Es gibt genau 100 verschiedene Bots mit Namen und einem von zehn kleinen Profilbildern. Sie schreiben abwechselnd in gemischter Reihenfolge ein Land (nie derselbe Bot zweimal hintereinander). Jede Eingabe gibt 10 Punkte, Bots verschenken nichts. Sie laufen im Spiel selbst, das Einstellungsfenster muss nicht offen sein.</p>
       <label class="sw"><input type="checkbox" data-xo="botsOn"><span class="tr"><i></i></span><em>Bot-Spieler aktiv</em></label>
-      <div class="row"><span>Tempo: eine Nachricht alle</span><input type="range" data-xo="botSpeed" min="0.2" max="30" step="0.1" value="3" style="width:180px"><span class="rv"></span><span>Sekunden</span></div>
-      <label class="sw"><input type="checkbox" data-xo="botMon"><span class="tr"><i></i></span><em>Die Bots drücken auch die MON-Taste (tippen „MON“)</em></label>
-      <div class="row"><span>Anteil der Eingaben, die „MON“ sind</span><input type="range" data-xo="botMonPct" min="0" max="100" step="1" value="10" style="width:180px"><span class="rv"></span><span>%</span></div>
-      <h4 style="margin:12px 0 4px">Rücksicht auf echte Zuschauer</h4>
-      <label class="sw"><input type="checkbox" data-xo="botFill" checked><span class="tr"><i></i></span><em>Füllmodus: die Bots schreiben nur, wenn eine Weile niemand Echtes geschrieben hat. So kommen sie echten Zuschauern nicht in die Quere.</em></label>
+      <b class="eh">Wann dürfen die Bots mitspielen?</b>
+      <input type="hidden" data-xo="botScope" value="always">
+      <div class="choice" data-for="botScope"><button type="button" data-v="always">Immer</button><button type="button" data-v="live">Nur im Live (TikTok verbunden)</button><button type="button" data-v="test">Nur im Testlauf (Zuschauer-Simulation läuft)</button></div>
+      <b class="eh">Intensität</b>
+      <input type="hidden" data-xo="botLevel" value="normal"><input type="hidden" data-xo="botSpeed" value="6">
+      <div class="choice" data-for="botLevel"><button type="button" data-v="calm">Ruhig</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="lively">Lebhaft</button></div>
+      <p class="hint">Ruhig: ab und zu ein Land, viel Globus und viele kleine Ereignisse. Normal: ausgewogen. Lebhaft: dauernd Action, die Kamera fliegt schneller. Die Stufe setzt die Werte darunter, die du danach einzeln ändern kannst.</p>
+      <b class="eh">Einstieg: wann ist zu wenig los?</b>
+      <label class="sw"><input type="checkbox" data-xo="botLow" checked><span class="tr"><i></i></span><em>Die Bots schreiben nur, wenn echte Zuschauer weniger als diese Zahl Länder pro Minute nennen (es zählt, was getippt wird, nicht wie viele zuschauen)</em></label>
+      <div class="row"><span>Weniger als</span><input type="number" data-xo="botLowN" min="1" max="200" value="6" style="width:70px"><span>Länder pro Minute</span></div>
+      <label class="sw"><input type="checkbox" data-xo="botFill" checked><span class="tr"><i></i></span><em>Füllmodus: nach einer Weile Stille, und sofort still, sobald jemand Echtes schreibt</em></label>
       <div class="row"><span>Stille, bevor die Bots anfangen</span><input type="number" data-xo="botQuiet" min="1" max="600" value="10" style="width:70px"><span>Sekunden</span></div>
-      <p class="hint">Eine automatische Bremse gibt es immer: Warten noch Länder auf ihre Anzeige, schreibt kein Bot. Ohne Füllmodus werden die Bots langsamer, je mehr echte Zuschauer schreiben.</p>
-      <h4 style="margin:12px 0 4px">Pausen und kleine Ereignisse</h4>
-      <div class="row"><span>Die Bots schreiben</span><input type="number" data-xo="botActive" min="5" max="3600" value="40" style="width:70px"><span>Sekunden, dann Pause</span><input type="number" data-xo="botPause" min="0" max="600" value="15" style="width:70px"><span>Sekunden</span></div>
-      <p class="hint">In der Pause zeigt das Spiel den ganzen Globus, und kleine Ereignisse kommen (Mutterschiff mit Kühen, Raumschiff, ein Monster, das sich nur vorstellt). 0 Sekunden Pause = die Bots schreiben ohne Pause.</p>
-      <h4 style="margin:12px 0 4px">Mehr Abwechslung</h4>
+      <div class="row"><span>Länder, die gleichzeitig warten dürfen (Bremse)</span><input type="number" data-xo="botQueue" min="1" max="10" value="1" style="width:60px"></div>
+      <b class="eh">Ruhepausen</b>
+      <label class="sw"><input type="checkbox" data-xo="botPauseOn" checked><span class="tr"><i></i></span><em>Die Bots machen Pausen: der Globus wird ganz gezeigt und kleine Ereignisse kommen (Mutterschiff mit Kühen, Raumschiff, ein Monster, das sich nur vorstellt)</em></label>
+      <div class="row"><span>Schreiben</span><input type="number" data-xo="botActive" min="5" max="3600" value="40" style="width:70px"><span>Sekunden, dann Pause</span><input type="number" data-xo="botPause" min="1" max="600" value="15" style="width:70px"><span>Sekunden</span></div>
+      <b class="eh">MON-Leiste</b>
+      <label class="sw"><input type="checkbox" data-xo="botMon"><span class="tr"><i></i></span><em>Die Bots drücken auch die MON-Taste (tippen „MON“)</em></label>
+      <input type="hidden" data-xo="botMonLevel" value="mid"><input type="hidden" data-xo="botMonPct" value="10">
+      <div class="choice" data-for="botMonLevel"><button type="button" data-v="soft">Sanft</button><button type="button" data-v="mid">Mittel</button><button type="button" data-v="strong">Stark</button></div>
+      <label class="sw"><input type="checkbox" data-xo="botMonCapOn" checked><span class="tr"><i></i></span><em>Obergrenze: die Bots füllen die MON-Leiste nur bis zu diesem Stand (den Rest müssen echte Zuschauer schaffen, damit das Glücksrad nicht zu früh kommt)</em></label>
+      <div class="row"><span>Höchstens</span><input type="number" data-xo="botMonCap" min="1" max="100" value="70" style="width:70px"><span>% der Leiste</span></div>
+      <b class="eh">Mehr Abwechslung</b>
       <label class="sw"><input type="checkbox" data-xo="botBalance" checked><span class="tr"><i></i></span><em>Ausgleich: die Bots wählen eher Länder mit wenig Punkten, damit nicht eines weit vorn liegt</em></label>
       <label class="sw"><input type="checkbox" data-xo="botWave"><span class="tr"><i></i></span><em>Wellen: alle paar Minuten ein kurzer Ansturm auf zwei Länder (der Duellbalken bewegt sich)</em></label>
       <div class="row"><span>Eine Welle alle</span><input type="number" data-xo="botWaveMin" min="1" max="120" value="5" style="width:70px"><span>Minuten</span></div>
       <label>Eigene Länderliste (Namen mit Komma getrennt, leer = alle Länder)</label>
       <input type="text" data-xo="botCountries" placeholder="z. B. Germany, Japan, Brazil" style="width:100%">
-      <div class="status" id="botStat">aus</div>
+      </div></section>
+<section class="blk " data-blk="botsim" data-title="Zuschauer-Simulation (Superbots zum Testen)"><div class="bb">
+      <p class="hint">Erfundene Zuschauer, die sich wie echte verhalten: unregelmäßige Abstände, ein Land liegt „im Trend“, Kurzcodes (GER), Tippfehler, Wiederholungen, Chat-Rauschen, ab und zu MON und Geschenke mit verschiedenen Preisen. Für das Spiel zählen sie als echte Zuschauer (die Bots weichen ihnen aus), in der Statistik laufen sie als Test.</p>
+      <label class="sw"><input type="checkbox" data-xo="simOn"><span class="tr"><i></i></span><em>Zuschauer-Simulation läuft (Testlauf)</em></label>
+      <b class="eh">Was ist im Chat los?</b>
+      <input type="hidden" data-xo="simPreset" value="low">
+      <div class="choice" data-for="simPreset"><button type="button" data-v="empty">Leerer Chat</button><button type="button" data-v="low">Wenig los</button><button type="button" data-v="full">Voller Chat</button><button type="button" data-v="wave">Wechsel (60 s voll, 60 s leer)</button></div>
+      <b class="eh">Anzahl der Zuschauer</b>
+      <input type="hidden" data-xo="simViewers" value="20">
+      <div class="choice" data-for="simViewers"><button type="button" data-v="5">5</button><button type="button" data-v="20">20</button><button type="button" data-v="60">60</button><button type="button" data-v="200">200</button></div>
+      <label class="sw"><input type="checkbox" data-xo="simGifts" checked><span class="tr"><i></i></span><em>Die Zuschauer schenken auch (Rose bis Schwan, mit den Preisen wie im Chat)</em></label>
+</div></section>
+<section class="blk " data-blk="bottest" data-title="Testlauf-Statistik und Bot-Auswertung"><div class="bb">
+      <p class="hint">Das ist die Statistik der Testrunden dieses Programmlaufs (Zuschauer-Simulation, Bots, Test-Geschenke), getrennt von der echten Statistik. Sie wird nicht gespeichert und ist beim Schließen weg.</p>
+      <div class="row"><button class="sec" id="btRefresh">Aktualisieren</button><button class="sec" id="btReset">Zähler und Testrunden löschen</button></div>
+      <div class="status" id="btLive"></div>
+      <div id="btTable"></div>
 </div></section>
 <section class="blk " data-blk="giftev" data-title="Geschenk löst ein Ereignis aus"><div class="bb">
       <p class="hint">Wenn ein bestimmtes Geschenk kommt, startet ein Ereignis. Die gerade gezeigte Animation eines Landes wird noch zu Ende gezeigt, dann fliegt die Kamera zum ganzen Globus und das Ereignis beginnt. Der Name muss nur im Namen des Geschenks vorkommen (Groß- und Kleinschreibung egal). Zum Ausprobieren gibt es bei „Test“ die Test-Geschenke (zum Beispiel den Corgi).</p>

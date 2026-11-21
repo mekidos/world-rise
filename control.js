@@ -13,7 +13,7 @@ const DEFAULT_TABS = [
   { id: 'layout', name: 'Einblendungen', blocks: ['layout'] },
   { id: 'chat', name: 'TikTok-Chat', blocks: ['chat'] },
   { id: 'round', name: 'Runde', blocks: ['round'] },
-  { id: 'test', name: 'Test', blocks: ['showall', 'covers', 'test', 'bots'] },
+  { id: 'test', name: 'Test', blocks: ['showall', 'covers', 'test', 'bots', 'botsim', 'bottest'] },
   { id: 'audio', name: 'Musik und Ton', blocks: ['music', 'sounds', 'audioout'] },
   { id: 'look', name: 'Aussehen', blocks: ['hit', 'giftev', 'ideas', 'details', 'globeev', 'wheelfx', 'monbar', 'avatar', 'picedit', 'cloudpics', 'texts'] },
   { id: 'doomtab', name: 'DOOM', blocks: ['doom', 'wheelfx', 'blackfx', 'wheelicons', 'monbar'] },
@@ -67,7 +67,7 @@ function normalize(saved) {
   }
   if (!t.find(x => x.id === '__gear')) t.unshift({ id: '__gear', name: '\u2699', cols: [] });
   for (const d of DEFAULT_TABS) for (const b of d.blocks) if (!seen.has(b) && !HIDE.has(b)) {      // new blocks go to the tab where they belong by default, or the first tab
-    const x = (b === 'bots' && t.find(q => /bot/i.test(q.name))) || (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (['doom', 'wheelicons'].includes(b) && t.find(q => /^doom$/i.test(q.name))) || (b === 'covers' && t.find(q => /^aussehen$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
+    const x = (['bots', 'botsim', 'bottest'].includes(b) && t.find(q => /bot/i.test(q.name))) || (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (['doom', 'wheelicons'].includes(b) && t.find(q => /^doom$/i.test(q.name))) || (b === 'covers' && t.find(q => /^aussehen$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
   }
   const gi = t.findIndex(x => x.id === '__gear'); if (gi > 0) t.unshift(...t.splice(gi, 1));
   t[0].name = '\u2699';
@@ -552,6 +552,22 @@ $('musicBtn').onclick = async () => {
     if (any) { drawPlaylist(); if (!had && music.files.length) playTrack(0); }
   });
 }
+// test statistics: the test rounds of this program run (not stored)
+{
+  const key = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const fmtT = ms => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const draw = async () => {
+    const box = $('btTable'); if (!box || !api.statsDay) return;
+    const day = await api.statsDay(key()), s = ((day && day.sessions) || []).filter(x => x.unsaved);
+    if (!s.length) { box.innerHTML = '<p class="hint">Noch keine Testrunde beendet. Eine Runde zählt, wenn sie zu Ende geht (Ergebnisbild).</p>'; return; }
+    let h = '<table class="tbl"><tr><th>Start</th><th>Dauer</th><th>Spieler</th><th>Nachrichten</th><th>Länder</th><th>Sieger</th><th>Geschenke</th><th>Diamanten</th></tr>', tp = 0, tm = 0, td = 0, tg = 0;
+    for (const x of s) { const g = (x.gifts || []).reduce((a, q) => a + (q.count || 1), 0), d = (x.gifts || []).reduce((a, q) => a + (q.diamonds || 0) * (q.count || 1), 0); tp += x.players || 0; tm += x.messages || 0; td += d; tg += g;
+      h += '<tr><td>' + fmtT(x.start) + '</td><td>' + Math.round((x.lengthSec || 0) / 60 * 10) / 10 + ' Min</td><td>' + (x.players || 0) + '</td><td>' + (x.messages || 0) + '</td><td>' + (x.countries || 0) + '</td><td>' + (x.winner || '-') + ' (' + (x.winnerPts || 0) + ')</td><td>' + g + '</td><td>' + d + '</td></tr>'; }
+    h += '<tr><th>Summe (' + s.length + ' Runden)</th><th></th><th>' + tp + '</th><th>' + tm + '</th><th></th><th></th><th>' + tg + '</th><th>' + td + '</th></tr></table>';
+    box.innerHTML = h;
+  };
+  if ($('btRefresh')) { $('btRefresh').onclick = draw; $('btReset').onclick = async () => { await api.statsClearTest(); api.ctl({ type: 'botReset' }); draw(); }; setInterval(draw, 15000); draw(); }
+}
 $('likesTest').onclick = () => api.ctl({ type: 'likes', add: 10 });
 $('likesRestart').onclick = () => api.ctl({ type: 'restartGame' });
 $('likesSkip').onclick = () => api.ctl({ type: 'likesSkip' });
@@ -570,7 +586,11 @@ function gameReady(m) {   // once per LOAD of the game page (also after the game
   cfgReady.then(() => { sendOpts(); window.__xoPush && window.__xoPush(); window.__sendCovers && window.__sendCovers(); api.ctl({ type: 'layout', layout: layCur }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); api.ctl({ type: 'reloadExtras' }); api.musicList().then(l => { music = l; $('musicMode').value = l.mode; drawPlaylist(); playTrack(l.current); }); });
 }
 api.onCtl(m => {
-  if (m.type === 'botStat') { const e = $('botStat'); if (e) e.textContent = m.on ? 'Bots aktiv: ' + m.sent + ' Nachrichten gesendet' + (m.why ? ' (gerade: ' + m.why + ')' : '') : 'aus'; }
+  if (m.type === 'botStat') {
+    const e = $('botMonitor'), t = $('btLive'), sc = m.secs || {}, tot = Object.values(sc).reduce((a, b) => a + b, 0) || 1, pc = k => Math.round((sc[k] || 0) / tot * 100) + ' %';
+    if (e) e.innerHTML = m.on ? '<b>Bots:</b> ' + m.state + ' &nbsp;|&nbsp; ' + m.sent + ' Bot-Nachrichten &nbsp;|&nbsp; echte Länder pro Minute: ' + m.cpm + (m.simOn ? ' &nbsp;|&nbsp; Simulation: ' + m.simSent + ' Nachrichten, ' + m.simGifts + ' Geschenke' : '') : 'Bot-Monitor: Bots sind aus' + (m.simOn ? ' &nbsp;|&nbsp; Simulation: ' + m.simSent + ' Nachrichten, ' + m.simGifts + ' Geschenke' : '');
+    if (t && m.on) t.innerHTML = 'Zeitanteile der Bots: schreiben ' + pc('write') + ', Pause ' + pc('pause') + ', still wegen echter Zuschauer ' + pc('quiet') + ', still weil genug Länder genannt werden ' + pc('low') + ', Bremse ' + pc('brake') + ', Spiel wartet ' + pc('wait') + ', nicht im Einsatz ' + pc('scope') + '<br><small>Letzte Entscheidungen: ' + (m.log || []).slice(-8).join(' &rarr; ') + '</small>';
+  }
   else if (m.type === 'likeWait') { $('likesStat').textContent = m.on ? 'wartet: ' + m.got + ' / ' + m.need + ' Likes' : ''; }
   else if (m.type === 'musicState') { $('musicToggle').textContent = m.on ? 'Musik pausieren' : 'Musik fortsetzen'; $('trackPause').textContent = m.on ? 'Pause' : 'Weiter'; }
   else if (m.type === 'musicEnded') {
@@ -1123,7 +1143,12 @@ if ($('optQuality') && api.getQuality) {
     show('endMinBox', by !== 'rounds'); show('endRoundBox', by === 'rounds'); show('endCustomRow', mn === 'custom');
     if ($('endBox') && on) $('endBox').classList.toggle('off', !on.checked);
   };
-  for (const g of groups) for (const b of g.querySelectorAll('button')) b.onclick = () => { const f = document.querySelector('input[data-xo="' + g.dataset.for + '"]'); if (!f) return; f.value = b.dataset.v; f.dispatchEvent(new Event('change', { bubbles: true })); sync(); };
+  const setX = (k, v) => { const f = document.querySelector('[data-xo="' + k + '"]'); if (f) { f.value = v; f.dispatchEvent(new Event('change', { bubbles: true })); } };
+  const HOOKS = {      // a level sets several values at once
+    botLevel: v => { const L = { calm: [20, 20, 25, 1, 10], normal: [10, 40, 15, 1, 6], lively: [5, 90, 8, 4, 2.5] }[v]; if (L) { setX('botQuiet', L[0]); setX('botActive', L[1]); setX('botPause', L[2]); setX('botQueue', L[3]); setX('botSpeed', L[4]); } },
+    botMonLevel: v => { const P = { soft: 5, mid: 10, strong: 22 }[v]; if (P) setX('botMonPct', P); }
+  };
+  for (const g of groups) for (const b of g.querySelectorAll('button')) b.onclick = () => { const f = document.querySelector('input[data-xo="' + g.dataset.for + '"]'); if (!f) return; f.value = b.dataset.v; f.dispatchEvent(new Event('change', { bubbles: true })); if (HOOKS[g.dataset.for]) HOOKS[g.dataset.for](b.dataset.v); sync(); };
   const on = document.querySelector('[data-xo="endOn"]'); if (on) on.addEventListener('change', sync);
   sync(); setInterval(sync, 700);      // (the saved values arrive a moment after the start)
 }

@@ -39,6 +39,8 @@ contextBridge.exposeInMainWorld('api', {
   windowStdSize: (w, h) => ipcRenderer.invoke('window:stdSize', w && h ? { w, h } : null),
   statsFolder: () => ipcRenderer.invoke('stats:folder'),
   statsDeleteDay: d => ipcRenderer.invoke('stats:deleteDay', d),
+  simViewers: n => ipcRenderer.send('sim:viewers', n),
+  statsClearTest: () => ipcRenderer.invoke('stats:clearTest'),
   testGift: g => ipcRenderer.send('stats:testGift', g),
   onGift: cb => on('gift', cb),
   musicState: () => ipcRenderer.invoke('music:state'),

@@ -520,6 +520,8 @@ function shownDay(key) {
   const day = readDay(key), mem = memDays.get(key) || [];
   return { date: key, sessions: [...day.sessions, ...mem].sort((a, b) => a.start - b.start) };
 }
+ipcMain.on('sim:viewers', (_e, n) => { if (!chatLive) lastViewers = Math.max(0, Math.round(+n || 0)); });      // the viewer simulation reports an invented number of viewers (only without a real LIVE)
+ipcMain.handle('stats:clearTest', () => { memDays.clear(); saved = null; return true; });
 ipcMain.on('stats:testGift', (_e, g) => recordGift({ t: Date.now(), uid: 'test', user: g?.user || 'Test-Zuschauer', gift: g?.gift || 'Rose', giftId: '0', count: g?.count || 1, diamonds: g?.diamonds ?? 1, test: true }));
 ipcMain.handle('stats:days', () => {
   const out = {};
@@ -635,10 +637,11 @@ async function startChat(username) {
   const state = await tiktok.connect();
   const initial = Number(state?.roomInfo?.user_count);
   if (initial > 0) { lastViewers = initial; send('viewers', { count: initial, visitors: 0 }); }
-  chatLive = true; if (cur) cur.live = true;
+  chatLive = true; if (cur) cur.live = true; toGame('ctl', { type: 'live', on: true });
   send('chat-status', 'Chat verbunden mit @' + username);
 }
 function stopChat(silent) {
+  toGame('ctl', { type: 'live', on: false });
   chatLive = false;
   if (tiktok) { try { tiktok.disconnect(); } catch {} tiktok = null; }
   if (silent) return;

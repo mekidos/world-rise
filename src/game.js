@@ -47,7 +47,7 @@ const opts = {
     kraken: true, golem: true, worm: true, maw: true, frost: true, mypic: true,
     roseBonus: true, wfx_pop: false, monBar: true, monReset: true, wfx_alarm: true, wfx_drop: true, wfx_roll: true, wfx_portal: true, wfx_avatars: true, wfx_intro: true },
   coinPts: 1,      // points per coin of a gift
-  x: { botsOn: false, botSpeed: 3, botMon: false, botMonPct: 10, botFill: true, botQuiet: 10, botBalance: true, botActive: 40, botPause: 15, botWave: false, botWaveMin: 5, botCountries: '', endOn: false, endBy: 'minutes', endMinutes: 60, endCustom: 5, giftEv1Name: 'Corgi', giftEv1Kind: 'santa', giftEv2Name: '', giftEv2Kind: 'off', giftEv3Name: '', giftEv3Kind: 'off', santaAt: 0, cowsAt: 2.0, titleLikes: false, titleLikesNeed: 100, dustStyle: '1', monRoar: true, stationOld: true, mawLead: 0.4, stationDelay: 0, thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
+  x: { botScope: 'always', botLow: true, botLowN: 6, botQueue: 1, botPauseOn: true, botMonCapOn: true, botMonCap: 70, simOn: false, simPreset: 'low', simViewers: 20, simGifts: true, botsOn: false, botSpeed: 6, botMon: false, botMonPct: 10, botFill: true, botQuiet: 10, botBalance: true, botActive: 40, botPause: 15, botWave: false, botWaveMin: 5, botCountries: '', endOn: false, endBy: 'minutes', endMinutes: 60, endCustom: 5, giftEv1Name: 'Corgi', giftEv1Kind: 'santa', giftEv2Name: '', giftEv2Kind: 'off', giftEv3Name: '', giftEv3Kind: 'off', santaAt: 0, cowsAt: 2.0, titleLikes: false, titleLikesNeed: 100, dustStyle: '1', monRoar: true, stationOld: true, mawLead: 0.4, stationDelay: 0, thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
   rosePts: 50,
   doomSec: 3,      // seconds between the bursting of the globe and its rebuilding (then the result screen follows)
   mon: { need: 100, gap: 0 },      // the MON bar: how many times the word must be typed, and the pause (seconds) one viewer has to keep
@@ -304,7 +304,7 @@ function leaderId() { let best = null; for (const s of scores.values()) if (!bes
 
 const roseBank = new Map();      // the points account of every viewer (gifts not yet used for a country): key -> points. It stays over the rounds until it is used, or until the game is started anew
 async function handleMessage(m, real = false) {
-  if (real || m.boost) bot.noteReal();      // a real viewer (or the test field) writes: the bots step back
+  if (real || m.boost || m.sim) bot.noteReal();      // a real viewer (or the test field, or the viewer simulation) writes: the bots step back
   if (isPaused() || editing || warmMode) { report(m.id, 'paused'); return; }
   if (round.state !== 'play' || round.doomed) {
     // result screen: plain names do not count, but a viewer who gave a gift gets the country shown at the start of the next round
@@ -357,6 +357,7 @@ async function handleMessage(m, real = false) {
     if (round.leader && opts.flags.newLeader && lead === c.id) { hud.banner({ small: 'NEW LEADER', text: c.name, icon: { id: c.id, iso2: c.iso2 }, ms: 2600 }); sfx('lead'); }
     round.leader = lead; fx.leader = lead;
   }
+  if (!m.bot) bot.noteCountry();      // a country named by a real viewer: the bots only step in when too few are named
   report(m.id, 'accepted:' + c.name + ' ' + s.pts + ' m');
   const avatarUrl = await avatarFor(m);
   if (avatarUrl) u.avatar = avatarUrl;
@@ -376,11 +377,17 @@ async function handleMessage(m, real = false) {
 }
 
 // ---- bot players: 100 invented viewers who type country names so that something always happens ----
-// They step back by themselves: while real viewers write (fill mode: only after a quiet time), while the director is busy, and in regular pauses (the globe is shown whole and the small events come).
+// They step back by themselves: when the real viewers already name enough countries, while real viewers write (fill mode: only after a quiet time), while the director is busy, and in regular pauses (the globe is shown whole and the small events come).
 let allCountries = [];
+const BOT_STATES = { aus: 'aus', write: 'schreiben', pause: 'Pause (kleine Ereignisse)', quiet: 'still: echte Zuschauer schreiben', brake: 'Bremse: Länder warten auf ihre Anzeige', low: 'still: genug Länder werden genannt', wait: 'Spiel wartet / Rundenstart', scope: 'aus: nicht im gewählten Einsatz (Live / Test)' };
 const bot = {
-  order: [], pos: 0, last: -1, n: 0, sent: 0, nextAt: 0, cycleStart: 0, inPause: false, wave: null, waveAt: 0, lastReal: -1e9, realTimes: [], statAt: 0,
+  order: [], pos: 0, last: -1, n: 0, sent: 0, nextAt: 0, cycleStart: 0, inPause: false, wave: null, waveAt: 0, lastReal: -1e9, realTimes: [], countryTimes: [], statAt: 0, live: false,
+  state: 'aus', log: [], t0: 0, lastTick: 0, secs: { write: 0, pause: 0, quiet: 0, brake: 0, low: 0, wait: 0, scope: 0 }, simSent: 0, simGifts: 0,
   noteReal() { const t = performance.now(); this.lastReal = t; this.realTimes.push(t); if (this.realTimes.length > 60) this.realTimes.shift(); },
+  noteCountry() { const t = performance.now(); this.countryTimes.push(t); if (this.countryTimes.length > 400) this.countryTimes.shift(); },      // a country named by a real viewer (or the simulation)
+  cpm() { const t = performance.now(); return this.countryTimes.filter(q => t - q < 60000).length; },
+  reset() { this.sent = 0; this.simSent = 0; this.simGifts = 0; for (const k of Object.keys(this.secs)) this.secs[k] = 0; this.log = []; this.t0 = performance.now(); this.countryTimes = []; },
+  setState(s, now) { if (s === this.state) return; this.state = s; if (!this.t0) this.t0 = now; this.log.push(Math.round((now - this.t0) / 1000) + ' s: ' + BOT_STATES[s]); if (this.log.length > 14) this.log.shift(); },
   next() {      // all 100 take turns in a mixed order; when all are through, the next mixed round starts (the same bot never writes twice in a row)
     if (this.pos >= this.order.length) {
       this.order = BOT_NAMES.map((_, i) => i); for (let i = this.order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [this.order[i], this.order[j]] = [this.order[j], this.order[i]]; }
@@ -398,23 +405,26 @@ const bot = {
     return best;
   },
   send(text, idx = this.next()) { this.lastText = text; handleMessage({ id: 'bot' + (++this.n), user: BOT_NAMES[idx], uid: 'bot-' + idx, text, avatar: BOT_AVATARS[idx % BOT_AVATARS.length], demo: true, bot: true }); this.sent++; },
+  allowedHere() { const sc = opts.x.botScope || 'always'; return sc === 'always' || (sc === 'live' && this.live) || (sc === 'test' && !!opts.x.simOn); },      // "live" = a real TikTok LIVE is connected, "test" = the viewer simulation runs
   tick() {
-    const x = opts.x, now = performance.now();
-    if (now - this.statAt > 2000) { this.statAt = now; api.ctl({ type: 'botStat', on: !!x.botsOn, sent: this.sent, why: this.why || '' }); }
-    this.why = '';
-    if (!x.botsOn) return;
-    if (!globe || isPaused() || editing || warmMode || likeWait || titleWait || round.state !== 'play' || round.doomed) { this.why = 'Spiel wartet'; return; }
-    if (now < round.holdUntil) { this.why = 'Rundenstart'; return; }
-    const recent = this.realTimes.filter(t => now - t < 10000).length;
-    if (x.botFill !== false && now - this.lastReal < Math.max(1, +x.botQuiet || 10) * 1000) { this.why = 'echte Zuschauer schreiben'; return; }      // fill mode: only after a quiet time
+    const x = opts.x, now = performance.now(), dt = this.lastTick ? Math.min(1, (now - this.lastTick) / 1000) : 0.25; this.lastTick = now;
+    if (now - this.statAt > 1000) { this.statAt = now; api.ctl({ type: 'botStat', on: !!x.botsOn, sent: this.sent, simSent: this.simSent, simGifts: this.simGifts, cpm: this.cpm(), state: BOT_STATES[this.state], secs: this.secs, log: this.log, simOn: !!x.simOn }); }
+    if (!x.botsOn) { this.state = 'aus'; return; }
+    const stay = s => { this.setState(s, now); if (this.secs[s] !== undefined) this.secs[s] += dt; };
+    if (!this.allowedHere()) { stay('scope'); return; }
+    if (!globe || isPaused() || editing || warmMode || likeWait || titleWait || round.state !== 'play' || round.doomed || now < round.holdUntil) { stay('wait'); return; }
+    if (x.botFill !== false && now - this.lastReal < Math.max(1, +x.botQuiet || 10) * 1000) { stay('quiet'); return; }      // fill mode: only after a quiet time
+    if (x.botLow !== false && this.cpm() >= Math.max(1, +x.botLowN || 6)) { stay('low'); return; }      // enough countries are named by real viewers: the game runs by itself
     const act = Math.max(5, +x.botActive || 40) * 1000, pau = Math.max(0, +x.botPause || 15) * 1000;
-    if (pau > 0) {      // regular pauses: the camera goes back to the whole globe and the small events (mother ship, cows, a monster that only introduces itself ...) can come
+    if (x.botPauseOn !== false && pau > 0) {      // regular pauses: the camera goes back to the whole globe and the small events (mother ship, cows, a monster that only introduces itself ...) can come
       if (!this.cycleStart) this.cycleStart = now;
       const ph = (now - this.cycleStart) % (act + pau);
-      if (ph >= act) { if (!this.inPause) { this.inPause = true; round.showAt = Math.min(round.showAt, now + 9000); } this.why = 'Pause (kleine Ereignisse)'; return; }
+      if (ph >= act) { if (!this.inPause) { this.inPause = true; round.showAt = Math.min(round.showAt, now + 9000); } stay('pause'); return; }
       this.inPause = false;
     }
-    if (queue.length >= 2 || (busy && queue.length >= 1)) { this.why = 'Bremse: das Spiel zeigt noch Länder'; return; }      // the brake: the camera must not be overwhelmed
+    const load = queue.length + (busy ? 1 : 0);
+    if (load > Math.max(1, +x.botQueue || 1)) { stay('brake'); return; }      // the brake: the camera must not be overwhelmed
+    stay('write');
     if (this.wave) {
       if (now >= this.wave.next) { this.send(this.wave.list[this.wave.i++]); this.wave.next = now + 1100; if (this.wave.i >= this.wave.list.length) { this.wave = null; this.waveAt = now; } }
       return;
@@ -424,13 +434,58 @@ const bot = {
       const a = this.country().name, b = this.country().name; this.wave = { list: [a, b, a, b, a, b, a, b], i: 0, next: now }; return;
     }
     if (now < this.nextAt) return;
-    const sp = Math.max(0.2, +x.botSpeed || 3) * 1000 * (0.6 + Math.random() * 0.8) * (x.botFill === false ? 1 + 1.5 * recent : 1);      // (without fill mode: the more real viewers write, the slower the bots)
-    this.nextAt = now + sp;
-    const text = x.botMon && Math.random() * 100 < (+x.botMonPct || 0) ? 'MON' : this.country().name;
+    this.nextAt = now + Math.max(0.2, +x.botSpeed || 6) * 1000 * (0.6 + Math.random() * 0.8) * (x.botFill === false ? 1 + 1.5 * this.realTimes.filter(t => now - t < 10000).length : 1);      // (without fill mode: the more real viewers write, the slower the bots)
+    const capOk = x.botMonCapOn === false || mon.n < Math.max(1, +x.botMonCap || 70) / 100 * opts.mon.need;      // the MON bar is only filled by the bots up to this level: the last part belongs to the real viewers
+    const text = x.botMon && capOk && Math.random() * 100 < (+x.botMonPct || 0) ? 'MON' : this.country().name;
     this.send(text);
   }
 };
 setInterval(() => { try { bot.tick(); } catch (e) { console.error(e); } }, 250);
+
+// ---- viewer simulation ("super bots"): invented viewers who behave like real ones (for tests): irregular timing, a trending country, short codes, typos, repeats, chatter, MON and gifts of different prices ----
+const SIM_GIFTS = [['Rose', 1, 35], ['TikTok', 1, 15], ['Heart', 1, 12], ['Finger Heart', 5, 12], ['Perfume', 20, 8], ['Doughnut', 30, 6], ['Hand Heart', 100, 5], ['Corgi', 299, 2.5], ['Money Gun', 500, 1.5], ['Swan', 699, 1]];
+const SIM_CHAT = ['hello', 'lol', 'first!', '\u{1F525}\u{1F525}', 'nice', 'wow', 'where is my country', 'haha', 'gg', 'hi from Germany'];
+const sim = { nextGift: 0, trend: [], trendAt: 0, last: new Map(), n: 0, viewersAt: 0, phaseT0: 0, wasOn: false,
+  name(i) { return BOT_NAMES[(i * 7 + 3) % BOT_NAMES.length].toLowerCase() + (10 + (i * 13) % 89); },
+  rate(N) {      // messages per second of the whole crowd
+    const k = N / 20, p = opts.x.simPreset || 'low', now = performance.now();
+    if (p === 'empty') return 0; if (p === 'full') return Math.min(10, 1.8 * k); if (p === 'wave') { const ph = ((now - (this.phaseT0 || (this.phaseT0 = now))) / 1000) % 120; return ph < 60 ? Math.min(10, 1.8 * k) : 0; }
+    return 0.12 * k;      // "low": about one message every ten seconds for 20 viewers
+  },
+  text(i) {
+    const now = performance.now();
+    if (now - this.trendAt > 40000) { this.trendAt = now; this.trend = [0, 1, 2].map(() => allCountries[Math.floor(Math.random() * allCountries.length)]); }
+    const r = Math.random();
+    if (r < 0.05) return 'MON';
+    if (r < 0.15) return SIM_CHAT[Math.floor(Math.random() * SIM_CHAT.length)];
+    let c = this.last.has(i) && Math.random() < 0.15 ? this.last.get(i) : Math.random() < 0.4 ? this.trend[Math.floor(Math.random() * 3)] : allCountries[Math.floor(Math.random() * allCountries.length)];
+    if (!c) return 'hello';
+    this.last.set(i, c);
+    const f = Math.random();
+    if (f < 0.15 && c.iso3) return c.iso3.toLowerCase();      // short code
+    if (f < 0.25) return c.name.toLowerCase();
+    if (f < 0.30 && c.name.length > 4) return c.name.slice(0, 2) + c.name.slice(3);      // a typo
+    return c.name;
+  },
+  tick() {
+    const x = opts.x;
+    if (!x.simOn) { if (this.wasOn) { this.wasOn = false; api.simViewers(0); } return; }
+    this.wasOn = true; const now = performance.now(), N = Math.max(1, +x.simViewers || 20);
+    if (now - this.viewersAt > 2000) { this.viewersAt = now; api.simViewers(Math.round(N * (0.9 + Math.random() * 0.2))); }
+    if (!globe || isPaused() || editing || warmMode || likeWait || titleWait || round.state !== 'play' || round.doomed) return;
+    const rate = this.rate(N);
+    if (rate > 0 && Math.random() < rate * 0.25) for (let k = 0, m = Math.random() < 0.2 ? 2 : 1; k < m; k++) {      // sometimes two at once (a burst)
+      const i = Math.floor(Math.random() * N);
+      handleMessage({ id: 'sim' + (++this.n), user: this.name(i), uid: 'sim-' + i, text: this.text(i), avatar: BOT_AVATARS[(i * 3 + 1) % BOT_AVATARS.length], sim: true }); bot.simSent++;
+    }
+    if (x.simGifts !== false && rate > 0 && now > this.nextGift) {
+      this.nextGift = now + (12000 + Math.random() * 26000) / Math.max(0.5, Math.sqrt(N / 20));
+      let r = Math.random() * SIM_GIFTS.reduce((a, g) => a + g[2], 0), g = SIM_GIFTS[0]; for (const q of SIM_GIFTS) { r -= q[2]; if (r <= 0) { g = q; break; } }
+      const i = Math.floor(Math.random() * N); api.testGift({ user: this.name(i), gift: g[0], diamonds: g[1], count: g[1] <= 5 && Math.random() < 0.35 ? 2 + Math.floor(Math.random() * 12) : 1 }); bot.simGifts++;
+    }
+  }
+};
+setInterval(() => { try { sim.tick(); } catch (e) { console.error(e); } }, 250);
 
 // ---- rounds ----
 function startRound(forceLets) {
@@ -1236,6 +1291,8 @@ api.onCtl(m => {
   }
   else if (m.type === 'likes') { if (likeWait) { likesGot += Math.max(0, +m.add || 0); paintLikes(); if (likesGot >= Math.max(1, +opts.x.titleLikesNeed || 100)) endLikeWait(); } }
   else if (m.type === 'likesSkip') endLikeWait();
+  else if (m.type === 'live') bot.live = !!m.on;
+  else if (m.type === 'botReset') bot.reset();
   else if (m.type === 'restartGame') restartGame();
   else if (m.type === 'show') { if (round.state === 'play' && !round.doomed) testShow(m.kind); }      // test button in the settings window
   else if (m.type === 'endRound') endRound();
