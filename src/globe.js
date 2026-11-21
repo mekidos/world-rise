@@ -69,6 +69,7 @@ const FRAG_LAND = /* glsl */`
   uniform sampler2D water;   // rivers and lakes
   uniform vec3 tint;
   uniform float politic;     // 0 = natural landscape colours, 1 = one colour per country
+  uniform float landSat;     // colour saturation of the land (1 = as it was)
   uniform float glow;
   uniform vec3 special;      // own colour of fun countries (Atlantis, Wakanda)
   uniform float specialAmt;
@@ -108,6 +109,7 @@ const FRAG_LAND = /* glsl */`
     float wt = smoothstep(0.12, 0.55, sampleEq(water, n).r);              // rivers and lakes
     c = mix(c, vec3(0.13, 0.50, 0.88), wt * 0.9);
     c = mix(c, special * (0.55 + 0.6 * lum), specialAmt);
+    c = clamp(mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, landSat), 0.0, 1.0);
     if (flagAmt > 0.002) {    // the flag lies on the land like a cloth; mountains still show through
       vec2 fuv = (vec2(dot(n, flagE), dot(n, flagN)) - flagOff) / flagExt * 0.5 + 0.5;
       vec3 fc = texture2D(flagTex, clamp(fuv, 0.0, 1.0)).rgb;
@@ -320,7 +322,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   camera.setViewOffset(RW, RH, 0, RH * SAFE_SHIFT, RW, RH);
 
   const lightDir = { value: new THREE.Vector3(0, 0, 1) };
-  const politic = { value: 0 };
+  const politic = { value: 0 }, satU = { value: 1 };
   const timeU = { value: 0 }, liteU = { value: 0 };      // liteU: light mode (adaptive quality)
   const nightSun = { value: new THREE.Vector3(1, 0.25, 0).normalize() }, nightAmt = { value: 0 }, sparkleU = { value: 0 };
   const extras = { night: false, moon: false, sats: false, sun: false };
@@ -440,7 +442,10 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   const lineMatGlow = new LineMaterial({ color: 0xffc21a, linewidth: 9, resolution: res, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
   const whiteTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); whiteTex.needsUpdate = true;
   const baseGlowMat = new LineMaterial({ color: 0xffc800, linewidth: 4, resolution: res, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
-  for (const m of [lineMat, lineMatHot, lineMatGlow, baseGlowMat]) { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -40; }
+  const leadMat = new LineMaterial({ color: 0xffd23c, linewidth: 3.4, resolution: res });      // the golden line round the country in first place
+  const leadGlow = new LineMaterial({ color: 0xff9a00, linewidth: 8, resolution: res, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
+  let leaderId = null;
+  for (const m of [lineMat, lineMatHot, lineMatGlow, baseGlowMat, leadMat, leadGlow]) { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -40; }
   // light for the few normally shaded models (Atlantis)
   const sun = new THREE.DirectionalLight(0xfff4dc, 2.4);
   scene.add(new THREE.AmbientLight(0xbfd8ff, 1.5), sun);
@@ -551,7 +556,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     };
     const tint = new THREE.Color(PALETTE[(c.color - 1) % PALETTE.length]);
     const fun = c.fun || null;
-    const uTop = { nightSun, nightAmt, cityTex: { value: cityTex }, map: { value: earthTex }, relief: { value: reliefTex }, water: { value: waterTex }, tint: { value: tint }, politic, glow: { value: 0 }, lightDir,
+    const uTop = { nightSun, nightAmt, cityTex: { value: cityTex }, map: { value: earthTex }, relief: { value: reliefTex }, water: { value: waterTex }, tint: { value: tint }, politic, landSat: satU, glow: { value: 0 }, lightDir,
       special: { value: new THREE.Color(...(fun ? fun.tint : [1, 1, 1])) }, specialAmt: { value: fun ? fun.amt : 0 }, rimAmt: { value: 0.32 },
       flagTex: { value: whiteTex }, flagAmt: { value: 0 }, flagOff: { value: new THREE.Vector2() }, grain: { value: 0 }, lite: liteU, flagExt: { value: new THREE.Vector2(Math.max(c.ext[0], 1e-4), Math.max(c.ext[1], 1e-4)) },
       flagE: { value: new THREE.Vector3(0, 1, 0).cross(unit(c.center[0], c.center[1])).normalize() }, flagN: { value: new THREE.Vector3() } };
@@ -2490,6 +2495,15 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     setClouds(kind, shapes = false, amount = 1, n = 4) { cloudU.kind.value = kind; shapeCloudsOn = !!shapes; cloudMul = Math.max(0.05, Math.min(1.2, amount)); shapeActive = Math.max(0, Math.min(12, Math.round(n))); },
     setPulseMode(m) { pulseMode = m; },
     setLabels(on) { labelsOn = !!on; },
+    setSaturation(v) { const n = +v; satU.value = Number.isFinite(n) && v !== '' && v != null ? Math.max(0, Math.min(2.5, n / 100)) : 1; },
+    /** the country in first place gets a shining golden line round its border (only while it leads); id = null removes it */
+    setLeader(id) {
+      id = id || null; if (id === leaderId) return;
+      const old = leaderId && byId.get(leaderId); if (old && old.gold) for (const l of old.gold) l.visible = false;
+      leaderId = id; const e = id && byId.get(id); if (!e || !e.line) return;
+      if (!e.gold) { const mk = (m, ro) => { const l = new LineSegments2(e.line.geometry, m); l.scale.setScalar(0.99885); l.renderOrder = ro; l.frustumCulled = false; e.group.add(l); return l; }; e.gold = [mk(leadGlow, 3), mk(leadMat, 5)]; }
+      for (const l of e.gold) l.visible = true;
+    },
     /** the borders of the countries: w = line width, color, glow = strength of the glow (0 = none, 100 = strong) */
     setBorder(o) {
       o = o || {}; const w = Math.max(0.2, Math.min(8, +o.w || 1.5)), glow = Math.max(0, Math.min(100, +o.glow || 0));
@@ -2778,6 +2792,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       lineMatHot.color.setHSL(hue, 1, 0.66); lineMatGlow.color.setHSL(hue, 1, 0.5);
       lineMatGlow.opacity = 0.42 + 0.2 * Math.sin(timeU.value * 9);
       lineMatGlow.linewidth = 8 + 3 * Math.sin(timeU.value * 9);
+      leadMat.color.setHSL(0.122, 1, 0.5 + 0.1 * Math.sin(timeU.value * 4)); leadGlow.opacity = 0.45 + 0.2 * Math.sin(timeU.value * 4 + 1);      // gold shimmer
       updateTrophy(dt);
       // winner model and flag are drawn first, alone, and copied to the canvas above the texts; then the normal picture follows
       if (trophy || winFlag) {

@@ -92,7 +92,7 @@ function createWindows() {
     if (ctlWin.isMaximized()) ctlWin.unmaximize();
     ctlWin.setBounds({ x: Math.max(a.x, Math.min(at.x, a.x + a.width - w)), y: Math.max(a.y, Math.min(at.y, a.y + a.height - h)), width: w, height: h });
   };
-  place();
+  if (!HIDDEN) place();      // (test copies: the settings window stays far outside the screen)
   ctlWin.once('ready-to-show', () => { if (HIDDEN) { ctlWin.showInactive(); return; } place(); ctlWin.show(); });
   if (!HIDDEN) for (const ms of [300, 900, 2000]) setTimeout(() => { if (ctlWin && !ctlWin.isDestroyed() && !ctlWin.userSized) { const [cw, ch] = ctlWin.getSize(), Z = wantSz(); if (cw !== Z.w || (ch !== Z.h && !(ch < Z.h))) place(); } }, ms);
   ctlWin.userSized = false;

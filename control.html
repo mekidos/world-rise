@@ -435,12 +435,18 @@
       <label class="sw"><input type="checkbox" data-xo="rkFrameOn"><span class="tr"><i></i></span><em>Rahmen um die Liste (dreht mit der Liste mit)</em></label>
       <div class="row"><span>Farbe</span><input type="color" data-xo="rkFrameColor" value="#ffd84a" style="width:60px;height:30px;padding:0"><span>Dicke</span><input type="range" data-xo="rkFrameW" min="0.1" max="2" step="0.05" value="0.4" style="width:120px"><span class="rv"></span><span>vw</span></div>
       <label class="sw"><input type="checkbox" data-xo="rkFrameGlow"><span class="tr"><i></i></span><em>Rahmen leuchtet (Neon)</em></label>
+      <div class="row" style="margin-top:10px"><button type="button" id="rkOk">Bestätigen (dauerhaft speichern)</button><button type="button" id="rkReset" class="sec">Zurücksetzen (Originalwerte)</button><span id="rkMsg" style="color:#7dff6b"></span></div>
+      <p class="hint">Die Regler wirken sofort im Spiel. Dauerhaft gespeichert wird aber erst mit „Bestätigen“. Ohne Bestätigen ist beim nächsten Start wieder der zuletzt bestätigte Stand da.</p>
 </div></section>
 <section class="blk " data-blk="borders" data-title="Ländergrenzen: Stärke, Farbe, Leuchten"><div class="bb">
       <p class="hint">Die Linien zwischen den Ländern auf dem Globus. Alles wirkt sofort beim Bewegen der Regler.</p>
       <div class="row"><span>Linienstärke (stufenlos)</span><input type="range" data-xo="bdW" min="0.2" max="8" step="0.05" value="1.5" style="width:220px"><span class="rv"></span></div>
       <div class="row"><span>Farbe der Grenzen</span><input type="color" data-xo="bdColor" value="#ffc800" style="width:60px;height:30px;padding:0"></div>
       <div class="row"><span>Leuchtstärke (0 = kein Leuchten)</span><input type="range" data-xo="bdGlow" min="0" max="100" step="1" value="0" style="width:220px"><span class="rv" data-zero="aus"></span><span>%</span></div>
+</div></section>
+<section class="blk " data-blk="sat" data-title="Farbsättigung der Länder"><div class="bb">
+      <p class="hint">Wie kräftig die Farben der Länder auf dem Globus sind: ganz links grau, in der Mitte (100 %) wie bisher, rechts besonders bunt.</p>
+      <div class="row"><span>Farbsättigung (stufenlos)</span><input type="range" data-xo="landSat" min="0" max="250" step="1" value="100" style="width:240px"><span class="rv"></span><span>%</span></div>
 </div></section>
 <section class="blk " data-blk="duel2" data-title="Duell-Balken: neue Zusätze"><div class="bb">
       <p class="hint">Vier Zusätze für den Duell-Balken (Platz 1 gegen Platz 2). Der Balken selbst wird bei „Spielideen“ eingeschaltet. Jeder Zusatz lässt sich einzeln an- und ausschalten.</p>
@@ -449,22 +455,14 @@
       <label class="chk"><input type="checkbox" class="flag" data-flag="duelFans" checked> Duell: die drei besten Unterstützer mit Profilbild bei jedem Land</label>
       <label class="chk"><input type="checkbox" class="flag" data-flag="duelSwap" checked> Duell: Führungswechsel (das VS blitzt auf, die Flaggen schütteln sich)</label>
 </div></section>
-<section class="blk " data-blk="landfx" data-title="Zehn Effekte am Land"><div class="bb">
+<section class="blk " data-blk="landfx" data-title="Effekte am Land"><div class="bb">
       <p class="hint">Was zusätzlich passiert, wenn ein Land Punkte bekommt und hochschnellt. Schalte beliebig viele gleichzeitig ein.</p>
       <b class="eh">Zusatzeffekte am Land, wenn es hochschnellt (jeder einzeln an- oder ausschaltbar, auch mehrere zugleich)</b>
       <label class="chk"><input type="checkbox" data-xo="lfx_rim" checked> Rand blinkt kurz auf (leuchtende Ränder)</label>
-      <label class="chk"><input type="checkbox" data-xo="lfx_ring"> Schockwellen-Ring läuft vom Land nach außen</label>
       <label class="chk"><input type="checkbox" data-xo="lfx_flash"> Weißer Blitz über dem ganzen Land</label>
-      <label class="chk"><input type="checkbox" data-xo="lfx_sparks"> Funken sprühen am Rand</label>
       <label class="chk"><input type="checkbox" data-xo="lfx_wave"> Bunte Farbwelle (drei Ringe in Regenbogenfarben)</label>
       <label class="chk"><input type="checkbox" data-xo="lfx_beam"> Lichtsäule von oben auf das Land</label>
-      <label class="chk"><input type="checkbox" data-xo="lfx_cracks"> Leuchtende Risse laufen vom Rand ins Land</label>
       <label class="chk"><input type="checkbox" data-xo="lfx_breathe"> Das Land atmet (schwillt zweimal an)</label>
-      <label class="chk"><input type="checkbox" data-xo="lfx_glitter"> Glitzer und Sterne steigen aus dem Land auf</label>
-      <label class="chk"><input type="checkbox" data-xo="lfx_lightning"> Blitze schlagen rund um das Land ein</label>
-      <label class="chk"><input type="checkbox" data-xo="lfx_scan"> Hologramm-Scan streicht über das Land</label>
-      <label style="margin-top:8px">Staubwolken (zusätzlich, ein Stil)</label>
-      <select data-xo="landFx"><option value="off" selected>Aus</option><option value="d1">Erdstaub (braun)</option><option value="d2">Sandstaub (hell)</option><option value="d3">Vulkanasche (dunkelgrau)</option><option value="d4">Rote Wüstenerde</option><option value="d5">Weiße Rauchwolken</option><option value="d6">Grauer Betonstaub</option><option value="d7">Goldener Glitzerstaub</option><option value="d8">Schlammspritzer</option><option value="d9">Steinbrocken und Staub</option><option value="d10">Glut und Asche</option><option value="mix">Abwechselnd (jedes Mal ein anderer Stil)</option></select>
 </div></section>
 <section class="blk " data-blk="bots" data-title="Bot-Spieler (virtuelle Zuschauer)"><div class="bb">
       <div class="status" id="botMonitor">Bot-Monitor: aus</div>

@@ -158,6 +158,7 @@ function drawRanking() {
   const list = [...scores.values()].sort((a, b) => b.pts - a.pts || a.at - b.at).slice(0, 10)
     .map(s => ({ id: s.c.id, name: s.c.name, iso2: s.c.iso2, code: codeOf(s.c), pts: s.pts, players: s.pl.size }));
   hud.setRanking(list);
+  if (globe) globe.setLeader(list.length && list[0].pts > 0 && round.state === 'play' ? list[0].id : null);      // golden border round the country in first place
   if (opts.flags.duel && list.length >= 2) {
     const fans = id => [...users.values()].filter(u => u.by.get(id)).sort((a, b) => b.by.get(id) - a.by.get(id)).slice(0, 3).map(u => ({ name: u.name, avatar: u.avatar }));
     const lead = list[0].pts, gap = lead - list[1].pts, now = performance.now();
@@ -294,8 +295,7 @@ async function play(ev, backlog) {
       { const x = opts.x, id = c.id; try {      // the extra optical actions on the country that rises (each can be switched on and off)
         if (x.lfx_rim === true) globe.rimBlink(id);
         if (x.lfx_breathe === true) globe.breathe(id);
-        for (const k of ['ring', 'flash', 'sparks', 'wave', 'beam', 'cracks', 'glitter', 'lightning', 'scan']) if (x['lfx_' + k] === true) hitFx.landFx(id, k);
-        const lf = String(x.landFx || 'off'); if (/^d\d+$/.test(lf) || lf === 'mix') hitFx.dust(id, lf === 'mix' ? 1 + Math.floor(Math.random() * 10) : +lf.slice(1));
+        for (const k of ['flash', 'wave', 'beam']) if (x['lfx_' + k] === true) hitFx.landFx(id, k);
       } catch (e) { /* only decoration */ } }
       // rise in proportion to how close the camera is, so small countries do not shoot out of the picture
       const hm = opts.height === 'mix' ? HEIGHT_MODES[heightIx++ % HEIGHT_MODES.length] : opts.height === 'stay' ? 'pulse' : opts.height;
@@ -525,7 +525,7 @@ function startRound(forceLets) {
   // after a result screen: everything leaves with an animation and "LET'S GO!" starts the round
   fx.clear(); hitFx.clear(); globe.resetHeights();
   const rebuilt = globe.rebuild();      // after a destroyed globe: the pieces fly together again
-  if (rebuilt) sfx('rebuild'); else globe.restore(); globe.hideTrophy(fromResults); hud.hideResults(fromResults); hud.setRanking([]);
+  if (rebuilt) sfx('rebuild'); else globe.restore(); globe.hideTrophy(fromResults); hud.hideResults(fromResults); hud.setRanking([]); globe.setLeader(null);
   if (fromResults) { hud.letsGo(opts.goOut, (x, y, col) => (col === 'rainbow' ? hitFx.popRainbow(x, y) : hitFx.pop(x, y, col, 8))); sfx('lead'); }
   randIcon = RAND_ICONS[Math.floor(Math.random() * RAND_ICONS.length)]; hud.setRankIcon(opts.rankIcon === 'random' ? randIcon : opts.rankIcon);
   focusId = null; globe.focus(null);
@@ -1078,7 +1078,7 @@ function shouldEnd() {
   return (performance.now() - gameT0) / 60000 >= mins;      // (the running round is played to its end first: the check happens after the result screen)
 }
 function endGame() {
-  round.state = 'ended'; hud.hideResults(true); globe.hideTrophy(true); hud.setRanking([]); hud.setTimer(0); hud.hideTimerBox(true); hud.setHint('type');
+  round.state = 'ended'; hud.hideResults(true); globe.setLeader(null); globe.hideTrophy(true); hud.setRanking([]); hud.setTimer(0); hud.hideTimerBox(true); hud.setHint('type');
   hud.gameOver((x, y, col) => hitFx.pop(x, y, col, 9), opts.overOut); sfx('lead');      // GAME OVER once more, then the closing picture
   const no = round.no;
   setTimeout(() => { if (round.state === 'ended' && round.no === no) showCover('ending', Math.max(0, +opts.x.endSec || 0)); }, 3400);      // endSec 0 = the closing picture stays for good
@@ -1297,7 +1297,7 @@ api.onCtl(m => {
   else if (m.type === 'xopts') { Object.assign(opts.x, m.o || {}); if (!xoSeen) { xoSeen = true; if (opts.x.autoWarm && !warmMode && round.state === 'play') runWarmup(true); else if (gateArmed && opts.x.titleLikes === true && !(window.api && window.api.testMode)) restartGame(); }
     if (titleWait) { titleHoldSec = Math.max(1, +opts.x.titleSec || 6); if (opts.x.titleOn === false) { titleWait = false; setPaused(false); hud.hideCover(); coverKind = ''; round.holdUntil = performance.now() + HOLD_MS; hud.howTo(); } }      // (the title picture is switched off in the settings: the first start did not know that yet)
     if (hud) { const key = ['rkStyle', 'rkX', 'rkY', 'rkZ', 'rkPersp', 'rkScale', 'rkSpin', 'rkSpinAxis', 'rkBgOn', 'rkBg1', 'rkBg2', 'rkBgA', 'rkFrameOn', 'rkFrameColor', 'rkFrameW', 'rkFrameGlow'].map(k => opts.x[k]).join('|'); if (key !== rkKey) { rkKey = key; hud.setRankStyle(opts.x); } }      // (the new version of the Top Countries list)
-    if (globe) { const bk = [opts.x.bdW, opts.x.bdColor, opts.x.bdGlow].join('|'); if (bk !== bdKey) { bdKey = bk; globe.setBorder({ w: opts.x.bdW, color: opts.x.bdColor, glow: opts.x.bdGlow }); } }      // (borders of the countries)
+    if (globe) { const bk = [opts.x.bdW, opts.x.bdColor, opts.x.bdGlow, opts.x.landSat].join('|'); if (bk !== bdKey) { bdKey = bk; globe.setBorder({ w: opts.x.bdW, color: opts.x.bdColor, glow: opts.x.bdGlow }); globe.setSaturation(opts.x.landSat); } }      // (borders of the countries)
     if (hud && coverKind) { coverTexts(); applyCoverStyle(coverKind); } }      // (the settings arrive a moment after the first start: when the wait for likes is on, the game starts again from the beginning, now with the title picture and the counter)
 
   else if (m.type === 'coverSel') { for (const k of ['title', 'ending']) if (Array.isArray(m[k])) { coverSel[k] = m[k].filter(x => typeof x === 'string'); if (!coverNoInit && m.no) coverNo[k] = +m.no[k] || 0; } coverNoInit = true; }

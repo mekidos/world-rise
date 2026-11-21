@@ -293,7 +293,7 @@ const CSS = `
   @keyframes rs-burst { 30% { transform:scale(1.12); opacity:1; filter:brightness(2); } 100% { transform:scale(.1) rotate(-14deg); opacity:0; filter:brightness(3) blur(0.6vw); } }
 
   /* ---- live ranking of the countries, top right ---- */
-  .rk { position:absolute; right:1.4%; top:15.8%; width:36vw; font-family:"Segoe UI",sans-serif; filter:drop-shadow(0 0.5vw 1vw #0009); transition:opacity .3s; }
+  .rk { z-index:10; position:absolute; right:1.4%; top:15.8%; width:36vw; font-family:"Segoe UI",sans-serif; filter:drop-shadow(0 0.5vw 1vw #0009); transition:opacity .3s; }
   .rk.empty { opacity:0; }
   /* the new version of the list (switchable in the settings): turnable in space, own background, own frame, any size */
   .rk.v2 { box-sizing:border-box; transform-origin:50% 50%; transform:perspective(var(--rkp,70vw)) rotateX(var(--rkx,0deg)) rotateY(var(--rky,0deg)) rotateZ(var(--rkz,0deg)) scale(var(--rks,1)); padding:var(--rkpad,0); border-radius:var(--rkrad,1.6vw); }
