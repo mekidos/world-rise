@@ -91,6 +91,7 @@
   .vrow { display:flex; align-items:center; gap:10px; } .vrow input { flex:1; } .spk { width:44px; height:34px; padding:0; margin:0; font-size:20px; line-height:1; flex:none; } .spk.off { background:#c4283c; color:#fff; }
   .blk.collapsed { height:auto !important; min-height:0 !important; } .blk.collapsed .bb { display:none; } details.sg { margin:6px 0; } details.sg > summary { cursor:pointer; font-weight:700; padding:4px 0; color:var(--muted); } .bh .fold { margin:0 0 0 auto; padding:0 8px; background:none; border:0; color:var(--muted); font-size:16px; cursor:pointer; } .blk.collapsed .bh .fold { transform:rotate(-90deg); }
   #top { display:flex; align-items:center; gap:14px; } #topBtns { display:flex; gap:6px; } #topBtns button { margin:0; padding:4px 12px; } #topBtns button.on { background:var(--ok); color:#04170a; } #topBtns button.off { background:#c2303c; color:#fff; }
+  .mtr { display:flex; align-items:center; gap:5px; flex-wrap:wrap; padding:4px 6px; margin-top:4px; border:1px solid var(--line); border-radius:6px; background:#1a1a26; } .mtr.now { border-color:#35d07f; } .mtr .nm { flex:1 1 140px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; } .mtr button { margin:0; } .mtg { padding:2px 8px; font-size:11px; border-radius:10px; border:1px solid #0006; color:#fff; cursor:pointer; background:#a52a3a; } .mtg.on { background:#1f9d55; } .mtr .pl, .mtr .dl { padding:2px 8px; font-size:12px; }
   #topBtns button { box-sizing:border-box; height:32px; white-space:nowrap; } .blk.musicDrop, .musicDrop { outline:2px dashed #4da3ff; outline-offset:-3px; background:#4da3ff14; } #demoQuiet.on { background:#c4283c; color:#fff; } .choice { display:flex; gap:6px; margin:4px 0 10px; } .choice.wrap { flex-wrap:wrap; } .choice button { padding:7px 12px; font-size:14px; } .choice button.on { background:#1f8f4a; color:#fff; box-shadow:0 0 0 2px #7dffb0aa; } .eh { display:block; margin:10px 0 2px; } #endBox.off { opacity:.45; } .tbl { width:100%; border-collapse:collapse; font-size:12px; margin-top:6px; } .tbl td, .tbl th { border-bottom:1px solid #334; padding:3px 5px; text-align:left; } #hdrOv { width:46px; padding:4px 0; font-size:17px; line-height:1; } #hdrOv.on { background:#1f8f4a; color:#fff; } #hdrMute { width:46px; padding:4px 0; font-size:17px; line-height:1; } #hdrPause { width:112px; } #hdrMove { width:132px; } #hdrWarm { width:64px; } #hdrAuto { width:72px; }
   .blk.collapsed { outline:2px solid #38ff5e; outline-offset:-2px; }
   .pic.drop { outline:3px dashed #38ff5e; background:#143a22; }
@@ -341,20 +342,9 @@
 <section class="blk " data-blk="music" data-title="Musik und Lautstärke"><div class="bb">
       <p class="hint" style="margin-top:0">Musikdateien (mp3, wav, ogg, m4a) lassen sich auch direkt in diesen Block ziehen. Sie werden in einen eigenen Ordner des Programms kopiert, das Original darf danach gelöscht werden.</p>
       <button class="sec" id="musicBtn">Titel hinzufügen...</button><button class="sec" id="musicToggle">Musik pausieren</button>
-      <label>Titel (<span id="trackCount">0</span> in der Liste) – Auswählen spielt den Titel ab</label>
-      <div class="row"><select id="trackSel"></select><button class="sec" id="trackDel" title="Gewählten Titel aus der Liste entfernen">Entfernen</button></div>
-      <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><button class="sec" id="trackRestart" title="Den gewählten Titel von vorne abspielen">&#9198; Von vorne</button><button class="sec" id="trackPause" title="Musik anhalten oder weiterspielen">Pause</button><button class="sec" id="trackSolo" title="Nur diesen einen Titel spielen (er wiederholt sich). Noch einmal klicken: wieder alle aktiven Titel nacheinander">Nur diesen Titel spielen</button></div>
-      <label class="chk"><input type="checkbox" id="trackOn" checked> Dieser Titel darf in der Wiedergabe vorkommen (ohne Haken wird er übersprungen und in der Liste mit &#10006; markiert)</label>
-      <label>Wiedergabe</label>
-      <select id="musicMode">
-        <option value="list">Alle Titel nacheinander abspielen</option>
-        <option value="one">Nur den gewählten Titel wiederholen</option>
-      </select>
-      <label>Musik je nach Bildschirm</label>
-      <div class="row"><span style="width:210px">Normaler Spielbetrieb</span><select id="sceneGame" style="flex:1"></select></div>
-      <div class="row"><span style="width:210px">Titelbild (und Warten, solange kein Spiel läuft)</span><select id="sceneTitle" style="flex:1"></select></div>
-      <div class="row"><span style="width:210px">Abschlussbild</span><select id="sceneEnd" style="flex:1"></select></div>
-      <p class="hint">Beim Wechsel des Bildes wechselt auch die Musik. „Wie die Wiedergabeliste“ lässt die Musik einfach weiterlaufen. Die Titel kommen aus der Liste oben.</p>
+      <label>Titel (<span id="trackCount">0</span> in der Liste): für jeden Titel einzeln einstellen, wann er läuft</label>
+      <div id="mtList"></div>
+      <p class="hint"><b style="color:#35d07f">Grün</b> = an, <b style="color:#ff6b6b">rot</b> = aus. <b>Spiel</b>: läuft im normalen Spielbetrieb. <b>Titel</b>: läuft beim Titelbild und solange kein Spiel gestartet ist. <b>Ende</b>: läuft beim Abschlussbild. <b>Wdh.</b>: dieser Titel wiederholt sich, statt dass der nächste folgt. Hat ein Bild mehrere Titel, laufen sie nacheinander. Hat ein Bild keinen Titel, läuft die Musik einfach weiter. Mit ▶ spielst du einen Titel sofort zur Probe.</p>
       <div class="vols">
         <div><label>Lautstärke Musik: <b id="musicPct">5</b> %</label><div class="vrow"><button type="button" class="spk" id="musicSpk" title="Klick: Musik auf 0 % (stumm). Noch einmal klicken: der alte Wert kommt zurück">&#128266;</button><input type="range" id="musicVol" min="0" max="1" step="0.01" value="0.05"></div></div>
         <div><label>Lautstärke Effekte: <b id="sfxPct">5</b> %</label><div class="vrow"><button type="button" class="spk" id="sfxSpk" title="Klick: Effekte auf 0 % (stumm). Noch einmal klicken: der alte Wert kommt zurück">&#128266;</button><input type="range" id="sfxVol" min="0" max="1" step="0.01" value="0.05"></div></div>

@@ -494,60 +494,57 @@ const mmss = s => { s = Math.max(0, Math.ceil(s)); return String(Math.floor(s / 
 
 // ================= music list =================
 let music = { files: [], current: 0, mode: 'list' }, musicStarted = false;
-function drawPlaylist() {
-  const sel = $('trackSel'); sel.textContent = '';
-  $('trackCount').textContent = music.files.length;
-  sel.disabled = $('trackDel').disabled = !music.files.length;
-  if (!music.files.length) { sel.add(new Option('Noch keine Musik ausgewählt', '')); return; }
-  music.files.forEach((name, i) => sel.add(new Option(((music.off || []).includes(name) ? '\u2716 ' : '') + (i + 1) + '. ' + name, i)));
-  sel.value = String(Math.min(music.current, music.files.length - 1));
-  syncTrackUi(); fillScene();
+// Every title has its own settings: g = plays in the normal game, t = title picture / waiting for the start, e = closing picture, r = repeats itself
+let mt = {}, curScene = null, playing = '', sceneTimer = null;      // mt: { fileName: { g, t, e, r } } (saved in the settings file)
+const SCN = { title: 't', ending: 'e', game: 'g' };
+const trk = n => (mt[n] || (mt[n] = { g: !(music.off || []).includes(n), t: false, e: false, r: false }));
+const saveMt = () => api.saveConfig({ musicTracks: mt });
+const listFor = sc => music.files.filter(n => trk(n)[SCN[sc]]);
+async function playName(name, loopForce) {
+  const i = music.files.indexOf(name); if (i < 0) return;
+  const loop = loopForce !== undefined ? loopForce : (trk(name).r || listFor(curScene || 'game').length <= 1);
+  const r = await api.musicPlay(i, loop); if (r !== false) { playing = name; music.current = r; drawPlaylist(); }
 }
-let sceneMusic = {}, curScene = 'game', sceneActive = false;      // the music that belongs to a picture: { game, title, end } = file names ('' = the playlist goes on)
-const SCENE_SEL = { game: 'sceneGame', title: 'sceneTitle', end: 'sceneEnd' };
-function fillScene() {
-  for (const [k, id] of Object.entries(SCENE_SEL)) { const s = $(id); if (!s) continue; s.textContent = ''; s.add(new Option(k === 'game' ? 'Wie die Wiedergabeliste (alle Titel)' : 'Wie die Wiedergabeliste (Musik läuft weiter)', '')); for (const n of music.files) s.add(new Option(n, n)); s.value = music.files.includes(sceneMusic[k]) ? sceneMusic[k] : ''; }
-}
+/** the picture changed: the music of that picture starts (when the title that is playing already belongs to it, it just goes on) */
 function applyScene() {
-  const key = curScene === 'title' ? 'title' : curScene === 'ending' ? 'end' : 'game', name = sceneMusic[key], i = music.files.indexOf(name);
-  if (name && i >= 0) { api.musicPlay(i, true); sceneActive = true; }
-  else if (sceneActive) { sceneActive = false; playTrack(music.current); }
+  const l = listFor(curScene || 'game');
+  if (!l.length) { if (!playing) { const g = listFor('game'); if (g.length) playName(g[0]); } return; }      // (no title for this picture: the music goes on; when nothing plays yet, the game music starts)
+  if (l.includes(playing)) return;      // (the title that plays belongs to this picture too: it goes on)
+  playName(l[0]);
 }
-for (const [k, id] of Object.entries(SCENE_SEL)) { const s = $(id); if (s) s.onchange = () => { sceneMusic[k] = s.value; api.saveConfig({ sceneMusic }); applyScene(); }; }
-cfgReady.then(c => { sceneMusic = c.sceneMusic || {}; fillScene(); });
-function syncTrackUi() {
-  const i = parseInt($('trackSel').value, 10), name = music.files[i];
-  $('trackOn').checked = !(music.off || []).includes(name); $('trackOn').disabled = isNaN(i);
-  $('trackSolo').classList.toggle('on', music.mode === 'one'); $('trackSolo').textContent = music.mode === 'one' ? 'Alle aktiven Titel spielen' : 'Nur diesen Titel spielen';
+function drawPlaylist() {
+  const box = $('mtList'); if (!box) return; box.textContent = '';
+  $('trackCount').textContent = music.files.length;
+  if (!music.files.length) { box.innerHTML = '<p class="hint">Noch keine Musik ausgewählt. „Titel hinzufügen“ oder Dateien hierher ziehen.</p>'; return; }
+  music.files.forEach((name, i) => {
+    const t = trk(name), row = document.createElement('div'); row.className = 'mtr' + (name === playing ? ' now' : '');
+    const pl = document.createElement('button'); pl.className = 'sec pl'; pl.textContent = '\u25B6'; pl.title = 'Diesen Titel jetzt abspielen'; pl.onclick = () => playName(name);
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = (i + 1) + '. ' + name; nm.title = name;
+    row.append(pl, nm);
+    for (const [k, txt, tip] of [['g', 'Spiel', 'Im normalen Spielbetrieb abspielen'], ['t', 'Titel', 'Beim Titelbild und solange kein Spiel läuft abspielen'], ['e', 'Ende', 'Beim Abschlussbild abspielen'], ['r', 'Wdh.', 'Diesen Titel wiederholen']]) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'mtg' + (t[k] ? ' on' : ''); b.textContent = txt; b.title = tip + (t[k] ? ' (an)' : ' (aus)');
+      b.onclick = () => { t[k] = !t[k]; saveMt(); drawPlaylist(); if (k !== 'r' && curScene) { if (!t[k] && name === playing && SCN[curScene] === k) applyScene(); else if (t[k] && SCN[curScene] === k && !listFor(curScene).includes(playing)) applyScene(); } else if (k === 'r' && name === playing) playName(name); };
+      row.appendChild(b);
+    }
+    const dl = document.createElement('button'); dl.className = 'sec dl'; dl.textContent = '\u2716'; dl.title = 'Titel aus der Liste entfernen';
+    dl.onclick = async () => { music = { ...music, ...(await api.musicRemove(i)) }; delete mt[name]; saveMt(); if (playing === name) playing = ''; drawPlaylist(); applyScene(); };
+    row.appendChild(dl); box.appendChild(row);
+  });
 }
-$('trackOn').onchange = async () => { const i = parseInt($('trackSel').value, 10), name = music.files[i]; if (!name) return; music = { ...music, ...(await api.musicSetOff(name, !$('trackOn').checked)) }; drawPlaylist(); };
-$('trackRestart').onclick = () => { const i = parseInt($('trackSel').value, 10); playTrack(isNaN(i) ? music.current : i); };
-$('trackPause').onclick = () => api.ctl({ type: 'musicToggle' });
-$('trackSolo').onclick = () => { music.mode = music.mode === 'one' ? 'list' : 'one'; $('musicMode').value = music.mode; api.saveConfig({ musicMode: music.mode }); const i = parseInt($('trackSel').value, 10); playTrack(isNaN(i) ? music.current : i); };
-$('trackSel').onchange = () => { syncTrackUi(); playTrack(parseInt($('trackSel').value, 10)); };
-$('trackDel').onclick = async () => {
-  const i = parseInt($('trackSel').value, 10), wasCurrent = i === music.current;
-  if (isNaN(i)) return;
-  music = { ...music, ...(await api.musicRemove(i)) };
-  if (music.current >= music.files.length) music.current = 0;
-  drawPlaylist();
-  if (wasCurrent && music.files.length) playTrack(music.current);
-};
-async function playTrack(i) {
-  if (!music.files.length) return;
-  // a single title is repeated; in list mode each title plays once and the next one follows
-  const loop = music.mode === 'one' || music.files.length === 1;
-  const r = await api.musicPlay(i, loop);
-  if (r !== false) { music.current = r; drawPlaylist(); }
+// one title ended (list mode): the next title of the picture that is on the screen follows
+function nextInScene() {
+  const l = listFor(curScene || 'game'); if (!l.length) return;
+  const k = l.indexOf(playing); playName(l[(k + 1) % l.length]);
 }
-api.musicList().then(m => { music = m; $('musicMode').value = m.mode; drawPlaylist(); });
+cfgReady.then(c => { mt = c.musicTracks || {}; drawPlaylist(); });
+api.musicList().then(m => { music = m; drawPlaylist(); });
 const pctLbl = () => { $('musicPct').textContent = Math.round($('musicVol').value * 100); $('sfxPct').textContent = Math.round($('sfxVol').value * 100); };
 api.musicState().then(st => { $('musicVol').value = st.musicVol; $('sfxVol').value = st.sfxVol; pctLbl(); });
 $('musicBtn').onclick = async () => {
   const had = music.files.length;
-  music = { ...music, ...(await api.musicAdd()), mode: $('musicMode').value };
+  music = { ...music, ...(await api.musicAdd()) };
   drawPlaylist();
-  if (!had && music.files.length) playTrack(0);
+  if (!had && music.files.length) applyScene();
 };
 // drop music files into the list: they are copied into an own folder of the program, so the original may be deleted afterwards
 {
@@ -560,9 +557,9 @@ $('musicBtn').onclick = async () => {
     const had = music.files.length; let any = false;
     for (const f of [...e.dataTransfer.files]) {
       if (!/\.(mp3|wav|ogg|m4a)$/i.test(f.name)) continue;
-      const r = await api.musicAddData(f.name, new Uint8Array(await f.arrayBuffer())); if (r) { music = { ...music, ...r, mode: $('musicMode').value }; any = true; }
+      const r = await api.musicAddData(f.name, new Uint8Array(await f.arrayBuffer())); if (r) { music = { ...music, ...r }; any = true; }
     }
-    if (any) { drawPlaylist(); if (!had && music.files.length) playTrack(0); }
+    if (any) { drawPlaylist(); if (!had && music.files.length) applyScene(); }
   });
 }
 // test statistics: the test rounds of this program run (not stored)
@@ -584,7 +581,6 @@ $('musicBtn').onclick = async () => {
 $('likesTest').onclick = () => api.ctl({ type: 'likes', add: 10 });
 $('likesRestart').onclick = () => api.ctl({ type: 'restartGame' });
 $('likesSkip').onclick = () => api.ctl({ type: 'likesSkip' });
-$('musicMode').onchange = () => { music.mode = $('musicMode').value; api.saveConfig({ musicMode: music.mode }); syncTrackUi(); playTrack(music.current); };
 $('musicToggle').onclick = () => api.ctl({ type: 'musicToggle' });
 function sendVol() { api.setVolumes({ music: parseFloat($('musicVol').value), sfx: parseFloat($('sfxVol').value) }); }
 $('musicVol').oninput = () => { pctLbl(); sendVol(); }; $('sfxVol').oninput = () => { pctLbl(); sendVol(); };
@@ -596,7 +592,7 @@ function gameReady(m) {   // once per LOAD of the game page (also after the game
   const load = m && m.load; if (load && load === lastGameLoad) return; if (!load && musicStarted) return;
   lastGameLoad = load || lastGameLoad; musicStarted = true;
   api.soundLoad().then(drawSounds);
-  cfgReady.then(() => { sendOpts(); window.__xoPush && window.__xoPush(); window.__sendCovers && window.__sendCovers(); api.ctl({ type: 'layout', layout: layCur }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); api.ctl({ type: 'reloadExtras' }); api.musicList().then(l => { music = l; $('musicMode').value = l.mode; drawPlaylist(); playTrack(l.current); }); });
+  cfgReady.then(() => { sendOpts(); window.__xoPush && window.__xoPush(); window.__sendCovers && window.__sendCovers(); api.ctl({ type: 'layout', layout: layCur }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); api.ctl({ type: 'reloadExtras' }); api.musicList().then(l => { music = l; drawPlaylist(); setTimeout(() => { if (!curScene) { curScene = 'game'; applyScene(); } }, 5000); }); });      // (the music waits for the game to say which picture is on: title or game; after 5 seconds without word the game music starts)
 }
 api.onCtl(m => {
   if (m.type === 'botStat') {
@@ -605,10 +601,10 @@ api.onCtl(m => {
     if (t && m.on) t.innerHTML = 'Zeitanteile der Bots: schreiben ' + pc('write') + ', Pause ' + pc('pause') + ', still wegen echter Zuschauer ' + pc('quiet') + ', still weil genug Länder genannt werden ' + pc('low') + ', Bremse ' + pc('brake') + ', Spiel wartet ' + pc('wait') + ', nicht im Einsatz ' + pc('scope') + '<br><small>Letzte Entscheidungen: ' + (m.log || []).slice(-8).join(' &rarr; ') + '</small>';
   }
   else if (m.type === 'likeWait') { $('likesStat').textContent = m.on ? 'wartet: ' + m.got + ' / ' + m.need + ' Likes' : ''; }
-  else if (m.type === 'musicState') { $('musicToggle').textContent = m.on ? 'Musik pausieren' : 'Musik fortsetzen'; $('trackPause').textContent = m.on ? 'Pause' : 'Weiter'; }
-  else if (m.type === 'scene') { if (m.scene !== curScene) { curScene = m.scene; applyScene(); } }
+  else if (m.type === 'musicState') { $('musicToggle').textContent = m.on ? 'Musik pausieren' : 'Musik fortsetzen'; }
+  else if (m.type === 'scene') { clearTimeout(sceneTimer); sceneTimer = setTimeout(() => { if (m.scene !== curScene) { curScene = m.scene; applyScene(); } else if (!playing) applyScene(); }, 700); }      // (only when the picture stays: short flickers do not change the music)
   else if (m.type === 'musicEnded') {
-    if (music.mode === 'list' && music.files.length) { const n = music.files.length; for (let k = 1; k <= n; k++) { const j = (music.current + k) % n; if (!(music.off || []).includes(music.files[j])) { playTrack(j); break; } } }      // switched-off titles are skipped
+    nextInScene();
   }
   else if (m.type === 'cmdResult') setResult(m.id, m.status);
   else if (m.type === 'extraScaleChanged') { if (m.scale === 100) delete extraScale[m.name]; else extraScale[m.name] = m.scale; api.saveConfig({ extraScale }); api.ctl({ type: 'opts', extraScale: esFac() }); drawPicEdit(); }

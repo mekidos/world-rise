@@ -175,7 +175,7 @@ const buffers = {
 
 // own sound files (chosen in the settings window) replace the built-in sounds
 const builtIn = { ...buffers };
-for (const [nm, file] of [['mawroar', 'maw_roar'], ['stationsnd', 'station'], ['monwarn', 'monwarn'], ['cowsnd', 'cows'], ['ufofly', 'ufofly'], ['santasnd', 'santa'], ['catsnd', 'miau'], ['win', 'cheer'], ['cheer', 'cheer']]) { const x = new XMLHttpRequest(); x.open('GET', 'assets/sounds/' + file + '.mp3'); x.responseType = 'arraybuffer';
+for (const [nm, file] of [['mawroar', 'maw_roar'], ['stationsnd', 'station'], ['monwarn', 'monwarn'], ['cowsnd', 'cows'], ['ufofly', 'ufofly'], ['santasnd', 'santa'], ['catsnd', 'miau'], ['cheer', 'cheer']]) { const x = new XMLHttpRequest(); x.open('GET', 'assets/sounds/' + file + '.mp3'); x.responseType = 'arraybuffer';
   x.onload = () => { if (x.status !== 0 && x.status >= 400) return; actx.decodeAudioData(x.response).then(b => { if (buffers[nm] === builtIn[nm]) buffers[nm] = b; builtIn[nm] = b; }).catch(() => {}); };
   x.send(); }
 export async function setCustomSound(name, bytes) {
