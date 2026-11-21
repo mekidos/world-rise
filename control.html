@@ -462,6 +462,8 @@
       <div class="row"><span>Lautstärke der Stimme</span><input type="range" data-xo="voiceVol" min="0" max="150" step="1" value="80" style="width:180px"><span class="rv"></span><span>%</span></div>
       <label>Sperrliste (Wörter, die in einem Namen nicht gesprochen werden; durch Komma oder Zeilen getrennt. Solche Namen werden zu „new friend“)</label>
       <textarea data-xo="voiceBlock" rows="2" style="width:100%"></textarea>
+      <label>Satz für die Ländernamen (englisch; {country} wird durch den Namen des Landes ersetzt, mindestens drei Wörter sind für das Modell stabiler)</label>
+      <div class="row"><input type="text" data-xo="voiceCountryTpl" value="And the country is {country}!" style="flex:1"></div>
       <label>Begrüßungstext in zwei Hälften (englisch; {name} wird durch den Namen ersetzt). Die zweite Hälfte ändert sich nie und kommt aus dem Speicher. Hinweis: Greift der Text mit „Welcome“ an, erzeugt das Modell oft ein kurzes Musikgeräusch am Anfang. Ohne „Welcome“ passiert das viel seltener.</label>
       <div class="row"><input type="text" data-xo="voiceGreetA" value="Hi {name}!" style="flex:1"><input type="text" data-xo="voiceGreetB" value="Great to see you, thank you for being here!" style="flex:1"></div>
       <label class="sw"><input type="checkbox" data-xo="voicePrefetch" checked><span class="tr"><i></i></span><em>Namen aller Mitspieler dauerhaft merken und ihre Begrüßung im Hintergrund vorab erzeugen (kommt der Zuschauer wieder, geht es schneller)</em></label>

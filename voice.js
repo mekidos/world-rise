@@ -43,6 +43,10 @@ function generate(text, tries = 2, key) {
 const hash = s => { let h = 5381; for (const ch of String(s)) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0; return h.toString(36); };
 const tplA = () => String(opts().voiceGreetA || 'Hi {name}!'), tplB = () => String(opts().voiceGreetB || 'Great to see you, thank you for being here!');      // (the two halves of the greeting can be changed in the settings)
 const gkey = n => 'g1-' + hash(n ? tplA() : 'nf') + '-' + (n ? n.toLowerCase().replace(/[^a-z0-9À-ſ]+/g, '_') : 'newfriend');      // (the first half is kept per name and wording: the same name is instant the next time)
+const COUNTRY_TPL = 'And the country is {country}!';
+const tplC = () => String(opts().voiceCountryTpl || COUNTRY_TPL);      // the sentence for a country name (can be changed in the settings; {country} is replaced by the name)
+const countryText = name => tplC().replace(/\{country\}/gi, name);
+const countryKey = id => (tplC() === COUNTRY_TPL ? 'c-' + id : 'c-' + hash(tplC()) + '-' + id);      // (with the standard sentence the sounds that already exist are used)
 const tail = () => ({ key: 'g2-' + hash(tplB()), text: tplB() });      // (the second half never changes: it is made once and then comes from the saved sounds)
 const testDir = () => path.join(H.dir('stimme'), 'test');      // the sounds of the bot names (a test): kept apart, so they are easy to delete
 const cacheFile = (key, test) => path.join(test ? testDir() : H.dir('stimme'), (key + '-' + (opts().voiceName || 'standard') + '-' + quality(key).name).replace(/[^A-Za-z0-9_-]/g, '_') + '.pcm');      // (each voice has its own saved sounds)
@@ -160,7 +164,7 @@ async function idleFill() {
     let countries = []; try { countries = opts().voiceCountries ? H.countries() : []; } catch { /* none */ }
     const items = [tail(), { text: 'Hi friend, great to see you!', key: gkey('') }];
     for (const v of Object.values(loadKnown())) items.push({ text: tplA().replace(/\{name\}/gi, v.n), key: gkey(v.n) });
-    for (const c of countries) items.push({ key: 'c-' + c.id, text: 'And the country is ' + c.name + '!' });
+    for (const c of countries) items.push({ key: countryKey(c.id), text: countryText(c.name) });
     let made = 0;
     for (const it of items) {
       if (!idle) break; while (busy || queue.length) { await new Promise(r => setTimeout(r, 400)); if (!idle) break; } if (!idle) break;
@@ -242,9 +246,9 @@ module.exports = {
   testGreet(name) { return say(greetParts(cleanName(name, opts().voiceBlock)), 'greet'); },
   /** a country name (fixed text: the sound is made once and kept in the folder "stimme") */
   country(id, name) {
-    if (!opts().voiceCountries) return false; const key = 'c-' + id, c = readCache(key);
+    if (!opts().voiceCountries) return false; const key = countryKey(id), c = readCache(key);
     if (c) { logLine('Land gesprochen (aus dem Speicher): ' + name); H.toGame('ctl', { type: 'voice', kind: 'country', mark: null, pcm: trimSilence(c), rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); return true; }      // (a saved country name does not wait for anything: it goes straight to the game)
-    return say([{ text: 'And the country is ' + name + '!', key }], 'country');
+    return say([{ text: countryText(name), key }], 'country');
   },
   /** the greeting sounds of the bots, the demo players and the viewer simulation (a test: kept in the folder stimme/test) */
   async pregenTest(names, progress) {
@@ -257,13 +261,13 @@ module.exports = {
     }
     return { done: n, total: list.length, error: false };
   },
-  testCountry(name) { return say([{ text: 'And the country is ' + name + '!' }], 'greet'); },
+  testCountry(name) { return say([{ text: countryText(name) }], 'greet'); },
   cleanName,
   /** makes the sounds of every country, of the fixed half of the greeting and of the names in the list in advance (so nothing has to wait later) */
   async pregen(progress) {
     let list = []; try { list = H.countries(); } catch { /* none */ }
     const names = [...new Set(String(opts().voiceNames || '').split(/[\n,;]+/).map(x => cleanName(x, opts().voiceBlock)).filter(Boolean).concat(Object.values(loadKnown()).map(v => v.n)))];      // (the names from the list and every name that ever played)
-    list = [tail(), { text: 'Hi friend, great to see you!', key: gkey('') }].concat(names.map(x => ({ text: tplA().replace(/\{name\}/gi, x), key: gkey(x) })), list.map(c => ({ key: 'c-' + c.id, text: 'And the country is ' + c.name + '!' })));
+    list = [tail(), { text: 'Hi friend, great to see you!', key: gkey('') }].concat(names.map(x => ({ text: tplA().replace(/\{name\}/gi, x), key: gkey(x) })), list.map(c => ({ key: countryKey(c.id), text: countryText(c.name) })));
     let n = 0, fail = 0;
     for (const c of list) {
       if (!readCache(c.key)) { const pcm = await makeSound(c.text, +opts().voiceTakes || 3, c.key); if (pcm && pcm.length) writeCache(c.key, pcm); else { fail++; if (fail >= 3 && n === 0) return { done: 0, total: list.length, error: true }; } }
