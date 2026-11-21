@@ -3,6 +3,7 @@
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 let H = null;      // { cfg(), toGame(), send(), dir(name), countries() }
 const RATE = 24000, MAX_QUEUE = 6;
+function logLine(s) { try { const f = path.join(H.dir('stimme'), 'protokoll.txt'); try { if (fs.statSync(f).size > 2e6) fs.renameSync(f, f + '.alt'); } catch { /* new file */ } fs.appendFileSync(f, new Date().toLocaleString('de-DE') + '  ' + s + '\n'); } catch { /* optional */ } }
 let sickUntil = 0;      // after a sentence took too long the server is left alone for a while (it is overloaded; more requests would only pile up behind it)
 let queue = [], bg = [], busy = false, greeted = new Set();      // bg: sounds made quietly in advance while nothing else is to do
 let known = null, knownTimer = null;      // every name that ever played (kept in the folder stimme, file namen.json)
@@ -214,7 +215,9 @@ module.exports = {
   makeSound, lively, serverStart, serverStop, serverStopQuiet() { try { if (srv || pidOnPort(serverPort())) serverStop(); } catch { /* quitting */ } }, serverStartedHere: () => !!srv,
   /** at the start of the program: the server is started when the speech output is on (switch in the settings) */
   autoStart() { const o = opts(); if (o.voiceServerAuto && (o.voiceFollow || o.voiceCountries)) serverStart(); },
-  init(h) { H = h; setTimeout(() => { try { module.exports.autoStart(); } catch { /* optional */ } }, 4000); setTimeout(() => { try { ping(); warm(); } catch { /* optional */ } }, 8000); },
+  /** a line for the log file stimme/protokoll.txt (so a test can be evaluated afterwards) */
+  note(text) { logLine(text); },
+  init(h) { H = h; { const send0 = H.send; H.send = (c, d) => { try { if (c === 'voice-status') logLine(String(d)); else if (c === 'voice-log') logLine('[' + d.kind + '] ' + (d.name || d.text || '') + (d.sec ? '  ' + d.sec.toFixed(1) + ' s' : '')); } catch { /* the log is optional */ } return send0(c, d); }; logLine('=== Programmstart ==='); } setTimeout(() => { try { module.exports.autoStart(); } catch { /* optional */ } }, 4000); setTimeout(() => { try { ping(); warm(); } catch { /* optional */ } }, 8000); },
   /** the game says: nothing is going on (title picture, optimisation run, waiting for the first country name) or a game runs again */
   setIdle(on) {
     idle = !!on; const o = opts();
@@ -240,7 +243,7 @@ module.exports = {
   /** a country name (fixed text: the sound is made once and kept in the folder "stimme") */
   country(id, name) {
     if (!opts().voiceCountries) return false; const key = 'c-' + id, c = readCache(key);
-    if (c) { H.toGame('ctl', { type: 'voice', kind: 'country', mark: null, pcm: trimSilence(c), rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); return true; }      // (a saved country name does not wait for anything: it goes straight to the game)
+    if (c) { logLine('Land gesprochen (aus dem Speicher): ' + name); H.toGame('ctl', { type: 'voice', kind: 'country', mark: null, pcm: trimSilence(c), rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); return true; }      // (a saved country name does not wait for anything: it goes straight to the game)
     return say([{ text: 'And the country is ' + name + '!', key }], 'country');
   },
   /** the greeting sounds of the bots, the demo players and the viewer simulation (a test: kept in the folder stimme/test) */

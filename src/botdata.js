@@ -1,18 +1,7 @@
 // The 100 invented viewers ("bots") and their ten little profile pictures (simple flat illustrations, drawn here as SVG).
 // Several bots share a picture: bot number n has picture n % 10.
 
-const ALL_BOT_NAMES = [
-  'Mia', 'Leon', 'Sofia', 'Noah', 'Emma', 'Lukas', 'Aylin', 'Mateo', 'Yuki', 'Omar',
-  'Chloe', 'Ivan', 'Zara', 'Diego', 'Hana', 'Tom', 'Lena', 'Finn', 'Nora', 'Elias',
-  'Ida', 'Paul', 'Lea', 'Ben', 'Maya', 'Jonas', 'Amira', 'Felix', 'Clara', 'Theo',
-  'Ella', 'Jan', 'Luna', 'Ali', 'Anna', 'Max', 'Sara', 'Tim', 'Eva', 'Karl',
-  'Rosa', 'Kai', 'Nele', 'Oskar', 'Mila', 'Emil', 'Jana', 'Nico', 'Liv', 'Hugo',
-  'Sven', 'Ava', 'Pablo', 'Mina', 'Jakob', 'Ruby', 'Timo', 'Alma', 'Ravi', 'Ines',
-  'Luca', 'Frida', 'Samir', 'Greta', 'Leo K', 'Tara', 'Moritz', 'Elif', 'Bruno', 'Vera',
-  'Anton', 'Nina', 'Milo', 'Sina', 'Arda', 'Lotta', 'Joris', 'Kira', 'Dario', 'Emi',
-  'Cem', 'Lia', 'Rafa', 'Tessa', 'Yara', 'Ole', 'Pia', 'Nils', 'Zoe', 'Ahmet',
-  'Mara', 'Henri', 'Ayla', 'Basti', 'Cora', 'Dilan', 'Enzo', 'Fiona', 'Gabi', 'Ilya'
-];
+import ALL_BOT_NAMES from '../botnames.json';      // (the list of names lives in botnames.json: the settings program reads the same file)
 
 const sv = body => 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><clipPath id="c"><circle cx="64" cy="64" r="64"/></clipPath></defs><g clip-path="url(#c)">' + body + '</g></svg>');
 const eyes = (y = 62, dx = 17, r = 6) => `<circle cx="${64 - dx}" cy="${y}" r="${r}" fill="#222"/><circle cx="${64 + dx}" cy="${y}" r="${r}" fill="#222"/><circle cx="${64 - dx + 2}" cy="${y - 2}" r="2" fill="#fff"/><circle cx="${64 + dx + 2}" cy="${y - 2}" r="2" fill="#fff"/>`;

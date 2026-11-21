@@ -411,6 +411,7 @@ function bigPick() {
 const isBigEnough = c => { const x = opts.x, min = x.botBigOnly === false ? 0 : Math.max(0, +x.botMinArea || 300); return !min || (countrySize[c.id] ?? 1e9) >= min; };
 let rkKey = '', bdKey = '';
 // ---- FPS display (switch in the settings, tab 1): how fast the picture really runs, the worst single frame and what lives in the graphics memory ----
+let fpsAcc = { n: 0, sum: 0, min: 1e9, worst: 0, t0: 0 };
 let fpsEl = null, fpsLast = 0, fpsFrames = 0, fpsWorst = 0, fpsT0 = 0, fpsGpu = '', fpsGpuAt = 0;
 function fpsTick(t) {
   if (!opts.x.fpsOn) { if (fpsEl) { fpsEl.remove(); fpsEl = null; fpsLast = 0; } return; }
@@ -421,6 +422,11 @@ function fpsTick(t) {
     const mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0;
     fpsEl.style.color = fps >= 50 ? '#7dff6b' : fps >= 30 ? '#ffd84a' : '#ff6b6b';
     fpsEl.textContent = 'FPS ' + fps.toFixed(0) + '   schlechtester Frame ' + fpsWorst.toFixed(0) + ' ms\nAufrufe ' + s.calls + '  Dreiecke ' + (s.tris / 1000).toFixed(0) + ' k\nTexturen ' + s.tex + '  Geometrien ' + s.geo + '\nJS-Speicher ' + mem + ' MB' + (fpsGpu ? '  GPU-Prozess ' + fpsGpu + ' MB' : '');
+    fpsAcc.n++; fpsAcc.sum += fps; fpsAcc.min = Math.min(fpsAcc.min, fps); fpsAcc.worst = Math.max(fpsAcc.worst, fpsWorst); if (!fpsAcc.t0) fpsAcc.t0 = t;
+    if (t - fpsAcc.t0 >= 10000) {      // every 10 seconds one line for the log file (messung/spiel_<date>.log)
+      try { window.api.fpsLog('FPS Ø ' + (fpsAcc.sum / fpsAcc.n).toFixed(0) + ' / min ' + fpsAcc.min.toFixed(0) + ' / schlechtestes Bild ' + fpsAcc.worst.toFixed(0) + ' ms | Texturen ' + s.tex + ' Geometrien ' + s.geo + ' | ' + (standbyOn ? 'Warten' : round.state) + (globe.monsterActive() ? ', Monster' : '') + (focusId ? ', Land' : ', Globus') + (voiceBusy ? ', Stimme' : '')); } catch (e) { /* optional */ }
+      fpsAcc = { n: 0, sum: 0, min: 1e9, worst: 0, t0: t };
+    }
     fpsT0 = t; fpsFrames = 0; fpsWorst = 0;
     if (t - fpsGpuAt > 2000) { fpsGpuAt = t; try { window.api.gpuMem().then(v => { fpsGpu = v || ''; }).catch(() => {}); } catch (e) { /* optional */ } }
   }

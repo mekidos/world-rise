@@ -629,9 +629,19 @@ ipcMain.handle('voice:serverStart', () => voice.serverStart());
 ipcMain.handle('voice:serverStop', () => voice.serverStop());
 ipcMain.handle('voice:pickDir', async () => { const r = await dialog.showOpenDialog(ctlWin, { title: 'Ordner des Sprachservers (VibeVoice) wählen', properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0]; });
 app.on('before-quit', () => { try { if (!process.env.WR_HIDDEN) voice.serverStopQuiet(); } catch { /* quitting */ } });      // (a server that was started from here ends with the program)
+ipcMain.on('voice:note', (_e, t) => { try { voice.note(String(t || '')); } catch { /* optional */ } });
+ipcMain.on('perf:log', (_e, line) => {      // one line every 10 seconds from the FPS display: written to messung/spiel_<date>.log together with the graphics card values
+  try {
+    const dir = path.join(userDir('messung')), f = path.join(dir, 'spiel_' + new Date().toISOString().slice(0, 10) + '.log');
+    require('child_process').execFile('nvidia-smi', ['--query-gpu=memory.used,utilization.gpu,clocks.sm,temperature.gpu', '--format=csv,noheader,nounits'], { windowsHide: true, timeout: 5000 }, (err, out) => {
+      const g = err ? '' : ' | Grafikkarte (MB, %, MHz, °C): ' + String(out).trim().replace(/\s*,\s*/g, ' / ');
+      try { fs.appendFileSync(f, new Date().toLocaleTimeString('de-DE') + '  ' + String(line) + g + '\n'); } catch { /* optional */ }
+    });
+  } catch { /* optional */ }
+});
 ipcMain.handle('perf:gpu', () => { try { const g = app.getAppMetrics().find(p => p.type === 'GPU'); return g ? Math.round(g.memory.workingSetSize / 1024) : null; } catch { return null; } });
 ipcMain.handle('voice:pregenTest', (_e, demoNames) => {
-  let bots = []; try { const t = fs.readFileSync(path.join(__dirname, 'src', 'botdata.js'), 'utf8'), m = /ALL_BOT_NAMES\s*=\s*\[([\s\S]*?)\]/.exec(t); bots = (m ? m[1].match(/'[^']*'|"[^"]*"/g) || [] : []).map(x => x.slice(1, -1)).slice(0, 25); } catch { /* none */ }
+  let bots = []; try { bots = JSON.parse(fs.readFileSync(path.join(__dirname, 'botnames.json'), 'utf8')).slice(0, 25).map(String); } catch { /* none */ }
   const sims = []; for (let i = 0; i < 100; i++) if (bots.length) sims.push(bots[(i * 7 + 3) % bots.length].toLowerCase() + (10 + (i * 13) % 89));      // (the names of the viewer simulation: the same formula as in the game)
   return voice.pregenTest([...bots, ...(Array.isArray(demoNames) ? demoNames : []), ...sims].map(String), (d, t) => send('voice-progress', { done: d, total: t }));
 });

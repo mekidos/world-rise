@@ -1152,7 +1152,7 @@ if ($('optQuality') && api.getQuality) {
     const add = (txt, cls) => { if (!box) return; if (first) { box.textContent = ''; first = false; } const d = document.createElement('div'); d.textContent = tm(new Date()) + '  ' + txt; if (cls) d.style.color = cls; box.appendChild(d); while (box.childNodes.length > 80) box.removeChild(box.firstChild); box.scrollTop = box.scrollHeight; };
     if ($('voiceLogClear')) $('voiceLogClear').onclick = () => { box.textContent = ''; first = false; };
     api.onVoiceLog(m => { if (m.kind === 'trigger') { trig[m.name] = Date.now(); add('Bot „' + m.name + '“ hat geschrieben: Follow-Simulation ausgelöst', '#ffd84a'); } else if (m.kind === 'made') add('   Server hat live erzeugt in ' + m.sec.toFixed(1).replace('.', ',') + ' s: ' + m.text); });
-    window.__voiceLogStart = name => add('Stimme beginnt: „' + name + '“' + (trig[name] ? '   (' + ((Date.now() - trig[name]) / 1000).toFixed(1).replace('.', ',') + ' s nach dem Schreiben)' : ''), '#7dff6b'); }
+    window.__voiceLogStart = name => { try { api.voiceNote('Stimme beginnt: ' + name + (trig[name] ? '   (' + ((Date.now() - trig[name]) / 1000).toFixed(1) + ' s nach dem Schreiben)' : '')); } catch (e) { /* optional */ } add('Stimme beginnt: „' + name + '“' + (trig[name] ? '   (' + ((Date.now() - trig[name]) / 1000).toFixed(1).replace('.', ',') + ' s nach dem Schreiben)' : ''), '#7dff6b'); }; }
   if ($('voiceSrvStart')) {
     let startedAt = 0, lampBusy = false;      // the lamp shows what the (invisible) server does: off / starting / running
     const lamp = async () => { if (lampBusy) return; lampBusy = true; try { const r = await api.voiceCheck(), e = $('voiceLamp'); if (!e) return; const starting = !r.ok && startedAt && Date.now() - startedAt < 6 * 60000;
