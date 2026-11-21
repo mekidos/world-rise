@@ -451,6 +451,7 @@
       <label class="sw"><input type="checkbox" data-xo="voiceFollow"><span class="tr"><i></i></span><em>Neue Follower begrüßen: „Welcome {Name}, thank you for being here!“ (jeder Name nur einmal je Programmstart)</em></label>
       <label class="sw"><input type="checkbox" data-xo="voiceCountries"><span class="tr"><i></i></span><em>Ländernamen sprechen („And the country is …!“), wenn ein Land gezeigt wird (Experiment)</em></label>
       <div class="row"><span>Server-Adresse</span><input type="text" data-xo="voiceUrl" value="ws://127.0.0.1:3000" style="width:210px"><span>Stimme</span><select data-xo="voiceName" id="voiceName" style="width:230px"></select></div>
+      <div class="row"><span>Qualität der Stimme</span><select data-xo="voiceQuality"><option value="fast" selected>Schnell (weniger Last für die Grafikkarte, etwas rauer)</option><option value="high">Hoch (langsamer, belastet das Spiel mehr)</option></select></div>
       <div class="row"><span>Lautstärke der Stimme</span><input type="range" data-xo="voiceVol" min="0" max="150" step="1" value="80" style="width:180px"><span class="rv"></span><span>%</span></div>
       <label>Sperrliste (Wörter, die in einem Namen nicht gesprochen werden; durch Komma oder Zeilen getrennt. Solche Namen werden zu „new friend“)</label>
       <textarea data-xo="voiceBlock" rows="2" style="width:100%"></textarea>

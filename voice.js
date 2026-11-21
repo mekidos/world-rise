@@ -23,7 +23,7 @@ function generate(text, tries = 2) {
     let ws, parts = [], done = false, timer;
     const end = v => { if (done) return; done = true; clearTimeout(timer); try { ws && ws.close(); } catch { /* already closed */ } resolve(v); };
     try {
-      const o = opts(), url = base() + '/stream?text=' + encodeURIComponent(text) + '&cfg=1.5' + (o.voiceName ? '&voice=' + encodeURIComponent(o.voiceName) : '');
+      const o = opts(), url = base() + '/stream?text=' + encodeURIComponent(text) + (o.voiceQuality === 'high' ? '&cfg=1.5' : '&cfg=1.0&steps=3') + (o.voiceName ? '&voice=' + encodeURIComponent(o.voiceName) : '');
       ws = new WebSocket(url); ws.binaryType = 'arraybuffer';
       timer = setTimeout(() => { H.send('voice-status', 'Zu langsam (über 25 s): der Satz wird nicht gesprochen. Die Grafikkarte ist wohl überlastet.'); parts = []; end(null); }, 25000);      // (a cut-off sentence is worse than none)
       const limit = Math.max(8, text.split(/\s+/).length * 1.2) * 48000;      // (a sentence much longer than it should be: the model ran away; it is thrown away and the server is told to stop)
@@ -42,11 +42,15 @@ const testDir = () => path.join(H.dir('stimme'), 'test');      // the sounds of 
 const cacheFile = (key, test) => path.join(test ? testDir() : H.dir('stimme'), (key + '-' + (opts().voiceName || 'standard')).replace(/[^A-Za-z0-9_-]/g, '_') + '.pcm');      // (each voice has its own saved sounds)
 const readCache = (key, test) => { try { const b = fs.readFileSync(cacheFile(key, test)); return b.length ? b : null; } catch { return null; } };
 const writeCache = (key, pcm, test) => { try { fs.mkdirSync(test ? testDir() : H.dir('stimme'), { recursive: true }); fs.writeFileSync(cacheFile(key, test), pcm); } catch { /* the saved sounds are optional */ } };
+/** sound in the first 50 ms: speech starts later, this is the short music the model sometimes makes at the very beginning */
+function leadNoise(pcm) { const n = Math.min(1200, Math.floor(pcm.length / 2)); if (n < 600) return false; let s = 0; for (let i = 0; i < n; i++) { const v = pcm.readInt16LE(i * 2); s += v * v; } return Math.sqrt(s / n) > 400; }
 /** one part of a sentence: from the saved sounds, or made by the server (and saved) */
 async function partPcm(p) {
   if (p.key) { const c = readCache(p.key, p.test); if (c) { p.fromCache = true; return c; } }
   H.send('voice-status', 'erzeuge: ' + p.text + ' ...'); const t0 = Date.now();
-  const pcm = await generate(p.text); if (p.live) { H.send('voice-status', 'live erzeugt in ' + ((Date.now() - t0) / 1000).toFixed(1).replace('.', ',') + ' s: ' + p.text); H.send('voice-log', { kind: 'made', sec: (Date.now() - t0) / 1000, text: p.text }); } if (pcm && pcm.length && p.key) writeCache(p.key, pcm, p.test); return pcm;
+  let pcm = await generate(p.text);
+  if (pcm && leadNoise(pcm)) { H.send('voice-status', 'Geräusch am Anfang erkannt, wird neu erzeugt: ' + p.text); const again = await generate(p.text); if (again && again.length) pcm = again; }      // (the model sometimes starts with a bit of music: one more try)
+  if (p.live) { H.send('voice-status', 'live erzeugt in ' + ((Date.now() - t0) / 1000).toFixed(1).replace('.', ',') + ' s: ' + p.text); H.send('voice-log', { kind: 'made', sec: (Date.now() - t0) / 1000, text: p.text }); } if (pcm && pcm.length && p.key) writeCache(p.key, pcm, p.test); return pcm;
 }
 /** cuts the quiet part at the start and at the end of a sentence (the model leaves up to a second of silence there), so two halves join without a gap */
 function trimSilence(pcm) {
@@ -58,11 +62,13 @@ function trimSilence(pcm) {
 async function work() {
   if (busy) return; busy = true;
   while (queue.length || bg.length) {
-    const it = queue.length ? queue.shift() : bg.shift();      // it.parts: the pieces of one sentence; each is sent as soon as it is ready (the first one starts to play while the next is made)
+    const it = queue.length ? queue.shift() : bg.shift();
+    if (it.kind === 'country' && Date.now() - it.at > 5000) continue;      // (a country name that is no longer on the screen is not spoken any more)      // it.parts: the pieces of one sentence; each is sent as soon as it is ready (the first one starts to play while the next is made)
     for (const p of it.parts) {
       let pcm = null; try { pcm = await partPcm(p); } catch { pcm = null; }
       if (it.silent) continue;      // (only made in advance and saved)
-      if (pcm && pcm.length) { pcm = trimSilence(pcm); H.toGame('ctl', { type: 'voice', mark: p.mark || null, pcm, rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); H.send('voice-status', 'gesprochen: ' + p.text + (p.fromCache ? ' (aus dem Speicher)' : '')); }
+      if (it.kind === 'country' && Date.now() - it.at > 6000) break;
+      if (pcm && pcm.length) { pcm = trimSilence(pcm); H.toGame('ctl', { type: 'voice', kind: it.kind || '', mark: p.mark || null, pcm, rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); H.send('voice-status', 'gesprochen: ' + p.text + (p.fromCache ? ' (aus dem Speicher)' : '')); }
       else { H.send('voice-status', 'Kein Ton vom Sprachserver (läuft er? Adresse stimmt?)'); break; }
     }
   }
@@ -128,9 +134,10 @@ async function idleFill() {
   } finally { filling = false; }
 }
 function say(parts, kind) {
-  if (queue.length >= MAX_QUEUE || (kind === 'country' && (queue.length >= 2 || busy))) return false;      // (nothing piles up: when it is too much, the new one is dropped)
+  const cachedAll = parts.every(p => p.key && readCache(p.key, p.test));
+  if (queue.length >= MAX_QUEUE || (kind === 'country' && (queue.length >= (cachedAll ? 3 : 2) || (busy && !cachedAll)))) return false;      // (a country name that is already saved is cheap: it is not dropped only because the server is busy)      // (nothing piles up: when it is too much, the new one is dropped)
   if (kind === 'greet' && parts.length > 1 && !readCache(parts[1].key)) queue.push({ parts: [parts[1]], silent: true });      // (the fixed half is not saved yet: it is made first, so there is no gap later)
-  queue.push({ parts }); work(); return true;
+  queue.push({ parts, kind, at: Date.now() }); work(); return true;
 }
 const greetParts = n => (n ? [{ text: tplA().replace(/\{name\}/gi, n), key: gkey(n) }, tail()] : [{ text: 'Hi friend, great to see you!', key: gkey('') }]);
 module.exports = {

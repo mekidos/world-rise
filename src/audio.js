@@ -206,7 +206,9 @@ export function playPcm(bytes, rate = 24000, vol = 0.8) {
       const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), n = Math.floor(u8.byteLength / 2), dv = new DataView(u8.buffer, u8.byteOffset, n * 2);
       const buf = actx.createBuffer(1, n, rate), ch = buf.getChannelData(0); for (let i = 0; i < n; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
       const g = actx.createGain(); g.gain.value = vol; bus.duck(0.3, 0.09, buf.duration + 0.2);
-      const src = actx.createBufferSource(); src.buffer = buf; src.connect(g); g.connect(bus.sfxGain); src.onended = () => res(); src.start();
+      if (actx.state === 'suspended') actx.resume();
+      const src = actx.createBufferSource(); src.buffer = buf; src.connect(g); g.connect(bus.sfxGain); let done = false; const fin = () => { if (!done) { done = true; res(); } }; src.onended = fin; src.start();
+      setTimeout(fin, buf.duration * 1000 + 3000);      // (never hang: when 'ended' does not come, the next sentence goes on)
     } catch { res(); }
   });
 }
