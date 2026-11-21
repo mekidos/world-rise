@@ -621,6 +621,7 @@ ipcMain.handle('voice:testCountry', (_e, name) => voice.testCountry(String(name 
 ipcMain.handle('voice:bot', (_e, name) => voice.botName(String(name || '')));
 ipcMain.handle('voice:testInfo', () => voice.testInfo());
 ipcMain.handle('voice:testClear', () => voice.testClear());
+ipcMain.on('voice:idle', (_e, on) => { try { voice.setIdle(!!on); } catch { /* optional */ } });
 ipcMain.handle('voice:names', () => voice.knownCount());
 ipcMain.handle('voice:clearNames', () => voice.clearKnown());
 ipcMain.handle('voice:check', () => voice.check());
@@ -653,6 +654,7 @@ async function startChat(username) {
     send('viewers', { count: lastViewers, visitors: Number(d.totalUser ?? 0) });
   });
   tiktok.on(WebcastEvent.FOLLOW, d => { try { const u = d.user || {}; voice.greet(u.nickname || u.displayId || u.uniqueId || ''); } catch { /* the greeting is only decoration */ } });      // a new follower is greeted by voice
+  tiktok.on(WebcastEvent.MEMBER, d => { try { const u = d.user || {}; voice.noteName(u.nickname || u.displayId || u.uniqueId || ''); } catch { /* optional */ } });      // someone enters the live room: the name is known before the first message
   tiktok.on(WebcastEvent.LIKE, d => { toGame('ctl', { type: 'likes', add: Math.max(1, Number(d.likeCount) || 1), total: Number(d.totalLikeCount) || 0 }); });      // taps on the screen
   tiktok.on(WebcastEvent.GIFT, d => {
     // gifts that can be sent in a row ("combo") report every step: count them once, when the row has ended

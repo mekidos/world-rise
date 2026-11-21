@@ -105,6 +105,28 @@ function botName(raw) {
 }
 function testInfo() { try { const f = fs.readdirSync(testDir()); let b = 0; for (const x of f) { try { b += fs.statSync(path.join(testDir(), x)).size; } catch { /* gone */ } } return { files: f.length, bytes: b }; } catch { return { files: 0, bytes: 0 }; } }
 function testClear() { simSeen.clear(); let n = 0; try { for (const x of fs.readdirSync(testDir())) { try { fs.unlinkSync(path.join(testDir(), x)); n++; } catch { /* in use */ } } } catch { /* no folder */ } botSeen.clear(); return n; }
+let idle = false, filling = false;
+const voiceOn = () => { const o = opts(); return !!(o.voiceFollow || o.voiceCountries || o.voiceBots || o.voiceBotsFollow); };
+/** a throw-away sentence: the first request after the start is slow (the model wakes up), so it is asked once beforehand */
+let pinged = 0;
+function ping() { if (!voiceOn() || Date.now() - pinged < 120000) return; pinged = Date.now(); generate('Hello there, how are you today?').then(p => H.send('voice-status', p ? 'Sprachserver aufgewärmt' : 'Sprachserver nicht erreichbar')); }
+/** in the waiting time everything that is still missing is made: the fixed half, the names that were seen, the countries (stops at once when a game starts) */
+async function idleFill() {
+  if (filling || opts().voiceIdleFill === false || !voiceOn()) return; filling = true;
+  try {
+    let countries = []; try { countries = opts().voiceCountries ? H.countries() : []; } catch { /* none */ }
+    const items = [tail(), { text: 'Hi friend, great to see you!', key: gkey('') }];
+    for (const v of Object.values(loadKnown())) items.push({ text: tplA().replace(/\{name\}/gi, v.n), key: gkey(v.n) });
+    for (const c of countries) items.push({ key: 'c-' + c.id, text: 'And the country is ' + c.name + '!' });
+    let made = 0;
+    for (const it of items) {
+      if (!idle) break; while (busy || queue.length) { await new Promise(r => setTimeout(r, 400)); if (!idle) break; } if (!idle) break;
+      if (readCache(it.key)) continue;
+      const pcm = await generate(it.text); if (pcm && pcm.length) { writeCache(it.key, pcm); made++; } else break;
+    }
+    if (made) H.send('voice-status', 'Im Wartezustand vorab erzeugt: ' + made + ' Töne');
+  } finally { filling = false; }
+}
 function say(parts, kind) {
   if (queue.length >= MAX_QUEUE || (kind === 'country' && (queue.length >= 2 || busy))) return false;      // (nothing piles up: when it is too much, the new one is dropped)
   if (kind === 'greet' && parts.length > 1 && !readCache(parts[1].key)) queue.push({ parts: [parts[1]], silent: true });      // (the fixed half is not saved yet: it is made first, so there is no gap later)
@@ -112,7 +134,9 @@ function say(parts, kind) {
 }
 const greetParts = n => (n ? [{ text: tplA().replace(/\{name\}/gi, n), key: gkey(n) }, tail()] : [{ text: 'Hi friend, great to see you!', key: gkey('') }]);
 module.exports = {
-  init(h) { H = h; setTimeout(() => { try { warm(); } catch { /* optional */ } }, 8000); },
+  init(h) { H = h; setTimeout(() => { try { ping(); warm(); } catch { /* optional */ } }, 8000); },
+  /** the game says: nothing is going on (title picture, optimisation run, waiting for the first country name) or a game runs again */
+  setIdle(on) { idle = !!on; if (idle) { try { ping(); } catch { /* optional */ } idleFill(); } },
   warm, noteName, botName, testInfo, testClear,
   knownCount() { return Object.keys(loadKnown()).length; },
   clearKnown() { known = {}; saveKnownSoon(); return 0; },

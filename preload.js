@@ -60,6 +60,7 @@ contextBridge.exposeInMainWorld('api', {
   voiceBot: name => ipcRenderer.invoke('voice:bot', name),
   voiceTestInfo: () => ipcRenderer.invoke('voice:testInfo'),
   voiceTestClear: () => ipcRenderer.invoke('voice:testClear'),
+  voiceIdle: on => ipcRenderer.send('voice:idle', !!on),
   voiceNames: () => ipcRenderer.invoke('voice:names'),
   voiceClearNames: () => ipcRenderer.invoke('voice:clearNames'),
   voiceCheck: () => ipcRenderer.invoke('voice:check'),

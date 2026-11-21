@@ -584,6 +584,8 @@ function standby() {
   focusId = null; globe.focus(null); globe.overview(1.2);
 }
 // which part of the program is on the screen (the settings window plays the music chosen for it): title picture or waiting = 'title', closing picture = 'ending', else 'game'
+let idleSent = null;
+setInterval(() => { const idleNow = !!(warmMode || standbyOn || coverKind === 'title'); if (idleNow !== idleSent) { idleSent = idleNow; try { window.api.voiceIdle(idleNow); } catch (e) { /* optional */ } } }, 1000);      // (title picture, optimisation run or waiting for the first country name: the speech server can fill up its sounds)
 setInterval(() => { const s = (coverKind === 'title' || standbyOn) ? 'title' : (coverKind === 'ending' || (round.state === 'ended' && !standbyOn)) ? 'ending' : 'game'; if (s !== sceneNow) { sceneNow = s; api.ctl({ type: 'scene', scene: s }); } }, 400);
 function beginLikeWait() { likeWait = true; likesGot = 0; paintLikes(); setPaused(true); }
 function endLikeWait() {
@@ -1177,7 +1179,8 @@ async function runWarmupInner(auto) {
   if (ok) { say(STEPS.length, 'Fertig nach ' + secs + ' Sekunden', 100); if (!auto) await wait(1400); }
   hud.warmPanel(null); warmMode = false;
   if (auto) { hud.hideCover(); coverKind = ''; }
-  if (ok) { skipTitleOnce = auto; startRound(); api.ctl({ type: 'warmDone', ms: Math.round(performance.now() - t0), auto: !!auto, secs: +secs, laps: lap, mons: monLap, cut: over() }); }
+  if (ok && auto && opts.x.autoStart !== true && !(window.api && window.api.testMode)) { skipTitleOnce = true; standby(); api.ctl({ type: 'warmDone', ms: Math.round(performance.now() - t0), auto: !!auto, secs: +secs, laps: lap, mons: monLap, cut: over() }); }      // (auto start is off: after the optimisation run the game waits for the first country name)
+  else if (ok) { skipTitleOnce = auto; startRound(); api.ctl({ type: 'warmDone', ms: Math.round(performance.now() - t0), auto: !!auto, secs: +secs, laps: lap, mons: monLap, cut: over() }); }
 }
 /** the user's own pictures for the wheel icons (DOOM tab) */
 async function loadWheelIcons() {
