@@ -1301,7 +1301,8 @@ api.onCtl(m => {
   else if (m.type === 'voice') {      // speech output: a country name always goes first (a greeting waits); only the newest country name is kept, one that has waited too long is skipped
     if (m.kind === 'country') { for (let i = voiceQ.length - 1; i >= 0; i--) if (voiceQ[i].kind === 'country') voiceQ.splice(i, 1); m.at = performance.now(); voiceQ.unshift(m); }
     else { voiceQ.push(m); if (voiceQ.length > 6) voiceQ.shift(); }
-    if (!voiceBusy) { voiceBusy = true; (async () => { while (voiceQ.length) { const v = voiceQ.shift(); if (v.kind === 'country' && performance.now() - v.at > 4000) continue; if (v.mark) { if (opts.x.voiceBotsMark !== false) { try { hud.banner({ kind: 'event', small: 'NEW FOLLOWER (TEST)', text: v.mark.name, ms: 2600 }); } catch (e) { /* only decoration */ } } api.ctl({ type: 'voiceLog', kind: 'start', name: v.mark.name }); } await playPcm(v.pcm, v.rate, v.vol); } voiceBusy = false; })(); } }
+    if (!voiceBusy) { voiceBusy = true; (async () => { while (voiceQ.length) { const v = voiceQ.shift(); if (v.kind === 'country' && performance.now() - v.at > 4000) continue; if (v.mark && v.mark.ticks) { for (let k = 0; k < v.mark.ticks; k++) { sfx('tick'); await sleep(240); } await sleep(380); }      // (listening test: as many ticks as the number of the version)
+ if (v.mark && v.mark.name) { if (opts.x.voiceBotsMark !== false) { try { hud.banner({ kind: 'event', small: 'NEW FOLLOWER (TEST)', text: v.mark.name, ms: 2600 }); } catch (e) { /* only decoration */ } } api.ctl({ type: 'voiceLog', kind: 'start', name: v.mark.name }); } await playPcm(v.pcm, v.rate, v.vol); } voiceBusy = false; })(); } }
   else if (m.type === 'music') setMusic(m.data, m.loop !== false, () => api.ctl({ type: 'musicEnded' }));
   else if (m.type === 'musicToggle') api.ctl({ type: 'musicState', on: toggleMusic() });
   else if (m.type === 'vol') setVolumes(m.music, m.sfx);

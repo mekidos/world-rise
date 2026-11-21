@@ -71,6 +71,7 @@ contextBridge.exposeInMainWorld('api', {
   voicePregenTest: names => ipcRenderer.invoke('voice:pregenTest', names),
   voiceTakesTest: (kind, name) => ipcRenderer.invoke('voice:takesTest', kind, name),
   voiceScanSaved: pct => ipcRenderer.invoke('voice:scanSaved', pct),
+  voiceKeepTake: i => ipcRenderer.invoke('voice:keepTake', i),
   voiceNames: () => ipcRenderer.invoke('voice:names'),
   voiceClearNames: () => ipcRenderer.invoke('voice:clearNames'),
   voiceCheck: () => ipcRenderer.invoke('voice:check'),
