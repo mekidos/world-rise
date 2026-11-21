@@ -25,7 +25,7 @@ function generate(text, tries = 2) {
     try {
       const o = opts(), url = base() + '/stream?text=' + encodeURIComponent(text) + '&cfg=1.5' + (o.voiceName ? '&voice=' + encodeURIComponent(o.voiceName) : '');
       ws = new WebSocket(url); ws.binaryType = 'arraybuffer';
-      timer = setTimeout(() => end(parts.length ? Buffer.concat(parts) : null), 25000);
+      timer = setTimeout(() => { H.send('voice-status', 'Zu langsam (über 25 s): der Satz wird nicht gesprochen. Die Grafikkarte ist wohl überlastet.'); parts = []; end(null); }, 25000);      // (a cut-off sentence is worse than none)
       const limit = Math.max(8, text.split(/\s+/).length * 1.2) * 48000;      // (a sentence much longer than it should be: the model ran away; it is thrown away and the server is told to stop)
       let got = 0;
       ws.onmessage = ev => { if (typeof ev.data !== 'string') { const b = Buffer.from(ev.data); got += b.length; parts.push(b); if (got > limit) { parts = []; H.send('voice-status', 'Satz verworfen: das Modell hat sich verlaufen (zu lang)'); end(null); } } };
