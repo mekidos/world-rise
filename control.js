@@ -1165,6 +1165,8 @@ if ($('optQuality') && api.getQuality) {
   }
   if ($('voiceNamesSoundClear')) $('voiceNamesSoundClear').onclick = async () => { if (confirm('Die gespeicherten Töne aller Namen löschen? Sie werden bei Bedarf neu erzeugt.')) st((await api.voiceClearSaved(true)) + ' Namen-Töne gelöscht'); };
   if ($('voicePregenTest')) $('voicePregenTest').onclick = async () => { st('erzeuge die Namen ...'); const r = await api.voicePregenTest(DEMO_USERS); st(r.error ? 'Server nicht erreichbar' : 'fertig: ' + r.done + ' von ' + r.total + ' Namen (Test-Ordner)'); };
+  if ($('voiceTakesName')) { $('voiceTakesName').onclick = async () => { await api.voiceTakesTest('name', $('voiceTestName').value); }; $('voiceTakesCountry').onclick = async () => { await api.voiceTakesTest('country', 'Brazil'); }; }
+  if ($('voiceScanSaved')) $('voiceScanSaved').onclick = async () => { if (confirm('Die 10 % der gespeicherten Töne mit den höchsten Tonhöhen-Spitzen löschen? Sie werden beim nächsten Vorabeinlesen neu erzeugt.')) { const r = await api.voiceScanSaved(10); st(r.checked + ' Töne geprüft, ' + r.deleted + ' gelöscht'); } };
   if ($('voiceSavedClear')) $('voiceSavedClear').onclick = async () => { if (confirm('Alle gespeicherten Sprachtöne löschen? Sie werden bei Bedarf neu erzeugt.')) st((await api.voiceClearSaved()) + ' Töne gelöscht'); };
   if (sel) { sel.add(new Option('Standard des Servers (Carter)', '')); VOICES.forEach(addVoice); }
   if ($('voiceTestGreet')) {

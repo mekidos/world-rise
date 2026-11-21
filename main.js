@@ -645,6 +645,8 @@ ipcMain.handle('voice:pregenTest', (_e, demoNames) => {
   const sims = []; for (let i = 0; i < 100; i++) if (bots.length) sims.push(bots[(i * 7 + 3) % bots.length].toLowerCase() + (10 + (i * 13) % 89));      // (the names of the viewer simulation: the same formula as in the game)
   return voice.pregenTest([...bots, ...(Array.isArray(demoNames) ? demoNames : []), ...sims].map(String), (d, t) => send('voice-progress', { done: d, total: t }));
 });
+ipcMain.handle('voice:takesTest', (_e, kind, name) => voice.takesTest(String(kind || 'name'), String(name || '')));
+ipcMain.handle('voice:scanSaved', (_e, pct) => voice.scanSaved(pct));
 ipcMain.handle('voice:names', () => voice.knownCount());
 ipcMain.handle('voice:clearNames', () => voice.clearKnown());
 ipcMain.handle('voice:check', () => voice.check());
