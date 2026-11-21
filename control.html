@@ -454,6 +454,8 @@
       <div class="row"><span>Lautstärke der Stimme</span><input type="range" data-xo="voiceVol" min="0" max="150" step="1" value="80" style="width:180px"><span class="rv"></span><span>%</span></div>
       <label>Sperrliste (Wörter, die in einem Namen nicht gesprochen werden; durch Komma oder Zeilen getrennt. Solche Namen werden zu „new friend“)</label>
       <textarea data-xo="voiceBlock" rows="2" style="width:100%"></textarea>
+      <label>Begrüßungstext in zwei Hälften (englisch; {name} wird durch den Namen ersetzt). Die zweite Hälfte ändert sich nie und kommt aus dem Speicher. Hinweis: Greift der Text mit „Welcome“ an, erzeugt das Modell oft ein kurzes Musikgeräusch am Anfang. Ohne „Welcome“ passiert das viel seltener.</label>
+      <div class="row"><input type="text" data-xo="voiceGreetA" value="Hi {name}, great to see you!" style="flex:1"><input type="text" data-xo="voiceGreetB" value="Thank you for being here!" style="flex:1"></div>
       <label>Namen für die Begrüßung vorab erzeugen (z. B. deine Stammzuschauer, einer pro Zeile oder durch Komma getrennt)</label>
       <textarea data-xo="voiceNames" rows="2" style="width:100%" placeholder="z. B. Anna, Tom, Maria"></textarea>
       <div class="row" style="margin-top:8px"><input type="text" id="voiceTestName" value="Anna" style="width:130px"><button class="sec" id="voiceTestGreet">Begrüßung testen</button><button class="sec" id="voiceTestCountry">Ländernamen testen (Brazil)</button></div>

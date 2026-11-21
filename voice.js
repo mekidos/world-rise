@@ -24,15 +24,17 @@ function generate(text, tries = 2) {
     try {
       const o = opts(), url = base() + '/stream?text=' + encodeURIComponent(text) + '&cfg=1.5' + (o.voiceName ? '&voice=' + encodeURIComponent(o.voiceName) : '');
       ws = new WebSocket(url); ws.binaryType = 'arraybuffer';
-      timer = setTimeout(() => end(parts.length ? Buffer.concat(parts) : null), 40000);
+      timer = setTimeout(() => end(parts.length ? Buffer.concat(parts) : null), 25000);
       ws.onmessage = ev => { if (typeof ev.data !== 'string') parts.push(Buffer.from(ev.data)); };
       ws.onerror = () => end(parts.length ? Buffer.concat(parts) : null);
       ws.onclose = ev => { if (ev.code === 1013 && tries > 0 && !parts.length) { done = true; clearTimeout(timer); setTimeout(() => generate(text, tries - 1).then(resolve), 1200); } else end(parts.length ? Buffer.concat(parts) : null); };
     } catch { end(null); }
   });
 }
-const gkey = n => 'g1-' + (n ? n.toLowerCase().replace(/[^a-z0-9\u00c0-\u017f]+/g, '_') : 'newfriend');      // (the first half of a greeting, "Welcome {name}!", is kept per name: the same name is instant the next time)
-const TAIL = { key: 'g2-tail', text: 'Thank you for being here!' };      // (the second half never changes: it is made once and then comes from the saved sounds)
+const hash = s => { let h = 5381; for (const ch of String(s)) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0; return h.toString(36); };
+const tplA = () => String(opts().voiceGreetA || 'Hi {name}, great to see you!'), tplB = () => String(opts().voiceGreetB || 'Thank you for being here!');      // (the two halves of the greeting can be changed in the settings)
+const gkey = n => 'g1-' + hash(n ? tplA() : 'nf') + '-' + (n ? n.toLowerCase().replace(/[^a-z0-9À-ſ]+/g, '_') : 'newfriend');      // (the first half is kept per name and wording: the same name is instant the next time)
+const tail = () => ({ key: 'g2-' + hash(tplB()), text: tplB() });      // (the second half never changes: it is made once and then comes from the saved sounds)
 const cacheFile = key => path.join(H.dir('stimme'), (key + '-' + (opts().voiceName || 'standard')).replace(/[^A-Za-z0-9_-]/g, '_') + '.pcm');      // (each voice has its own saved sounds)
 const readCache = key => { try { const b = fs.readFileSync(cacheFile(key)); return b.length ? b : null; } catch { return null; } };
 const writeCache = (key, pcm) => { try { fs.mkdirSync(H.dir('stimme'), { recursive: true }); fs.writeFileSync(cacheFile(key), pcm); } catch { /* the saved sounds are optional */ } };
@@ -58,7 +60,7 @@ function say(parts, kind) {
   if (queue.length >= MAX_QUEUE || (kind === 'country' && (queue.length >= 2 || busy))) return false;      // (nothing piles up: when it is too much, the new one is dropped)
   queue.push({ parts }); work(); return true;
 }
-const greetParts = n => (n ? [{ text: 'Welcome ' + n + '!', key: gkey(n) }, TAIL] : [{ text: 'Welcome, new friend!', key: gkey('') }]);
+const greetParts = n => (n ? [{ text: tplA().replace(/\{name\}/gi, n), key: gkey(n) }, tail()] : [{ text: 'Hi friend, great to see you!', key: gkey('') }]);
 module.exports = {
   init(h) { H = h; },
   /** a new follower: "Welcome {name}!" (only the name is made new) + "Thank you for being here!" (saved) (once per name and program run) */
@@ -76,7 +78,7 @@ module.exports = {
   async pregen(progress) {
     let list = []; try { list = H.countries(); } catch { /* none */ }
     const names = String(opts().voiceNames || '').split(/[\n,;]+/).map(x => cleanName(x, opts().voiceBlock)).filter(Boolean);
-    list = [TAIL, { text: 'Welcome, new friend!', key: gkey('') }].concat(names.map(x => ({ text: 'Welcome ' + x + '!', key: gkey(x) })), list.map(c => ({ key: 'c-' + c.id, text: 'And the country is ' + c.name + '!' })));
+    list = [tail(), { text: 'Hi friend, great to see you!', key: gkey('') }].concat(names.map(x => ({ text: tplA().replace(/\{name\}/gi, x), key: gkey(x) })), list.map(c => ({ key: 'c-' + c.id, text: 'And the country is ' + c.name + '!' })));
     let n = 0, fail = 0;
     for (const c of list) {
       if (!readCache(c.key)) { const pcm = await generate(c.text); if (pcm && pcm.length) writeCache(c.key, pcm); else { fail++; if (fail >= 3 && n === 0) return { done: 0, total: list.length, error: true }; } }
