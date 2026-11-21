@@ -47,12 +47,39 @@ const readCache = (key, test) => { try { const b = fs.readFileSync(cacheFile(key
 const writeCache = (key, pcm, test) => { try { fs.mkdirSync(test ? testDir() : H.dir('stimme'), { recursive: true }); fs.writeFileSync(cacheFile(key, test), pcm); } catch { /* the saved sounds are optional */ } };
 /** sound in the first 50 ms: speech starts later, this is the short music the model sometimes makes at the very beginning */
 function leadNoise(pcm) { const n = Math.min(1200, Math.floor(pcm.length / 2)); if (n < 600) return false; let s = 0; for (let i = 0; i < n; i++) { const v = pcm.readInt16LE(i * 2); s += v * v; } return Math.sqrt(s / n) > 400; }
+/** how lively a sentence sounds: wide range of the pitch and a changing loudness (a happy, enthusiastic voice goes up and down more than a flat one) */
+function lively(pcm) {
+  const n = Math.floor(pcm.length / 2), fr = 960, hop = 480, f0 = [], en = []; if (n < fr * 3) return 0;
+  const x = new Float32Array(n); for (let i = 0; i < n; i++) x[i] = pcm.readInt16LE(i * 2) / 32768;
+  for (let s = 0; s + fr <= n; s += hop) {
+    let e = 0; for (let j = 0; j < fr; j++) e += x[s + j] * x[s + j]; const rms = Math.sqrt(e / fr); if (rms < 0.02) continue; en.push(rms);
+    let best = 0, lag = 0; for (let L = 60; L <= 480; L++) { let c = 0; for (let j = 0; j + L < fr; j++) c += x[s + j] * x[s + j + L]; if (c > best) { best = c; lag = L; } }
+    if (lag && best / (e || 1) > 0.45) f0.push(24000 / lag);
+  }
+  if (f0.length < 4 || en.length < 4) return 0;
+  f0.sort((a, b) => a - b); const p10 = f0[Math.floor(f0.length * 0.1)], p90 = f0[Math.floor(f0.length * 0.9)], mean = en.reduce((a, b) => a + b, 0) / en.length;
+  const sd = Math.sqrt(en.reduce((a, b) => a + (b - mean) * (b - mean), 0) / en.length);
+  return 12 * Math.log2(p90 / p10) + 8 * (sd / mean);
+}
+/** makes a sound: with takes > 1 several versions are made and the most lively one is kept (a take that starts with noise is not taken) */
+async function makeSound(text, takes) {
+  takes = Math.max(1, Math.min(6, takes | 0 || 1));
+  if (takes === 1) { let pcm = await generate(text); if (pcm && leadNoise(pcm)) { H.send('voice-status', 'Geräusch am Anfang erkannt, wird neu erzeugt: ' + text); const again = await generate(text); if (again && again.length) pcm = again; } return pcm; }
+  let best = null, bestScore = -1e9, scores = [];
+  for (let t = 0; t < takes; t++) {
+    H.send('voice-status', 'erzeuge Version ' + (t + 1) + ' von ' + takes + ': ' + text);
+    const pcm = await generate(text); if (!pcm || !pcm.length) { if (!t) return null; continue; }
+    const sc = lively(pcm) - (leadNoise(pcm) ? 100 : 0); scores.push(sc.toFixed(1));
+    if (sc > bestScore) { bestScore = sc; best = pcm; }
+  }
+  if (best) H.send('voice-status', 'lebhafteste Version gewählt (Werte ' + scores.join(' / ') + '): ' + text);
+  return best;
+}
 /** one part of a sentence: from the saved sounds, or made by the server (and saved) */
-async function partPcm(p) {
+async function partPcm(p, takes) {
   if (p.key) { const c = readCache(p.key, p.test); if (c) { p.fromCache = true; return c; } }
   H.send('voice-status', 'erzeuge: ' + p.text + ' ...'); const t0 = Date.now();
-  let pcm = await generate(p.text);
-  if (pcm && leadNoise(pcm)) { H.send('voice-status', 'Geräusch am Anfang erkannt, wird neu erzeugt: ' + p.text); const again = await generate(p.text); if (again && again.length) pcm = again; }      // (the model sometimes starts with a bit of music: one more try)
+  let pcm = await makeSound(p.text, p.live || p.test ? 1 : takes);
   if (p.live) { H.send('voice-status', 'live erzeugt in ' + ((Date.now() - t0) / 1000).toFixed(1).replace('.', ',') + ' s: ' + p.text); H.send('voice-log', { kind: 'made', sec: (Date.now() - t0) / 1000, text: p.text }); } if (pcm && pcm.length && p.key) writeCache(p.key, pcm, p.test); return pcm;
 }
 /** cuts the quiet part at the start and at the end of a sentence (the model leaves up to a second of silence there), so two halves join without a gap */
@@ -68,7 +95,7 @@ async function work() {
     const it = queue.length ? queue.shift() : bg.shift();
     if (it.kind === 'country' && Date.now() - it.at > 5000) continue;      // (a country name that is no longer on the screen is not spoken any more)      // it.parts: the pieces of one sentence; each is sent as soon as it is ready (the first one starts to play while the next is made)
     for (const p of it.parts) {
-      let pcm = null; try { pcm = await partPcm(p); } catch { pcm = null; }
+      let pcm = null; try { pcm = await partPcm(p, it.silent ? (+opts().voiceTakes || 3) : 1); } catch { pcm = null; }
       if (it.silent) continue;      // (only made in advance and saved)
       if (it.kind === 'country' && Date.now() - it.at > 6000) break;
       if (pcm && pcm.length) { pcm = trimSilence(pcm); H.toGame('ctl', { type: 'voice', kind: it.kind || '', mark: p.mark || null, pcm, rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); H.send('voice-status', 'gesprochen: ' + p.text + (p.fromCache ? ' (aus dem Speicher)' : '')); }
@@ -131,7 +158,7 @@ async function idleFill() {
     for (const it of items) {
       if (!idle) break; while (busy || queue.length) { await new Promise(r => setTimeout(r, 400)); if (!idle) break; } if (!idle) break;
       if (readCache(it.key)) continue;
-      const pcm = await generate(it.text); if (pcm && pcm.length) { writeCache(it.key, pcm); made++; } else break;
+      const pcm = await makeSound(it.text, +opts().voiceTakes || 3); if (pcm && pcm.length) { writeCache(it.key, pcm); made++; } else break;
     }
     if (made) H.send('voice-status', 'Im Wartezustand vorab erzeugt: ' + made + ' Töne');
   } finally { filling = false; }
@@ -162,13 +189,23 @@ async function serverStart() {
   srvWatch = setInterval(async () => { n++; if (!srv) { clearInterval(srvWatch); return; } if (await serverUp()) { clearInterval(srvWatch); H.send('voice-status', 'Sprachserver läuft'); ping(); } else if (n > 100) { clearInterval(srvWatch); H.send('voice-status', 'Der Sprachserver antwortet nach 5 Minuten noch nicht (siehe VibeVoice\\server.log)'); } else if (n % 5 === 0) H.send('voice-status', 'Sprachserver startet ... (' + n * 3 + ' s)'); }, 3000);
   return { ok: true, msg: 'Sprachserver wird gestartet ...' };
 }
+/** the python process that listens on the server port (also when the server was started by hand): only a python program is ever ended */
+function pidOnPort(port) {
+  try {
+    const out = cp.spawnSync('netstat', ['-ano', '-p', 'tcp'], { windowsHide: true, encoding: 'utf8' }).stdout || '';
+    for (const line of out.split(/\r?\n/)) { const m = /^\s*TCP\s+\S+:(\d+)\s+\S+\s+LISTENING\s+(\d+)/i.exec(line); if (m && m[1] === String(port)) { const pid = m[2], t = cp.spawnSync('tasklist', ['/FI', 'PID eq ' + pid, '/FO', 'CSV', '/NH'], { windowsHide: true, encoding: 'utf8' }).stdout || ''; if (/python/i.test(t)) return pid; } }
+  } catch { /* none */ }
+  return null;
+}
+const serverPort = () => { try { return new URL(base().replace(/^ws/, 'http')).port || '3000'; } catch { return '3000'; } };
 function serverStop() {
-  clearInterval(srvWatch);
-  if (srv && srv.pid) { try { cp.spawnSync('taskkill', ['/PID', String(srv.pid), '/T', '/F'], { windowsHide: true }); } catch { /* gone */ } srv = null; return { ok: true, msg: 'Sprachserver beendet.' }; }
-  return { ok: false, msg: 'Dieser Server wurde nicht von hier gestartet (z. B. von Hand im Fenster). Schließe dann das Fenster, in dem er läuft.' };
+  clearInterval(srvWatch); let did = false;
+  if (srv && srv.pid) { try { cp.spawnSync('taskkill', ['/PID', String(srv.pid), '/T', '/F'], { windowsHide: true }); } catch { /* gone */ } srv = null; did = true; }
+  const pid = pidOnPort(serverPort()); if (pid) { try { cp.spawnSync('taskkill', ['/PID', pid, '/T', '/F'], { windowsHide: true }); did = true; } catch { /* gone */ } }
+  return did ? { ok: true, msg: 'Sprachserver beendet.' } : { ok: false, msg: 'Es läuft kein Sprachserver (auf Port ' + serverPort() + ').' };
 }
 module.exports = {
-  serverStart, serverStop, serverStopQuiet() { try { if (srv) serverStop(); } catch { /* quitting */ } }, serverStartedHere: () => !!srv,
+  makeSound, lively, serverStart, serverStop, serverStopQuiet() { try { if (srv || pidOnPort(serverPort())) serverStop(); } catch { /* quitting */ } }, serverStartedHere: () => !!srv,
   /** at the start of the program: the server is started when the speech output is on (switch in the settings) */
   autoStart() { const o = opts(); if (o.voiceServerAuto && (o.voiceFollow || o.voiceCountries)) serverStart(); },
   init(h) { H = h; setTimeout(() => { try { module.exports.autoStart(); } catch { /* optional */ } }, 4000); setTimeout(() => { try { ping(); warm(); } catch { /* optional */ } }, 8000); },
@@ -197,7 +234,7 @@ module.exports = {
     list = [tail(), { text: 'Hi friend, great to see you!', key: gkey('') }].concat(names.map(x => ({ text: tplA().replace(/\{name\}/gi, x), key: gkey(x) })), list.map(c => ({ key: 'c-' + c.id, text: 'And the country is ' + c.name + '!' })));
     let n = 0, fail = 0;
     for (const c of list) {
-      if (!readCache(c.key)) { const pcm = await generate(c.text); if (pcm && pcm.length) writeCache(c.key, pcm); else { fail++; if (fail >= 3 && n === 0) return { done: 0, total: list.length, error: true }; } }
+      if (!readCache(c.key)) { const pcm = await makeSound(c.text, +opts().voiceTakes || 3); if (pcm && pcm.length) writeCache(c.key, pcm); else { fail++; if (fail >= 3 && n === 0) return { done: 0, total: list.length, error: true }; } }
       n++; progress && progress(n, list.length);
     }
     return { done: n, total: list.length, error: false };

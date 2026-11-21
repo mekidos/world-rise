@@ -62,6 +62,7 @@ contextBridge.exposeInMainWorld('api', {
   voiceTestClear: () => ipcRenderer.invoke('voice:testClear'),
   voiceIdle: on => ipcRenderer.send('voice:idle', !!on),
   voiceClearSaved: () => ipcRenderer.invoke('voice:clearSaved'),
+  voicePickDir: () => ipcRenderer.invoke('voice:pickDir'),
   voiceServerStart: () => ipcRenderer.invoke('voice:serverStart'),
   voiceServerStop: () => ipcRenderer.invoke('voice:serverStop'),
   voiceNames: () => ipcRenderer.invoke('voice:names'),
