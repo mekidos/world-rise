@@ -68,7 +68,8 @@ document.querySelectorAll('[data-sw]').forEach(b => { b.onclick = async () => { 
 $('winArrange').onclick = () => api.winArrange(false);
 { const ab = $('winAutoBig'); let on = true; const paint = () => { ab.classList.toggle('on', on); ab.title = 'Beim Programmstart beide Fenster automatisch nebeneinander so groß wie möglich: ' + (on ? 'AN (grün), Klick schaltet aus' : 'AUS (rot), Klick schaltet an'); };
   paint(); cfgReady.then(cf => { on = cf.autoBig !== false; paint(); }); ab.onclick = () => { on = !on; paint(); api.saveConfig({ autoBig: on }); toast(on ? 'Automatisch groß beim Start: AN' : 'Automatisch groß beim Start: AUS'); }; }
-function toast(t, err) { const e = $('doneToast'); if (!e) return; e.textContent = t; e.classList.toggle('err', !!err); e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { e.style.display = 'none'; }, 6000); }
+function toast(t, err) { const e = $('doneToast'); if (!e) return; e.textContent = t; e.classList.toggle('err', !!err); e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { e.style.display = 'none'; }, Math.min(25000, 6000 + (err ? String(t).length * 70 : 0))); }
+{ let buf = [], bt = 0; try { api.onDataNotice(t => { buf.push(String(t)); clearTimeout(bt); bt = setTimeout(() => { toast(buf.join(String.fromCharCode(10, 10)), true); buf = []; }, 1200); }); } catch (e) { /* optional */ } }      // (several notices that come together are shown together)
 /** a button that works for a while: it shows a spinner meanwhile and is blocked; afterwards a message says what was done */
 function busyRun(btn, fn) { return async () => { if (btn.classList.contains('busy')) return; const old = btn.innerHTML; btn.classList.add('busy'); try { const r = await fn(); if (r) toast('Fertig: ' + r); } catch (e) { toast('Fehler: ' + (e && e.message || e), true); } finally { btn.classList.remove('busy'); btn.innerHTML = old; } }; }
 $('winArrangeBig').onclick = () => api.winArrange(true);
@@ -719,7 +720,7 @@ function gameReady(m) {   // once per LOAD of the game page (also after the game
   const load = m && m.load; if (load && load === lastGameLoad) return; if (!load && musicStarted) return;
   lastGameLoad = load || lastGameLoad; musicStarted = true;
   api.soundLoad().then(drawSounds);
-  cfgReady.then(() => { sendOpts(); window.__xoPush && window.__xoPush(); window.__sendCovers && window.__sendCovers(); api.ctl({ type: 'layout', layout: layCur }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); api.ctl({ type: 'reloadExtras' }); api.musicList().then(l => { music = l; drawPlaylist(); setTimeout(() => { if (!curScene) { curScene = 'game'; applyScene(); } }, 5000); }); });      // (the music waits for the game to say which picture is on: title or game; after 5 seconds without word the game music starts)
+  cfgReady.then(() => { sendOpts(); window.__xoPush && window.__xoPush(); window.__sendCovers && window.__sendCovers(); api.ctl({ type: 'layout', layout: layCur }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); api.ctl({ type: 'cloudOff', list: [...cloudOff] }); api.ctl({ type: 'reloadExtras' }); api.musicList().then(l => { music = l; drawPlaylist(); setTimeout(() => { if (!curScene) { curScene = 'game'; applyScene(); } }, 5000); }); });      // (the music waits for the game to say which picture is on: title or game; after 5 seconds without word the game music starts)
 }
 api.onCtl(m => {
   if (m.type === 'botStat') {
@@ -1352,8 +1353,9 @@ if ($('optQuality') && api.getQuality) {
   const sel = $('voiceName');
   const addVoice = v => { if (sel && ![...sel.options].some(o => o.value === v)) sel.add(new Option(label(v), v)); };
   { const cnt = async () => { const n = await api.voiceNames(); const e = $('voiceNameCount'); if (e) e.textContent = 'Gemerkte Namen: ' + n + ' (bleiben für immer gemerkt)'; }; cnt(); setInterval(cnt, 15000); }
-  { const info = async () => { const r = await api.voiceTestInfo(); const e = $('voiceTestInfo'); if (e) e.textContent = 'Test-Töne der Bots: ' + r.files + ' Dateien, ' + (r.bytes / 1048576).toFixed(1).replace('.', ',') + ' MB'; };
-    if ($('voiceTestClear')) { $('voiceTestClear').onclick = async () => { await busyRun($('voiceTestClear'), async () => { st('Lösche ...'); const n = await api.voiceTestClear(); const m = n + ' Bot-Namen-Töne gelöscht'; st(m); info(); return m; })(); }; info(); setInterval(info, 10000); } }
+  { const info = async () => { const r = await api.voiceTestInfo(); const e = $('voiceTestInfo'); if (e) e.textContent = 'Bot-Namen: ' + r.files + ' Rohtöne (' + (r.bytes / 1048576).toFixed(1).replace('.', ',') + ' MB), ' + r.variants + ' gewählte und ungewählte Varianten, ' + r.wavs + ' WAV-Dateien'; };
+    if ($('voiceTestClear')) { $('voiceTestClear').onclick = async () => { if (!confirm('Die Rohtöne der Bots löschen?\n\nDeine gewählten Varianten der Bot-Namen bleiben erhalten und werden wieder eingesetzt.')) return; await busyRun($('voiceTestClear'), async () => { st('Lösche ...'); const n = await api.voiceTestClear(false); const m = n + ' Rohtöne gelöscht (Varianten und Auswahl bleiben)'; st(m); info(); return m; })(); }; info(); setInterval(info, 10000); }
+    if ($('voiceVarClear')) { $('voiceVarClear').onclick = async () => { if (!confirm('ACHTUNG: Alle 3 Varianten jedes Bot-Namens, deine Auswahl und die WAV-Dateien werden gelöscht.\n\nDie Namen müssen danach alle neu erzeugt werden (je 3 Varianten). Wirklich löschen?')) return; await busyRun($('voiceVarClear'), async () => { st('Lösche ...'); const n = await api.voiceTestClear(true); const m = n + ' Einträge gelöscht, die Bot-Namen müssen neu erzeugt werden'; st(m); info(); return m; })(); }; } }
   { const box = $('voiceLog'); let first = true; const trig = {};      // the list: when the bot wrote, how long the server needed, when the voice began
     const tm = d => d.toLocaleTimeString('de-DE') + ',' + String(d.getMilliseconds()).padStart(3, '0').slice(0, 1);
     const add = (txt, cls) => { if (!box) return; if (first) { box.textContent = ''; first = false; } const d = document.createElement('div'); d.textContent = tm(new Date()) + '  ' + txt; if (cls) d.style.color = cls; box.appendChild(d); while (box.childNodes.length > 80) box.removeChild(box.firstChild); box.scrollTop = box.scrollHeight; };
@@ -1372,7 +1374,6 @@ if ($('optQuality') && api.getQuality) {
   }
   if ($('voiceNamesSoundClear')) { const b = $('voiceNamesSoundClear'); const run = busyRun(b, async () => { st('Lösche ...'); const m = (await api.voiceClearSaved(true)) + ' Spieler-Namen-Töne gelöscht'; st(m); return m; }); b.onclick = () => { if (confirm('Die gespeicherten Töne aller Spieler-Namen (Begrüßung und „Willkommen zurück“) löschen? Sie werden bei Bedarf neu erzeugt.')) run(); }; }
   if ($('voiceCountrySoundClear')) { const b = $('voiceCountrySoundClear'); const run = busyRun(b, async () => { st('Lösche ...'); const m = (await api.voiceClearSaved('countries')) + ' Länder-Töne gelöscht'; st(m); return m; }); b.onclick = () => { if (confirm('Die gespeicherten Töne aller Länder löschen? Sie werden bei Bedarf neu erzeugt.')) run(); }; }
-  if ($('voicePregenTest')) { const b = $('voicePregenTest'); b.onclick = busyRun(b, async () => { st('erzeuge die Namen ...'); const r = await api.voicePregenTest(DEMO_USERS); const m = r.error ? 'Server nicht erreichbar' : 'fertig: ' + r.done + ' von ' + r.total + ' Namen (Test-Ordner)'; st(m); if (r.error) { toast(m, true); return ''; } return m; }); }
   if ($('takeCards')) {
     const cards = [...document.querySelectorAll('#takeCards .tk')]; let playT = null;
     const lit = i => { cards.forEach((c, k) => c.classList.toggle('play', k === i)); };

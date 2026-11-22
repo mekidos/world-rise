@@ -187,8 +187,9 @@ const kOn = () => opts.x.kontoOn !== false;
 const kNum = (k, d) => { const v = Number(opts.x[k]); return Number.isFinite(v) ? v : d; };
 const kKey = (uid, name) => (uid && (/^\d{5,}$/.test(String(uid)) || /^bot-\d+$/.test(String(uid))) ? String(uid) : 'n:' + String(name || 'Viewer'));      // (a real TikTok id or a bot id; everything else (tests, typed names) counts by name)
 function kontoSaveSoon() { clearTimeout(acctT); acctT = setTimeout(() => { try { const o = {}; for (const [k, a] of acct) o[k] = { n: a.n, pts: a.pts, last: a.last || 0 }; api.kontoSave(o); } catch (e) { /* optional */ } }, 2500); }
-const kontoTop = (n = 10) => [...acct.entries()].map(([k, a]) => ({ k, n: a.n, pts: a.pts })).sort((a, b) => b.pts - a.pts).slice(0, n);
-function kontoPush() { clearTimeout(topT); topT = setTimeout(() => { try { api.ctl({ type: 'kontoTop', top: kontoTop(10).map(x => ({ n: x.n, pts: x.pts })), total: acct.size }); } catch (e) { /* optional */ } }, 400); }
+const isRealKey = k => /^\d{5,}$/.test(String(k));      // (a real TikTok viewer has a numeric id; bots, the viewer simulation and test names have not)
+const kontoTop = (n = 10) => [...acct.entries()].map(([k, a]) => ({ k, n: a.n, pts: a.pts, real: isRealKey(k) })).sort((a, b) => b.pts - a.pts).slice(0, n);
+function kontoPush() { clearTimeout(topT); topT = setTimeout(() => { try { api.ctl({ type: 'kontoTop', top: kontoTop(10).map(x => ({ n: x.n, pts: x.pts, real: x.real })), total: acct.size }); } catch (e) { /* optional */ } }, 400); }
 function kontoAdd(uid, name, pts) {
   if (!kOn() || !pts) return 0; const k = kKey(uid, name), a = acct.get(k) || { n: name || 'Viewer', pts: 0 };
   a.pts = Math.max(0, Math.round(a.pts + pts)); if (name) a.n = String(name); a.last = Date.now(); acct.set(k, a); kontoSaveSoon(); kontoPush(); return a.pts;
@@ -196,7 +197,7 @@ function kontoAdd(uid, name, pts) {
 /** the top 10 players for the end screen (with their picture when they played in this round) */
 function kontoResults() {
   if (!kOn() || opts.x.kontoList === false) return null;
-  return kontoTop(10).filter(x => x.pts > 0).map(x => { const u = users.get(x.k) || [...users.values()].find(q => q.name === x.n); return { name: String(x.n).slice(0, 14), avatar: u ? u.avatar : null, pts: x.pts }; });
+  return kontoTop(200).filter(x => x.pts > 0 && (opts.x.kontoBots === true || x.real)).slice(0, 10).map(x => { const u = users.get(x.k) || [...users.values()].find(q => q.name === x.n); return { name: String(x.n).slice(0, 14), avatar: u ? u.avatar : null, pts: x.pts }; });
 }
 /** "santa" / "monster" in the chat: spends points; returns a report text or '' when it is no command */
 function kontoCommand(m) {
@@ -1423,7 +1424,7 @@ api.onCtl(m => {
   else if (m.type === 'music') setMusic(m.data, m.loop !== false, () => api.ctl({ type: 'musicEnded' }));
   else if (m.type === 'musicToggle') api.ctl({ type: 'musicState', on: toggleMusic() });
   else if (m.type === 'vol') setVolumes(m.music, m.sfx);
-  else if (m.type === 'cloudOff') globe.setCloudOff(Array.isArray(m.list) ? m.list : []);
+  else if (m.type === 'cloudOff') { if (globe) { globe.setCloudOff(Array.isArray(m.list) ? m.list : []); if (window.__wr) window.__wr.cloudOffApplied = Array.isArray(m.list) ? m.list.length : 0; } }      // (before the game is ready the message is ignored: the settings window sends it again when the game says it is ready)
   else if (m.type === 'opts') {
     if (m.height) opts.height = m.height;
     if (m.cam) opts.cam = m.cam;
@@ -1437,10 +1438,10 @@ api.onCtl(m => {
     if (m.meteors != null) opts.meteors = !!m.meteors;
     if (m.rankIcon) opts.rankIcon = m.rankIcon;
     if (m.flags) { Object.assign(opts.flags, m.flags); for (const k of THREATS) if (('wh_' + k) in m.flags) opts.flags[k] = m.flags['wh_' + k] !== false; }      // the switches of the monster block are the only rule: they decide for the wheel and for the random visits
-    if (m.extraScale) { globe.setCloudScales && globe.setCloudScales(m.extraScale); hitFx.setScales(m.extraScale); globe.setHeroScale && globe.setHeroScale(m.extraScale.hero || 1); }
+    if (m.extraScale && globe && hitFx) { globe.setCloudScales && globe.setCloudScales(m.extraScale); hitFx.setScales(m.extraScale); globe.setHeroScale && globe.setHeroScale(m.extraScale.hero || 1); }
     if (m.coinPts != null) opts.coinPts = Math.max(0.1, Math.min(1000, +m.coinPts || 1));
     if (m.rosePts != null) opts.rosePts = Math.max(1, Math.min(10000, +m.rosePts || 50));
-    if (m.avatarPct != null) fx.setScale(Math.max(0.3, Math.min(2, (+m.avatarPct || 100) / 100)));
+    if (m.avatarPct != null && fx) fx.setScale(Math.max(0.3, Math.min(2, (+m.avatarPct || 100) / 100)));
     if (m.doomSec != null) opts.doomSec = Math.max(1, Math.min(60, +m.doomSec || 3));
     if (m.mon) { opts.mon.need = Math.max(1, Math.min(100000, Math.round(+m.mon.need) || 100)); opts.mon.gap = Math.max(0, Math.min(3600, +m.mon.gap || 0)); monShow(); }
     if (m.goOut) opts.goOut = m.goOut;
@@ -1457,7 +1458,7 @@ api.onCtl(m => {
   else if (!globe) return;
   else if (m.type === 'layout') layout.set(m.layout || {});
   else if (m.type === 'layoutHidden') { lastHidden = m.hidden || {}; if (!previewing) layout.setHidden(lastHidden); }
-  else if (m.type === 'reloadExtras') { hitFx.reloadExtras(); loadWheelIcons(); globe.reloadSat && globe.reloadSat(); }
+  else if (m.type === 'reloadExtras') { if (hitFx && globe) { hitFx.reloadExtras(); loadWheelIcons(); globe.reloadSat && globe.reloadSat(); } }
   else if (m.type === 'liveEdit') { if (!editing) { if (m.on === false || (m.on == null && layout.isLive())) layout.stop(); else layout.startLive(); } }
   else if (m.type === 'perf') { if (m.on && !perf.on) perfStart(); else if (!m.on && perf.on) { api.ctl({ type: 'perfReport', text: perfText(performance.now()), fresh: false }); perf.on = false; } }
   else if (m.type === 'cover') { if (m.kind === 'hide') { setCoverEdit(false); } else showCover(m.kind, m.kind === 'title' ? Math.max(1, +opts.x.titleSec || 6) : Math.max(0, +opts.x.endSec || 0)); }

@@ -111,8 +111,8 @@
     if (m.start) { stat.textContent = 'Erzeuge ' + m.total + ' Varianten ...'; return; }
     if (m.progress) { stat.textContent = 'Erzeuge ' + (m.progress.i + 1) + ' von ' + m.progress.total + ' (Variante ' + m.progress.k + ') ...'; const key = cur + '|' + m.progress.id + '|' + m.progress.k; document.querySelectorAll('.vslot.work').forEach(e => { if (!workKeys.has(e.dataset.key)) e.classList.remove('work'); }); const s = body.querySelector('[data-key="' + key + '"]'); if (s) { s.classList.add('work'); s.scrollIntoView({ block: 'nearest' }); } return; }
     if (m.making && m.attempt > 1) { stat.textContent = 'Versuch ' + m.attempt + ' von 5: ' + (m.why || ''); return; }
+    if (m.done) { stat.textContent = (m.cancelled ? 'Abgebrochen: ' : 'Fertig: ') + m.made + ' Varianten erzeugt.'; if (cur !== 'test') refresh(cur); else counts(); if (!m.cancelled && m.made) say(m.made + ' Varianten erzeugt'); return; }      // (the end message also has a number "made": it must be handled before the single-variant message)
     if (m.made) { const k = m.made.kind + '|' + m.made.id + '|' + m.made.k; flashKeys.add(k); setTimeout(() => flashKeys.delete(k), 2400); if (!body.contains(document.activeElement) || document.activeElement.tagName !== 'INPUT') refresh(m.made.kind); return; }
-    if (m.done) { stat.textContent = (m.cancelled ? 'Abgebrochen: ' : 'Fertig: ') + m.made + ' Varianten erzeugt.'; if (cur !== 'test') refresh(cur); else counts(); if (!m.cancelled && m.made) say(m.made + ' Varianten erzeugt'); }
   });
   const initNames = (typeof cfgReady !== 'undefined' ? cfgReady : Promise.resolve({}));
   initNames.then(cf => { try { if (cf && Array.isArray(cf.botNames) && cf.botNames.length === 20 && typeof DEMO_USERS !== 'undefined') { DEMO_USERS.splice(0, 20, ...cf.botNames.map(String)); api.ctl({ type: 'botNames', names: DEMO_USERS.slice(0, 20) }); } } catch (e) { /* optional */ } show(cur); window.__vlibShow = show; window.__vlibCounts = counts; });
@@ -141,7 +141,7 @@
   async function check() {
     let srv = false; try { srv = !!(await api.voiceCheck()).ok; } catch (e) { /* off */ }
     const cnt = {}; for (const k of ['intro', 'outro', 'name']) { const rows = await op('lib', k, typeof DEMO_USERS !== 'undefined' ? DEMO_USERS : []) || []; cnt[k] = { n: rows.length, use: rows.filter(r => r.use && r.chosen && r.ms[r.chosen - 1]).length }; }
-    const vol = +val('voiceVol') || 0;
+    const vol = +val('voiceVol') || 0, sfxEl = document.getElementById('sfxVol'), sfx = sfxEl ? Math.round((parseFloat(sfxEl.value) || 0) * 100) : 100;
     const rows = [
       ['Sprachserver läuft', srv, srv ? 'Server läuft' : 'Server aus: unter „Sprachserver“ starten', () => { const b = document.getElementById('voiceSrvStart'); if (b) b.click(); }, 'Start', true],
       ['Bausteine im Spiel benutzen', val('voiceIntroOn') !== false, 'Schalter „Gespeicherte Bausteine im Spiel benutzen“', () => set('voiceIntroOn', true), 'Einschalten', true],
@@ -152,7 +152,8 @@
       ['„Neue Follower simulieren“ ist aus', !val('voiceBotsFollow'), 'Belastungstest, für diesen Test nicht nötig', () => set('voiceBotsFollow', false), 'Ausschalten', false],
       ['„Neue Namen live erzeugen“ ist aus', !val('voiceLiveGen'), 'schont die Grafikkarte im Spiel', () => set('voiceLiveGen', false), 'Ausschalten', false],
       ['„Ländernamen sprechen“ ist aus', !val('voiceCountries'), 'erst einschalten, wenn die Ländernamen erzeugt sind', () => set('voiceCountries', false), 'Ausschalten', false],
-      ['Lautstärke der Stimme ausreichend', vol >= 40, 'jetzt ' + vol + ' %', () => set('voiceVol', 80), 'Auf 80 % setzen', true]
+      ['Lautstärke der Stimme ausreichend', vol >= 40, 'jetzt ' + vol + ' %', () => set('voiceVol', 80), 'Auf 80 % setzen', true],
+      ['Effekte-Lautstärke nicht auf 0 (die Stimme läuft über den Effekte-Regler)', sfx >= 10, 'jetzt ' + sfx + ' %' + (sfx < 10 ? ' (stumm: die Stimme ist nicht zu hören)' : ''), () => { const e = document.getElementById('sfxVol'); if (e) { e.value = 0.5; e.dispatchEvent(new Event('input', { bubbles: true })); } }, 'Auf 50 % setzen', true]
     ];
     list.textContent = ''; let must = 0, bad = 0;
     for (const [label, ok, info, fix, fixLabel, required] of rows) {

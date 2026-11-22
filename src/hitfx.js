@@ -362,7 +362,7 @@ export function createHitFx(hud, globe) {
     },
     santa() {                  // a sleigh with reindeer crosses the sky and leaves a trail of glitter
       const y = rnd(0.27, 0.36) * H, o = { vx: -235, vy: 14, drag: 0, wave: 34, ph: 0, life: 5.3, glitter: true };
-      if (!extras.santa) return;      // only the picture file (changeable in the settings)
+      if (!extras.santa) { emoji('\u{1F6F7}', W + 280, y, { vx: -235, vy: 6, drag: 0, wave: 34, life: 6.4, size: 150, glitter: true }); return; }      // (no picture file: a sleigh emoji flies, a own picture can be set in the settings)
       parts.push({ k: 'pic', pic: extras.santa, x: W + 280, y, vx: -235, vy: 6, rot: 0, vr: 0, size: 170, life: 6.4, age: 0 });
     },
     mypic(arg) {                  // one of the user's own pictures drifts past (a certain one when a file name is given; with {onPick} the game is told which one it is)

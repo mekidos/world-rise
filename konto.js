@@ -4,7 +4,7 @@
   const api = window.api;
   window.__kontoTop = m => {
     const t = (m && m.top) || [];
-    box.textContent = t.length ? t.map((x, i) => String(i + 1).padStart(2) + '. ' + String(x.n).padEnd(16).slice(0, 16) + String(x.pts).padStart(7) + ' Punkte').join(String.fromCharCode(10)) + String.fromCharCode(10) + (m.total || t.length) + ' Konten insgesamt' : 'Noch keine Punkte.';
+    box.textContent = t.length ? t.map((x, i) => String(i + 1).padStart(2) + '. ' + String(x.n).padEnd(16).slice(0, 16) + String(x.pts).padStart(7) + ' Punkte' + (x.real === false ? '  (Bot/Test)' : '')).join(String.fromCharCode(10)) + String.fromCharCode(10) + (m.total || t.length) + ' Konten insgesamt' : 'Noch keine Punkte.';
   };
   const req = () => { try { api.ctl({ type: 'kontoReq' }); } catch (e) { /* optional */ } };
   setTimeout(req, 2500); setInterval(req, 20000);

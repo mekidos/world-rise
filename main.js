@@ -10,15 +10,26 @@ let ctlWin = null;   // settings window
 let tiktok = null;
 let chatSeq = 0;
 
-const cfgFile = () => path.join(app.getPath('userData'), 'config.json');
+let cfgMigrated = false;
+/** the settings file lives in the folder "einstellungen" next to the program (like the other data folders); the first time it is copied from the old place (the data folder of the program) */
+const cfgFile = () => {
+  const nf = path.join(userDir('einstellungen'), 'config.json');
+  if (!cfgMigrated) { cfgMigrated = true; try { const of = path.join(app.getPath('userData'), 'config.json'); if (!fs.existsSync(nf) && fs.existsSync(of)) fs.copyFileSync(of, nf); } catch { /* the settings start empty */ } }
+  return nf;
+};
 
 function send(ch, data) {
   for (const w of [win, ctlWin]) if (w && !w.isDestroyed()) w.webContents.send(ch, data);
 }
 function toGame(ch, data) { if (win && !win.isDestroyed()) win.webContents.send(ch, data); }
 
-function readCfg() { try { return JSON.parse(fs.readFileSync(cfgFile(), 'utf8').replace(/^﻿/, '')); } catch { return {}; } }
-function writeCfg(patch) { fs.writeFileSync(cfgFile(), JSON.stringify({ ...readCfg(), ...patch }, null, 2)); }
+const safe = require('./safefile.js');      // (safe writing: helper file + rename, backup of the last good version, damaged files are kept and the user is told)
+const pendingNotices = []; let lastNotice = '', lastNoticeAt = 0;
+function flushNotices() { if (!pendingNotices.length) return; if (!ctlWin || ctlWin.isDestroyed() || ctlWin.webContents.isLoading()) { setTimeout(flushNotices, 3000); return; } while (pendingNotices.length) { try { ctlWin.webContents.send('data-notice', pendingNotices.shift()); } catch { /* window gone */ } } }
+function noticeUser(t) { const now = Date.now(); if (t === lastNotice && now - lastNoticeAt < 60000) return; lastNotice = t; lastNoticeAt = now; pendingNotices.push(t); flushNotices(); }
+safe.setNotifier(noticeUser);
+function readCfg() { const r = safe.readJson(cfgFile()); return r.data && typeof r.data === 'object' ? r.data : {}; }
+function writeCfg(patch) { try { safe.writeJson(cfgFile(), { ...readCfg(), ...patch }, true); } catch (e) { noticeUser('Die Einstellungen konnten nicht gespeichert werden: ' + (e && e.message || e)); throw e; } }
 
 // First start: take over username and music from the ChatFlap test program, if present.
 function importOldConfig() {
@@ -233,6 +244,7 @@ function snapSoon() { clearTimeout(snapT); snapT = setTimeout(snapNow, 1500); }
 async function snapNow() {
   try {
     const c = readCfg(), o = { _hinweis: 'Diese Datei zeigt alle Einstellungen der Reiter. Zum Umstellen eine Datei umstellen.json im selben Ordner anlegen, z. B. {"xopts": {"voiceBots": true}}; das Programm wendet sie in wenigen Sekunden an und lädt das Einstellungsfenster neu.', gespeichert: new Date().toLocaleString('de-DE'), version: (() => { try { return require('./buildinfo.json'); } catch { return null; } })() };
+    o.einstellungsdatei = cfgFile();
     for (const k of Object.keys(c)) if (!['user', 'musicFile', 'musicFiles', 'musicIndex', 'tabsLayout', 'blockZoom', 'folded'].includes(k)) o[k] = c[k];
     try { o.sprachbausteine = await voice.intro('summary'); } catch { /* optional */ }
     fs.writeFileSync(path.join(userDir('export'), 'einstellungen.json'), JSON.stringify(o, null, 2), 'utf8');
@@ -674,7 +686,7 @@ ipcMain.handle('voice:say', (_e, text, key, kind) => kind === 'country' ? voice.
 ipcMain.handle('voice:testCountry', (_e, name) => voice.testCountry(String(name || 'Brazil')));
 ipcMain.handle('voice:bot', (_e, name) => voice.botName(String(name || '')));
 ipcMain.handle('voice:testInfo', () => voice.testInfo());
-ipcMain.handle('voice:testClear', () => voice.testClear());
+ipcMain.handle('voice:testClear', (_e, withVariants) => voice.testClear(!!withVariants));
 ipcMain.on('voice:idle', (_e, on) => { try { voice.setIdle(!!on); } catch { /* optional */ } });
 ipcMain.handle('voice:clearSaved', (_e, mode) => voice.clearSaved(mode));
 ipcMain.handle('voice:serverStart', () => voice.serverStart());
@@ -692,17 +704,19 @@ ipcMain.on('perf:log', (_e, line) => {      // one line every 10 seconds from th
   } catch { /* optional */ }
 });
 ipcMain.handle('perf:gpu', () => { try { const g = app.getAppMetrics().find(p => p.type === 'GPU'); return g ? Math.round(g.memory.workingSetSize / 1024) : null; } catch { return null; } });
-ipcMain.handle('voice:pregenTest', (_e, demoNames) => {
-  let bots = []; try { bots = JSON.parse(fs.readFileSync(path.join(__dirname, 'botnames.json'), 'utf8')).slice(0, 20).map(String); } catch { /* none */ }      // (only "Bots" exist now: 20 names for the bot test, the demo and the viewer simulation)
-  return voice.pregenTest(bots.map(String), (d, t) => send('voice-progress', { done: d, total: t }));
-});
 ipcMain.handle('voice:takesTest', (_e, kind, name, text, mode) => voice.takesTest(String(kind || 'name'), String(name || ''), String(text || ''), String(mode || 'quality')));
 ipcMain.handle('voice:scanSaved', (_e, pct) => voice.scanSaved(pct));
-ipcMain.handle('voice:intro', (_e, op, a, b, c, d) => voice.intro(String(op || ''), a, b, c, d));
+ipcMain.handle('voice:intro', async (_e, op, a, b, c, d) => {
+  try { return await voice.intro(String(op || ''), a, b, c, d); }
+  catch (e) {      // an error in the speech library is written down (stimme\fehler.log) and shown, not swallowed
+    try { fs.appendFileSync(path.join(userDir('stimme'), 'fehler.log'), new Date().toLocaleString('de-DE') + '  ' + op + ' ' + JSON.stringify([a, b, c]).slice(0, 200) + '\n' + String(e && e.stack || e) + '\n\n'); } catch { /* optional */ }
+    noticeUser('Interner Fehler bei „' + op + '“: ' + (e && e.message || e) + ' (Einzelheiten in stimme\\fehler.log)'); return { ok: false, msg: 'Interner Fehler: ' + (e && e.message || e) };
+  }
+});
 ipcMain.handle('voice:openBotFolder', async (_e, names) => { const r = await voice.intro('botExport', Array.isArray(names) ? names.map(String) : []); await shell.openPath(r.dir); return r; });
 const kontoFile = () => path.join(userDir('konto'), 'konto.json');
-ipcMain.handle('konto:load', () => { try { return JSON.parse(fs.readFileSync(kontoFile(), 'utf8')); } catch { return {}; } });
-ipcMain.on('konto:save', (_e, o) => { try { fs.writeFileSync(kontoFile(), JSON.stringify(o && typeof o === 'object' ? o : {})); } catch { /* optional */ } });
+ipcMain.handle('konto:load', () => { const r = safe.readJson(kontoFile()); return r.data && typeof r.data === 'object' ? r.data : {}; });
+ipcMain.on('konto:save', (_e, o) => { try { safe.writeJson(kontoFile(), o && typeof o === 'object' ? o : {}); } catch (e) { noticeUser('Die Punktekonten konnten nicht gespeichert werden: ' + (e && e.message || e)); } });
 ipcMain.on('voice:hello', (_e, n) => { try { voice.hello(String(n || '')); } catch { /* optional */ } });
 ipcMain.handle('voice:playTake', (_e, i) => voice.playTake(+i || 0));
 ipcMain.handle('voice:keepTake', (_e, i) => voice.keepTake(+i || 0));

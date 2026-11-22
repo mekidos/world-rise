@@ -1,6 +1,6 @@
 // Speech output (experiment): talks to a local VibeVoice-Realtime server (ws://127.0.0.1:3000/stream, 24 kHz mono PCM16) and hands the sound to the game window.
 // Everything is kept in this one file; main.js only calls init() and greet().
-const fs = require('fs'), path = require('path'), cp = require('child_process');
+const fs = require('fs'), path = require('path'), cp = require('child_process'), safe = require('./safefile.js');
 let H = null;      // { cfg(), toGame(), send(), dir(name), countries() }
 const RATE = 24000, MAX_QUEUE = 6;
 function logLine(s) { try { const f = path.join(H.dir('stimme'), 'protokoll.txt'); try { fs.mkdirSync(path.dirname(f), { recursive: true }); } catch { /* exists */ } try { if (fs.statSync(f).size > 2e6) fs.renameSync(f, f + '.alt'); } catch { /* new file */ } fs.appendFileSync(f, new Date().toLocaleString('de-DE') + '  ' + s + '\n'); } catch { /* optional */ } }
@@ -59,7 +59,7 @@ const tail = () => ({ key: 'g2-' + hash(tplB()), text: tplB(), fixed: true });  
 const testDir = () => path.join(H.dir('stimme'), 'test');      // the sounds of the bot names (a test): kept apart, so they are easy to delete
 const cacheFile = (key, test) => path.join(test ? testDir() : H.dir('stimme'), (key + '-' + (opts().voiceName || 'standard') + '-' + quality(key).name).replace(/[^A-Za-z0-9_-]/g, '_') + '.pcm');      // (each voice has its own saved sounds)
 const readCache = (key, test) => { try { const b = fs.readFileSync(cacheFile(key, test)); return b.length ? b : null; } catch { return null; } };
-const writeCache = (key, pcm, test) => { try { fs.mkdirSync(test ? testDir() : H.dir('stimme'), { recursive: true }); fs.writeFileSync(cacheFile(key, test), pcm); } catch { /* the saved sounds are optional */ } };
+const writeCache = (key, pcm, test) => { try { fs.mkdirSync(test ? testDir() : H.dir('stimme'), { recursive: true }); const f = cacheFile(key, test), tmp = f + '.tmp'; fs.writeFileSync(tmp, pcm); fs.renameSync(tmp, f); } catch { /* the saved sounds are optional */ } };      // (helper file + rename: a program that ends in the middle of writing leaves no cut-off sound that counts as finished)
 /** sound in the first 50 ms: speech starts later, this is the short music the model sometimes makes at the very beginning */
 const strictK = () => ({ strict: 1.0, normal: 1.25, loose: 1.8 }[opts().voiceStrict] || 1.8);      // (how much a sound may be disturbed before it counts as flawed: loose is the standard)
 function leadNoise(pcm) { const n = Math.min(1200, Math.floor(pcm.length / 2)); if (n < 600) return false; let s = 0; for (let i = 0; i < n; i++) { const v = pcm.readInt16LE(i * 2); s += v * v; } return Math.sqrt(s / n) > 400 * strictK(); }
@@ -177,78 +177,15 @@ async function takesRun(items, key, dir, stamp, mode, tok) {
   return true;
 }
 // ---- introductions: many variants of the first part of a sentence ("Hi there," / "And the country is") are made; the user listens and chooses which go into the game ----
-let intro = { kind: 'greet', items: [] }, introTok = 0;
 const send = (m) => H.send('voice-intro', m);
 const vol = () => Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100));
 const playPcm = (pcm) => H.toGame('ctl', { type: 'voice', kind: '', mark: null, pcm: finishPcm(pcm), rate: RATE, vol: vol() });
-async function introGenerate(kind, text, count, endings) {
-  const tok = ++introTok, base0 = String(text || '').replace(/[\s,.!?:;…]+$/, '').trim().slice(0, 120); kind = kind === 'country' ? 'country' : 'greet';
-  if (!base0) { send({ error: 'Bitte zuerst einen Satz eintragen.' }); return false; }
-  const ends = (Array.isArray(endings) && endings.length ? endings : ['.']).map(String), n = Math.max(1, Math.min(60, +count || 30));
-  let chk = { ok: false }; for (let i = 0; i < 3 && !chk.ok; i++) { chk = await module.exports.check(10000); if (!chk.ok && i < 2) await new Promise(r => setTimeout(r, 1500)); }
-  if (!chk.ok) { send({ error: /timeout|abort/i.test(String(chk.error || '')) ? 'Der Sprachserver antwortet nicht innerhalb von 10 Sekunden (vermutlich beschäftigt).' : 'Der Sprachserver ist nicht erreichbar. Starte ihn oben mit „Start“.' }); return false; }
-  intro = { kind, items: [] }; pauseFill = true;
-  try {
-    for (let w = 0; genActive > 0 && w < 150; w++) await new Promise(r => setTimeout(r, 400));
-    send({ start: true, kind, n }); let fails = 0;
-    for (let i = 0; i < n; i++) {
-      if (tok !== introTok) { send({ done: true, cancelled: true, made: intro.items.length }); return true; }
-      const end = ends[i % ends.length], t = base0 + end, t0 = Date.now(); send({ making: i, n, text: t });
-      const g = await gen2(t, kind === 'country' ? 'c-x' : 'g1-x', null, (a, why) => send({ making: i, n, text: t, attempt: a, why }));
-      if (tok !== introTok) { send({ done: true, cancelled: true, made: intro.items.length }); return true; }
-      if (!g.pcm || !g.pcm.length) { if (++fails >= 3 && !intro.items.length) { send({ error: 'Der Server liefert keinen Ton (3 Versuche je Satz). Abgebrochen.' }); return false; } continue; }
-      fails = 0; const tr = trimSilence(g.pcm), it = { pcm: g.pcm, label: t, bad: g.why || '', ms: Math.round(tr.length / 2 / RATE * 1000), secs: +((Date.now() - t0) / 1000).toFixed(1) };
-      intro.items.push(it); send({ made: intro.items.length - 1, n, label: it.label, ms: it.ms, secs: it.secs, bad: it.bad });
-    }
-    send({ done: true, made: intro.items.length }); return true;
-  } finally { pauseFill = false; }
-}
-const introSavedList = kind => introLoad(kind).map(x => ({ id: x.id, label: x.label, ms: Math.round(trimSilence(x.pcm).length / 2 / RATE * 1000) }));
-function introSave(kind, idxs) {
-  kind = kind === 'country' ? 'country' : 'greet'; if (intro.kind !== kind) return { ok: false, msg: 'Die Liste oben gehört zu einer anderen Art. Erzeuge sie neu.' };
-  const d = introDir(kind); try { fs.mkdirSync(d, { recursive: true }); } catch { /* exists */ }
-  let idx = []; try { idx = JSON.parse(fs.readFileSync(path.join(d, 'index.json'), 'utf8')); } catch { idx = []; }
-  let add = 0; for (const i of (idxs || [])) { const it = intro.items[+i]; if (!it || !it.pcm) continue; const id = 'e' + Date.now().toString(36) + add; try { fs.writeFileSync(path.join(d, id + '.pcm'), it.pcm); idx.push({ id, label: it.label }); add++; } catch { /* skip */ } }
-  try { fs.writeFileSync(path.join(d, 'index.json'), JSON.stringify(idx)); } catch { return { ok: false, msg: 'Konnte nicht speichern.' }; }
-  logLine('Einleitungen gespeichert (' + kind + '): ' + add + ' neue, gesamt ' + idx.length); return { ok: true, added: add, total: introCount(kind) };
-}
-function introDelete(kind, id) {
-  const d = introDir(kind); let idx = []; try { idx = JSON.parse(fs.readFileSync(path.join(d, 'index.json'), 'utf8')); } catch { idx = []; }
-  const keep = id ? idx.filter(x => x.id !== id) : []; for (const x of idx) if (!id || x.id === id) { try { fs.unlinkSync(path.join(d, x.id + '.pcm')); } catch { /* gone */ } }
-  try { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'index.json'), JSON.stringify(keep)); } catch { /* optional */ } return { ok: true, total: keep.length };
-}
 const wavOf = pcm => { const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(RATE, 24); h.writeUInt32LE(RATE * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40); return Buffer.concat([h, pcm]); };
 const msOf = pcm => Math.round(trimSilence(pcm).length / 2 / RATE * 1000);
 const fail = msg => { send({ error: msg }); return { ok: false, msg }; };
 /** the fixed last sentence: made on request (or found in the saved sounds) */
-async function tailEnsure(force) {
-  const t = tail(); let p = force ? null : readCache(t.key);
-  if (!p) { const g = await gen2(t.text, t.key, null, null); if (!g.pcm || g.why) return null; writeCache(t.key, g.pcm); p = g.pcm; }
-  return p;
-}
 async function waitFree() { for (let w = 0; genActive > 0 && w < 150; w++) await new Promise(r => setTimeout(r, 400)); }
 /** listening test of the whole: introduction + name (or country) + closing sentence put together, like in the game */
-async function introTest(kind, name, src) {
-  kind = kind === 'country' ? 'country' : 'greet'; const nm = kind === 'country' ? (String(name || 'Brazil').trim() || 'Brazil') : (cleanName(name, opts().voiceBlock) || 'Anna');
-  let ip = null;
-  if (src && Array.isArray(src.cands) && src.cands.length && intro.kind === kind) { const ok = src.cands.map(i => intro.items[+i]).filter(x => x && x.pcm && !x.bad); if (ok.length) ip = ok[Math.floor(Math.random() * ok.length)].pcm; }
-  else if (src && src.cand != null && intro.items[+src.cand] && intro.kind === kind) ip = intro.items[+src.cand].pcm;
-  else if (src && src.saved) { const f = introLoad(kind).find(x => x.id === src.saved); if (f) ip = f.pcm; }
-  if (!ip) ip = introPick(kind);
-  if (!ip) return fail('Es gibt noch keine Einleitung: erst Einleitungen erzeugen und anhaken (oder speichern).');
-  let chk = { ok: false }; for (let i = 0; i < 2 && !chk.ok; i++) chk = await module.exports.check(8000);
-  const key = kind === 'country' ? 'cn-test-' + slug(nm) : nameKey4(nm), text = nm + (kind === 'country' ? '.' : '!');
-  let npcm = readCache(key, true);
-  if (!npcm && !chk.ok) return fail('Der Name „' + nm + '“ ist noch nicht erzeugt und der Sprachserver ist nicht erreichbar. Server starten oder erst die Bot-Namen erzeugen.');
-  pauseFill = true;
-  try {
-    await waitFree();
-    if (!npcm) { send({ testing: 'Der Name „' + nm + '“ wird erzeugt ...' }); const g = await gen2(text, kind === 'country' ? 'cn-x' : 'g4-x', null, null); if (!g.pcm || g.why) return fail('Der Name konnte nicht sauber erzeugt werden (' + (g.why || 'kein Ton') + '). Nochmal versuchen.'); npcm = g.pcm; writeCache(key, npcm, true); }
-    let tp = null; if (kind === 'greet') { tp = readCache(tail().key); if (!tp && chk.ok) { send({ testing: 'Der Schlusssatz wird erzeugt ...' }); tp = await tailEnsure(false); } }
-    playPcm(ip); playPcm(npcm); if (tp) playPcm(tp);
-    send({ tested: true, name: nm, tail: !!tp }); return { ok: true, ms: msOf(ip) + msOf(npcm) + (tp ? msOf(tp) : 0), tail: !!tp };
-  } finally { pauseFill = false; }
-}
 /** writes playable WAV copies of the bot names (and the closing sentence and the chosen introductions) into the folder stimme/test/wav */
 function exportBotWav(names) {
   const d = path.join(H.dir('stimme'), 'test', 'wav'); try { fs.mkdirSync(d, { recursive: true }); } catch { /* exists */ } let n = 0;
@@ -262,25 +199,12 @@ const BOT_VARIANTS = 3;
 const varDir = () => path.join(testDir(), 'varianten');
 const varFile = (nm, k) => path.join(varDir(), slug(nm) + '_' + k + '.pcm');
 const choiceFile = () => path.join(varDir(), 'auswahl.json');
-const readChoices = () => { try { return JSON.parse(fs.readFileSync(choiceFile(), 'utf8')); } catch { return {}; } };
-function writeChoice(nm, k) { const c = readChoices(); c[slug(nm)] = k; try { fs.mkdirSync(varDir(), { recursive: true }); fs.writeFileSync(choiceFile(), JSON.stringify(c)); } catch { /* optional */ } }
+const dataFail = (what, e) => { try { H.send('data-notice', what + ' konnte nicht gespeichert werden: ' + (e && e.message || e)); } catch { /* optional */ } };
+const readObj = f => { const r = safe.readJson(f); return r.data && typeof r.data === 'object' && !Array.isArray(r.data) ? r.data : {}; };
+const readChoices = () => readObj(choiceFile());
+function writeChoice(nm, k) { const c = readChoices(); c[slug(nm)] = k; try { safe.writeJson(choiceFile(), c); } catch (e) { dataFail('Die Auswahl der Bot-Varianten', e); } }
 const botVarRead = (nm, k) => { try { const b = fs.readFileSync(varFile(nm, k)); return b.length ? b : null; } catch { return null; } };
-const botVarAll = nm => { for (let k = 1; k <= BOT_VARIANTS; k++) if (!botVarRead(nm, k)) return false; return !!readCache(nameKey4(nm), true); };
 /** makes the variants of one bot name (clean ones only), saves them, and puts the best one (by the chosen rule) in place as the name sound */
-async function botVariantsMake(nm) {
-  try { fs.mkdirSync(varDir(), { recursive: true }); } catch { /* exists */ }
-  const mode = selectMode(nameKey4(nm)); let best = 0, bestScore = -1e9, got = 0;
-  for (let k = 1; k <= BOT_VARIANTS; k++) {
-    if (botVarRead(nm, k)) { got++; continue; }
-    const g = await gen2(nm + '!', nameKey4(nm), null, null); if (!g.pcm || g.why) continue;
-    try { fs.writeFileSync(varFile(nm, k), g.pcm); got++; } catch { /* skip */ }
-  }
-  if (!got) return false;
-  for (let k = 1; k <= BOT_VARIANTS; k++) { const p = botVarRead(nm, k); if (!p) continue; const sc = score(p, mode === 'lively' ? 'lively' : 'calm'); if (sc > bestScore) { bestScore = sc; best = k; } }
-  const ch = readChoices()[slug(nm)], pick = ch && botVarRead(nm, ch) ? ch : best;
-  const p = botVarRead(nm, pick); if (p) { writeCache(nameKey4(nm), p, true); writeChoice(nm, pick); }
-  return true;
-}
 /** a short overview of the sound library (for the settings file that can be read from outside) */
 function summaryLib() {
   const out = {}; for (const k of ['intro', 'outro', 'cintro']) { let rows = []; try { rows = libRead(k).rows; } catch { rows = []; } out[k] = { zeilen: rows.length, imSpiel: rows.filter(r => r.use && r.chosen).length, texteImSpiel: rows.filter(r => r.use && r.chosen).map(r => r.text), mitWarnung: rows.reduce((a, r) => a + Object.values(r.bad || {}).filter(Boolean).length, 0) }; }
@@ -290,11 +214,11 @@ function summaryLib() {
 let libChain = Promise.resolve(), libTok = 0;
 const libRun = fn => { const p = libChain.then(fn, fn); libChain = p.catch(() => {}); return p; };      // (one request to the server at a time)
 const libSend = m => H.send('voice-lib', m);
-const nameBad = () => { try { return JSON.parse(fs.readFileSync(path.join(varDir(), 'bad.json'), 'utf8')); } catch { return {}; } };
-function setNameBad(nm, k, why) { const b = nameBad(); if (why) b[slug(nm) + '_' + k] = why; else delete b[slug(nm) + '_' + k]; try { fs.mkdirSync(varDir(), { recursive: true }); fs.writeFileSync(path.join(varDir(), 'bad.json'), JSON.stringify(b)); } catch { /* optional */ } }
+const nameBad = () => readObj(path.join(varDir(), 'bad.json'));
+function setNameBad(nm, k, why) { const b = nameBad(); if (why) b[slug(nm) + '_' + k] = why; else delete b[slug(nm) + '_' + k]; try { safe.writeJson(path.join(varDir(), 'bad.json'), b); } catch (e) { dataFail('Die Störungsmarken der Bot-Namen', e); } }
 const extraFile = () => path.join(libDir('name'), 'extra.json');
-const readExtra = () => { try { const a = JSON.parse(fs.readFileSync(extraFile(), 'utf8')); return Array.isArray(a) ? a.map(String) : []; } catch { return []; } };
-const writeExtra = a => { try { fs.mkdirSync(libDir('name'), { recursive: true }); fs.writeFileSync(extraFile(), JSON.stringify(a)); } catch { /* optional */ } };
+const readExtra = () => { const r = safe.readJson(extraFile()); return Array.isArray(r.data) ? r.data.map(String) : []; };
+const writeExtra = a => { try { safe.writeJson(extraFile(), a); } catch (e) { dataFail('Die eigenen Namen', e); } };
 function dropNameFiles(n) { const nm = cleanName(n, opts().voiceBlock) || String(n); for (let k = 1; k <= 3; k++) { try { fs.unlinkSync(varFile(nm, k)); } catch { /* none */ } } try { fs.unlinkSync(cacheFile(nameKey4(nm), true)); } catch { /* none */ } const c = readChoices(); delete c[slug(nm)]; try { fs.writeFileSync(choiceFile(), JSON.stringify(c)); } catch { /* optional */ } }
 function libList(kind, names) {
   if (kind === 'name') {
@@ -427,8 +351,8 @@ function warm() {
 }
 const namesFile = () => path.join(H.dir('stimme'), 'namen.json');
 let gameStart = Date.now(); const seenGame = new Set(), backWait = new Set(), helloDone = new Set();      // (a new game starts when the waiting state ends)
-function loadKnown() { if (known) return known; try { known = JSON.parse(fs.readFileSync(namesFile(), 'utf8')); } catch { known = {}; } return known; }
-function saveKnownSoon() { clearTimeout(knownTimer); knownTimer = setTimeout(() => { try { fs.mkdirSync(H.dir('stimme'), { recursive: true }); fs.writeFileSync(namesFile(), JSON.stringify(known)); } catch { /* optional */ } }, 3000); }
+function loadKnown() { if (known) return known; known = readObj(namesFile()); return known; }
+function saveKnownSoon() { clearTimeout(knownTimer); knownTimer = setTimeout(() => { try { safe.writeJson(namesFile(), known); } catch (e) { dataFail('Die Liste der gemerkten Namen', e); } }, 3000); }
 /** a viewer took part (chat or gift): the name is kept for good, and the greeting sound for it is made quietly in advance (when nothing else is to do) */
 function noteName(raw) {
   if (!H) return; const n = cleanName(raw, opts().voiceBlock); if (!n) return;
@@ -457,8 +381,17 @@ function botName(raw) {
   if (bg.length < 60 && !readCache(p[pi].key, true)) { bg.push({ parts: [p[pi]], silent: true }); work(); }
   return true;
 }
-function testInfo() { try { const f = fs.readdirSync(testDir()); let b = 0; for (const x of f) { try { b += fs.statSync(path.join(testDir(), x)).size; } catch { /* gone */ } } return { files: f.length, bytes: b }; } catch { return { files: 0, bytes: 0 }; } }
-async function testClear() { simSeen.clear(); botSeen.clear(); let n = 0, i = 0; try { for (const x of fs.readdirSync(testDir())) { try { await fs.promises.rm(path.join(testDir(), x), { recursive: true, force: true }); n++; } catch { /* in use */ } if (++i % 10 === 0) await new Promise(r => setTimeout(r, 0)); } } catch { /* no folder */ } return n; }
+function dirStat(d) { let files = 0, bytes = 0; try { for (const x of fs.readdirSync(d)) { const p = path.join(d, x); try { const st = fs.statSync(p); if (st.isFile()) { files++; bytes += st.size; } } catch { /* gone */ } } } catch { /* no folder */ } return { files, bytes }; }
+function testInfo() { const raw = dirStat(testDir()), vars = dirStat(path.join(testDir(), 'varianten')), wav = dirStat(path.join(testDir(), 'wav')); return { files: raw.files, bytes: raw.bytes, variants: (() => { try { return fs.readdirSync(path.join(testDir(), 'varianten')).filter(f => /\.pcm$/.test(f)).length; } catch { return 0; } })(), variantBytes: vars.bytes, wavs: wav.files }; }
+/** the name sound the game uses is a copy of the chosen variant: after the raw sounds are deleted, it is made again from the chosen variants */
+function restoreChosen() { const ch = readChoices(); let n = 0; for (const [sl, k] of Object.entries(ch)) { try { const p = fs.readFileSync(path.join(varDir(), sl + '_' + k + '.pcm')); if (p.length) { writeCache('g4-' + sl, p, true); n++; } } catch { /* variant gone */ } } return n; }
+/** withVariants false: only the raw sounds of the bots go (the chosen variants stay and are put back in place); true: everything including the three variants of every name and the choice */
+async function testClear(withVariants) {
+  simSeen.clear(); botSeen.clear(); let n = 0, i = 0;
+  try { for (const x of fs.readdirSync(testDir())) { if (!withVariants && (x === 'varianten' || x === 'wav')) continue; try { await fs.promises.rm(path.join(testDir(), x), { recursive: true, force: true }); n++; } catch { /* in use */ } if (++i % 10 === 0) await new Promise(r => setTimeout(r, 0)); } } catch { /* no folder */ }
+  if (!withVariants) restoreChosen();
+  return n;
+}
 let idle = false, filling = false, stopT = null;
 const voiceOn = () => { const o = opts(); return !!(o.voiceFollow || o.voiceCountries || o.voiceBots || o.voiceBotsFollow || o.voiceBack); };
 /** a throw-away sentence: the first request after the start is slow (the model wakes up), so it is asked once beforehand */
@@ -501,12 +434,15 @@ const libDir = kind => path.join(H.dir('stimme'), 'bausteine', kind);
 const libIdx = kind => path.join(libDir(kind), 'index.json');
 const newRow = t => ({ id: 'r' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), text: t, use: false, chosen: 0, bad: {} });
 function libRead(kind) {
-  let idx = null; try { idx = JSON.parse(fs.readFileSync(libIdx(kind), 'utf8')); } catch { idx = null; }
-  if (!idx || !Array.isArray(idx.rows)) { idx = { v: 2, rows: (LIB_DEFAULTS[kind] || []).map(newRow) }; if (kind === 'outro' && idx.rows[0]) idx.rows[0].text = tplB(); libWrite(kind, idx); }
+  const r = safe.readJson(libIdx(kind)); let idx = r.data && Array.isArray(r.data.rows) ? r.data : null;
+  if (!idx) {      // no file yet: the example lines are created; damaged and no backup: the example lines are only kept in memory, the damaged file stays untouched until the user changes something
+    idx = { v: 2, rows: (LIB_DEFAULTS[kind] || []).map(newRow) }; if (kind === 'outro' && idx.rows[0]) idx.rows[0].text = tplB();
+    if (r.status === 'missing') libWrite(kind, idx); else return idx;
+  }
   if (idx.v !== 2) { idx.v = 2; for (const r of idx.rows) if (r.chosen) r.use = true; libWrite(kind, idx); }      // (once: a chosen variant means the row is in the game)
   return idx;
 }
-function libWrite(kind, idx) { try { fs.mkdirSync(libDir(kind), { recursive: true }); fs.writeFileSync(libIdx(kind), JSON.stringify(idx)); } catch { /* optional */ } }
+function libWrite(kind, idx) { try { safe.writeJson(libIdx(kind), idx); } catch (e) { dataFail('Die Sprachbausteine', e); } }
 const libFile = (kind, id, k) => path.join(libDir(kind), id + '_' + k + '.pcm');
 const libPcm = (kind, id, k) => { try { const b = fs.readFileSync(libFile(kind, id, k)); return b.length ? b : null; } catch { return null; } };
 const libMs = (kind, id) => [1, 2, 3].map(k => { const p = libPcm(kind, id, k); return p ? msOf(p) : 0; });
@@ -577,7 +513,7 @@ module.exports = {
     if (idle) { clearTimeout(stopT); if (o.voiceServerWaitingOnly && voiceOn()) serverStart(); try { ping(); } catch { /* optional */ } idleFill(); }
     else if (o.voiceServerWaitingOnly) { clearTimeout(stopT); stopT = setTimeout(() => { if (!idle) { const r = serverStop(); if (r.ok) H.send('voice-status', 'Spiel läuft: der Sprachserver wurde beendet (gibt Grafikspeicher frei)'); } }, 6000); }
   },
-  warm, noteName, botName, testInfo, testClear, _badSound: badSound, _trim: trimSilence,
+  warm, noteName, botName, testInfo, testClear, _badSound: badSound, _analyze: analyze, _trim: trimSilence,
   knownCount() { return Object.keys(loadKnown()).length; },
   /** deletes all saved voice sounds (not the list of names and not the bot test sounds) */
   async clearSaved(mode) {      // mode: 'names' (or true) = only the sounds of the names, 'countries' = only the countries, otherwise all (in small steps: the program never stands still)
@@ -646,33 +582,7 @@ module.exports = {
   },
   /** plays one version of the last listening test again */
   async intro(op, a, b, c, d) {
-    if (op === 'gen') return introGenerate(a, b, c, d);
-    if (op === 'cancel') { introTok++; return true; }
-    if (op === 'play') { const it = intro.items[+a]; if (!it) return { ok: false }; playPcm(it.pcm); return { ok: true, ms: it.ms }; }
-    if (op === 'save') return introSave(a, b);
-    if (op === 'saved') return introSavedList(a);
-    if (op === 'playSaved') { const f = introLoad(a).find(x => x.id === b); if (!f) return { ok: false }; playPcm(f.pcm); return { ok: true, ms: Math.round(trimSilence(f.pcm).length / 2 / RATE * 1000) }; }
-    if (op === 'delete') return introDelete(a, b);
-    if (op === 'test') return introTest(a, b, c);
-    if (op === 'tailGen') { pauseFill = true; try { await waitFree(); const p = await tailEnsure(!!a); if (!p) return fail('Der Schlusssatz konnte nicht sauber erzeugt werden (Server läuft? Nochmal versuchen).'); playPcm(p); return { ok: true, ms: msOf(p) }; } finally { pauseFill = false; } }
-    if (op === 'tailPlay') { const p = readCache(tail().key); if (!p) return fail('Der Schlusssatz ist noch nicht erzeugt: auf „Erzeugen“ drücken.'); playPcm(p); return { ok: true, ms: msOf(p) }; }
-    if (op === 'tailInfo') { const p = readCache(tail().key); return { has: !!p, ms: p ? msOf(p) : 0, text: tplB() }; }
-    if (op === 'botNames') return (Array.isArray(a) ? a : []).map(n => { const nm = cleanName(n, opts().voiceBlock) || String(n), p = readCache(nameKey4(nm), true); return { name: String(n), has: !!p, ms: p ? msOf(p) : 0 }; });
-    if (op === 'botPlay') { const nm = cleanName(a, opts().voiceBlock) || String(a), p = readCache(nameKey4(nm), true); if (!p) return fail('Der Name „' + a + '“ ist noch nicht erzeugt (Knopf „Namen der 20 Bots vorab erzeugen“).'); playPcm(p); return { ok: true, ms: msOf(p) }; }
     if (op === 'botExport') return exportBotWav(Array.isArray(a) ? a : []);
-    if (op === 'botVariants') { const ch = readChoices(); return (Array.isArray(a) ? a : []).map(n => { const nm = cleanName(n, opts().voiceBlock) || String(n), vs = []; for (let k = 1; k <= BOT_VARIANTS; k++) { const p = botVarRead(nm, k); vs.push(p ? msOf(p) : 0); } return { name: String(n), ms: vs, chosen: ch[slug(nm)] || 0 }; }); }
-    if (op === 'botVarPlay') { const nm = cleanName(a, opts().voiceBlock) || String(a), p = botVarRead(nm, +b); if (!p) return fail('Diese Variante gibt es noch nicht (Knopf „Namen der 20 Bots vorab erzeugen“).'); playPcm(p); return { ok: true, ms: msOf(p) }; }
-    if (op === 'botMake') {      // one bot name: (re)make the three variants
-      const nm = cleanName(a, opts().voiceBlock) || String(a); let chk = { ok: false }; for (let i = 0; i < 2 && !chk.ok; i++) chk = await module.exports.check(8000);
-      if (!chk.ok) return fail('Der Sprachserver ist nicht erreichbar. Starte ihn oben mit „Start“.');
-      pauseFill = true;
-      try {
-        await waitFree();
-        if (b) { for (let k = 1; k <= BOT_VARIANTS; k++) { try { fs.unlinkSync(varFile(nm, k)); } catch { /* none */ } } try { fs.unlinkSync(cacheFile(nameKey4(nm), true)); } catch { /* none */ } const c = readChoices(); delete c[slug(nm)]; try { fs.writeFileSync(choiceFile(), JSON.stringify(c)); } catch { /* optional */ } }
-        const ok = await botVariantsMake(nm); if (!ok) return fail('Der Name „' + nm + '“ konnte nicht sauber erzeugt werden (3 Versuche je Variante). Nochmal versuchen.');
-        let got = 0; for (let k = 1; k <= BOT_VARIANTS; k++) if (botVarRead(nm, k)) got++; return { ok: true, got };
-      } finally { pauseFill = false; }
-    }
     if (op === 'lib') return libList(a, b);
     if (op === 'libMake') return libRun(async () => { pauseFill = true; try { await waitFree(); const r = await libMakeOne(a, b, +c); return r; } finally { pauseFill = false; } });
     if (op === 'libMissing') return libRun(() => libMissing(a, b, c, false));
@@ -691,19 +601,10 @@ module.exports = {
     if (op === 'libDel') { const idx = libRead(a); idx.rows = idx.rows.filter(x => x.id !== b); for (let k = 1; k <= 3; k++) { try { fs.unlinkSync(libFile(a, b, k)); } catch { /* none */ } } libWrite(a, idx); libMem[a] = null; return { ok: true }; }
     if (op === 'libDefaults') { const idx = libRead(a), have = new Set(idx.rows.map(r => r.text)); let add = 0; for (const t of (LIB_DEFAULTS[a] || [])) if (!have.has(t) && idx.rows.length < LIB[a].max) { idx.rows.push(newRow(t)); add++; } libWrite(a, idx); return { ok: true, added: add }; }
     if (op === 'compose') return libCompose(a);
-    if (op === 'botChoose') { const nm = cleanName(a, opts().voiceBlock) || String(a), p = botVarRead(nm, +b); if (!p) return fail('Diese Variante gibt es nicht.'); writeCache(nameKey4(nm), p, true); writeChoice(nm, +b); return { ok: true }; }
     return null;
   },
   playTake(i) { if (!lastTakes || !lastTakes.takes[i]) return { ok: false, msg: 'Erst einen Hörtest machen.' }; const pcm = trimSilence(lastTakes.takes[i]); H.toGame('ctl', { type: 'voice', kind: '', mark: null, pcm, rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); return { ok: true, ms: Math.round(pcm.length / 2 / RATE * 1000) }; },
   /** the greeting sounds of the bots, the demo players and the viewer simulation (a test: kept in the folder stimme/test) */
-  async pregenTest(names, progress) {      // only the names of the bots (no sentence), three variants each: the best one by the chosen rule is taken first, the user can pick another with a click
-    const list = [...new Set(names.map(x => cleanName(x, opts().voiceBlock)).filter(Boolean))]; let n = 0, fail = 0;
-    for (const nm of list) {
-      if (!botVarAll(nm)) { const r = await botVariantsMake(nm); if (!r) { fail++; if (fail >= 3 && !n) return { done: 0, total: list.length, error: true }; } }
-      n++; progress && progress(n, list.length);
-    }
-    return { done: n, total: list.length, error: false };
-  },
   testCountry(name) { const t = tplList(); return say([{ text: countryText(name, t[Math.floor(Math.random() * t.length)]) }], 'greet'); },
   cleanName,
   /** makes the sounds of every country, of the fixed half of the greeting and of the names in the list in advance (so nothing has to wait later) */
