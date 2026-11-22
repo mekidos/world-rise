@@ -74,7 +74,9 @@ function badSound(pcm) {
   const quiet = r.slice(5).filter(x => x < 0.2 * peak).sort((a, b) => a - b), floor = quiet.length >= 3 ? quiet[quiet.length >> 1] : 0;
   if (floor / med > 0.10) return 'Hintergrundgeräusch oder Musik zwischen den Wörtern';
   if (r[r.length - 1] / peak > 0.15) return 'Klick oder abgeschnittenes Ende';
-  let last = -1; for (let i = 0; i < r.length; i++) if (r[i] > 0.2 * peak) last = i;
+  let first = r.length, last = -1; for (let i = 0; i < r.length; i++) if (r[i] > 0.2 * peak) { if (first === r.length) first = i; last = i; }
+  { let run = 0; for (let i = 0; i < first - 1; i++) { if (r[i] > 0.08 * peak) { if (++run >= 3) return 'Geräusch oder Musik vor dem ersten Wort'; } else run = 0; } }      // (the whole start is looked at, not only the first moments)
+  { const tail = r.slice(last + 3); if (tail.length >= 8) { const ts = tail.slice().sort((a, b) => a - b), tm = ts[ts.length >> 1], h = tail.length >> 1, m1 = tail.slice(0, h).reduce((a, b) => a + b, 0) / h, m2 = tail.slice(h).reduce((a, b) => a + b, 0) / (tail.length - h); if (tm > 0.07 * peak || (m2 > 0.04 * peak && m2 > 0.6 * m1)) return 'Ton oder Musik nach dem Satz'; } }      // (the whole end too: something that goes on or does not fade out after the last word)
   for (let i = last + 2; i < r.length; i++) if (r[i] > 0.06 * peak && r[i - 1] < 0.03 * peak && r[i] > 2.5 * r[i - 1]) return 'Geräusch nach dem letzten Wort';
   return '';
 }

@@ -812,8 +812,13 @@ async function start() {
     else if (lite && fastMs > 10000) { lite = false; globe.setLite(false); fastMs = 0; }
   }
   // one failing frame must never stop the game for good: the next frame is always scheduled, and the error is reported (red entry in the settings protocol)
+  let soundOnlyOn = false, soundOnlyNote = null;
   function frame() {
     requestAnimationFrame(frame);
+    if (opts.x.soundOnly === true) {      // sound-only mode: nothing is drawn (no load for the graphics card), sounds and voice still work
+      if (!soundOnlyOn) { soundOnlyOn = true; if (!soundOnlyNote) { soundOnlyNote = document.createElement('div'); soundOnlyNote.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;background:#0b1026;color:#9fc0ff;font:700 4vw "Segoe UI",sans-serif;z-index:99999;padding:6vw'; soundOnlyNote.textContent = 'Nur-Ton-Modus: die Grafik ist aus (zum Ausprobieren der Töne). Ausschalten in den Einstellungen, Zahnrad-Reiter.'; document.body.appendChild(soundOnlyNote); } soundOnlyNote.style.display = 'flex'; }
+      return;
+    } else if (soundOnlyOn) { soundOnlyOn = false; if (soundOnlyNote) soundOnlyNote.style.display = 'none'; prev = performance.now(); lastDraw = 0; }
     const cap = +opts.x.fpsCap || 0, t = performance.now();
     fpsTick(t);
     if (cap > 0 && t - lastDraw < 1000 / cap - 2) return;      // frame rate limit (phone version: saves power and gives the stream program room)
