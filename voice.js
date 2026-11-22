@@ -103,7 +103,8 @@ let lastTakes = null;      // the versions of the last listening test: one of th
 async function takesTest(text, key) {
   const n = Math.max(2, Math.min(6, +opts().voiceTakes || 3)), dir = path.join(H.dir('stimme'), 'versionen'); try { fs.mkdirSync(dir, { recursive: true }); } catch { /* exists */ }
   const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, '-'); H.send('voice-status', 'Hörtest: ' + n + ' Versionen von „' + text + '“ werden erzeugt und nacheinander gespielt ...');
-  if (!(await serverUp())) { H.send('voice-take', { error: 'Der Sprachserver ist nicht erreichbar (nicht gestartet oder noch am Starten). Starte ihn oben mit „Start“ und warte auf „Server läuft“.' }); H.send('voice-status', 'Hörtest nicht möglich: Sprachserver nicht erreichbar'); return false; }
+  let chk = { ok: false }; for (let i = 0; i < 3 && !chk.ok; i++) { chk = await module.exports.check(10000); if (!chk.ok && i < 2) await new Promise(r => setTimeout(r, 1500)); }      // (a busy server answers slowly: three tries, 10 s each)
+  if (!chk.ok) { const slow = /timeout|abort/i.test(String(chk.error || '')); const msg = slow ? 'Der Sprachserver antwortet nicht innerhalb von 10 Sekunden (vermutlich ist er gerade beschäftigt oder die Grafikkarte ist voll). Gleich nochmal versuchen.' : 'Der Sprachserver ist nicht erreichbar (' + String(chk.error || 'keine Verbindung') + '). Starte ihn oben mit „Start“ und warte auf „Server läuft“.'; H.send('voice-take', { error: msg }); H.send('voice-status', 'Hörtest nicht möglich: ' + msg); return false; }
   H.send('voice-take', { start: true, n, text });
   const out = []; lastTakes = { key, text, takes: [] };
   for (let t = 0; t < n; t++) {
@@ -357,9 +358,9 @@ module.exports = {
     }
     return { done: n, total: list.length, error: false };
   },
-  async check() {
+  async check(ms = 4000) {
     try {
-      const u = base().replace(/^ws/, 'http') + '/config', r = await fetch(u, { signal: AbortSignal.timeout(4000) }); const j = await r.json();
+      const u = base().replace(/^ws/, 'http') + '/config', r = await fetch(u, { signal: AbortSignal.timeout(ms) }); const j = await r.json();
       return { ok: true, voices: j.voices || [], def: j.default_voice || '' };
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   }

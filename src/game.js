@@ -11,7 +11,7 @@ import { createLayout, LAYOUT_ITEMS } from './layout.js';
 import { createWheel, WHEEL_ITEMS, setWheelIcons, drawnIconURL } from './wheel.js';
 import { giftEmoji, giftTier } from './giftart.js';
 import { blackfx, BF_LIST } from './blackfx.js';
-import { sfx, playPcm, setExtraSound, setMusic, toggleMusic, setVolumes, currentLevel, audioState, setCustomSound } from './audio.js';
+import { sfx, playPcm, setExtraSound, setMusic, toggleMusic, setVolumes, currentLevel, audioState, setCustomSound, setKeepAlive } from './audio.js';
 
 const api = window.api;
 const $ = id => document.getElementById(id);
@@ -1406,7 +1406,7 @@ api.onCtl(m => {
   else if (m.type === 'cover') { if (m.kind === 'hide') { setCoverEdit(false); } else showCover(m.kind, m.kind === 'title' ? Math.max(1, +opts.x.titleSec || 6) : Math.max(0, +opts.x.endSec || 0)); }
   else if (m.type === 'coverEdit') setCoverEdit(m.on, m.kind);
   else if (m.type === 'warm') { if (m.on) runWarmup(); else if (warmMode) { warmToken++; warmMode = false; hud.warmPanel(null); hitFx.clear(); startRound(); api.ctl({ type: 'warmDone', ms: 0, cancelled: true }); } }
-  else if (m.type === 'xopts') { Object.assign(opts.x, m.o || {}); if (!xoSeen) { xoSeen = true; if (opts.x.autoWarm && !warmMode && round.state === 'play') runWarmup(true); else if (gateArmed && opts.x.titleLikes === true && !(window.api && window.api.testMode)) restartGame(); }
+  else if (m.type === 'xopts') { Object.assign(opts.x, m.o || {}); try { setKeepAlive(opts.x.keepAlive === true); } catch (e) { /* optional */ } if (!xoSeen) { xoSeen = true; if (opts.x.autoWarm && !warmMode && round.state === 'play') runWarmup(true); else if (gateArmed && opts.x.titleLikes === true && !(window.api && window.api.testMode)) restartGame(); }
     if (titleWait) { titleHoldSec = Math.max(1, +opts.x.titleSec || 6); if (opts.x.titleOn === false) { titleWait = false; setPaused(false); hud.hideCover(); coverKind = ''; round.holdUntil = performance.now() + HOLD_MS; hud.howTo(); } }      // (the title picture is switched off in the settings: the first start did not know that yet)
     if (hud) { const key = ['rkStyle', 'rkX', 'rkY', 'rkZ', 'rkPersp', 'rkScale', 'rkSpin', 'rkSpinAxis', 'rkBgOn', 'rkBg1', 'rkBg2', 'rkBgA', 'rkFrameOn', 'rkFrameColor', 'rkFrameW', 'rkFrameGlow'].map(k => opts.x[k]).join('|'); if (key !== rkKey) { rkKey = key; hud.setRankStyle(opts.x); } }      // (the new version of the Top Countries list)
     { const r = document.documentElement.style, x = opts.x, n = (v, d) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v); r.setProperty('--abw', n(x.avRingW, 0.9) + 'vw'); r.setProperty('--ac', x.avRingColor || '#ff8a00'); r.setProperty('--ag', String(n(x.avRingGlow, 100) / 100)); }      // (ring round the profile picture)

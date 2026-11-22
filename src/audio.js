@@ -40,12 +40,15 @@ export function currentLevel() {
 }
 export const audioState = () => actx.state;
 
-// Near-silent noise keeps WorldRise.exe listed as an active audio app in LIVE Studio.
-(function keepAlive() {
+// Near-silent noise keeps WorldRise.exe listed as an active audio app in LIVE Studio (switchable in the settings: it can be heard as a faint hiss, and it ignores the volume).
+let keepSrc = null;
+export function setKeepAlive(on) {
+  if (!on) { if (keepSrc) { try { keepSrc.stop(); } catch (e) { /* already stopped */ } keepSrc = null; } return; }
+  if (keepSrc) return;
   const len = actx.sampleRate * 2, b = actx.createBuffer(1, len, actx.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * 0.0006;
-  const s = actx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(actx.destination); s.start();
-})();
+  keepSrc = actx.createBufferSource(); keepSrc.buffer = b; keepSrc.loop = true; keepSrc.connect(actx.destination); keepSrc.start();
+}
 
 // ---- Effects (synthesized, no files needed) ----
 const SR = 44100;
