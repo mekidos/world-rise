@@ -486,7 +486,7 @@
       <p class="hint">Server starten (einmalig installiert mit <code>pip install -e .[streamingtts]</code>): <code>python demo/vibevoice_realtime_demo.py --model_path microsoft/VibeVoice-Realtime-0.5B</code>. Namen mit Emojis, Unterstrichen oder fremden Schriftzeichen werden bereinigt, ein leerer Rest ergibt „Welcome, new friend!“. Alles läuft in einer Warteschlange, nichts überlappt.</p>
 </details>
 <details class="vsec" data-sec="wer"><summary>Wer wird begrüßt und wann</summary>
-      <label class="sw"><input type="checkbox" data-xo="voiceFollow"><span class="tr"><i></i></span><em>Neue Follower begrüßen: „Welcome {Name}, thank you for being here!“ (jeder Name nur einmal je Programmstart)</em></label>
+      <label class="sw"><input type="checkbox" data-xo="voiceFollow"><span class="tr"><i></i></span><em>Spieler begrüßen: beim ersten richtigen Ländernamen eines echten Spielers (neu = ganze Begrüßung, bekannt = „Willkommen zurück“), nur einmal je Programmstart</em></label>
       <label class="sw"><input type="checkbox" data-xo="voiceCountries"><span class="tr"><i></i></span><em>Ländernamen sprechen („And the country is …!“), wenn ein Land gezeigt wird (Experiment)</em></label>
       <label class="sw"><input type="checkbox" data-xo="voiceBack" checked><span class="tr"><i></i></span><em>„Willkommen zurück“: ein Mitspieler aus einem früheren Spiel schreibt etwas, und er wird mit seinem Namen begrüßt wie ein Freund, der wieder da ist (einmal je Spiel; der Ton muss vorher im Wartezustand erzeugt worden sein)</em></label>
       <label>Sätze für „Willkommen zurück“ (englisch, einer pro Zeile; {name} wird durch den Namen ersetzt). Das Spiel nimmt jedes Mal einen anderen.</label>
@@ -501,6 +501,8 @@ Hey {name}, great to have you back!
       <textarea data-xo="voiceNames" rows="2" style="width:100%" placeholder="z. B. Anna, Tom, Maria"></textarea>
 </details>
 <details class="vsec" data-sec="hoertest"><summary>Hörtest und Qualität (Stimme, Betonung, Satzzeichen vergleichen)</summary>
+<label class="sw"><input type="checkbox" data-xo="voiceNorm" checked><span class="tr"><i></i></span><em>Alle Sprachtöne gleich laut machen (empfohlen: gleicht leise und laute Aufnahmen an)</em></label>
+<label class="sw"><input type="checkbox" data-xo="voicePitch"><span class="tr"><i></i></span><em>Tonhöhe leicht an den Durchschnitt angleichen (Experiment: bis zu 6 % schneller oder langsamer, damit die Stimme gleichmäßiger klingt)</em></label>
       <div class="row"><span>Wie viele Versionen werden erzeugt, aus denen das Programm nach den Einstellungen „Welche Version wird behalten?“ auswählt (bei „Schnell“ immer nur eine)</span><input type="number" data-xo="voiceTakes" min="1" max="6" value="3" style="width:60px"></div>
       <b class="eh">Welche Version wird behalten? (Auswahl aus den erzeugten Versionen)</b>
       <div class="row" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><div style="flex:1 1 0;min-width:0" title="Ruhig und Lebhaft: das Programm erzeugt mehrere Versionen und nimmt die gleichmäßigste bzw. die lebhafteste. Schnell: nur eine Version, keine Auswahl."><div style="font-size:12px;opacity:.85;margin-bottom:2px">Namen der Zuschauer</div><select data-xo="voiceSelect" style="width:100%;min-width:0;max-width:100%"><option value="calm" selected>Ruhig (gleichmäßigste Tonhöhe)</option><option value="lively">Lebhaft (meiste Betonung)</option><option value="first">Schnell (nur eine, keine Auswahl)</option></select></div><div style="flex:1 1 0;min-width:0" title="Wie bei den Namen, aber für die Ländernamen"><div style="font-size:12px;opacity:.85;margin-bottom:2px">Ländernamen</div><select data-xo="voiceSelectCountry" style="width:100%;min-width:0;max-width:100%"><option value="calm" selected>Ruhig (gleichmäßigste Tonhöhe)</option><option value="lively">Lebhaft (meiste Betonung)</option><option value="first">Schnell (nur eine, keine Auswahl)</option></select></div><div style="flex:1 1 0;min-width:0" title="Wie bei den Namen, aber für die festen Teile der Begrüßung"><div style="font-size:12px;opacity:.85;margin-bottom:2px">Begrüßung (feste Teile)</div><select data-xo="voiceSelectGreet" style="width:100%;min-width:0;max-width:100%"><option value="calm" selected>Ruhig (gleichmäßigste Tonhöhe)</option><option value="lively">Lebhaft (meiste Betonung)</option><option value="first">Schnell (nur eine, keine Auswahl)</option></select></div></div>
@@ -559,6 +561,22 @@ Next stop is {country}.</textarea>
       <div class="status" id="gmState">MON-Leiste: wartet auf das Spiel ...</div>
       <div class="row"><button class="sec" data-gmrose="1">+ 1 Rose</button><button class="sec" data-gmrose="5">+ 5 Rosen</button><button class="sec" data-gmrose="10">+ 10 Rosen</button><button class="sec" data-gmrose="series">10 Rosen als Serie</button><button class="sec" id="gmReset">Leiste leeren</button></div>
       <p class="hint">Jeder Klick zählt zur Leiste dazu (mehrmals klicken addiert). Bei „Serie“ kommen zehn Rosen auf einmal an und ticken Punkt für Punkt in die Leiste, genau wie bei einer Serie im Live. Zwei Sekunden nachdem die Leiste verschwindet, zeigt eine Hinweisleiste „Monster = Geschenk“ für zwei Sekunden, welches Geschenk welches Monster ruft. Die Leiste siehst du im Spielfenster (sie blendet sich bei jedem Punkt für kurze Zeit ein). Läuft gerade keine Runde, zählt nichts. Mit „Test: Geschenk schenken“ geht das eingetragene Geschenk durch denselben Weg wie ein echtes.</p>
+</div></section>
+<section class="blk " data-blk="konto" data-title="Spielerkonto: Punkte, Befehle, Top 10"><div class="bb">
+      <p class="hint">Jeder Spieler (auch jeder Bot) hat ein Punktekonto, das bleibt gespeichert. Punkte gibt es für <b>Geschenke</b> (Coin-Wert), für einen <b>richtigen Ländernamen</b> und für das <b>erste Mal pro Runde</b>. Eingelöst werden sie per Chat-Wort: wer genug Punkte hat und das Wort schreibt, löst den Auftritt sofort aus und zahlt die Punkte. Am Rundenende zeigt das Endbild die 10 besten Spieler.</p>
+      <label class="sw"><input type="checkbox" data-xo="kontoOn" checked><span class="tr"><i></i></span><em>Spielerkonto benutzen (Punkte sammeln und einlösen)</em></label>
+      <label class="sw"><input type="checkbox" data-xo="kontoList" checked><span class="tr"><i></i></span><em>Endbild: die 10 besten Spieler zeigen (die Länderliste darunter bleibt dann ausgeblendet; aus = Länderliste wie früher)</em></label>
+      <b class="eh">Punkte sammeln</b>
+      <div class="row"><span>Punkte je Coin eines Geschenks</span><input type="number" data-xo="kontoCoin" min="0" max="100" step="0.1" value="1" style="width:80px"></div>
+      <div class="row"><span>Punkte für einen richtigen Ländernamen</span><input type="number" data-xo="kontoCountry" min="0" max="100" value="1" style="width:80px"></div>
+      <div class="row"><span>Zusätzlich beim ersten richtigen Namen jeder Runde</span><input type="number" data-xo="kontoFirst" min="0" max="100" value="2" style="width:80px"></div>
+      <b class="eh">Punkte einlösen (Chat-Wort, auch mit Ausrufezeichen davor)</b>
+      <div class="row"><span>Weihnachtsmann</span><input type="text" data-xo="kontoSantaWord" value="santa" style="width:110px"><span>kostet</span><input type="number" data-xo="kontoSantaCost" min="1" max="100000" value="100" style="width:90px"><span>Punkte</span></div>
+      <div class="row"><span>Zufälliges Monster (ohne Glücksrad)</span><input type="text" data-xo="kontoMonsterWord" value="monster" style="width:110px"><span>kostet</span><input type="number" data-xo="kontoMonsterCost" min="1" max="100000" value="500" style="width:90px"><span>Punkte</span></div>
+      <p class="hint">Später kommt die Wahl eines bestimmten Monsters (z. B. „kraken“). Der Befehl wirkt nur in einer laufenden Runde, wenn gerade kein anderer Auftritt läuft; dann werden auch keine Punkte abgezogen.</p>
+      <b class="eh">Rangliste der Spieler (live)</b>
+      <div id="kontoTop" class="status" style="white-space:pre;font:13px Consolas,monospace;min-height:60px">Noch nichts (das Spiel meldet sich, sobald Punkte da sind).</div>
+      <div class="row"><button class="sec" id="kontoBots" title="Zwölf Bots bekommen zufällige Geschenk-Punkte (1, 5, 30, 100 oder 299 Coins), damit du die Rangliste sehen kannst">Test: Bots verteilen Geschenke</button><button class="sec" id="kontoGive" title="Gibt dem Namen im Feld 500 Punkte">Test: 500 Punkte an</button><input type="text" id="kontoGiveName" value="Du" style="width:110px"><button class="sec" id="kontoClear">Alle Konten leeren</button></div>
 </div></section>
 <section class="blk " data-blk="duel2" data-title="Duell-Balken: neue Zusätze"><div class="bb">
       <p class="hint">Vier Zusätze für den Duell-Balken (Platz 1 gegen Platz 2). Der Balken selbst wird bei „Spielideen“ eingeschaltet. Jeder Zusatz lässt sich einzeln an- und ausschalten.</p>
@@ -919,6 +937,7 @@ Next stop is {country}.</textarea>
 </div>
 <script src="control.js"></script>
 <script src="voicelib.js"></script>
+<script src="konto.js"></script>
 <div id="doneToast"></div>
 </body>
 </html>

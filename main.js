@@ -700,6 +700,10 @@ ipcMain.handle('voice:takesTest', (_e, kind, name, text, mode) => voice.takesTes
 ipcMain.handle('voice:scanSaved', (_e, pct) => voice.scanSaved(pct));
 ipcMain.handle('voice:intro', (_e, op, a, b, c, d) => voice.intro(String(op || ''), a, b, c, d));
 ipcMain.handle('voice:openBotFolder', async (_e, names) => { const r = await voice.intro('botExport', Array.isArray(names) ? names.map(String) : []); await shell.openPath(r.dir); return r; });
+const kontoFile = () => path.join(userDir('konto'), 'konto.json');
+ipcMain.handle('konto:load', () => { try { return JSON.parse(fs.readFileSync(kontoFile(), 'utf8')); } catch { return {}; } });
+ipcMain.on('konto:save', (_e, o) => { try { fs.writeFileSync(kontoFile(), JSON.stringify(o && typeof o === 'object' ? o : {})); } catch { /* optional */ } });
+ipcMain.on('voice:hello', (_e, n) => { try { voice.hello(String(n || '')); } catch { /* optional */ } });
 ipcMain.handle('voice:playTake', (_e, i) => voice.playTake(+i || 0));
 ipcMain.handle('voice:keepTake', (_e, i) => voice.keepTake(+i || 0));
 ipcMain.handle('voice:names', () => voice.knownCount());
@@ -717,7 +721,7 @@ async function startChat(username) {
   tiktok.on(WebcastEvent.CHAT, d => {
     // tiktok-live-connector v2: the text is in `content` (older versions used `comment`)
     const u = d.user || {};
-    try { const nm = u.nickname || u.displayId || u.uniqueId || ''; voice.noteName(nm); voice.back(nm); } catch { /* optional */ }
+    try { const nm = u.nickname || u.displayId || u.uniqueId || ''; voice.noteName(nm); } catch { /* optional */ }
     send('chat', {
       id: 'c' + (++chatSeq),
       delayMs: (Number(d.common?.createTime) > 0) ? Math.max(0, Date.now() - Number(d.common.createTime)) : null,
@@ -733,7 +737,7 @@ async function startChat(username) {
     lastViewers = Number(d.total ?? d.viewerCount ?? 0);
     send('viewers', { count: lastViewers, visitors: Number(d.totalUser ?? 0) });
   });
-  tiktok.on(WebcastEvent.FOLLOW, d => { try { const u = d.user || {}; voice.greet(u.nickname || u.displayId || u.uniqueId || ''); } catch { /* the greeting is only decoration */ } });      // a new follower is greeted by voice
+  tiktok.on(WebcastEvent.FOLLOW, d => { /* the greeting now comes with the first valid country name of a player (voice.hello) */ });      // a new follower is greeted by voice
   tiktok.on(WebcastEvent.MEMBER, d => { try { const u = d.user || {}; voice.noteName(u.nickname || u.displayId || u.uniqueId || ''); } catch { /* optional */ } });      // someone enters the live room: the name is known before the first message
   tiktok.on(WebcastEvent.LIKE, d => { toGame('ctl', { type: 'likes', add: Math.max(1, Number(d.likeCount) || 1), total: Number(d.totalLikeCount) || 0 }); });      // taps on the screen
   const roseStreaks = new Map();      // viewer + gift -> how many roses of the row were counted already

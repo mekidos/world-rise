@@ -108,7 +108,7 @@ function analyze(pcm) {
   let jump = 0; for (let i = 1; i < f0.length; i++) jump = Math.max(jump, Math.abs(12 * Math.log2(f0[i] / f0[i - 1])));
   const s = f0.slice().sort((p, q) => p - q), med = s[Math.floor(s.length / 2)], p10 = s[Math.floor(s.length * 0.1)], p90 = s[Math.floor(s.length * 0.9)], p95 = s[Math.min(s.length - 1, Math.floor(s.length * 0.95))];
   const mean = en.reduce((p, q) => p + q, 0) / en.length, sd = Math.sqrt(en.reduce((p, q) => p + (q - mean) * (q - mean), 0) / en.length);
-  return { range: 12 * Math.log2(p90 / p10), hi: 12 * Math.log2(p95 / med), jump, cv: sd / mean };
+  return { range: 12 * Math.log2(p90 / p10), hi: 12 * Math.log2(p95 / med), jump, cv: sd / mean, med };
 }
 /** score of a take: 'calm' = even pitch without overshoots, 'lively' = more movement, but never extreme peaks or jumps (a voice that "tips over") */
 function score(pcm, mode) {
@@ -180,7 +180,7 @@ async function takesRun(items, key, dir, stamp, mode, tok) {
 let intro = { kind: 'greet', items: [] }, introTok = 0;
 const send = (m) => H.send('voice-intro', m);
 const vol = () => Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100));
-const playPcm = (pcm) => H.toGame('ctl', { type: 'voice', kind: '', mark: null, pcm: trimSilence(pcm), rate: RATE, vol: vol() });
+const playPcm = (pcm) => H.toGame('ctl', { type: 'voice', kind: '', mark: null, pcm: finishPcm(pcm), rate: RATE, vol: vol() });
 async function introGenerate(kind, text, count, endings) {
   const tok = ++introTok, base0 = String(text || '').replace(/[\s,.!?:;…]+$/, '').trim().slice(0, 120); kind = kind === 'country' ? 'country' : 'greet';
   if (!base0) { send({ error: 'Bitte zuerst einen Satz eintragen.' }); return false; }
@@ -387,6 +387,23 @@ function trimSilence(pcm) {
   for (let i = gateOut; i < m; i++) out.writeInt16LE(i - gateOut < fadeOut ? Math.round(out.readInt16LE(i * 2) * (1 - (i - gateOut) / fadeOut)) : 0, i * 2);
   return out;
 }
+/** every sound that goes to the game: silence cut, the same loudness for all (switchable), optionally the pitch brought a little closer to the average */
+let pitchTarget = 0;
+function normPcm(pcm) {
+  if (opts().voiceNorm === false) return pcm; const n = pcm.length >> 1; if (n < 2400) return pcm; let s = 0, c = 0, pk = 0;
+  for (let i = 0; i < n; i++) { const v = Math.abs(pcm.readInt16LE(i * 2)); if (v > pk) pk = v; if (v > 600) { s += v * v; c++; } }
+  if (c < 800 || pk < 300) return pcm; const rms = Math.sqrt(s / c), target = 4200; let g = target / rms; g = Math.min(g, 5, 31000 / pk); g = Math.max(g, 0.25); if (Math.abs(g - 1) < 0.05) return pcm;
+  const out = Buffer.alloc(pcm.length); for (let i = 0; i < n; i++) out.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(pcm.readInt16LE(i * 2) * g))), i * 2); return out;
+}
+function pitchPcm(pcm) {
+  if (opts().voicePitch !== true) return pcm;
+  try {
+    if (!pitchTarget) { const meds = []; for (const k of ['intro', 'outro']) for (const it of libChosen(k).slice(0, 6)) { const a = analyze(it.pcm); if (a && a.med) meds.push(a.med); } if (meds.length >= 3) { meds.sort((x, y) => x - y); pitchTarget = meds[meds.length >> 1]; } }
+    if (!pitchTarget) return pcm; const a = analyze(pcm); if (!a || !a.med) return pcm; const f = Math.max(0.94, Math.min(1.06, pitchTarget / a.med)); if (Math.abs(f - 1) < 0.015) return pcm;
+    const n = pcm.length >> 1, m = Math.floor(n / f), out = Buffer.alloc(m * 2); for (let i = 0; i < m; i++) { const x = i * f, i0 = Math.floor(x), fr = x - i0, a0 = pcm.readInt16LE(Math.min(n - 1, i0) * 2), a1 = pcm.readInt16LE(Math.min(n - 1, i0 + 1) * 2); out.writeInt16LE(Math.round(a0 + (a1 - a0) * fr), i * 2); } return out;
+  } catch { return pcm; }
+}
+const finishPcm = pcm => pitchPcm(normPcm(trimSilence(pcm)));
 async function work() {
   if (busy) return; busy = true;
   while (queue.length || bg.length) {
@@ -396,7 +413,7 @@ async function work() {
       let pcm = null; try { pcm = await partPcm(p, it.silent ? (+opts().voiceTakes || 3) : 1); } catch { pcm = null; }
       if (it.silent) continue;      // (only made in advance and saved)
       if (it.kind === 'country' && Date.now() - it.at > 6000) break;
-      if (pcm && pcm.length) { pcm = trimSilence(pcm); H.toGame('ctl', { type: 'voice', kind: it.kind || '', mark: p.mark || null, pcm, rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); H.send('voice-status', 'gesprochen: ' + p.text + (p.fromCache ? ' (aus dem Speicher)' : '')); }
+      if (pcm && pcm.length) { pcm = finishPcm(pcm); H.toGame('ctl', { type: 'voice', kind: it.kind || '', mark: p.mark || null, pcm, rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); H.send('voice-status', 'gesprochen: ' + p.text + (p.fromCache ? ' (aus dem Speicher)' : '')); }
       else { H.send('voice-status', 'Kein Ton vom Sprachserver (läuft er? Adresse stimmt?)'); break; }
     }
   }
@@ -409,7 +426,7 @@ function warm() {
   if (need.length && queue.length < MAX_QUEUE) { queue.push({ parts: need, silent: true }); work(); }
 }
 const namesFile = () => path.join(H.dir('stimme'), 'namen.json');
-let gameStart = Date.now(); const seenGame = new Set(), backWait = new Set();      // (a new game starts when the waiting state ends)
+let gameStart = Date.now(); const seenGame = new Set(), backWait = new Set(), helloDone = new Set();      // (a new game starts when the waiting state ends)
 function loadKnown() { if (known) return known; try { known = JSON.parse(fs.readFileSync(namesFile(), 'utf8')); } catch { known = {}; } return known; }
 function saveKnownSoon() { clearTimeout(knownTimer); knownTimer = setTimeout(() => { try { fs.mkdirSync(H.dir('stimme'), { recursive: true }); fs.writeFileSync(namesFile(), JSON.stringify(known)); } catch { /* optional */ } }, 3000); }
 /** a viewer took part (chat or gift): the name is kept for good, and the greeting sound for it is made quietly in advance (when nothing else is to do) */
@@ -587,6 +604,13 @@ module.exports = {
     return say(backParts(tpl, n), 'greet');
   },
   clearKnown() { known = {}; saveKnownSoon(); return 0; },
+  /** a real viewer named a valid country for the first time in this program run: new = the whole greeting, known from an earlier game = "welcome back" */
+  hello(raw) {
+    const o = opts(); if (!o.voiceFollow) return false; const n = cleanName(raw, o.voiceBlock); if (!n) return false; const id = n.toLowerCase();
+    if (helloDone.has(id)) return false; helloDone.add(id);
+    if (backWait.has(id) && o.voiceBack !== false && module.exports.back(raw)) return true;
+    return module.exports.greet(raw);
+  },
   /** a new follower: "Welcome {name}!" (only the name is made new) + "Thank you for being here!" (saved) (once per name and program run) */
   greet(name) {
     const o = opts(); if (!o.voiceFollow) return false;
@@ -603,7 +627,7 @@ module.exports = {
     if (!opts().voiceCountries) return false;
     if (introOn('country')) {      // a chosen introduction ("And the country is") + the name of the country made on its own
       const intro = introPick('country'), key = countryNameKey(id), nm = readCache(key);
-      if (nm) { const vol = Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)); H.toGame('ctl', { type: 'voice', kind: 'country', mark: null, pcm: trimSilence(intro), rate: RATE, vol }); H.toGame('ctl', { type: 'voice', kind: 'country', mark: null, pcm: trimSilence(nm), rate: RATE, vol }); logLine('Land gesprochen (Einleitung + Name aus dem Speicher): ' + name); return true; }
+      if (nm) { const vol = Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)); H.toGame('ctl', { type: 'voice', kind: 'country', mark: null, pcm: finishPcm(intro), rate: RATE, vol }); H.toGame('ctl', { type: 'voice', kind: 'country', mark: null, pcm: finishPcm(nm), rate: RATE, vol }); logLine('Land gesprochen (Einleitung + Name aus dem Speicher): ' + name); return true; }
       return say([{ text: '(Einleitung)', pcm: intro }, { text: name + '.', key }], 'country');
     }
     const tpls = tplList(), have = tpls.filter(t => readCache(countryKey(id, t)));

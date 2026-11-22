@@ -74,6 +74,7 @@ contextBridge.exposeInMainWorld('api', {
   voiceScanSaved: pct => ipcRenderer.invoke('voice:scanSaved', pct),
   voiceKeepTake: i => ipcRenderer.invoke('voice:keepTake', i),
   voicePlayTake: i => ipcRenderer.invoke('voice:playTake', i),
+  kontoLoad: () => ipcRenderer.invoke('konto:load'), kontoSave: o => ipcRenderer.send('konto:save', o), voiceHello: n => ipcRenderer.send('voice:hello', String(n || '')),
   voiceOpenBotFolder: names => ipcRenderer.invoke('voice:openBotFolder', names),
   voiceIntro: (op, a, b, c, d) => ipcRenderer.invoke('voice:intro', op, a, b, c, d),
   onVoiceIntro: cb => on('voice-intro', cb),

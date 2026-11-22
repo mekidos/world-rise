@@ -129,6 +129,9 @@ const CSS = `
   .bn.double b { font-size:7.4vw; color:#ffe14a; line-height:1.05; }
   @keyframes bn-in { 0% { transform:translate(-50%,-50%) scale(.2) rotate(-6deg); opacity:0; } 10% { transform:translate(-50%,-50%) scale(1.08); opacity:1; } 15%,88% { transform:translate(-50%,-50%) scale(1); opacity:1; }
     100% { transform:translate(-50%,-180%) scale(.8); opacity:0; } }
+  .bn.tilt { animation:bn-in-t var(--ms,2.6s) cubic-bezier(.2,1.5,.4,1) both; }
+  @keyframes bn-in-t { 0% { transform:translate(-50%,-50%) perspective(var(--bp,70vw)) rotateX(var(--bx,0deg)) rotateY(var(--by,0deg)) rotateZ(var(--bz,0deg)) scale(.2) rotate(-6deg); opacity:0; } 10% { transform:translate(-50%,-50%) perspective(var(--bp,70vw)) rotateX(var(--bx,0deg)) rotateY(var(--by,0deg)) rotateZ(var(--bz,0deg)) scale(1.08); opacity:1; } 15%,88% { transform:translate(-50%,-50%) perspective(var(--bp,70vw)) rotateX(var(--bx,0deg)) rotateY(var(--by,0deg)) rotateZ(var(--bz,0deg)) scale(1); opacity:1; }
+    100% { transform:translate(-50%,-180%) perspective(var(--bp,70vw)) rotateX(var(--bx,0deg)) rotateY(var(--by,0deg)) rotateZ(var(--bz,0deg)) scale(.8); opacity:0; } }
   @keyframes bn-pulse { from { filter:brightness(1); box-shadow:0 0 4vw #ff2a00, 0 0.8vw 1.6vw #000a; } to { filter:brightness(1.35); box-shadow:0 0 10vw #ffb300, 0 0.8vw 1.6vw #000a; } }
   .monbar { pointer-events:auto; cursor:pointer; position:absolute; left:50%; bottom:6.5%; width:64vw; transform:translateX(-50%) translateY(4vw); display:block; opacity:0; visibility:hidden; transition:opacity .9s ease, transform .9s cubic-bezier(.2,.8,.3,1), visibility 0s .9s; z-index:3; padding:1vw 2.2vw 1.4vw; border-radius:2.2vw; background:#0b1026ea; border:0.35vw solid #ffffff2e; box-shadow:0 0.8vw 1.6vw #000a; }
   .monbar.on { opacity:1; visibility:visible; transform:translateX(-50%); transition:opacity .9s ease, transform .9s cubic-bezier(.2,.8,.3,1), visibility 0s; }
@@ -262,6 +265,7 @@ const CSS = `
   .rs-winner .wn { flex:1; text-align:left; font:900 5.2vw "Segoe UI",sans-serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .rs-winner .wp { font:900 4.6vw "Segoe UI",sans-serif; white-space:nowrap; }
   .rs-sub { position:absolute; left:0; right:0; top:24.8%; font:800 2.6vw "Segoe UI",sans-serif; letter-spacing:.2em; color:#9fc0ff; text-shadow:0 0.2vw 0.5vw #000; animation:rs-pop .5s both; }
+  .rs-plist { position:absolute; left:5%; right:5%; top:26.5%; margin:0; padding:0; list-style:none; } .rs-plist li { height:4.1vw; margin-bottom:0.35vw; display:flex; align-items:center; gap:1.5vw; padding:0 2.2vw 0 1.2vw; border-radius:1.4vw; background:#0b1026e0; border:0.25vw solid #ffffff1f; font:700 2.8vw "Segoe UI",sans-serif; animation:rs-in .45s both; } .rs-plist li:nth-child(1) { background:linear-gradient(90deg,#6b4a00e6,#0b1026e0 70%); border-color:#ffd84a99; } .rs-plist .pn { width:4vw; font:900 2.9vw "Segoe UI",sans-serif; color:#ffd84a; flex:none; } .rs-plist .pa { width:3.3vw; height:3.3vw; border-radius:50%; background:#223 center/cover no-repeat; border:0.25vw solid #ffd84a; flex:none; } .rs-plist .pm { flex:1; min-width:0; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .rs-plist .pp { color:#fff27a; font-weight:800; white-space:nowrap; font-variant-numeric:tabular-nums; }
   .rs-list { position:absolute; left:5%; right:5%; top:26.5%; margin:0; padding:0; list-style:none; }
   .rs-row { height:4.9vw; margin-bottom:0.4vw; display:flex; align-items:center; gap:1.5vw; padding:0 2.2vw 0 1.2vw; border-radius:1.5vw;
     background:#0b1026e0; border:0.25vw solid #ffffff1f; font:700 3.1vw "Segoe UI",sans-serif; animation:rs-in .45s both; }
@@ -544,6 +548,7 @@ export function createRoundHud(hud) {
       if (!isT && bannerEl) bannerEl.remove();
       const b = document.createElement('div'); if (isT) thanksEl = b; else bannerEl = b; b.className = 'bn ' + (o.kind || ''); b.style.setProperty('--ms', (o.ms || 2600) + 'ms');
       if (o.gift) b.classList.add('gt' + o.gift.tier);
+      if (o.tilt && rank.classList.contains('v2')) { b.classList.add('tilt'); for (const [a, v] of [['--bx', '--rkx'], ['--by', '--rky'], ['--bz', '--rkz'], ['--bp', '--rkp']]) { const val = rank.style.getPropertyValue(v); if (val) b.style.setProperty(a, val); } }      // (the same angle as the list of top countries)
       if (o.icon && !(o.kind === 'combo' && o.people)) {
         const ic = document.createElement('span'); ic.className = 'ic';
         if (typeof o.icon === 'string') ic.textContent = o.icon;
@@ -725,6 +730,11 @@ export function createRoundHud(hud) {
         el('rs-sub', r, 'TOP COUNTRIES AND THEIR BEST PLAYERS').style.animationDelay = (wait - 0.15) + 's';
       }
       const list = document.createElement('ol'); list.className = 'rs-list'; r.appendChild(list);
+      if (res.konto && res.konto.length) {      // the points accounts: the ten best players take the place of the list of countries (that one stays hidden, it can be switched back in the settings)
+        list.style.display = 'none'; const sub = r.querySelector('.rs-sub'); if (sub) sub.textContent = 'TOP 10 PLAYERS';
+        const pl = document.createElement('ol'); pl.className = 'rs-plist'; r.appendChild(pl);
+        res.konto.slice(0, 10).forEach((p, k) => { const li = document.createElement('li'); li.style.animationDelay = (wait + k * 0.12) + 's'; const n = document.createElement('span'); n.className = 'pn'; n.textContent = k === 0 ? '\u{1F451}' : String(k + 1); const a = document.createElement('span'); a.className = 'pa'; a.style.backgroundImage = 'url("' + (p.avatar || placeholderAvatar(p.name)) + '")'; const m = document.createElement('span'); m.className = 'pm'; m.textContent = p.name; const t = document.createElement('span'); t.className = 'pp'; t.textContent = fmt(p.pts) + ' pts'; li.append(n, a, m, t); pl.appendChild(li); });
+      }
       if (!res.countries.length) el('rs-empty', list, 'Nobody played this round. Comment a country name to score!');
       const first = podium ? 3 : 0;      // the first three stand on the podium
       res.countries.slice(first, 10).forEach((c, k) => {

@@ -103,7 +103,8 @@ function applyLook() {
 }
 const mon = { n: 0, seen: new Map(), who: new Map() };      // who: viewers that typed MON (uid -> {name, avatar, real})      // the MON bar: how often the word was typed, and when each viewer typed it last
 let monUntil = 0;      // the MON bar is only there for 2 s: when somebody types MON, and once a minute as a reminder
-let summoning = false;      // a gift calls a monster: the MON bar is controlled by that sequence
+let summoning = false, doomHoldUntil = 0;      // doomHoldUntil: from the first moment a monster is called until it really appears nothing may release the round (no camera trip to a country)
+function holdDoom(ms) { doomHoldUntil = Math.max(doomHoldUntil, performance.now() + ms); }      // a gift calls a monster: the MON bar is controlled by that sequence
 function monShow() { if (!hud || summoning) return; if (opts.flags.monBar && round.state === 'play' && !editing && !round.doomed && performance.now() < monUntil) hud.setMon(mon.n, opts.mon.need); else hud.setMon(null); }
 let monHintT = 0, monHintOff = 0;
 function monFlash() { monUntil = performance.now() + 2800; monShow(); setTimeout(monShow, 2850); clearTimeout(monHintT); monHintT = setTimeout(monHintShow, 2800); }      // (the same bar switches to the hint "monster = gift" for 2 s, then it fades out)
@@ -153,11 +154,11 @@ const MON_TITLE = { kraken: 'The Kraken', golem: 'The Golem', worm: 'The Giant W
 function summonMonster(kind, giftName) {
   if (round.state !== 'play' || round.doomed || (wheel && wheel.isBusy())) return false;
   const no = round.no, same = () => round.no === no && round.state === 'play';
-  round.doomed = true; queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8); clearTimeout(monHintT);
+  round.doomed = true; holdDoom(11000); queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8); clearTimeout(monHintT);
   let icon = ''; try { icon = drawnIconURL(kind) || ''; } catch (e) { /* emoji instead */ }
   summoning = true;
   if (hud && opts.flags.monBar) hud.setMon(mon.n, opts.mon.need);      // 1: the MON bar
-  setTimeout(() => { if (same() && hud) hud.monHint([{ icon, emoji: '\u{1F47E}', gift: giftEmoji(giftName || '') }]); }, 1700);      // 2: the gift with the monster
+  if (giftName !== null) setTimeout(() => { if (same() && hud) hud.monHint([{ icon, emoji: '\u{1F47E}', gift: giftEmoji(giftName || '') }]); }, 1700);      // 2: the gift with the monster (not when it was bought with points)
   setTimeout(() => { if (same() && hud) hud.monAnn((MON_TITLE[kind] || 'The monster') + ' is being summoned!'); sfx('point'); }, 3300);      // 3: the announcement
   setTimeout(() => { summoning = false; if (hud) hud.monAnn(null); }, 5300);
   setTimeout(() => { if (same()) doom(kind); }, 5500);
@@ -180,6 +181,41 @@ const POINTS = 10, COOLDOWN_MS = 5000;   // a viewer can score once every 5 seco
 const scores = new Map();   // country id -> { pts, at (time the current score was reached), c }
 const users = new Map();    // viewer id -> { name, avatar, pts, by: Map(country id -> pts), last }
 const round = { state: 'loading', endsAt: 0, resultsUntil: 0, lastTick: -1, startedAt: 0, msgs: 0, realMsgs: 0, no: 0, double: false, leader: null, holdUntil: 0, showAt: 0, doomed: false };
+// ---- player accounts: every viewer (and bot) has an account with points: gifts, correct country names; points are spent with the chat words (santa, monster) ----
+const acct = new Map(), kontoRound = new Set(), kontoWarn = new Map(); let acctT = 0, topT = 0;
+const kOn = () => opts.x.kontoOn !== false;
+const kNum = (k, d) => { const v = Number(opts.x[k]); return Number.isFinite(v) ? v : d; };
+const kKey = (uid, name) => (uid && (/^\d{5,}$/.test(String(uid)) || /^bot-\d+$/.test(String(uid))) ? String(uid) : 'n:' + String(name || 'Viewer'));      // (a real TikTok id or a bot id; everything else (tests, typed names) counts by name)
+function kontoSaveSoon() { clearTimeout(acctT); acctT = setTimeout(() => { try { const o = {}; for (const [k, a] of acct) o[k] = { n: a.n, pts: a.pts, last: a.last || 0 }; api.kontoSave(o); } catch (e) { /* optional */ } }, 2500); }
+const kontoTop = (n = 10) => [...acct.entries()].map(([k, a]) => ({ k, n: a.n, pts: a.pts })).sort((a, b) => b.pts - a.pts).slice(0, n);
+function kontoPush() { clearTimeout(topT); topT = setTimeout(() => { try { api.ctl({ type: 'kontoTop', top: kontoTop(10).map(x => ({ n: x.n, pts: x.pts })), total: acct.size }); } catch (e) { /* optional */ } }, 400); }
+function kontoAdd(uid, name, pts) {
+  if (!kOn() || !pts) return 0; const k = kKey(uid, name), a = acct.get(k) || { n: name || 'Viewer', pts: 0 };
+  a.pts = Math.max(0, Math.round(a.pts + pts)); if (name) a.n = String(name); a.last = Date.now(); acct.set(k, a); kontoSaveSoon(); kontoPush(); return a.pts;
+}
+/** the top 10 players for the end screen (with their picture when they played in this round) */
+function kontoResults() {
+  if (!kOn() || opts.x.kontoList === false) return null;
+  return kontoTop(10).filter(x => x.pts > 0).map(x => { const u = users.get(x.k) || [...users.values()].find(q => q.name === x.n); return { name: String(x.n).slice(0, 14), avatar: u ? u.avatar : null, pts: x.pts }; });
+}
+/** "santa" / "monster" in the chat: spends points; returns a report text or '' when it is no command */
+function kontoCommand(m) {
+  if (!kOn()) return '';
+  const w = String(m.text || '').trim().toLowerCase().replace(/^!/, ''); if (!w) return '';
+  const sw = String(opts.x.kontoSantaWord || 'santa').trim().toLowerCase(), mw = String(opts.x.kontoMonsterWord || 'monster').trim().toLowerCase();
+  const kind = w === sw ? 'santa' : w === mw ? 'monster' : ''; if (!kind) return '';
+  const uid = m.uid || m.user, key = kKey(uid, m.user), cost = kind === 'santa' ? kNum('kontoSantaCost', 100) : kNum('kontoMonsterCost', 500), have = (acct.get(key) || { pts: 0 }).pts;
+  if (have < cost) {
+    const t = performance.now(); if (t - (kontoWarn.get(key) || -1e9) > 20000 && hud) { kontoWarn.set(key, t); hud.banner({ kind: 'event', small: kind.toUpperCase() + ' COSTS ' + cost + ' POINTS', text: String(m.user || 'Viewer').slice(0, 14) + ': ' + have + ' / ' + cost, ms: 2600 }); }
+    return 'konto:too few points (' + have + '/' + cost + ')';
+  }
+  if (kind === 'santa') { if (evHold || !SHOWS.santa || round.state !== 'play' || round.doomed || (wheel && wheel.isBusy())) return 'konto:busy'; }
+  else if (!summonMonster(MONSTERS[Math.floor(Math.random() * MONSTERS.length)], null)) return 'konto:busy';
+  kontoAdd(uid, m.user, -cost);
+  if (kind === 'santa') { giftEvent('santa'); if (hud) hud.banner({ kind: 'event', small: 'SANTA CALLED BY', text: String(m.user || 'Viewer').slice(0, 14) + '   -' + cost, ms: 2600 }); }
+  try { api.ctl({ type: 'giftWarn', text: String(m.user || 'Viewer') + ' hat ' + (kind === 'santa' ? 'den Weihnachtsmann' : 'ein Monster') + ' für ' + cost + ' Punkte gerufen' }); } catch (e) { /* optional */ }
+  return 'konto:' + kind;
+}
 const gifters = new Set();      // viewers who gave a gift in this round: their country also counts when typed during the result screen
 let carry = [];                 // such messages, kept for the start of the next round
 /** takes waiting events off the list; the settings window removes their messages */
@@ -389,6 +425,7 @@ async function handleMessage(m, real = false) {
     else report(m.id, 'roundover');
     return;
   }
+  { const kc = kontoCommand(m); if (kc) { report(m.id, kc); return; } }
   if (/^\s*mon\s*$/i.test(String(m.text || ''))) {      // the word MON does not fill the bar any more: only roses do. The invented viewers (bots, simulation, demo) send a rose this way.
     if (opts.flags.monBar && (m.bot || m.sim || m.demo)) { const ok = monGiftAdd(1, m.user, m.uid, null); report(m.id, ok ? 'accepted:rose ' + mon.n + ' / ' + opts.mon.need : 'cooldown'); return; }
     report(m.id, 'ignored'); return;
@@ -430,9 +467,11 @@ async function handleMessage(m, real = false) {
   rankDirty = true;
   const lead = leaderId();
   if (lead !== round.leader) {
-    if (round.leader && opts.flags.newLeader && lead === c.id) { hud.banner({ small: 'NEW LEADER', text: c.name, icon: { id: c.id, iso2: c.iso2 }, ms: 2600 }); sfx('lead'); }
+    if (round.leader && opts.flags.newLeader && lead === c.id) { hud.banner({ tilt: true, small: 'NEW LEADER', text: c.name, icon: { id: c.id, iso2: c.iso2 }, ms: 2600 }); sfx('lead'); }
     round.leader = lead; fx.leader = lead;
   }
+  if (kOn()) { let kp = kNum('kontoCountry', 1); if (!kontoRound.has(uid)) { kontoRound.add(uid); kp += kNum('kontoFirst', 2); } kontoAdd(uid, m.user, kp); }
+  if (real && m.user) { try { window.api.voiceHello(m.user); } catch (e) { /* only decoration */ } }      // a real viewer named a valid country: the greeting (once per program run)
   if (!m.bot) bot.noteCountry();      // a country named by a real viewer: the bots only step in when too few are named
   report(m.id, 'accepted:' + c.name + ' ' + s.pts + ' m');
   const avatarUrl = await avatarFor(m);
@@ -492,7 +531,7 @@ const KIND_PICS = { astronaut: ['astronaut'], cat: ['cat_head', 'cat_paw'], inva
 function picSoundsFor(pics) { const no = round.no; for (const p of pics || []) for (const e of picSnd[p] || []) setTimeout(() => { if (round.no === no && round.state !== 'results') sfx(e.key, 1); }, Math.max(0, +e.delay || 0) * 1000); }
 { const x = new XMLHttpRequest(); x.open('GET', 'buildinfo.json'); x.responseType = 'json';      // the version number stands in the corner for the first seconds after the start only (the picture goes to the viewers)
   x.onload = () => { const b = x.response; if (!b) return; const e = document.createElement('div'); e.textContent = 'Version ' + b.build + '  ' + b.time; e.style.cssText = 'position:fixed;left:1vw;bottom:0.8vw;z-index:99;font:700 2.4vw "Segoe UI",sans-serif;color:#fff;background:#000a;padding:0.3vw 1.2vw;border-radius:1vw;pointer-events:none;transition:opacity 1.5s'; document.body.appendChild(e); setTimeout(() => { e.style.opacity = '0'; }, 8000); setTimeout(() => e.remove(), 10000); }; x.send(); }
-if (window.api && window.api.testMode) window.__wr = { stats: () => globe.stats(), doom: k => doom(k), handleMessage, scores: () => scores, bonus: () => duelBonus };      // (only in test copies: lets the tests feed the game)
+if (window.api && window.api.testMode) window.__wr = { stats: () => globe.stats(), doom: k => doom(k), timeUp: () => timeUp(), round, acct, queue: () => queue.length, focus: () => focusId, summon: k => summonMonster(k, null), handleMessage, scores: () => scores, bonus: () => duelBonus };      // (only in test copies: lets the tests feed the game)
 let duelBonus = null, duelBonusCool = 0;      // the comeback bonus of the duel: { id, until }
 setInterval(() => { if (duelBonus && performance.now() > duelBonus.until) { duelBonus = null; rankDirty = true; } else if (duelBonus) rankDirty = true; }, 1000);
 const BOT_STATES = { aus: 'aus', write: 'schreiben', pause: 'Pause (kleine Ereignisse)', quiet: 'still: echte Zuschauer schreiben', brake: 'Bremse: Länder warten auf ihre Anzeige', low: 'still: genug Länder werden genannt', wait: 'Spiel wartet / Rundenstart', scope: 'aus: nicht im gewählten Einsatz (Live / Test)' };
@@ -609,7 +648,7 @@ function startRound(forceLets) {
   const fromResults = round.state === 'results' || forceLets === true; if (hitFx) hitFx.reloadExtras();      // (forceLets: after the wait for likes the round starts like after a result screen, with "LET'S GO")
   hud.hideTimerBox(false); round.lastRound = false;
   roundSeq++; try { localStorage.setItem('roundSeq', String(roundSeq)); } catch { /* storage not available */ }
-  scores.clear(); users.clear(); flushQueue(); hud.setHint('type');
+  scores.clear(); users.clear(); kontoRound.clear(); flushQueue(); hud.setHint('type');
   // after a result screen: everything leaves with an animation and "LET'S GO!" starts the round
   fx.clear(); hitFx.clear(); globe.resetHeights();
   const rebuilt = globe.rebuild();      // after a destroyed globe: the pieces fly together again
@@ -703,7 +742,7 @@ function results() {
   stars = new Set(opts.flags.podium ? best.map(e => e[0]) : []);
   const podium = opts.flags.podium ? best.map(([k, u]) => ({ name: String(u.name).slice(0, Math.max(1, +opts.x.nameLenPodium || 8)), avatar: u.avatar, pts: u.pts, acct: roseBank.get(k) || roseBank.get('n:' + u.name) || 0 })) : null;      // acct: the unused gift points (account) of this player
 
-  return { nameLen: Math.max(1, +opts.x.nameLenPodium || 8), winner: w ? { id: w.c.id, name: w.c.name, iso2: w.c.iso2, capital: String(w.c.capital || '').replace(/\s+/g, ' '), pts: w.pts, players: w.pl.size, winsToday: winsToday(w.c.id)[w.c.id] } : null, users: top, countries, podium };
+  return { konto: kontoResults(), nameLen: Math.max(1, +opts.x.nameLenPodium || 8), winner: w ? { id: w.c.id, name: w.c.name, iso2: w.c.iso2, capital: String(w.c.capital || '').replace(/\s+/g, ' '), pts: w.pts, players: w.pl.size, winsToday: winsToday(w.c.id)[w.c.id] } : null, users: top, countries, podium };
 }
 /** the clock has run out: "GAME OVER" stands on the screen for a moment, then the result screen comes */
 function timeUp() {
@@ -713,7 +752,8 @@ function timeUp() {
   hud.gameOver((x, y, col) => hitFx.pop(x, y, col, 9), opts.overOut);      // some of the ways the letters leave throw sparks
   sfx('lead');      // no second tremor here: the globe shakes only when it bursts
   const no = round.no;
-  setTimeout(() => { if (round.state === 'over' && round.no === no) endRound(); }, 2150);
+  if (scores.size) { setTimeout(() => { if (round.state === 'over' && round.no === no) hud.rankBig(true); }, 900); setTimeout(() => { if (round.state === 'over' && round.no === no) endRound(); }, 4300); }      // (the list of top countries steps forward, big like the result table, and stands there for at least 3 s)
+  else setTimeout(() => { if (round.state === 'over' && round.no === no) endRound(); }, 2150);
 }
 function endRound() {
   if (hud) hud.rankBig(false);
@@ -831,8 +871,8 @@ async function start() {
     if (perf.on) perfFrame(now - prev, now);
     const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
     if (editing || warmMode) { globe.update(dt); hitFx.update(dt); fx.update(now); return; }      // texts are being moved: the round stands still
-    if (round.doomed && round.state === 'play' && !wheel.isBusy() && !globe.monsterActive() && !globe.exploding() && !round.catBusy) {      // (the cat is no globe monster: while it plays, nothing may reset the doom)
-      if (!round.idleSince) round.idleSince = now; else if (now - round.idleSince > 3000) { round.doomed = false; round.wheelDoom = false; round.idleSince = 0; round.showAt = now + 3000; monShow(); }      // nothing is going on: the round runs again
+    if (round.doomed && round.state === 'play' && now > doomHoldUntil && !summoning && !wheel.isBusy() && !globe.monsterActive() && !globe.exploding() && !round.catBusy) {      // (the cat is no globe monster: while it plays, nothing may reset the doom)
+      if (!round.idleSince) round.idleSince = now; else if (now - round.idleSince > 8000) { round.doomed = false; round.wheelDoom = false; round.idleSince = 0; round.showAt = now + 3000; monShow(); }      // nothing is going on: the round runs again
     } else round.idleSince = 0;
     const dm = round.doomed && round.state !== 'results';
     if (dm !== lastDm) { lastDm = dm; if (!cleanMode) globe.setLabels(dm ? false : opts.labels); }      // the country names go away too while the globe is destroyed
@@ -867,6 +907,7 @@ async function start() {
     fx.update(now);
   }
   requestAnimationFrame(frame);
+  try { api.kontoLoad().then(o => { for (const [k, v] of Object.entries(o || {})) if (v && Number.isFinite(+v.pts)) acct.set(k, { n: String(v.n || 'Viewer'), pts: Math.round(+v.pts), last: v.last || 0 }); kontoPush(); }).catch(() => {}); } catch (e) { /* optional */ }
   api.ctl({ type: 'ready', load: Math.round(performance.timeOrigin) });      // (the number tells the settings window which load of the game page this is)
 }
 
@@ -906,6 +947,7 @@ async function onGiftInner(g) {
   let roseTo = '';
   lastAward = null; if (opts.flags.roseBonus) roseTo = awardRose(g);      // (in every state: outside a running round the points go into the account for the next round)
   const coins0 = Math.max(1, (Number(g.diamonds) || 1) * Math.max(1, Number(g.count) || 1));
+  kontoAdd(g.uid, g.user, Math.round(coins0 * kNum('kontoCoin', 1)));      // the value of the gift in coins goes to the account of the giver
   if (lastAward && coins0 <= 10 && hud) { const id = lastAward.id; setTimeout(() => { if (round.state === 'play') hud.rankFly(id, giftEmoji(g.gift)); }, 250); }      // small gift: a little picture flies into the points of the country in the list
   if (!hud || !opts.flags.thanks || coins0 < (opts.x.thanksMin ?? 2)) return;      // (a one-coin gift gets no banner, so many roses do not flood the picture)
   const avatar = g.avatar ? await avatarFor({ avatar: g.avatar }) : null;
@@ -939,7 +981,7 @@ async function giftSpotlight(c, gf, pts, coins) {
   try {
     const no = round.no;
     focusId = c.id; globe.focus(c.id); globe.flyTo(c.id, opts.cam, 1.2); sfx('whoosh');
-    hud.banner({ small: 'GIFT TAKES THE LEAD', text: c.name + '  +' + pts + ' m', icon: { id: c.id, iso2: c.iso2 }, ms: 4200 }); sfx('lead');
+    hud.banner({ tilt: true, small: 'GIFT TAKES THE LEAD', text: c.name + '  +' + pts + ' m', icon: { id: c.id, iso2: c.iso2 }, ms: 4200 }); sfx('lead');
     while (globe.isFlying() && round.state === 'play' && !round.doomed && round.no === no) await sleep(40);
     if (round.state !== 'play' || round.doomed || round.no !== no) return;
     lastActive = performance.now();
@@ -1048,7 +1090,7 @@ function startWheel(only = null, pick = null, test = false, bf = null, wx = null
     fx.avatars = list.length ? list : null;
   }
   round.showAt = performance.now() + 1e9;      // no other show while the wheel is there
-  round.doomed = true; round.wheelDoom = !only && !test; focusId = null; globe.focus(null); globe.overview(0.8); queue.length = 0; hud.setMon(null);
+  round.doomed = true; holdDoom(9000); round.wheelDoom = !only && !test; focusId = null; globe.focus(null); globe.overview(0.8); queue.length = 0; hud.setMon(null);
   const no = round.no, win = pick && kinds.includes(pick) ? kinds.indexOf(pick) : Math.floor(Math.random() * kinds.length);
   { const list = bf ? [bf] : [...BF_LIST.map(x => x[0]).filter(k => opts.flags['bf_' + k] === true), ...(opts.flags.bf_pkg !== false ? ['pkg'] : [])]; blackfx.start(list, { names: [...mon.who.values()].map(u => u.name).filter(Boolean).slice(0, 16), spin: +opts.x.wheelSpin || 5 }); }      // the effects on the black screen (settings: DOOM tab)
   black(true, 1.2);      // the picture fades to black for the wheel (for every wheel, so nobody can guess the monster); the icon of the winner fades it back in
@@ -1299,7 +1341,7 @@ function whenOverview(cb, cap = 5000) {
   setTimeout(tick, 200);
 }
 function doom(kind = 'station') {
-  round.doomed = true; queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8);
+  round.doomed = true; holdDoom(9000); queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8);
   const no = round.no, still = () => round.no === no && (round.state === 'play' || round.state === 'over');
   const afterBoom = () => {      // the globe bursts: GAME OVER stands there for about two seconds, after doomSec seconds the globe puts itself together again and the result screen follows
     if (round.no !== no || round.state !== 'play') return;
@@ -1428,9 +1470,13 @@ api.onCtl(m => {
   else if (m.type === 'monAdd') { if (m.full) monAdd(opts.mon.need); else monAdd(+m.n || 1); }
   else if (m.type === 'monReset') { mon.n = 0; mon.seen.clear(); monShow(); monSync(); }
   else if (m.type === 'monGift') monGiftAdd(m.n, m.user, m.uid, m.avatar);
+  else if (m.type === 'kontoReq') kontoPush();
+  else if (m.type === 'kontoClear') { acct.clear(); kontoSaveSoon(); kontoPush(); }
+  else if (m.type === 'kontoTest') { const kinds = [1, 5, 30, 100, 299]; for (let i = 0; i < 12; i++) { const bi = Math.floor(Math.random() * BOT_NAMES.length); kontoAdd('bot-' + bi, BOT_NAMES[bi], kinds[Math.floor(Math.random() * kinds.length)] * kNum('kontoCoin', 1)); } }
+  else if (m.type === 'kontoGive') { kontoAdd(m.uid || null, m.user || 'Du', +m.pts || 0); }
   else if (m.type === 'botNames') { const l = Array.isArray(m.names) ? m.names : []; for (let i = 0; i < BOT_NAMES.length && i < l.length; i++) if (l[i]) BOT_NAMES[i] = String(l[i]); }      // (the bot names changed in the settings)
   else if (m.type === 'monSyncReq') monSync();
-  else if (m.type === 'doom') { if (round.state === 'play' && !round.doomed) { const no = round.no; round.doomed = true; queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8); setTimeout(() => { if (round.state === 'play' && round.no === no) doom(m.kind); }, 900); } }      // test button in the settings window
+  else if (m.type === 'doom') { if (round.state === 'play' && !round.doomed) { const no = round.no; round.doomed = true; holdDoom(9000); queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8); setTimeout(() => { if (round.state === 'play' && round.no === no) doom(m.kind); }, 900); } }      // test button in the settings window
   else if (m.type === 'showExtra') {
     if (round.state === 'play' && !round.doomed) {
       focusId = null; globe.focus(null); globe.overview(0.5); round.showAt = performance.now() + 12000;
