@@ -18,26 +18,26 @@ function cleanName(n, block) {
 }
 /** voice quality: fast = little work for the graphics card, high = the standard of the model, max = more calculation steps (finer sound, slower) */
 const QUALITY = { fast: { name: 'fast', q: '&cfg=1.0&steps=3' }, high: { name: 'high', q: '&cfg=1.5' }, max: { name: 'max', q: '&cfg=1.5&steps=10' } };
-const quality = key => QUALITY[(isNameKey(key) ? opts().voiceQualityNames : opts().voiceQuality)] || (isNameKey(key) ? QUALITY.high : QUALITY.max);      // (the name half of a greeting has its own quality; everything else the main one)
+const quality = key => QUALITY[(isNameKey(key) ? opts().voiceQualityNames : opts().voiceQuality)] || QUALITY.max;      // (the best quality is the standard)      // (the name half of a greeting has its own quality; everything else the main one)
 const isNameKey = key => /^g[13]-/.test(String(key || '')) && !/-newfriend$/.test(String(key || ''));
 const opts = () => ((H && H.cfg().xopts) || {});
 const base = () => String(opts().voiceUrl || 'ws://127.0.0.1:3000').replace(/\/+$/, '');
 
 /** asks the server for one sentence: resolves with a Buffer of PCM16 (or null) */
 let genActive = 0, pauseFill = false;      // genActive: requests to the server that are running now; pauseFill: a listening test is running, the pre-generation waits
-function generate(text, tries = 2, key) {
+function generate(text, tries = 2, key, ov) {
   genActive++; return new Promise(resolve => {
     let ws, parts = [], done = false, timer;
     const end = v => { if (done) return; done = true; genActive = Math.max(0, genActive - 1); clearTimeout(timer); try { ws && ws.close(); } catch { /* already closed */ } resolve(v); };
     try {
-      const o = opts(), url = base() + '/stream?text=' + encodeURIComponent(text) + quality(key).q + (o.voiceName ? '&voice=' + encodeURIComponent(o.voiceName) : '');
+      const o = opts(), url = base() + '/stream?text=' + encodeURIComponent(text) + (ov && ov.q != null ? ov.q : quality(key).q) + ((ov && ov.voice) || o.voiceName ? '&voice=' + encodeURIComponent((ov && ov.voice) || o.voiceName) : '');
       ws = new WebSocket(url); ws.binaryType = 'arraybuffer';
       timer = setTimeout(() => { sickUntil = Date.now() + 45000; H.send('voice-status', 'Zu langsam (über 25 s): der Satz wird nicht gesprochen. Der Server ist überlastet (Grafikspeicher voll?), er bekommt 45 Sekunden Pause.'); parts = []; end(null); }, 25000);      // (a cut-off sentence is worse than none)
       const limit = Math.max(8, text.split(/\s+/).length * 1.2) * 48000;      // (a sentence much longer than it should be: the model ran away; it is thrown away and the server is told to stop)
       let got = 0;
       ws.onmessage = ev => { if (typeof ev.data !== 'string') { const b = Buffer.from(ev.data); got += b.length; parts.push(b); if (got > limit) { parts = []; H.send('voice-status', 'Satz verworfen: das Modell hat sich verlaufen (zu lang)'); end(null); } } };
       ws.onerror = () => end(parts.length ? Buffer.concat(parts) : null);
-      ws.onclose = ev => { if (ev.code === 1013 && tries > 0 && !parts.length) { done = true; genActive = Math.max(0, genActive - 1); clearTimeout(timer); setTimeout(() => generate(text, tries - 1, key).then(resolve), 1200); } else end(parts.length ? Buffer.concat(parts) : null); };
+      ws.onclose = ev => { if (ev.code === 1013 && tries > 0 && !parts.length) { done = true; genActive = Math.max(0, genActive - 1); clearTimeout(timer); setTimeout(() => generate(text, tries - 1, key, ov).then(resolve), 1200); } else end(parts.length ? Buffer.concat(parts) : null); };
     } catch { end(null); }
   });
 }
@@ -99,36 +99,45 @@ async function makeSound(text, takes, key) {
   if (best) H.send('voice-status', (mode === 'calm' ? 'ausgeglichenste' : 'lebhafteste') + ' Version gewählt (Werte ' + scores.join(' / ') + '): ' + text);
   return best;
 }
-/** listening test: several takes of one sentence are made and played one after the other (each also saved as a sound file in stimme/versionen) */
-let lastTakes = null;      // the versions of the last listening test: one of them can be kept as the sound of this sentence
-async function takesTest(text, key) {
-  const n = Math.max(2, Math.min(6, +opts().voiceTakes || 3)), dir = path.join(H.dir('stimme'), 'versionen'); try { fs.mkdirSync(dir, { recursive: true }); } catch { /* exists */ }
-  const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, '-'); H.send('voice-status', 'Hörtest: ' + n + ' Versionen von „' + text + '“ werden erzeugt und nacheinander gespielt ...');
+/** listening test: variants of one sentence are made and played one after the other (each also saved as a sound file in stimme/versionen, nothing else is saved) */
+let lastTakes = null;      // the versions of the last listening test (to play them again)
+const TEST_VOICES = ['en-Carter_man', 'en-Davis_man', 'en-Frank_man', 'en-Mike_man', 'en-Emma_woman', 'en-Grace_woman'];
+/** the variants of a sentence for a kind of comparison: [{label, text, ov}] */
+function takeItems(mode, text) {
+  const base0 = String(text).replace(/[\s!.?…]+$/, '');
+  if (mode === 'quality') return [['Schnell', QUALITY.fast.q], ['Hoch', QUALITY.high.q], ['Sehr hoch', QUALITY.max.q]].map(([label, q]) => ({ label, text, ov: { q } }));
+  if (mode === 'punct') return [['Ausrufezeichen', '!'], ['Punkt', '.'], ['Auslassung', '...']].map(([label, e]) => ({ label: label + ' („' + e + '“)', text: base0 + e, ov: null }));
+  if (mode === 'cfg') return [['Wenig Betonung', '&cfg=1.0'], ['Normal', '&cfg=1.5'], ['Viel Betonung', '&cfg=2.2']].map(([label, q]) => ({ label: label + ' (' + q.slice(5) + ')', text, ov: { q } }));
+  if (mode === 'voice') return TEST_VOICES.map(v => ({ label: v.replace(/^en-/, '').replace('_man', ' (Mann)').replace('_woman', ' (Frau)'), text, ov: { voice: v } }));
+  return [1, 2, 3, 4, 5, 6].map(i => ({ label: 'Zufall ' + i, text, ov: null }));      // 'random': the same sentence six times
+}
+async function takesTest(text, key, mode) {
+  const items = takeItems(mode, text), dir = path.join(H.dir('stimme'), 'versionen'); try { fs.mkdirSync(dir, { recursive: true }); } catch { /* exists */ }
+  const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, '-'); H.send('voice-status', 'Hörtest: ' + items.length + ' Varianten von „' + text + '“ werden erzeugt und nacheinander gespielt ...');
   let chk = { ok: false }; for (let i = 0; i < 3 && !chk.ok; i++) { chk = await module.exports.check(10000); if (!chk.ok && i < 2) await new Promise(r => setTimeout(r, 1500)); }      // (a busy server answers slowly: three tries, 10 s each)
   if (!chk.ok) { const slow = /timeout|abort/i.test(String(chk.error || '')); const msg = slow ? 'Der Sprachserver antwortet nicht innerhalb von 10 Sekunden (vermutlich ist er gerade beschäftigt oder die Grafikkarte ist voll). Gleich nochmal versuchen.' : 'Der Sprachserver ist nicht erreichbar (' + String(chk.error || 'keine Verbindung') + '). Starte ihn oben mit „Start“ und warte auf „Server läuft“.'; H.send('voice-take', { error: msg }); H.send('voice-status', 'Hörtest nicht möglich: ' + msg); return false; }
   pauseFill = true;
   try {
     for (let w = 0; genActive > 0 && w < 150; w++) { if (!w) H.send('voice-status', 'Der Server erzeugt gerade noch etwas im Hintergrund (Vorabeinlesen). Der Hörtest beginnt, sobald er frei ist ...'); await new Promise(r => setTimeout(r, 400)); }
-    return await takesRun(text, key, n, dir, stamp);
+    return await takesRun(items, key, dir, stamp, mode);
   } finally { pauseFill = false; }
 }
-async function takesRun(text, key, n, dir, stamp) {
-  H.send('voice-take', { start: true, n, text });
-  const out = []; lastTakes = { key, text, takes: [] };
-  for (let t = 0; t < n; t++) {
-    H.send('voice-take', { making: t });
-    const pcm = await generate(text, 5, key); if (pcm && pcm.length) lastTakes.takes.push(pcm); if (!pcm || !pcm.length) { H.send('voice-status', 'Hörtest abgebrochen (kein Ton vom Server)'); H.send('voice-take', { error: 'Hörtest abgebrochen: der Server hat keinen Ton geliefert.' }); return false; }
-    const a = analyze(pcm), calm = score(pcm, 'calm'), live = score(pcm, 'lively'); out.push({ calm, live });
+async function takesRun(items, key, dir, stamp, mode) {
+  H.send('voice-take', { start: true, n: items.length, labels: items.map(i => i.label) });
+  lastTakes = { key, takes: [] };
+  for (let t = 0; t < items.length; t++) {
+    H.send('voice-take', { making: t }); const t0 = Date.now();
+    const pcm = await generate(items[t].text, 5, key, items[t].ov); if (!pcm || !pcm.length) { H.send('voice-status', 'Hörtest abgebrochen (kein Ton vom Server)'); H.send('voice-take', { error: 'Hörtest abgebrochen: der Server hat keinen Ton geliefert.' }); return false; }
+    lastTakes.takes.push(pcm); const secs = (Date.now() - t0) / 1000;
     const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(RATE, 24); h.writeUInt32LE(RATE * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
-    try { fs.writeFileSync(path.join(dir, 'version' + (t + 1) + '_' + stamp + '.wav'), Buffer.concat([h, pcm])); } catch { /* optional */ }
-    const trimmed = trimSilence(pcm); H.send('voice-take', { made: t, ms: Math.round(trimmed.length / 2 / RATE * 1000), range: a ? +a.range.toFixed(1) : null, hi: a ? +a.hi.toFixed(1) : null, jump: a ? +a.jump.toFixed(1) : null, calm: +calm.toFixed(1), live: +live.toFixed(1) });
+    try { fs.writeFileSync(path.join(dir, mode + (t + 1) + '_' + stamp + '.wav'), Buffer.concat([h, pcm])); } catch { /* optional */ }
+    const trimmed = trimSilence(pcm); H.send('voice-take', { made: t, ms: Math.round(trimmed.length / 2 / RATE * 1000), secs: +secs.toFixed(1), label: items[t].label });
     H.toGame('ctl', { type: 'voice', kind: '', mark: { ticks: t + 1 }, pcm: trimmed, rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) });
-    await new Promise(r => setTimeout(r, Math.min(6000, trimmed.length / 2 / RATE * 1000 + 700 + (t + 1) * 350)));      // (waits until it has been played: the frame of this version stays lit meanwhile)
-    H.send('voice-status', 'Version ' + (t + 1) + ' von ' + n + ' wird gespielt: Tonhöhe schwankt um ' + (a ? a.range.toFixed(1) : '?') + ' Halbtöne, höchste Spitze +' + (a ? a.hi.toFixed(1) : '?') + ', größter Sprung ' + (a ? a.jump.toFixed(1) : '?') + '  (ausgeglichen ' + calm.toFixed(1) + ', lebhaft ' + live.toFixed(1) + ')');
+    await new Promise(r => setTimeout(r, Math.min(7000, trimmed.length / 2 / RATE * 1000 + 700 + (t + 1) * 350)));      // (waits until it has been played: the frame of this variant stays lit meanwhile)
+    H.send('voice-status', items[t].label + ' wird gespielt (' + secs.toFixed(1) + ' s erzeugt)');
   }
-  const bc = out.reduce((b, x, i) => (x.calm > out[b].calm ? i : b), 0), bl = out.reduce((b, x, i) => (x.live > out[b].live ? i : b), 0);
-  H.send('voice-take', { done: true, calmBest: bc, liveBest: bl });
-  H.send('voice-status', 'Hörtest fertig. Vor jeder Version tickt es so oft, wie ihre Nummer ist (1, 2, 3). „Ausgeglichen“ würde Version ' + (bc + 1) + ' wählen, „Lebhaft“ Version ' + (bl + 1) + '. Mit „Behalten: Version N“ speicherst du deine Wahl als Ton.');
+  H.send('voice-take', { done: true });
+  H.send('voice-status', 'Hörtest fertig. Vor jeder Variante tickt es so oft, wie ihre Nummer ist. Mit „Anhören“ spielst du eine nochmal ab. Es wird nichts gespeichert.');
   return true;
 }
 const it_silent = p => !!p.bgItem;
@@ -332,15 +341,13 @@ module.exports = {
     const tpl = tpls[Math.floor(Math.random() * tpls.length)];
     return say([{ text: countryText(name, tpl), key: countryKey(id, tpl) }], 'country');
   },
-  takesTest(kind, name, text) {
-    const o = opts(), nm = cleanName(name, o.voiceBlock) || 'Anna', free = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
-    if (kind === 'country') { const std = countryText('Brazil', tplList()[0]); return takesTest(free || std, !free || free === std ? countryKey('BR', tplList()[0]) : null); }
-    const std = tplA().replace(/\{name\}/gi, nm); return takesTest(free || std, !free || free === std ? gkey(nm) : null);      // (own text: only a listening sample, it has no place among the saved sounds)
+  takesTest(kind, name, text, mode) {
+    const o = opts(), nm = cleanName(name, o.voiceBlock) || 'Anna', free = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200), m = ['quality', 'random', 'punct', 'cfg', 'voice'].includes(mode) ? mode : 'quality';
+    const std = kind === 'country' ? countryText('Brazil', tplList()[0]) : tplA().replace(/\{name\}/gi, nm);
+    return takesTest(free || std, kind === 'country' ? countryKey('BR', tplList()[0]) : gkey(nm), m);      // (only a listening sample: nothing is saved as a sound)
   },
   /** plays one version of the last listening test again */
   playTake(i) { if (!lastTakes || !lastTakes.takes[i]) return { ok: false, msg: 'Erst einen Hörtest machen.' }; const pcm = trimSilence(lastTakes.takes[i]); H.toGame('ctl', { type: 'voice', kind: '', mark: null, pcm, rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); return { ok: true, ms: Math.round(pcm.length / 2 / RATE * 1000) }; },
-  /** keeps one version of the last listening test as the saved sound of that sentence */
-  keepTake(i) { if (!lastTakes || !lastTakes.takes[i]) return { ok: false, msg: 'Erst einen Hörtest machen.' }; if (!lastTakes.key) return { ok: false, msg: 'Bei einem eigenen Text kann keine Version gespeichert werden (das ist nur eine Hörprobe). Speichern geht nur mit dem Standardsatz.' }; writeCache(lastTakes.key, lastTakes.takes[i]); logLine('Version ' + (i + 1) + ' behalten für: ' + lastTakes.text); return { ok: true, msg: 'Version ' + (i + 1) + ' ist jetzt der gespeicherte Ton für: ' + lastTakes.text }; },
   /** the greeting sounds of the bots, the demo players and the viewer simulation (a test: kept in the folder stimme/test) */
   async pregenTest(names, progress) {
     const list = [...new Set(names.map(x => cleanName(x, opts().voiceBlock)).filter(Boolean))]; let n = 0, fail = 0;

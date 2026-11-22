@@ -670,7 +670,7 @@ ipcMain.handle('voice:pregenTest', (_e, demoNames) => {
   let bots = []; try { bots = JSON.parse(fs.readFileSync(path.join(__dirname, 'botnames.json'), 'utf8')).slice(0, 20).map(String); } catch { /* none */ }      // (only "Bots" exist now: 20 names for the bot test, the demo and the viewer simulation)
   return voice.pregenTest(bots.map(String), (d, t) => send('voice-progress', { done: d, total: t }));
 });
-ipcMain.handle('voice:takesTest', (_e, kind, name, text) => voice.takesTest(String(kind || 'name'), String(name || ''), String(text || '')));
+ipcMain.handle('voice:takesTest', (_e, kind, name, text, mode) => voice.takesTest(String(kind || 'name'), String(name || ''), String(text || ''), String(mode || 'quality')));
 ipcMain.handle('voice:scanSaved', (_e, pct) => voice.scanSaved(pct));
 ipcMain.handle('voice:playTake', (_e, i) => voice.playTake(+i || 0));
 ipcMain.handle('voice:keepTake', (_e, i) => voice.keepTake(+i || 0));
