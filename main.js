@@ -226,7 +226,33 @@ ipcMain.on('ctl', (e, msg) => {
 
 ipcMain.handle('config:load', () => readCfg());
 ipcMain.handle('tabs:export', (_e, text) => { try { const f = path.join(userDir('export'), 'tabs-anordnung.txt'); fs.writeFileSync(f, '﻿' + String(text || ''), 'utf8'); return f; } catch { return null; } });
-ipcMain.handle('config:save', (_e, cfg) => writeCfg(cfg));
+ipcMain.handle('config:save', (_e, cfg) => { const r = writeCfg(cfg); snapSoon(); return r; });
+// ---- the settings are also written as a readable file (folder export): everything that was set in the tabs; a file "umstellen.json" in the same folder changes settings from outside (applied within a few seconds)
+let snapT = null;
+function snapSoon() { clearTimeout(snapT); snapT = setTimeout(snapNow, 1500); }
+async function snapNow() {
+  try {
+    const c = readCfg(), o = { _hinweis: 'Diese Datei zeigt alle Einstellungen der Reiter. Zum Umstellen eine Datei umstellen.json im selben Ordner anlegen, z. B. {"xopts": {"voiceBots": true}}; das Programm wendet sie in wenigen Sekunden an und lädt das Einstellungsfenster neu.', gespeichert: new Date().toLocaleString('de-DE'), version: (() => { try { return require('./buildinfo.json'); } catch { return null; } })() };
+    for (const k of Object.keys(c)) if (!['user', 'musicFile', 'musicFiles', 'musicIndex', 'tabsLayout', 'blockZoom', 'folded'].includes(k)) o[k] = c[k];
+    try { o.sprachbausteine = await voice.intro('summary'); } catch { /* optional */ }
+    fs.writeFileSync(path.join(userDir('export'), 'einstellungen.json'), JSON.stringify(o, null, 2), 'utf8');
+  } catch { /* optional */ }
+}
+function applyOverride() {
+  const f = path.join(userDir('export'), 'umstellen.json'); if (!fs.existsSync(f)) return false;
+  let res = 'angewendet ' + new Date().toLocaleString('de-DE') + '\n';
+  try {
+    const p = JSON.parse(fs.readFileSync(f, 'utf8').replace(/^﻿/, '')), cur = readCfg(), patch = {};
+    for (const k of Object.keys(p)) { if (k === 'xopts') { patch.xopts = { ...(cur.xopts || {}), ...p.xopts }; res += 'xopts: ' + Object.keys(p.xopts || {}).join(', ') + '\n'; } else { patch[k] = p[k]; res += k + '\n'; } }
+    writeCfg(patch);
+  } catch (e) { res = 'FEHLER: ' + (e && e.message || e) + '\n'; }
+  try { fs.renameSync(f, path.join(userDir('export'), 'umstellen.angewendet.json')); fs.writeFileSync(path.join(userDir('export'), 'umstellen.ergebnis.txt'), res, 'utf8'); } catch { /* optional */ }
+  if (ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.reload();      // the settings window loads the new values and passes them to the game
+  snapSoon(); return true;
+}
+setInterval(() => { try { applyOverride(); } catch { /* optional */ } }, 2000);
+app.whenReady().then(() => setTimeout(snapSoon, 8000));
+ipcMain.handle('cfg:applyOverride', () => applyOverride());
 
 // ---------- Music (list of titles) ----------
 function musicFiles() {
@@ -507,7 +533,7 @@ ipcMain.handle('monsters:add', async () => {
   let n = 0; for (const f of r.filePaths) { fs.copyFileSync(f, path.join(userDir('monsters'), path.basename(f))); n++; } return n;
 });
 ipcMain.handle('folder:show', (_e, kind, name) => { const f = kind === 'custom' ? path.join(customDir(), path.basename(String(name))) : (extraFile(cleanName(name)) || path.join(extraDir(cleanName(name)), 'x.svg')); if (fs.existsSync(f)) shell.showItemInFolder(f); else shell.openPath(path.dirname(f)); return true; });
-ipcMain.handle('folder:open', (_e, name) => shell.openPath(name === 'custom' ? customDir() : name === 'toene' ? userDir('toene') : userDir(name === 'monsters' ? 'monsters' : 'extras')));
+ipcMain.handle('folder:open', (_e, name) => shell.openPath(name === 'custom' ? customDir() : name === 'toene' ? userDir('toene') : name === 'export' ? userDir('export') : userDir(name === 'monsters' ? 'monsters' : 'extras')));
 const dayFile = key => path.join(statsDir(), key + '.json');
 function readDay(key) { try { return JSON.parse(fs.readFileSync(dayFile(key), 'utf8')); } catch { return { date: key, sessions: [] }; } }
 function writeDay(day) { fs.writeFileSync(dayFile(day.date), JSON.stringify(day, null, 1)); }

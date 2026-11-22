@@ -281,6 +281,11 @@ async function botVariantsMake(nm) {
   const p = botVarRead(nm, pick); if (p) { writeCache(nameKey4(nm), p, true); writeChoice(nm, pick); }
   return true;
 }
+/** a short overview of the sound library (for the settings file that can be read from outside) */
+function summaryLib() {
+  const out = {}; for (const k of ['intro', 'outro', 'cintro']) { let rows = []; try { rows = libRead(k).rows; } catch { rows = []; } out[k] = { zeilen: rows.length, imSpiel: rows.filter(r => r.use && r.chosen).length, texteImSpiel: rows.filter(r => r.use && r.chosen).map(r => r.text), mitWarnung: rows.reduce((a, r) => a + Object.values(r.bad || {}).filter(Boolean).length, 0) }; }
+  const ch = readChoices(); out.botNamen = { gewaehlt: Object.keys(ch).length, eigene: readExtra() }; return out;
+}
 // ---- library operations (the three tabs: introductions, closing sentences, bot names; every row has three variants) ----
 let libChain = Promise.resolve(), libTok = 0;
 const libRun = fn => { const p = libChain.then(fn, fn); libChain = p.catch(() => {}); return p; };      // (one request to the server at a time)
@@ -652,7 +657,9 @@ module.exports = {
     if (op === 'libPlay') return libPlayRow(a, b, +c);
     if (op === 'libChoose') return libChooseRow(a, b, +c);
     if (op === 'libUse') { const idx = libRead(a), r = idx.rows.find(x => x.id === b); if (r) { r.use = !!c; libWrite(a, idx); libMem[a] = null; } return { ok: true }; }
-    if (op === 'libText' && a === 'name') { const nn = cleanName(c, opts().voiceBlock); if (!nn) return fail('Der Name ist leer oder gesperrt.'); const ex = readExtra(), i = ex.indexOf(String(b)); if (i < 0) return { ok: false }; if (ex.some((x, j) => j !== i && x.toLowerCase() === nn.toLowerCase())) return fail('Diesen Namen gibt es schon.'); dropNameFiles(b); ex[i] = nn; writeExtra(ex); return { ok: true }; }
+    if (op === 'libRename') { const nn = cleanName(b, opts().voiceBlock); if (!nn) return fail('Der Name ist leer oder gesperrt (Sperrliste).'); dropNameFiles(a); return { ok: true, name: nn }; }
+    if (op === 'summary') return summaryLib();
+    if (op === 'libText' && a === 'name') { const nn = cleanName(c, opts().voiceBlock); if (!nn) return fail('Der Name ist leer oder gesperrt.'); const ex = readExtra(), i = ex.indexOf(String(b)); if (i < 0) return { ok: false }; if (ex.some((x, j) => j !== i && x.toLowerCase() === nn.toLowerCase())) return fail('Diesen Namen gibt es schon.'); dropNameFiles(b); ex[i] = nn; writeExtra(ex); return { ok: true, name: nn }; }
     if (op === 'libAdd' && a === 'name') { const ex = readExtra(); let t = cleanName(b, opts().voiceBlock) || 'Alex'; while (ex.some(x => x.toLowerCase() === t.toLowerCase())) t += 'a'; if (ex.length >= 30) return fail('Mehr Namen gehen nicht (höchstens 30 eigene).'); ex.push(t); writeExtra(ex); return { ok: true, id: t }; }
     if (op === 'libDel' && a === 'name') { dropNameFiles(b); writeExtra(readExtra().filter(x => x !== String(b))); return { ok: true }; }
     if (op === 'libText') { const idx = libRead(a), r = idx.rows.find(x => x.id === b); if (!r) return { ok: false }; const t = String(c || '').slice(0, 200); if (t !== r.text) { r.text = t; r.use = false; r.chosen = 0; r.bad = {}; for (let k = 1; k <= 3; k++) { try { fs.unlinkSync(libFile(a, b, k)); } catch { /* none */ } } libWrite(a, idx); libMem[a] = null; } return { ok: true }; }

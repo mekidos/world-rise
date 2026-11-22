@@ -1428,6 +1428,7 @@ api.onCtl(m => {
   else if (m.type === 'monAdd') { if (m.full) monAdd(opts.mon.need); else monAdd(+m.n || 1); }
   else if (m.type === 'monReset') { mon.n = 0; mon.seen.clear(); monShow(); monSync(); }
   else if (m.type === 'monGift') monGiftAdd(m.n, m.user, m.uid, m.avatar);
+  else if (m.type === 'botNames') { const l = Array.isArray(m.names) ? m.names : []; for (let i = 0; i < BOT_NAMES.length && i < l.length; i++) if (l[i]) BOT_NAMES[i] = String(l[i]); }      // (the bot names changed in the settings)
   else if (m.type === 'monSyncReq') monSync();
   else if (m.type === 'doom') { if (round.state === 'play' && !round.doomed) { const no = round.no; round.doomed = true; queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8); setTimeout(() => { if (round.state === 'play' && round.no === no) doom(m.kind); }, 900); } }      // test button in the settings window
   else if (m.type === 'showExtra') {

@@ -48,6 +48,14 @@
     const nb = btn(String(k), (ms ? 'Auf die Zahl klicken: genau diese Variante ' + k + ' neu erzeugen' : 'Auf die Zahl klicken: diese Variante ' + k + ' erzeugen') + ' (wird nicht abgespielt)', () => make(kind, r.id, k, nb, s), 'padding:1px 8px;font-weight:700;' + (ms ? '' : 'background:#c98a00;color:#fff')); nb.className = 'sec';
     s.append(rd, pl, nb); if (bad) s.appendChild(el('span', 'color:#ff9a1a;font-size:12px', '⚠')); return s;
   }
+  /** a bot name is changed: the old sounds go, the name is saved (also for the game), the three new variants are made automatically */
+  async function renameBot(r, nv, tx) {
+    const core = coreNames(), i = core.indexOf(r.text); let q;
+    if (i >= 0) { q = await op('libRename', r.text, nv); if (!q || !q.ok) { say((q && q.msg) || 'Nicht möglich', true); tx.value = r.text; return; } core[i] = q.name; try { api.saveConfig({ botNames: core.slice(0, 20) }); api.ctl({ type: 'botNames', names: core.slice(0, 20) }); } catch (e) { /* optional */ } }
+    else { q = await op('libText', 'name', r.id, nv); if (q && q.ok === false) { say(q.msg || 'Nicht möglich', true); tx.value = r.text; return; } }
+    const newName = (q && q.name) || nv; await refresh('name'); say('Name geändert: „' + newName + '“, die Varianten werden jetzt erzeugt ...');
+    const rr = await op('libMissing', 'name', coreNames(), newName); if (rr && rr.ok === false) say(rr.msg || 'Nicht möglich', true); await refresh('name');
+  }
   function runAll(label, fn) {
     return async () => { if (running) { say('Es läuft schon etwas, bitte warten oder abbrechen.', true); return; } running = true; body.classList.add('run'); stat.textContent = label + ' ...'; try { const r = await fn(); if (r && r.ok === false) say(r.msg || 'Nicht möglich', true); } finally { running = false; body.classList.remove('run'); body.classList.remove('ack'); void body.offsetWidth; body.classList.add('ack'); } };
   }
@@ -73,7 +81,12 @@
         const use = el('input'); use.type = 'checkbox'; use.checked = r.use; use.disabled = !(r.chosen && r.ms[r.chosen - 1]); use.title = use.disabled ? 'Erst eine Variante erzeugen und wählen' : 'Diese Zeile im Spiel benutzen'; use.style.justifySelf = 'center';
         use.onchange = async () => { await op('libUse', kind, r.id, use.checked); refresh(kind); }; row.appendChild(use);
       }
-      if (t.editable || r.custom) { const tx = el('input', 'width:100%;min-width:120px'); tx.type = 'text'; tx.value = r.text; tx.maxLength = 200; tx.placeholder = 'Text eintragen (englisch)'; tx.onchange = async () => { if (r.ms.some(Boolean) && !confirm('Der Text wurde geändert: die 3 Varianten dieser Zeile werden gelöscht und müssen neu erzeugt werden. Fortfahren?')) { tx.value = r.text; return; } const q = await op('libText', kind, r.id, tx.value); if (q && q.ok === false) say(q.msg || 'Nicht möglich', true); await refresh(kind); }; row.appendChild(tx); }
+      if (t.editable || t.id === 'name') { const tx = el('input', 'width:100%;min-width:120px'); tx.type = 'text'; tx.value = r.text; tx.maxLength = t.id === 'name' ? 20 : 200; tx.placeholder = t.id === 'name' ? 'Name' : 'Text eintragen (englisch)';
+        tx.onchange = async () => {
+          const nv = tx.value.trim(); if (!nv || nv === r.text) { tx.value = r.text; return; }
+          if (r.ms.some(Boolean) && !confirm(t.id === 'name' ? 'Der Name „' + r.text + '“ wird zu „' + nv + '“ geändert. Die 3 alten Varianten werden gelöscht, die neuen werden automatisch erzeugt (der Server muss laufen). Fortfahren?' : 'Der Text wurde geändert: die 3 Varianten dieser Zeile werden gelöscht und müssen neu erzeugt werden. Fortfahren?')) { /* ok */ } else if (r.ms.some(Boolean)) { tx.value = r.text; return; }
+          if (t.id === 'name') await renameBot(r, nv, tx); else { const q = await op('libText', kind, r.id, tx.value); if (q && q.ok === false) say(q.msg || 'Nicht möglich', true); await refresh(kind); }
+        }; row.appendChild(tx); }
       else row.appendChild(el('b', '', r.text));
       const sl = el('div', 'display:flex;align-items:center;flex-wrap:wrap'); for (let k = 1; k <= 3; k++) sl.appendChild(slot(kind, r, k));
       if (t.editable || r.custom) sl.appendChild(btn('🗑', 'Zeile löschen', async () => { if (confirm('Diese Zeile mit ihren Varianten löschen?')) { await op('libDel', kind, r.id); refresh(kind); } }, 'padding:1px 7px')); row.appendChild(sl); body.appendChild(row);
@@ -101,5 +114,80 @@
     if (m.made) { const k = m.made.kind + '|' + m.made.id + '|' + m.made.k; flashKeys.add(k); setTimeout(() => flashKeys.delete(k), 2400); if (!body.contains(document.activeElement) || document.activeElement.tagName !== 'INPUT') refresh(m.made.kind); return; }
     if (m.done) { stat.textContent = (m.cancelled ? 'Abgebrochen: ' : 'Fertig: ') + m.made + ' Varianten erzeugt.'; if (cur !== 'test') refresh(cur); else counts(); if (!m.cancelled && m.made) say(m.made + ' Varianten erzeugt'); }
   });
-  show(cur);
+  const initNames = (typeof cfgReady !== 'undefined' ? cfgReady : Promise.resolve({}));
+  initNames.then(cf => { try { if (cf && Array.isArray(cf.botNames) && cf.botNames.length === 20 && typeof DEMO_USERS !== 'undefined') { DEMO_USERS.splice(0, 20, ...cf.botNames.map(String)); api.ctl({ type: 'botNames', names: DEMO_USERS.slice(0, 20) }); } } catch (e) { /* optional */ } show(cur); window.__vlibShow = show; window.__vlibCounts = counts; });
+})();
+
+// ---- the overview of the speech tab: quick start with a check list, navigation, search, remembered open sections ----
+(function () {
+  const dash = document.getElementById('vdash'); if (!dash || !window.api) return;
+  const api = window.api, op = (...a) => api.voiceIntro(...a);
+  const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.style.cssText = c; if (txt != null) e.textContent = txt; return e; };
+  const btn = (txt, title, fn, c) => { const b = el('button', c || 'padding:3px 10px', txt); b.className = 'sec'; b.type = 'button'; if (title) b.title = title; b.onclick = fn; return b; };
+  const say = (t, err) => { try { toast(t, err); } catch (e) { /* optional */ } };
+  const fld = k => document.querySelector('[data-xo="' + k + '"]');
+  const val = k => { const f = fld(k); return f ? (f.type === 'checkbox' ? f.checked : f.value) : undefined; };
+  const set = (k, v) => { const f = fld(k); if (!f) return false; if (f.type === 'checkbox') f.checked = !!v; else f.value = v; f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change', { bubbles: true })); return true; };
+  const secs = () => [...document.querySelectorAll('details.vsec')];
+  const openSec = (id, scroll) => { const d = document.querySelector('details.vsec[data-sec="' + id + '"]'); if (!d) return; d.open = true; if (scroll) d.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  const goTab = tab => { openSec('bausteine', true); try { localStorage.setItem('vlibTab', tab); if (window.__vlibShow) window.__vlibShow(tab); } catch (e) { /* optional */ } };
+  // --- header
+  const head = el('div', 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px'); const title = el('b', 'font-size:15px', 'Schnellstart: Begrüßung testen'); const overall = el('span', 'padding:2px 10px;border-radius:10px;font-weight:700;font-size:12px;background:#555;color:#fff', 'prüfe ...'); head.append(title, overall); dash.appendChild(head);
+  const list = el('div', 'border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin:4px 0'); dash.appendChild(list);
+  const bar = el('div', 'display:flex;gap:6px;flex-wrap:wrap;margin:6px 0'); dash.appendChild(bar);
+  const nav = el('div', 'display:flex;gap:5px;flex-wrap:wrap;margin:6px 0;align-items:center'); dash.appendChild(nav);
+  const search = el('input', 'min-width:220px;width:100%;box-sizing:border-box'); search.type = 'search'; search.placeholder = 'Einstellung suchen (z. B. Server, Bots, Länder, Lautstärke) ...'; dash.appendChild(search);
+  // --- the check list
+  async function check() {
+    let srv = false; try { srv = !!(await api.voiceCheck()).ok; } catch (e) { /* off */ }
+    const cnt = {}; for (const k of ['intro', 'outro', 'name']) { const rows = await op('lib', k, typeof DEMO_USERS !== 'undefined' ? DEMO_USERS : []) || []; cnt[k] = { n: rows.length, use: rows.filter(r => r.use && r.chosen && r.ms[r.chosen - 1]).length }; }
+    const vol = +val('voiceVol') || 0;
+    const rows = [
+      ['Sprachserver läuft', srv, srv ? 'Server läuft' : 'Server aus: unter „Sprachserver“ starten', () => { const b = document.getElementById('voiceSrvStart'); if (b) b.click(); }, 'Start', true],
+      ['Bausteine im Spiel benutzen', val('voiceIntroOn') !== false, 'Schalter „Gespeicherte Bausteine im Spiel benutzen“', () => set('voiceIntroOn', true), 'Einschalten', true],
+      ['Einleitung: mindestens 1 Zeile im Spiel', cnt.intro.use > 0, cnt.intro.use + ' von ' + cnt.intro.n + ' Zeilen im Spiel', () => goTab('intro'), 'Öffnen', true],
+      ['Name: Bots mit gewählter Variante', cnt.name.use >= 1, cnt.name.use + ' von ' + cnt.name.n + ' Namen gewählt', () => goTab('name'), 'Öffnen', true],
+      ['Schlusssatz: mindestens 1 Zeile im Spiel', cnt.outro.use > 0, cnt.outro.use + ' von ' + cnt.outro.n + ' Zeilen im Spiel', () => goTab('outro'), 'Öffnen', true],
+      ['Bots ausprobieren und aussprechen', !!val('voiceBots') && !!val('voiceBotsSpeak'), 'zwei Schalter unter „Test mit Bots“', () => { set('voiceBots', true); set('voiceBotsSpeak', true); }, 'Einschalten', true],
+      ['„Neue Follower simulieren“ ist aus', !val('voiceBotsFollow'), 'Belastungstest, für diesen Test nicht nötig', () => set('voiceBotsFollow', false), 'Ausschalten', false],
+      ['„Neue Namen live erzeugen“ ist aus', !val('voiceLiveGen'), 'schont die Grafikkarte im Spiel', () => set('voiceLiveGen', false), 'Ausschalten', false],
+      ['„Ländernamen sprechen“ ist aus', !val('voiceCountries'), 'erst einschalten, wenn die Ländernamen erzeugt sind', () => set('voiceCountries', false), 'Ausschalten', false],
+      ['Lautstärke der Stimme ausreichend', vol >= 40, 'jetzt ' + vol + ' %', () => set('voiceVol', 80), 'Auf 80 % setzen', true]
+    ];
+    list.textContent = ''; let must = 0, bad = 0;
+    for (const [label, ok, info, fix, fixLabel, required] of rows) {
+      const r = el('div'); r.className = 'vchk'; const sym = el('span', '', ok ? '✓' : required ? '✗' : '!'); sym.className = ok ? 'ok' : required ? 'no' : 'info'; r.appendChild(sym);
+      const t = el('div'); t.appendChild(el('b', '', label)); t.appendChild(el('span', 'opacity:.75;margin-left:8px;font-size:12px', info)); r.appendChild(t);
+      if (!ok) r.appendChild(btn(fixLabel, 'Behebt diesen Punkt', async () => { await fix(); setTimeout(check, 600); }, 'padding:1px 9px;font-size:12px')); else r.appendChild(el('span'));
+      list.appendChild(r); if (!ok && required) must++; if (!ok) bad++;
+    }
+    overall.textContent = must ? must + ' Punkt(e) fehlen' : bad ? 'bereit (' + bad + ' Empfehlung)' : 'alles bereit'; overall.style.background = must ? '#a52a3a' : bad ? '#c98a00' : '#1f9d55';
+  }
+  bar.append(
+    btn('Für den Begrüßungs-Test einstellen', 'Stellt alle Schalter für den Test mit den Bots richtig (Bausteine an, Bots sprechen, Simulation und Live-Erzeugung aus, Länder aus, Stimme laut genug)', async () => {
+      const ch = []; for (const [k, v, n] of [['voiceIntroOn', true, 'Bausteine im Spiel'], ['voiceBots', true, 'Bots ausprobieren'], ['voiceBotsSpeak', true, 'Bots aussprechen'], ['voiceBotsFollow', false, 'Follower simulieren aus'], ['voiceLiveGen', false, 'Live-Erzeugung aus'], ['voiceCountries', false, 'Länder aus']]) if (val(k) !== v) { set(k, v); ch.push(n); }
+      if ((+val('voiceVol') || 0) < 40) { set('voiceVol', 80); ch.push('Lautstärke 80 %'); }
+      say(ch.length ? 'Eingestellt: ' + ch.join(', ') : 'Es war schon alles richtig eingestellt.'); setTimeout(check, 700);
+    }, 'padding:4px 12px;background:#1f9d55;color:#fff;font-weight:700'),
+    btn('Prüfen', 'Liste neu prüfen', check),
+    btn('Einstellungsdatei öffnen', 'Öffnet den Ordner mit der Datei einstellungen.json: dort stehen alle Einstellungen der Reiter (zum Nachsehen und zum Weitergeben)', () => api.openFolder('export'))
+  );
+  // --- navigation
+  const names = [['bausteine', 'Bausteine'], ['server', 'Server'], ['wer', 'Wer wird begrüßt'], ['hoertest', 'Hörtest'], ['bots', 'Bots'], ['texte', 'Ganze Sätze'], ['aufraeumen', 'Aufräumen']];
+  nav.appendChild(el('span', 'font-size:12px;opacity:.75', 'Springen zu:')); for (const [id, lab] of names) nav.appendChild(btn(lab, 'Öffnet den Abschnitt „' + lab + '“', () => openSec(id, true), 'padding:2px 9px;font-size:12px'));
+  nav.appendChild(btn('Alle zuklappen', 'Klappt alle Abschnitte zu', () => secs().forEach(d => { d.open = false; }), 'padding:2px 9px;font-size:12px'));
+  nav.appendChild(btn('Alle aufklappen', 'Klappt alle Abschnitte auf', () => secs().forEach(d => { d.open = true; }), 'padding:2px 9px;font-size:12px'));
+  // --- remember open sections
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem('vsecOpen') || '{}'); } catch (e) { saved = {}; }
+  for (const d of secs()) { const id = d.dataset.sec; if (id in saved) d.open = !!saved[id]; d.addEventListener('toggle', () => { saved[id] = d.open; try { localStorage.setItem('vsecOpen', JSON.stringify(saved)); } catch (e) { /* optional */ } }); }
+  // --- search: hides everything that does not match, opens sections with matches
+  search.addEventListener('input', () => {
+    const q = search.value.trim().toLowerCase();
+    for (const d of secs()) {
+      const kids = [...d.children].filter(c => c.tagName !== 'SUMMARY'); let any = false;
+      for (const c of kids) { const txt = (c.textContent + ' ' + [...c.querySelectorAll('[title],[placeholder]')].map(x => (x.title || '') + ' ' + (x.placeholder || '')).join(' ')).toLowerCase(); const hit = !q || txt.includes(q) || c.id === 'vlib'; c.style.display = hit ? '' : 'none'; if (hit && q) any = true; }
+      d.style.display = !q || any || d.querySelector('summary').textContent.toLowerCase().includes(q) ? '' : 'none'; if (q && any) d.open = true;
+    }
+  });
+  setTimeout(check, 1500); setInterval(() => { if (document.visibilityState === 'visible') check(); }, 12000);
 })();
