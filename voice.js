@@ -24,10 +24,11 @@ const opts = () => ((H && H.cfg().xopts) || {});
 const base = () => String(opts().voiceUrl || 'ws://127.0.0.1:3000').replace(/\/+$/, '');
 
 /** asks the server for one sentence: resolves with a Buffer of PCM16 (or null) */
+let genActive = 0, pauseFill = false;      // genActive: requests to the server that are running now; pauseFill: a listening test is running, the pre-generation waits
 function generate(text, tries = 2, key) {
-  return new Promise(resolve => {
+  genActive++; return new Promise(resolve => {
     let ws, parts = [], done = false, timer;
-    const end = v => { if (done) return; done = true; clearTimeout(timer); try { ws && ws.close(); } catch { /* already closed */ } resolve(v); };
+    const end = v => { if (done) return; done = true; genActive = Math.max(0, genActive - 1); clearTimeout(timer); try { ws && ws.close(); } catch { /* already closed */ } resolve(v); };
     try {
       const o = opts(), url = base() + '/stream?text=' + encodeURIComponent(text) + quality(key).q + (o.voiceName ? '&voice=' + encodeURIComponent(o.voiceName) : '');
       ws = new WebSocket(url); ws.binaryType = 'arraybuffer';
@@ -36,7 +37,7 @@ function generate(text, tries = 2, key) {
       let got = 0;
       ws.onmessage = ev => { if (typeof ev.data !== 'string') { const b = Buffer.from(ev.data); got += b.length; parts.push(b); if (got > limit) { parts = []; H.send('voice-status', 'Satz verworfen: das Modell hat sich verlaufen (zu lang)'); end(null); } } };
       ws.onerror = () => end(parts.length ? Buffer.concat(parts) : null);
-      ws.onclose = ev => { if (ev.code === 1013 && tries > 0 && !parts.length) { done = true; clearTimeout(timer); setTimeout(() => generate(text, tries - 1, key).then(resolve), 1200); } else end(parts.length ? Buffer.concat(parts) : null); };
+      ws.onclose = ev => { if (ev.code === 1013 && tries > 0 && !parts.length) { done = true; genActive = Math.max(0, genActive - 1); clearTimeout(timer); setTimeout(() => generate(text, tries - 1, key).then(resolve), 1200); } else end(parts.length ? Buffer.concat(parts) : null); };
     } catch { end(null); }
   });
 }
@@ -105,11 +106,18 @@ async function takesTest(text, key) {
   const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, '-'); H.send('voice-status', 'Hörtest: ' + n + ' Versionen von „' + text + '“ werden erzeugt und nacheinander gespielt ...');
   let chk = { ok: false }; for (let i = 0; i < 3 && !chk.ok; i++) { chk = await module.exports.check(10000); if (!chk.ok && i < 2) await new Promise(r => setTimeout(r, 1500)); }      // (a busy server answers slowly: three tries, 10 s each)
   if (!chk.ok) { const slow = /timeout|abort/i.test(String(chk.error || '')); const msg = slow ? 'Der Sprachserver antwortet nicht innerhalb von 10 Sekunden (vermutlich ist er gerade beschäftigt oder die Grafikkarte ist voll). Gleich nochmal versuchen.' : 'Der Sprachserver ist nicht erreichbar (' + String(chk.error || 'keine Verbindung') + '). Starte ihn oben mit „Start“ und warte auf „Server läuft“.'; H.send('voice-take', { error: msg }); H.send('voice-status', 'Hörtest nicht möglich: ' + msg); return false; }
+  pauseFill = true;
+  try {
+    for (let w = 0; genActive > 0 && w < 150; w++) { if (!w) H.send('voice-status', 'Der Server erzeugt gerade noch etwas im Hintergrund (Vorabeinlesen). Der Hörtest beginnt, sobald er frei ist ...'); await new Promise(r => setTimeout(r, 400)); }
+    return await takesRun(text, key, n, dir, stamp);
+  } finally { pauseFill = false; }
+}
+async function takesRun(text, key, n, dir, stamp) {
   H.send('voice-take', { start: true, n, text });
   const out = []; lastTakes = { key, text, takes: [] };
   for (let t = 0; t < n; t++) {
     H.send('voice-take', { making: t });
-    const pcm = await generate(text, 2, key); if (pcm && pcm.length) lastTakes.takes.push(pcm); if (!pcm || !pcm.length) { H.send('voice-status', 'Hörtest abgebrochen (kein Ton vom Server)'); H.send('voice-take', { error: 'Hörtest abgebrochen: der Server hat keinen Ton geliefert.' }); return false; }
+    const pcm = await generate(text, 5, key); if (pcm && pcm.length) lastTakes.takes.push(pcm); if (!pcm || !pcm.length) { H.send('voice-status', 'Hörtest abgebrochen (kein Ton vom Server)'); H.send('voice-take', { error: 'Hörtest abgebrochen: der Server hat keinen Ton geliefert.' }); return false; }
     const a = analyze(pcm), calm = score(pcm, 'calm'), live = score(pcm, 'lively'); out.push({ calm, live });
     const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(RATE, 24); h.writeUInt32LE(RATE * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
     try { fs.writeFileSync(path.join(dir, 'version' + (t + 1) + '_' + stamp + '.wav'), Buffer.concat([h, pcm])); } catch { /* optional */ }
@@ -212,7 +220,7 @@ async function idleFill() {
     for (const tpl of tplList()) for (const c of countries) items.push({ key: countryKey(c.id, tpl), text: countryText(c.name, tpl) });
     let made = 0;
     for (const it of items) {
-      if (!idle) break; while (busy || queue.length) { await new Promise(r => setTimeout(r, 400)); if (!idle) break; } if (!idle) break;
+      if (!idle) break; while (busy || queue.length || pauseFill) { await new Promise(r => setTimeout(r, 400)); if (!idle) break; } if (!idle) break;
       if (readCache(it.key)) continue;
       const pcm = await makeSound(it.text, +opts().voiceTakes || 3, it.key); if (pcm && pcm.length) { writeCache(it.key, pcm); made++; } else break;
     }
