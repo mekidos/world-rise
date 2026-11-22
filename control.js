@@ -1408,13 +1408,27 @@ if ($('optQuality') && api.getQuality) {
     $('tailGen').onclick = busyRun($('tailGen'), async () => { const r = await api.voiceIntro('tailGen', true); tailInfo(); if (!r || !r.ok) throw new Error((r && r.msg) || 'Nicht möglich.'); return 'Schlusssatz erzeugt und abgespielt'; });
     $('tailPlay').onclick = async () => { const r = await api.voiceIntro('tailPlay'); if (!r || !r.ok) toast((r && r.msg) || 'Nicht möglich.', true); };
     const botList = async () => {
-      const items = await api.voiceIntro('botNames', DEMO_USERS) || [], box = $('botNameList'); if (!box) return; box.textContent = '';
-      for (const it of items) { const b = document.createElement('button'); b.className = 'sec'; b.style.cssText = 'padding:2px 8px;' + (it.has ? 'border:1px solid #1f9d55' : 'opacity:.55'); b.textContent = (it.has ? '\u25B6 ' : '\u25CB ') + it.name; b.title = it.has ? 'Anhören (' + (it.ms / 1000).toFixed(1) + ' s)' : 'noch nicht erzeugt'; b.onclick = async () => { const r = await api.voiceIntro('botPlay', it.name); if (!r || !r.ok) toast((r && r.msg) || 'Nicht möglich.', true); }; box.appendChild(b); }
-      if ($('botTestStat')) $('botTestStat').textContent = items.filter(x => x.has).length + ' von ' + items.length + ' Bot-Namen erzeugt';
+      const items = await api.voiceIntro('botVariants', DEMO_USERS) || [], box = $('botNameList'); if (!box) return;
+      const sig = JSON.stringify(items); if (box._sig === sig) return; box._sig = sig; box.textContent = ''; box.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 10px;margin:4px 0';
+      let have = 0;
+      for (const it of items) {
+        const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:4px;flex-wrap:wrap'; const nm = document.createElement('b'); nm.style.cssText = 'min-width:62px;font-size:13px'; nm.textContent = it.name; row.appendChild(nm);
+        let any = false;
+        it.ms.forEach((ms, i) => {
+          const k = i + 1, lab = document.createElement('label'); lab.style.cssText = 'display:inline-flex;align-items:center;gap:2px;opacity:' + (ms ? 1 : .35) + ';padding:1px 4px;border-radius:6px;' + (it.chosen === k && ms ? 'background:#1f9d5555;outline:1px solid #1f9d55' : '');
+          const r = document.createElement('input'); r.type = 'radio'; r.name = 'bv_' + it.name; r.checked = it.chosen === k && !!ms; r.disabled = !ms; r.title = ms ? 'Diese Variante für ' + it.name + ' ins Spiel übernehmen' : 'noch nicht erzeugt';
+          r.onchange = async () => { const q = await api.voiceIntro('botChoose', it.name, k); if (q && q.ok) { toast(it.name + ': Variante ' + k + ' übernommen'); box._sig = ''; botList(); } else toast((q && q.msg) || 'Nicht möglich', true); };
+          const pl = document.createElement('button'); pl.className = 'sec'; pl.style.padding = '1px 7px'; pl.textContent = '\u25B6 ' + k; pl.disabled = !ms; pl.title = ms ? 'Anhören (' + (ms / 1000).toFixed(1) + ' s)' : 'noch nicht erzeugt';
+          pl.onclick = async () => { const q = await api.voiceIntro('botVarPlay', it.name, k); if (!q || !q.ok) toast((q && q.msg) || 'Nicht möglich', true); };
+          lab.append(r, pl); row.appendChild(lab); if (ms) any = true;
+        });
+        if (any) have++; box.appendChild(row);
+      }
+      if ($('botTestStat') && !$('botTestRand').classList.contains('busy')) $('botTestStat').textContent = have + ' von ' + items.length + ' Bot-Namen erzeugt (je 3 Varianten; Punkt anklicken = ins Spiel übernehmen)';
     };
     $('botFolder').onclick = async () => { const r = await api.voiceOpenBotFolder(DEMO_USERS); toast(r && r.count ? r.count + ' WAV-Dateien im Ordner (Namen, Schlusssatz, Einleitungen)' : 'Der Ordner ist noch leer: erst Namen erzeugen.', !(r && r.count)); };
     $('botTestRand').onclick = busyRun($('botTestRand'), async () => {
-      const have = (await api.voiceIntro('botNames', DEMO_USERS) || []).filter(x => x.has).map(x => x.name); if (!have.length) throw new Error('Noch kein Bot-Name erzeugt: erst „Namen der 20 Bots vorab erzeugen“ drücken.');
+      const have = (await api.voiceIntro('botVariants', DEMO_USERS) || []).filter(x => x.chosen && x.ms[x.chosen - 1]).map(x => x.name); if (!have.length) throw new Error('Noch kein Bot-Name erzeugt: erst „Namen der 20 Bots vorab erzeugen“ drücken.');
       const n = Math.max(1, Math.min(20, +$('botTestN').value || 3)), sel = rows.filter(r => r.cb.checked && !r.cb.disabled), src = sel.length ? { cands: sel.map(r => r.idx) } : null, order = have.slice().sort(() => Math.random() - 0.5).slice(0, n);
       for (let i = 0; i < order.length; i++) { $('botTestStat').textContent = 'Bot ' + (i + 1) + ' von ' + order.length + ': ' + order[i]; const r = await api.voiceIntro('test', 'greet', order[i], src); if (!r || !r.ok) throw new Error((r && r.msg) || 'Nicht möglich.'); await sleep((r.ms || 3000) + 900); }
       botList(); return order.length + ' Bots abgespielt: ' + order.join(', ');

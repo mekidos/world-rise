@@ -250,10 +250,34 @@ async function introTest(kind, name, src) {
 /** writes playable WAV copies of the bot names (and the closing sentence and the chosen introductions) into the folder stimme/test/wav */
 function exportBotWav(names) {
   const d = path.join(H.dir('stimme'), 'test', 'wav'); try { fs.mkdirSync(d, { recursive: true }); } catch { /* exists */ } let n = 0;
-  for (const raw of names) { const nm = cleanName(raw, opts().voiceBlock) || String(raw), p = readCache(nameKey4(nm), true); if (p) { try { fs.writeFileSync(path.join(d, 'name_' + slug(nm) + '.wav'), wavOf(trimSilence(p))); n++; } catch { /* skip */ } } }
+  for (const raw of names) { const nm = cleanName(raw, opts().voiceBlock) || String(raw), p = readCache(nameKey4(nm), true); if (p) { try { fs.writeFileSync(path.join(d, 'name_' + slug(nm) + '.wav'), wavOf(trimSilence(p))); n++; } catch { /* skip */ } } for (let k = 1; k <= BOT_VARIANTS; k++) { const v = botVarRead(nm, k); if (v) { try { fs.writeFileSync(path.join(d, 'name_' + slug(nm) + '_variante' + k + '.wav'), wavOf(trimSilence(v))); n++; } catch { /* skip */ } } } }
   const tp = readCache(tail().key); if (tp) { try { fs.writeFileSync(path.join(d, 'schlusssatz.wav'), wavOf(trimSilence(tp))); n++; } catch { /* skip */ } }
   let k = 0; for (const it of introLoad('greet')) { try { fs.writeFileSync(path.join(d, 'einleitung_' + (++k) + '.wav'), wavOf(trimSilence(it.pcm))); n++; } catch { /* skip */ } }
   return { dir: d, count: n };
+}
+// ---- bot names: three variants of each name; one of them is "the" name sound (chosen by rule at first, later by a click) ----
+const BOT_VARIANTS = 3;
+const varDir = () => path.join(testDir(), 'varianten');
+const varFile = (nm, k) => path.join(varDir(), slug(nm) + '_' + k + '.pcm');
+const choiceFile = () => path.join(varDir(), 'auswahl.json');
+const readChoices = () => { try { return JSON.parse(fs.readFileSync(choiceFile(), 'utf8')); } catch { return {}; } };
+function writeChoice(nm, k) { const c = readChoices(); c[slug(nm)] = k; try { fs.mkdirSync(varDir(), { recursive: true }); fs.writeFileSync(choiceFile(), JSON.stringify(c)); } catch { /* optional */ } }
+const botVarRead = (nm, k) => { try { const b = fs.readFileSync(varFile(nm, k)); return b.length ? b : null; } catch { return null; } };
+const botVarAll = nm => { for (let k = 1; k <= BOT_VARIANTS; k++) if (!botVarRead(nm, k)) return false; return !!readCache(nameKey4(nm), true); };
+/** makes the variants of one bot name (clean ones only), saves them, and puts the best one (by the chosen rule) in place as the name sound */
+async function botVariantsMake(nm) {
+  try { fs.mkdirSync(varDir(), { recursive: true }); } catch { /* exists */ }
+  const mode = selectMode(nameKey4(nm)); let best = 0, bestScore = -1e9, got = 0;
+  for (let k = 1; k <= BOT_VARIANTS; k++) {
+    if (botVarRead(nm, k)) { got++; continue; }
+    const g = await gen2(nm + '!', nameKey4(nm), null, null); if (!g.pcm || g.why) continue;
+    try { fs.writeFileSync(varFile(nm, k), g.pcm); got++; } catch { /* skip */ }
+  }
+  if (!got) return false;
+  for (let k = 1; k <= BOT_VARIANTS; k++) { const p = botVarRead(nm, k); if (!p) continue; const sc = score(p, mode === 'lively' ? 'lively' : 'calm'); if (sc > bestScore) { bestScore = sc; best = k; } }
+  const ch = readChoices()[slug(nm)], pick = ch && botVarRead(nm, ch) ? ch : best;
+  const p = botVarRead(nm, pick); if (p) { writeCache(nameKey4(nm), p, true); writeChoice(nm, pick); }
+  return true;
 }
 const it_silent = p => !!p.bgItem;
 /** one part of a sentence: from the saved sounds, or made by the server (and saved) */
@@ -342,7 +366,7 @@ function botName(raw) {
   return true;
 }
 function testInfo() { try { const f = fs.readdirSync(testDir()); let b = 0; for (const x of f) { try { b += fs.statSync(path.join(testDir(), x)).size; } catch { /* gone */ } } return { files: f.length, bytes: b }; } catch { return { files: 0, bytes: 0 }; } }
-async function testClear() { simSeen.clear(); botSeen.clear(); let n = 0, i = 0; try { for (const x of fs.readdirSync(testDir())) { try { await fs.promises.unlink(path.join(testDir(), x)); n++; } catch { /* in use */ } if (++i % 10 === 0) await new Promise(r => setImmediate(r)); } } catch { /* no folder */ } return n; }
+async function testClear() { simSeen.clear(); botSeen.clear(); let n = 0, i = 0; try { for (const x of fs.readdirSync(testDir())) { try { await fs.promises.rm(path.join(testDir(), x), { recursive: true, force: true }); n++; } catch { /* in use */ } if (++i % 10 === 0) await new Promise(r => setTimeout(r, 0)); } } catch { /* no folder */ } return n; }
 let idle = false, filling = false, stopT = null;
 const voiceOn = () => { const o = opts(); return !!(o.voiceFollow || o.voiceCountries || o.voiceBots || o.voiceBotsFollow || o.voiceBack); };
 /** a throw-away sentence: the first request after the start is slow (the model wakes up), so it is asked once beforehand */
@@ -513,17 +537,18 @@ module.exports = {
     if (op === 'botNames') return (Array.isArray(a) ? a : []).map(n => { const nm = cleanName(n, opts().voiceBlock) || String(n), p = readCache(nameKey4(nm), true); return { name: String(n), has: !!p, ms: p ? msOf(p) : 0 }; });
     if (op === 'botPlay') { const nm = cleanName(a, opts().voiceBlock) || String(a), p = readCache(nameKey4(nm), true); if (!p) return fail('Der Name „' + a + '“ ist noch nicht erzeugt (Knopf „Namen der 20 Bots vorab erzeugen“).'); playPcm(p); return { ok: true, ms: msOf(p) }; }
     if (op === 'botExport') return exportBotWav(Array.isArray(a) ? a : []);
+    if (op === 'botVariants') { const ch = readChoices(); return (Array.isArray(a) ? a : []).map(n => { const nm = cleanName(n, opts().voiceBlock) || String(n), vs = []; for (let k = 1; k <= BOT_VARIANTS; k++) { const p = botVarRead(nm, k); vs.push(p ? msOf(p) : 0); } return { name: String(n), ms: vs, chosen: ch[slug(nm)] || 0 }; }); }
+    if (op === 'botVarPlay') { const nm = cleanName(a, opts().voiceBlock) || String(a), p = botVarRead(nm, +b); if (!p) return fail('Diese Variante gibt es noch nicht (Knopf „Namen der 20 Bots vorab erzeugen“).'); playPcm(p); return { ok: true, ms: msOf(p) }; }
+    if (op === 'botChoose') { const nm = cleanName(a, opts().voiceBlock) || String(a), p = botVarRead(nm, +b); if (!p) return fail('Diese Variante gibt es nicht.'); writeCache(nameKey4(nm), p, true); writeChoice(nm, +b); return { ok: true }; }
     return null;
   },
   playTake(i) { if (!lastTakes || !lastTakes.takes[i]) return { ok: false, msg: 'Erst einen Hörtest machen.' }; const pcm = trimSilence(lastTakes.takes[i]); H.toGame('ctl', { type: 'voice', kind: '', mark: null, pcm, rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); return { ok: true, ms: Math.round(pcm.length / 2 / RATE * 1000) }; },
   /** the greeting sounds of the bots, the demo players and the viewer simulation (a test: kept in the folder stimme/test) */
-  async pregenTest(names, progress) {
+  async pregenTest(names, progress) {      // only the names of the bots (no sentence), three variants each: the best one by the chosen rule is taken first, the user can pick another with a click
     const list = [...new Set(names.map(x => cleanName(x, opts().voiceBlock)).filter(Boolean))]; let n = 0, fail = 0;
     const t = tail(); if (!readCache(t.key)) { const p = await makeSound(t.text, 1, t.key); if (p && p.length) writeCache(t.key, p); }
     for (const nm of list) {
-      const nkey = nameKey4(nm);      // (the name part for introduction + name: always made; the whole sentence only when no introductions are saved)
-      if (!readCache(nkey, true)) { const pcm = await makeSound(nm + '!', 1, nkey); if (pcm && pcm.length) writeCache(nkey, pcm, true); else { fail++; if (fail >= 3 && !n) return { done: 0, total: list.length, error: true }; } }
-      if (!introOn('greet')) { const np = nameOf(greetParts(nm)), key = np.key; if (!readCache(key, true)) { const pcm = await makeSound(np.text, 1, key); if (pcm && pcm.length) writeCache(key, pcm, true); } }
+      if (!botVarAll(nm)) { const r = await botVariantsMake(nm); if (!r) { fail++; if (fail >= 3 && !n) return { done: 0, total: list.length, error: true }; } }
       n++; progress && progress(n, list.length);
     }
     return { done: n, total: list.length, error: false };
