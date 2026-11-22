@@ -510,7 +510,9 @@ Next stop is {country}!</textarea>
       <canvas id="fpsChart" width="560" height="110" style="width:100%;max-width:560px;height:110px;background:#101018;border:1px solid var(--line);border-radius:6px"></canvas>
 </div></section>
 <section class="blk " data-blk="giftmon" data-title="Geschenke: Rosen und Monster"><div class="bb">
-      <p class="hint"><b>Rosen füllen die MON-Leiste:</b> jede Rose ist ein Punkt, auch eine Serie von Rosen zählt Rose für Rose mit. Ist die Leiste voll (die Zahl stellst du im Block „MON-Balken“ ein), kommt das Glücksrad. Das Wort MON im Chat zählt nicht mehr. <b>Ein bestimmtes Geschenk ruft sofort ein Monster:</b> dann kommt kein Glücksrad, sondern gleich das gewählte Monster, das den Planeten zerstört.</p>
+      <p class="hint"><b>Rosen füllen die MON-Leiste:</b> jede Rose ist ein Punkt, auch eine Serie von Rosen zählt Rose für Rose mit. Ist die Leiste voll (die Zahl stellst du gleich hier darunter ein), kommt das Glücksrad. Das Wort MON im Chat zählt nicht mehr. <b>Ein bestimmtes Geschenk ruft sofort ein Monster:</b> dann kommt kein Glücksrad, sondern gleich das gewählte Monster, das den Planeten zerstört.</p>
+      <b class="eh">Rosen bis zum Glücksrad</b>
+      <div class="row"><input type="number" id="monNeed" min="1" max="100000" value="100" style="width:90px"> <span>Rosen füllen die Leiste auf 100 %, dann startet das Glücksrad</span></div>
       <b class="eh">Geschenke, die ein Monster rufen</b>
       <div class="row"><span>Geschenk 1 (Name enthält)</span><input type="text" data-xo="monGift1Name" value="Corgi" placeholder="z. B. Corgi" style="width:130px"><span>ruft sofort</span><select data-xo="monGift1Kind"><option value="off">nichts</option><option value="kraken">Auge mit Tentakeln</option><option value="golem">Golem</option><option value="worm">Riesenwurm</option><option value="maw" selected>Schlund</option><option value="frost">Frost-Kristallwesen</option><option value="meteor">Meteor</option><option value="station">Kampfstation (Death Star)</option><option value="hero">Superheld</option><option value="cat">Lucky Cat</option></select><button class="sec" data-mgtest="1">Test: Geschenk schenken</button></div>
       <div class="row"><span>Geschenk 2 (Name enthält)</span><input type="text" data-xo="monGift2Name" value="" placeholder="z. B. Corgi" style="width:130px"><span>ruft sofort</span><select data-xo="monGift2Kind"><option value="off" selected>nichts</option><option value="kraken">Auge mit Tentakeln</option><option value="golem">Golem</option><option value="worm">Riesenwurm</option><option value="maw">Schlund</option><option value="frost">Frost-Kristallwesen</option><option value="meteor">Meteor</option><option value="station">Kampfstation (Death Star)</option><option value="hero">Superheld</option><option value="cat">Lucky Cat</option></select><button class="sec" data-mgtest="2">Test: Geschenk schenken</button></div>
@@ -518,7 +520,7 @@ Next stop is {country}!</textarea>
       <b class="eh">Test: MON-Leiste mit Rosen</b>
       <div class="status" id="gmState">MON-Leiste: wartet auf das Spiel ...</div>
       <div class="row"><button class="sec" data-gmrose="1">+ 1 Rose</button><button class="sec" data-gmrose="5">+ 5 Rosen</button><button class="sec" data-gmrose="10">+ 10 Rosen</button><button class="sec" data-gmrose="series">10 Rosen als Serie</button><button class="sec" id="gmReset">Leiste leeren</button></div>
-      <p class="hint">Jeder Klick zählt zur Leiste dazu (mehrmals klicken addiert). Bei „Serie“ kommen zehn Rosen nacheinander, wie bei einer Serie im Live. Die Leiste siehst du im Spielfenster (sie blendet sich bei jedem Punkt für kurze Zeit ein). Läuft gerade keine Runde, zählt nichts. Mit „Test: Geschenk schenken“ geht das eingetragene Geschenk durch denselben Weg wie ein echtes.</p>
+      <p class="hint">Jeder Klick zählt zur Leiste dazu (mehrmals klicken addiert). Bei „Serie“ kommen zehn Rosen auf einmal an und ticken Punkt für Punkt in die Leiste, genau wie bei einer Serie im Live. Zwei Sekunden nachdem die Leiste verschwindet, zeigt eine Hinweisleiste „Monster = Geschenk“ für zwei Sekunden, welches Geschenk welches Monster ruft. Die Leiste siehst du im Spielfenster (sie blendet sich bei jedem Punkt für kurze Zeit ein). Läuft gerade keine Runde, zählt nichts. Mit „Test: Geschenk schenken“ geht das eingetragene Geschenk durch denselben Weg wie ein echtes.</p>
 </div></section>
 <section class="blk " data-blk="duel2" data-title="Duell-Balken: neue Zusätze"><div class="bb">
       <p class="hint">Vier Zusätze für den Duell-Balken (Platz 1 gegen Platz 2). Der Balken selbst wird bei „Spielideen“ eingeschaltet. Jeder Zusatz lässt sich einzeln an- und ausschalten.</p>
@@ -722,8 +724,7 @@ Next stop is {country}!</textarea>
 </div></section>
 <section class="blk " data-blk="monbar" data-title="MON-Balken (Auslöser für das Glücksrad)"><div class="bb">
       <label class="sw"><input type="checkbox" class="flag" data-flag="monBar" checked><span class="tr"><i></i></span><em>MON-Balken im Spiel zeigen: er füllt sich mit Rosen, jede Rose ist ein Punkt (das Wort MON tippen zählt nicht mehr)</em></label>
-      <label>Wie viele Rosen, bis der Balken 100 % hat?</label>
-      <div class="row"><input type="number" id="monNeed" min="1" max="100000" value="100" style="width:90px"> <span>Rosen, dann startet das Glücksrad</span></div>
+      <p class="hint">Wie viele Rosen es bis zum Glücksrad braucht, stellst du im Block „Geschenke: Rosen und Monster“ (Tab „1“) ein.</p>
       <div class="row" style="display:none"><input type="number" id="monGap" min="0" max="3600" value="0" style="width:90px"></div>
       <label class="sw"><input type="checkbox" class="flag" data-flag="monReset" checked><span class="tr"><i></i></span><em>Der Balken beginnt mit jeder neuen Runde bei 0</em></label>
       <label>Zum Testen</label>

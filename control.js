@@ -1389,7 +1389,7 @@ if ($('optQuality') && api.getQuality) {
   window.__monState = show;
   document.querySelectorAll('[data-gmrose]').forEach(b => { b.onclick = () => {
     if (b.dataset.gmrose !== 'series') { api.ctl({ type: 'monGift', n: +b.dataset.gmrose, user: 'Du', uid: 'test-rose' }); return; }
-    let i = 0; clearInterval(timer); timer = setInterval(() => { api.ctl({ type: 'monGift', n: 1, user: 'Du', uid: 'test-rose' }); if (++i >= 10) clearInterval(timer); }, 280);
+    api.ctl({ type: 'monGift', n: 10, user: 'Du', uid: 'test-rose' });
   }; });
   if ($('gmReset')) $('gmReset').onclick = () => api.ctl({ type: 'monReset' });
   document.querySelectorAll('[data-mgtest]').forEach(b => { b.onclick = () => { const i = b.dataset.mgtest, f = document.querySelector('[data-xo="monGift' + i + 'Name"]'), name = (f && f.value.trim()) || ''; if (!name) { if (state) state.textContent = 'Erst den Namen des Geschenks eintragen.'; return; } api.testGift({ user: 'Du', gift: name, diamonds: 1, count: 1 }); }; });

@@ -104,7 +104,19 @@ function applyLook() {
 const mon = { n: 0, seen: new Map(), who: new Map() };      // who: viewers that typed MON (uid -> {name, avatar, real})      // the MON bar: how often the word was typed, and when each viewer typed it last
 let monUntil = 0;      // the MON bar is only there for 2 s: when somebody types MON, and once a minute as a reminder
 function monShow() { if (!hud) return; if (opts.flags.monBar && round.state === 'play' && !editing && !round.doomed && performance.now() < monUntil) hud.setMon(mon.n, opts.mon.need); else hud.setMon(null); }
-function monFlash() { monUntil = performance.now() + 2800; monShow(); setTimeout(monShow, 2850); }      // 2 s fully there + a soft fade in and out
+let monHintT = 0, monHintOff = 0;
+function monFlash() { monUntil = performance.now() + 2800; monShow(); setTimeout(monShow, 2850); clearTimeout(monHintT); monHintT = setTimeout(monHintShow, 4850); }      // (2 s after the bar is gone, the hint strip "monster = gift" stands there for 2 s)
+function monHintShow() {
+  if (!hud || !opts.flags.monBar || round.state !== 'play' || editing || round.doomed || (wheel && wheel.isBusy()) || performance.now() < monUntil) return;
+  const items = [];
+  for (let i = 1; i <= 3; i++) {
+    const name = String(opts.x['monGift' + i + 'Name'] || '').trim(), kind = opts.x['monGift' + i + 'Kind']; if (!name || !kind || kind === 'off') continue;
+    let icon = ''; try { icon = drawnIconURL(kind) || ''; } catch (e) { /* emoji instead */ }
+    items.push({ icon, emoji: '\u{1F47E}', gift: giftEmoji(name) });
+  }
+  if (!items.length) return;
+  hud.monHint(items); clearTimeout(monHintOff); monHintOff = setTimeout(() => hud.monHint(null), 2000);
+}      // 2 s fully there + a soft fade in and out
 setInterval(() => { if (round.state === 'play' && !round.doomed && !(wheel && wheel.isBusy())) monFlash(); }, 60000);
 /** a viewer typed MON (or the test button adds some); at 100 % the wheel of fortune starts */
 function monAdd(k = 1, uid = null) {
@@ -118,9 +130,19 @@ function monAdd(k = 1, uid = null) {
 }
 /** the state of the MON bar for the settings window (live display in the test block) */
 function monSync() { try { api.ctl({ type: 'monState', n: mon.n, need: opts.mon.need }); } catch (e) { /* optional */ } }
+let roseQ = 0, roseTimer = 0;
+/** the roses tick into the bar one by one: every rose is one visible point (faster when it is a big series) */
+function roseTick() {
+  roseTimer = 0; if (roseQ <= 0) return;
+  if (!monAdd(1)) { roseQ = 0; return; }
+  roseQ--; if (mon.n >= opts.mon.need) { roseQ = 0; return; }
+  if (roseQ > 0) roseTimer = setTimeout(roseTick, roseQ > 40 ? 60 : roseQ > 15 ? 120 : 250);
+}
 /** roses fill the MON bar (every rose one point): n roses of a viewer; the viewer's picture goes into the wheel's black screen */
 function monGiftAdd(n, user, uid, avatarUrl) {
-  const ok = monAdd(Math.max(1, Math.round(+n || 1)));
+  const k = Math.max(1, Math.round(+n || 1));
+  const ok = !!opts.flags.monBar && round.state === 'play' && !round.doomed && !(wheel && wheel.isBusy());
+  if (ok) { roseQ = Math.min(opts.mon.need, roseQ + k); if (!roseTimer) roseTick(); }
   if (ok && (user || uid)) { const key = String(uid || user), rec = mon.who.get(key) || { name: user || 'Viewer', avatar: null, real: true }; mon.who.set(key, rec); if (avatarUrl && !rec.avatar) avatarFor({ avatar: avatarUrl }).then(a => { if (a) rec.avatar = a; }).catch(() => {}); }
   return ok;
 }
@@ -572,7 +594,7 @@ setInterval(() => { try { sim.tick(); } catch (e) { console.error(e); } }, 250);
 
 // ---- rounds ----
 function startRound(forceLets) {
-  standbyOn = false;
+  standbyOn = false; if (hud) hud.rankBig(false); roseQ = 0;
   const fromResults = round.state === 'results' || forceLets === true; if (hitFx) hitFx.reloadExtras();      // (forceLets: after the wait for likes the round starts like after a result screen, with "LET'S GO")
   hud.hideTimerBox(false); round.lastRound = false;
   roundSeq++; try { localStorage.setItem('roundSeq', String(roundSeq)); } catch { /* storage not available */ }
@@ -683,6 +705,7 @@ function timeUp() {
   setTimeout(() => { if (round.state === 'over' && round.no === no) endRound(); }, 2150);
 }
 function endRound() {
+  if (hud) hud.rankBig(false);
   if (round.state !== 'play' && round.state !== 'over') return;
   round.lastTick = -1;
   round.lastRound = shouldEnd(); if (round.lastRound) hud.hideTimerBox(true);      // the game ends after this round: the result is shown, but no counter for a next round
@@ -1264,13 +1287,14 @@ function doom(kind = 'station') {
   const no = round.no, still = () => round.no === no && (round.state === 'play' || round.state === 'over');
   const afterBoom = () => {      // the globe bursts: GAME OVER stands there for about two seconds, after doomSec seconds the globe puts itself together again and the result screen follows
     if (round.no !== no || round.state !== 'play') return;
-    round.state = 'over'; flushQueue(); hud.setHint('stop'); hud.setTimer(0); hud.setDouble(false); hud.setMon(null);
+    round.state = 'over'; flushQueue(); hud.setHint('stop'); hud.setTimer(0); hud.setDouble(false); hud.setMon(null); clearTimeout(monHintT); hud.monHint(null); roseQ = 0;
     hud.gameOver((x, y, col) => hitFx.pop(x, y, col, 9), opts.overOut); sfx('lead');
     if (scores.size === 0) { setTimeout(() => { if (round.no === no && round.state === 'over') startRound(); }, 5000); return; }      // nobody scored: no ranking and no podium, the next game starts 5 seconds after the burst (the pieces fly together again in startRound)
+    setTimeout(() => { if (round.no === no && round.state === 'over') hud.rankBig(true); }, 1200);      // the list of top countries steps forward, big like the result table
     setTimeout(() => {
       if (round.no !== no || round.state !== 'over') return;
       if (globe.rebuild()) sfx('rebuild');
-      setTimeout(() => { if (round.no === no && round.state === 'over') endRound(); }, 2900);
+      setTimeout(() => { if (round.no === no && round.state === 'over') endRound(); }, 2900 + 3000);      // (stands big for at least 3 s before the result table comes)
     }, opts.doomSec * 1000);
   };
   const pops = () => { for (let i = 0; i < 7; i++) setTimeout(() => hitFx.pop(0.5 + rndBetween(-0.22, 0.22), 0.5 + rndBetween(-0.13, 0.13), ['#ffffff', '#ffb347', '#ff5a1a', '#ffe066'][i % 4], 22), i * 70); };

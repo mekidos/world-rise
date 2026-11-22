@@ -147,6 +147,12 @@ const CSS = `
   .monbar .mb-n { display:block; text-align:center; font:900 2.4vw "Segoe UI",sans-serif; font-style:normal; color:#fff; margin-top:0.3vw; text-shadow:0 0.2vw 0.5vw #000; }
   .monbar.hot .sk b { animation:mbHot .5s ease-in-out infinite alternate; }
   .monbar.pulse { animation:mbPulse .6s ease-out; }
+  .monbar .mb-hint { display:none; }
+  .monbar.hint .mb-top, .monbar.hint .mb-skulls, .monbar.hint .mb-n { display:none; }
+  .monbar.hint .mb-hint { display:flex; flex-direction:column; align-items:center; gap:1vw; padding:1.2vw 3vw; background:#1a1f38dd; border:0.25vw solid #ffffff33; border-radius:3vw; }
+  .monbar .mb-hint .pr { display:flex; align-items:center; justify-content:center; gap:2.4vw; font:900 6.4vw "Segoe UI",sans-serif; color:#fff; line-height:1; }
+  .monbar .mb-hint .pr i { font-style:normal; color:#ffd84a; } .monbar .mb-hint .pr img { width:8vw; height:8vw; object-fit:contain; } .monbar .mb-hint .pr s { text-decoration:none; font-size:6.4vw; }
+  .rk.big { translate:var(--bx,-8vw) var(--by,12vh); scale:var(--bs,1.7); transform-origin:100% 0; transition:translate 1s cubic-bezier(.2,.8,.3,1), scale 1s cubic-bezier(.2,.8,.3,1), opacity .3s; z-index:30; }
   @keyframes mbHot { from { filter:brightness(1); } to { filter:brightness(1.6); } }
   @keyframes mbPulse { 0% { transform:translateX(-50%) scale(1.07); border-color:#ff2040; background:#3a0a14f2; box-shadow:0 0 5vw 1.8vw #ff1030, 0 0 0 0.5vw #ff2040, inset 0 0 3vw #ff1030aa; } 55% { transform:translateX(-50%) scale(1.02); border-color:#ff2040; box-shadow:0 0 3vw 1vw #ff1030aa, 0 0 0 0.35vw #ff2040; } 100% { transform:translateX(-50%) scale(1); } }
   .rd-x2 { position:absolute; left:50%; top:22.6%; transform:translateX(-50%); padding:0.3vw 2vw 0.5vw; border-radius:1.6vw; font:900 2.6vw "Segoe UI",sans-serif; white-space:nowrap; display:none;
@@ -403,7 +409,7 @@ export function createRoundHud(hud) {
   duel.innerHTML = '<div class="b"></div><div class="a"></div><div class="mid"></div><div class="gp"></div><div class="t l"><span></span><em></em><i></i><div class="fans"></div></div><div class="t r"><div class="fans"></div><b class="bonus">x2</b><i></i><em></em><span></span></div>';
   duel.querySelectorAll('i').forEach(e => { e.style.fontStyle = 'normal'; });
   const monEl = document.createElement('div'); monEl.className = 'monbar';
-  const MON_HTML = '<div class="mb-top"><b>Send Roses \u{1F339} to summon the Wheel of DOOM</b></div><div class="mb-skulls">' + '<s class="sk"><b></b></s>'.repeat(10) + '</div><em class="mb-n">0 / 100</em>';
+  const MON_HTML = '<div class="mb-top"><b>Send Roses \u{1F339} to summon the Wheel of DOOM</b></div><div class="mb-skulls">' + '<s class="sk"><b></b></s>'.repeat(10) + '</div><em class="mb-n">0 / 100</em><div class="mb-hint"></div>';
   const paintMon = (p, txt) => { monEl.querySelectorAll('.sk b').forEach((q, i) => q.style.setProperty('--f', (Math.max(0, Math.min(1, p * 10 - i)) * 100) + '%')); monEl.querySelector('.mb-n').textContent = txt; };
   monEl.innerHTML = MON_HTML;
   hud.append(head, duel, timerBox, hurry, x2, monEl);
@@ -574,10 +580,24 @@ export function createRoundHud(hud) {
     setDouble(on) { x2.classList.toggle('on', !!on); },
     /** the MON bar: n of need words typed; n = null hides it */
     setMon(n, need) {
-      if (n == null) { monEl.classList.remove('on', 'hot'); return; }
+      if (n == null) { if (!monEl.classList.contains('hint')) monEl.classList.remove('on', 'hot'); return; }
+      monEl.classList.remove('hint');
       const p = Math.max(0, Math.min(1, n / Math.max(1, need)));
       monEl.classList.add('on'); paintMon(p, n + ' / ' + need); monEl.classList.toggle('hot', p >= 0.8);
     },
+    /** the hint strip "monster = gift": items [{icon (picture or ''), emoji, gift}] in the place of the MON bar */
+    monHint(items) {
+      if (!items) { if (monEl.classList.contains('hint')) monEl.classList.remove('on', 'hint'); return; }
+      const box = monEl.querySelector('.mb-hint'); box.textContent = '';
+      for (const it of items) {
+        const p = document.createElement('div'); p.className = 'pr';
+        if (it.icon) { const im = document.createElement('img'); im.src = it.icon; p.appendChild(im); } else { const s = document.createElement('s'); s.textContent = it.emoji || '\u{1F47E}'; p.appendChild(s); }
+        const e = document.createElement('i'); e.textContent = '='; const g = document.createElement('s'); g.textContent = it.gift || '\u{1F381}'; p.append(e, g); box.appendChild(p);
+      }
+      monEl.classList.add('on', 'hint'); monEl.classList.remove('hot');
+    },
+    /** the ranking list steps forward (big, like the result table) */
+    rankBig(on) { rank.classList.toggle('big', !!on); },
     monPulse() { monEl.classList.remove('pulse'); void monEl.offsetWidth; monEl.classList.add('pulse'); },      // every MON: only the box lights up red
     /** a, b: {id, name, iso2, pts} of the two leading countries, or nothing to hide the bar */
     setDuel(a, b, ex = {}) {
