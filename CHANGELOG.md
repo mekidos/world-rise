@@ -9,6 +9,7 @@ Quelle: `git log` (176 Commits, 16.11.2026 bis 22.11.2026), Branch `main`. Neues
 - Prüfberichte: `pruefung/Pruefbericht-2026-11-19.md`, `pruefbericht/Pruefbericht_2026-11-22.md`, `…_Behebung.md`.
 
 ## 22.11.2026 (33 Commits)
+- **Reparaturauftrag (Build 57):** Konto-Speichern mit Höchstintervall und Speichern beim Schließen, Pakete ohne lokale Daten, Tagesstatistik sicher gelesen/geschrieben, `Spiel starten.cmd` mit Rückfall, Verbindungsversuche mit eigener Kennung, Statistikpfad über `WR_DATADIR`, Testdaten-Löschen trennt kein Geschenk mehr. Protokoll: `pruefbericht/Reparaturauftrag_2026-11-22_Protokoll.md`. Android ausgenommen.
 - `cd18cc1` **Prüfung:** sicheres Schreiben mit Sicherung und Wiederherstellung (`safefile.js`), Löschen mit Rückfrage, Wolkenliste beim Start, Schlusssatz-Feld zurück, Alt-Code der Sprache entfernt, Effekte-Prüfzeile, Bots nicht in der Top 10, Schlitten-Symbol ohne Bild, Einstellungen in eigenem Ordner `einstellungen/`, Fehler bei der „Fertig“-Meldung der Bausteine.
 - `d556fe1` Sonderereignisse blenden das HUD sanft aus, Weihnachtsmann-Zeit exakt, Dank-Banner nur für bekannte Geschenke, „Gift Points“-Banner entfernt, Rangliste dreht um 180° auf die Spieler-Rückseite, „volle Breite“ an der Stelle des Blocks, Pfeil nach unten.
 - `6e9f133` Auftritt-Sperre gegen Zoom beim Monster, große Liste am Rundenende, Winkel der Spitzenführer-Einblendung, Begrüßung beim ersten gültigen Land, Lautstärke angleichen, **Spielerkonto** mit Befehlen `santa`/`monster` und Top 10.

@@ -499,15 +499,18 @@ $('giftBtn').onclick = () => demoGiftSend();
 let chatOn = false, autoChat = false, retryTimer = null, connecting = false;
 cfgReady.then(c => { $('user').value = c.user || ''; if ($('user').value.trim()) startAutoChat(); });
 function setChatUi(on) { chatOn = on; $('chatBtn').textContent = on ? 'Chat trennen' : 'Chat verbinden'; }
+let connAttempt = 0;      // each attempt has a number; the answer of an old (cancelled) attempt is ignored
 async function tryConnect() {
   if (connecting || chatOn || !autoChat) return;
   const name = $('user').value.trim();
   if (!name) { $('chatStatus').textContent = 'Trage deinen TikTok-Nutzernamen ein, dann verbindet sich der Chat automatisch'; return; }
-  connecting = true;
+  connecting = true; const my = ++connAttempt;
   $('chatStatus').textContent = 'Verbinde...';
   const r = await api.startChat(name);
+  if (my !== connAttempt) return;      // (cancelled or replaced meanwhile)
   connecting = false;
   if (r.ok) { setChatUi(true); return; }
+  if (r.cancelled) return;
   $('chatStatus').textContent = r.error + ' Neuer Versuch in 15 Sekunden.';
   clearTimeout(retryTimer);
   if (autoChat) retryTimer = setTimeout(tryConnect, 15000);
@@ -516,7 +519,7 @@ function startAutoChat() { autoChat = true; clearTimeout(retryTimer); tryConnect
 $('chatBtn').onclick = async () => {
   api.saveConfig({ user: $('user').value });
   if (chatOn || autoChat) {
-    autoChat = false; clearTimeout(retryTimer);
+    autoChat = false; clearTimeout(retryTimer); connAttempt++; connecting = false;      // (a running attempt is cancelled: its answer no longer counts)
     await api.stopChat(); setChatUi(false);
     $('chatStatus').textContent = 'Chat getrennt (automatisches Verbinden ist aus)';
     return;

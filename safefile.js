@@ -23,4 +23,4 @@ function writeJson(f, obj, pretty) {
   fs.renameSync(tmp, f);
   try { fs.copyFileSync(f, f + '.bak'); } catch { /* optional */ }      // (the backup is always the newest good version)
 }
-module.exports = { readJson, writeJson, setNotifier: fn => { notifier = fn; } };
+module.exports = { readJson, writeJson, keepBroken, setNotifier: fn => { notifier = fn; } };

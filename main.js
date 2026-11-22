@@ -362,7 +362,7 @@ ipcMain.on('vol', (_e, v) => { writeCfg({ musicVol: v.music, sfxVol: v.sfx }); t
 // ---------- Statistics: one file per calendar day in the folder "stats" ----------
 // Each round ("session") is stored with viewers, active players and all gifts.
 function statsDir() {
-  const dir = path.join(app.isPackaged ? path.resolve(path.dirname(process.execPath), '..', '..') : __dirname, 'stats');
+  const dir = path.join(process.env.WR_DATADIR || (app.isPackaged ? path.resolve(path.dirname(process.execPath), '..', '..') : __dirname), 'stats');      // (WR_DATADIR: tests keep their statistics in their own folder)
   try { fs.mkdirSync(dir, { recursive: true }); fs.accessSync(dir, fs.constants.W_OK); return dir; }
   catch { const d = path.join(app.getPath('userData'), 'stats'); fs.mkdirSync(d, { recursive: true }); return d; }
 }
@@ -547,8 +547,16 @@ ipcMain.handle('monsters:add', async () => {
 ipcMain.handle('folder:show', (_e, kind, name) => { const f = kind === 'custom' ? path.join(customDir(), path.basename(String(name))) : (extraFile(cleanName(name)) || path.join(extraDir(cleanName(name)), 'x.svg')); if (fs.existsSync(f)) shell.showItemInFolder(f); else shell.openPath(path.dirname(f)); return true; });
 ipcMain.handle('folder:open', (_e, name) => shell.openPath(name === 'custom' ? customDir() : name === 'toene' ? userDir('toene') : name === 'export' ? userDir('export') : userDir(name === 'monsters' ? 'monsters' : 'extras')));
 const dayFile = key => path.join(statsDir(), key + '.json');
-function readDay(key) { try { return JSON.parse(fs.readFileSync(dayFile(key), 'utf8')); } catch { return { date: key, sessions: [] }; } }
-function writeDay(day) { fs.writeFileSync(dayFile(day.date), JSON.stringify(day, null, 1)); }
+// Reading: only a MISSING file is a new day. A damaged or wrongly structured file is kept (".broken-<time>"), the verified backup is used if there is one, and the user is told.
+function readDay(key) {
+  const f = dayFile(key), r = safe.readJson(f);
+  if (r.status === 'missing') return { date: key, sessions: [] };
+  if (r.data && Array.isArray(r.data.sessions)) return r.data;
+  const kept = r.data ? safe.keepBroken(f) : '';      // (readable JSON but not a day file: also kept; a damaged file was already kept by readJson)
+  if (r.data) noticeUser('Die Statistik-Datei „' + key + '.json“ hatte eine unerwartete Form. Sie wurde aufbewahrt (' + path.basename(kept || f) + '), der Tag beginnt neu.');
+  return { date: key, sessions: [] };
+}
+function writeDay(day) { try { safe.writeJson(dayFile(day.date), day, true); return true; } catch (e) { noticeUser('Die Statistik konnte nicht gespeichert werden: ' + (e && e.message || e)); return false; } }
 let lastViewers = 0;
 let chatLive = false;  // connected to a real TikTok LIVE right now
 let cur = null;        // the round that is running: collects viewers and gifts
@@ -600,7 +608,8 @@ function shownDay(key) {
   return { date: key, sessions: [...day.sessions, ...mem].sort((a, b) => a.start - b.start) };
 }
 ipcMain.on('sim:viewers', (_e, n) => { if (!chatLive) lastViewers = Math.max(0, Math.round(+n || 0)); });      // the viewer simulation reports an invented number of viewers (only without a real LIVE)
-ipcMain.handle('stats:clearTest', () => { memDays.clear(); saved = null; return true; });
+ipcMain.on('stats:testLive', (_e, on, withGift) => { if (!process.env.WR_DATADIR) return; chatLive = !!on; if (cur && on) cur.live = true; if (withGift) recordGift({ t: Date.now(), uid: '1111111', user: 'Echt', gift: 'Rose', giftId: '1', count: 1, diamonds: 1, test: false }); });      // (test hook: only with WR_DATADIR; pretends a real LIVE / a real gift)
+ipcMain.handle('stats:clearTest', () => { memDays.clear(); if (saved) saved.mem = null; return true; });      // (only the test part of the reference is reset: a late real gift still finds its round)
 ipcMain.on('stats:testGift', (_e, g) => recordGift({ t: Date.now(), uid: 'test', user: g?.user || 'Test-Zuschauer', gift: g?.gift || 'Rose', giftId: '0', count: g?.count || 1, diamonds: g?.diamonds ?? 1, test: true }));
 ipcMain.handle('stats:days', () => {
   const out = {};
@@ -717,6 +726,7 @@ ipcMain.handle('voice:openBotFolder', async (_e, names) => { const r = await voi
 const kontoFile = () => path.join(userDir('konto'), 'konto.json');
 ipcMain.handle('konto:load', () => { const r = safe.readJson(kontoFile()); return r.data && typeof r.data === 'object' ? r.data : {}; });
 ipcMain.on('konto:save', (_e, o) => { try { safe.writeJson(kontoFile(), o && typeof o === 'object' ? o : {}); } catch (e) { noticeUser('Die Punktekonten konnten nicht gespeichert werden: ' + (e && e.message || e)); } });
+ipcMain.on('konto:saveSync', (e, o) => { let ok = false; try { safe.writeJson(kontoFile(), o && typeof o === 'object' ? o : {}); ok = true; } catch (err) { noticeUser('Die Punktekonten konnten nicht gespeichert werden: ' + (err && err.message || err)); } e.returnValue = ok; });      // on closing: the game waits for the result
 ipcMain.on('voice:hello', (_e, n) => { try { voice.hello(String(n || '')); } catch { /* optional */ } });
 ipcMain.handle('voice:playTake', (_e, i) => voice.playTake(+i || 0));
 ipcMain.handle('voice:keepTake', (_e, i) => voice.keepTake(+i || 0));
@@ -728,11 +738,13 @@ ipcMain.handle('voice:pregen', () => voice.pregen((d, t) => send('voice-progress
 // ---------- Chat ----------
 async function startChat(username) {
   stopChat(true);
-  const { TikTokLiveConnection, WebcastEvent, ControlEvent } = require('tiktok-live-connector');
+  const { TikTokLiveConnection, WebcastEvent, ControlEvent } = (process.env.WR_DATADIR && process.env.WR_FAKETIKTOK) ? require(process.env.WR_FAKETIKTOK) : require('tiktok-live-connector');      // (WR_FAKETIKTOK: a stand-in connection for tests, only together with WR_DATADIR)
   username = String(username || '').replace(/^@/, '').trim().toLowerCase(); // TikTok handles are lowercase
   if (!username) throw new Error('Kein TikTok-Nutzername eingetragen.');
-  tiktok = new TikTokLiveConnection(username, {});
-  tiktok.on(WebcastEvent.CHAT, d => {
+  // Every attempt has its own connection object. Messages and results of an old (cancelled or replaced) attempt are ignored and that connection is closed.
+  const conn = new TikTokLiveConnection(username, {}); tiktok = conn;
+  const on = (ev, fn) => conn.on(ev, (...a) => { if (conn === tiktok) fn(...a); });
+  on(WebcastEvent.CHAT, d => {
     // tiktok-live-connector v2: the text is in `content` (older versions used `comment`)
     const u = d.user || {};
     try { const nm = u.nickname || u.displayId || u.uniqueId || ''; voice.noteName(nm); } catch { /* optional */ }
@@ -745,17 +757,17 @@ async function startChat(username) {
       text: String(d.content ?? d.comment ?? '')
     });
   });
-  tiktok.on(ControlEvent.DISCONNECTED, () => { chatLive = false; send('chat-status', 'Chat getrennt'); send('viewers', null); lastViewers = 0; });
-  tiktok.on(ControlEvent.ERROR, e => send('chat-status', 'Chat-Fehler: ' + (e?.info || e?.message || String(e))));
-  tiktok.on(WebcastEvent.ROOM_USER, d => {
+  on(ControlEvent.DISCONNECTED, () => { chatLive = false; send('chat-status', 'Chat getrennt'); send('viewers', null); lastViewers = 0; });
+  on(ControlEvent.ERROR, e => send('chat-status', 'Chat-Fehler: ' + (e?.info || e?.message || String(e))));
+  on(WebcastEvent.ROOM_USER, d => {
     lastViewers = Number(d.total ?? d.viewerCount ?? 0);
     send('viewers', { count: lastViewers, visitors: Number(d.totalUser ?? 0) });
   });
-  tiktok.on(WebcastEvent.FOLLOW, d => { /* the greeting now comes with the first valid country name of a player (voice.hello) */ });      // a new follower is greeted by voice
-  tiktok.on(WebcastEvent.MEMBER, d => { try { const u = d.user || {}; voice.noteName(u.nickname || u.displayId || u.uniqueId || ''); } catch { /* optional */ } });      // someone enters the live room: the name is known before the first message
-  tiktok.on(WebcastEvent.LIKE, d => { toGame('ctl', { type: 'likes', add: Math.max(1, Number(d.likeCount) || 1), total: Number(d.totalLikeCount) || 0 }); });      // taps on the screen
+  on(WebcastEvent.FOLLOW, d => { /* the greeting now comes with the first valid country name of a player (voice.hello) */ });      // a new follower is greeted by voice
+  on(WebcastEvent.MEMBER, d => { try { const u = d.user || {}; voice.noteName(u.nickname || u.displayId || u.uniqueId || ''); } catch { /* optional */ } });      // someone enters the live room: the name is known before the first message
+  on(WebcastEvent.LIKE, d => { toGame('ctl', { type: 'likes', add: Math.max(1, Number(d.likeCount) || 1), total: Number(d.totalLikeCount) || 0 }); });      // taps on the screen
   const roseStreaks = new Map();      // viewer + gift -> how many roses of the row were counted already
-  tiktok.on(WebcastEvent.GIFT, d => {
+  on(WebcastEvent.GIFT, d => {
     // gifts that can be sent in a row ("combo") report every step: count them once, when the row has ended
     const gift = d.gift || {}, combo = gift.combo || gift.type === 1;
     if (/rose/i.test(String(gift.name || ''))) {      // the MON bar: every single rose is one point, also while a row of roses is still running
@@ -768,7 +780,11 @@ async function startChat(username) {
     recordGift({ t: Date.now(), uid: String(u.id || u.idStr || u.displayId || u.uniqueId || u.nickname || '?'), user: u.nickname || u.displayId || '?', avatar: u.avatarThumb?.urlList?.[0] || null,
       gift: gift.name || ('Gift ' + d.giftId), giftId: String(d.giftId || ''), count: Math.max(1, Number(d.repeatCount) || 1), diamonds: Number(gift.diamondCount) || 0 });
   });
-  const state = await tiktok.connect();
+  let state;
+  const cancelled = () => { const c = new Error('Verbindungsversuch abgebrochen.'); c.cancelled = true; return c; };
+  try { state = await conn.connect(); }
+  catch (e) { if (conn === tiktok) { tiktok = null; try { conn.disconnect(); } catch { /* closing */ } throw e; } throw cancelled(); }
+  if (conn !== tiktok) { try { conn.disconnect(); } catch { /* closing */ } throw cancelled(); }      // (cancelled while connecting: the late success is ignored)
   const initial = Number(state?.roomInfo?.user_count);
   if (initial > 0) { lastViewers = initial; send('viewers', { count: initial, visitors: 0 }); }
   chatLive = true; if (cur) cur.live = true; toGame('ctl', { type: 'live', on: true });
@@ -785,13 +801,14 @@ function stopChat(silent) {
 ipcMain.handle('chat:start', async (_e, u) => {
   try { await startChat(u); return { ok: true }; }
   catch (e) {
-    tiktok = null;
+    if (e && e.cancelled) return { ok: false, cancelled: true, error: 'Verbindungsversuch abgebrochen.' };      // (an old attempt must not touch the state of a newer one)
     let msg = String(e?.message || e);
     if (/Room ID/i.test(msg)) msg = 'Kein Live-Raum für diesen Namen gefunden. Prüfe die Schreibweise und ob du live bist.';
     else if (/online/i.test(msg)) msg = 'Dieses Konto ist gerade nicht live.';
     return { ok: false, error: msg };
   }
 });
+ipcMain.handle('test:chatState', () => process.env.WR_DATADIR ? { chatLive, hasConn: !!tiktok } : null);
 ipcMain.handle('chat:stop', () => stopChat());
 
 // ---------- Profile pictures ----------
