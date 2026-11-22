@@ -102,7 +102,7 @@ function createWindows() {
   ctlWin.loadFile('control.html');
   ctlWin.on('closed', () => { ctlWin = null; });
   if (readCfg().overlayOn) setTimeout(ovOpen, 2800);      // the overlay window comes back when it was open at the end last time
-  if (!HIDDEN) setTimeout(() => { arrangeWindows(false).catch(() => {}); }, 2600);      // at every start: game window and settings window get their standard sizes and stand side by side (like the button in the settings)
+  if (!HIDDEN) setTimeout(() => { arrangeWindows(readCfg().autoBig !== false).catch(() => {}); }, 2600);      // at every start: game window and settings window get their standard sizes and stand side by side (like the button in the settings)
 }
 
 // the orange button in the settings window: back to the standard size, keeping the place

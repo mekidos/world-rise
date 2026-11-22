@@ -83,10 +83,10 @@ function score(pcm, mode) {
   if (mode === 'lively') return Math.min(a.range, 8) + 6 * a.cv - 4 * Math.max(0, a.hi - 6) - 3 * Math.max(0, a.jump - 6);
   return -Math.abs(a.range - 4) - 3 * Math.max(0, a.hi - 4) - 3 * Math.max(0, a.jump - 4);
 }
-const selectMode = () => (['calm', 'lively', 'first'].includes(opts().voiceSelect) ? opts().voiceSelect : 'calm');
+const selectMode = key => { const k = String(key || ''), v = /^c-/.test(k) ? opts().voiceSelectCountry : isNameKey(k) ? opts().voiceSelect : (opts().voiceSelectGreet || opts().voiceSelect); return ['calm', 'lively', 'first'].includes(v) ? v : 'calm'; };      // (three settings: the names, the countries, the fixed greeting parts)
 /** makes a sound: with several takes the best one by the chosen rule is kept ("first" = no choice); a take that starts with noise is not taken */
 async function makeSound(text, takes, key) {
-  const mode = selectMode(); takes = mode === 'first' ? 1 : Math.max(1, Math.min(6, takes | 0 || 1));
+  const mode = selectMode(key); takes = mode === 'first' ? 1 : Math.max(1, Math.min(6, takes | 0 || 1));
   if (takes === 1) { let pcm = await generate(text, 2, key); if (pcm && leadNoise(pcm)) { H.send('voice-status', 'Geräusch am Anfang erkannt, wird neu erzeugt: ' + text); const again = await generate(text, 2, key); if (again && again.length) pcm = again; } return pcm; }
   let best = null, bestScore = -1e9, scores = [];
   for (let t = 0; t < takes; t++) {
