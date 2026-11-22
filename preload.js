@@ -77,6 +77,7 @@ contextBridge.exposeInMainWorld('api', {
   voiceOpenBotFolder: names => ipcRenderer.invoke('voice:openBotFolder', names),
   voiceIntro: (op, a, b, c, d) => ipcRenderer.invoke('voice:intro', op, a, b, c, d),
   onVoiceIntro: cb => on('voice-intro', cb),
+  onVoiceLib: cb => on('voice-lib', cb),
   onVoiceTake: cb => on('voice-take', cb),
   picSoundList: () => ipcRenderer.invoke('picsnd:list'),
   picSoundAdd: pic => ipcRenderer.invoke('picsnd:add', pic),

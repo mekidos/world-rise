@@ -1,0 +1,93 @@
+// The sound library of the speech (settings window): tabs for the introductions, the bot names, the closing sentences and the country introductions.
+// Every tab has the same table: a text (changeable), three variants (listen, choose, click the number = make exactly this variant again), a switch "into the game".
+(function () {
+  const box = document.getElementById('vlib'); if (!box || !window.api) return;
+  const api = window.api, op = (...a) => api.voiceIntro(...a);
+  const TABS = [
+    { id: 'intro', label: 'Einleitung', hint: 'Der erste Teil der Begrüßung (vor dem Namen), z. B. „Hi there,“. Jeder Satz lässt sich ändern. Im Spiel nimmt das Programm bei jedem Auftritt zufällig eine der Zeilen, die „ins Spiel“ angekreuzt sind (deren gewählte Variante).', editable: true },
+    { id: 'name', label: 'Name (Bots)', hint: 'Die Namen der 20 Bots, je 3 Varianten. Die gewählte Variante kommt ins Spiel.', editable: false },
+    { id: 'outro', label: 'Schlusssatz', hint: 'Der letzte Teil der Begrüßung (nach dem Namen), z. B. „Great to see you, thank you for being here.“. Das Spiel nimmt zufällig einen der angekreuzten Sätze, damit es nicht immer gleich klingt.', editable: true },
+    { id: 'cintro', label: 'Länder-Einleitung', hint: 'Der erste Teil beim Ländernamen (vor dem Land), z. B. „And the country is“. Die Länder-Namen selbst kommen später.', editable: true },
+    { id: 'test', label: 'Zusammensetzen', hint: '', editable: false }
+  ];
+  const names = () => (typeof DEMO_USERS !== 'undefined' ? DEMO_USERS : []);
+  const state = {}; let cur = 'intro'; try { cur = localStorage.getItem('vlibTab') || 'intro'; } catch (e) { /* optional */ }
+  const el = (t, css, txt) => { const e = document.createElement(t); if (css) e.style.cssText = css; if (txt != null) e.textContent = txt; return e; };
+  const btn = (txt, title, fn, css) => { const b = el('button', css || 'padding:2px 9px', txt); b.className = 'sec'; b.type = 'button'; if (title) b.title = title; b.onclick = fn; return b; };
+  const say = (t, err) => { try { toast(t, err); } catch (e) { /* optional */ } };
+  const bar = el('div', 'display:flex;gap:4px;flex-wrap:wrap;margin:6px 0'); box.appendChild(bar);
+  const hint = el('p', 'font-size:12px;opacity:.85;margin:4px 0'); box.appendChild(hint);
+  const tools = el('div', 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0'); box.appendChild(tools);
+  const stat = el('div', 'font-size:12px;opacity:.9;margin:2px 0 6px', ''); box.appendChild(stat);
+  const body = el('div', 'max-height:480px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px'); box.appendChild(body);
+  const tabBtns = {};
+  for (const t of TABS) { const b = el('button', 'padding:5px 12px;border-radius:8px 8px 0 0;font-weight:700', t.label); b.className = 'sec'; b.type = 'button'; b.onclick = () => show(t.id); bar.appendChild(b); tabBtns[t.id] = b; }
+  const counts = async () => { for (const t of TABS) { if (t.id === 'test') continue; const rows = state[t.id] || await op('lib', t.id, names()) || []; state[t.id] = rows; const use = rows.filter(r => r.use && r.chosen && r.ms[r.chosen - 1]).length; tabBtns[t.id].textContent = t.label + ' (' + use + '/' + rows.length + ')'; tabBtns[t.id].title = use + ' von ' + rows.length + ' Zeilen sind im Spiel'; } };
+  const mark = () => { for (const t of TABS) { tabBtns[t.id].style.background = t.id === cur ? '#2a4a8a' : ''; tabBtns[t.id].style.color = t.id === cur ? '#fff' : ''; } };
+  async function refresh(kind) { state[kind] = await op('lib', kind, names()) || []; if (cur === kind) draw(); counts(); }
+  const busy = new Set();
+  async function make(kind, id, k, b) {
+    const key = kind + id + k; if (busy.has(key)) return; busy.add(key); const old = b.textContent; b.textContent = '…'; b.disabled = true;
+    try { const r = await op('libMake', kind, id, k); if (r && r.ok) { await refresh(kind); const pl = await op('libPlay', kind, id, k); if (r.why) say('Variante ' + k + ' erzeugt, aber ⚠ ' + r.why + ' (trotzdem behalten; anhören und entscheiden)', true); } else say((r && r.msg) || 'Nicht möglich', true); }
+    catch (e) { say('Fehler: ' + (e && e.message || e), true); } finally { busy.delete(key); b.textContent = old; b.disabled = false; }
+  }
+  function slot(kind, r, k) {
+    const ms = r.ms[k - 1], bad = r.bad[k - 1], isCh = r.chosen === k && !!ms;
+    const s = el('div', 'display:inline-flex;align-items:center;gap:3px;padding:1px 4px;border-radius:7px;margin-right:4px;' + (isCh ? 'background:#1f9d5533;outline:1px solid #1f9d55;' : '') + (bad ? 'border-bottom:2px solid #ff9a1a;' : ''));
+    const rd = el('input'); rd.type = 'radio'; rd.name = 'c_' + kind + r.id; rd.checked = isCh; rd.disabled = !ms; rd.title = ms ? 'Diese Variante ins Spiel übernehmen' : 'noch nicht erzeugt';
+    rd.onchange = async () => { const q = await op('libChoose', kind, r.id, k); if (q && q.ok) refresh(kind); else say((q && q.msg) || 'Nicht möglich', true); };
+    const pl = btn('▶', ms ? 'Anhören (' + (ms / 1000).toFixed(1) + ' s)' + (bad ? ' · ⚠ ' + bad : '') : 'noch nicht erzeugt', async () => { const q = await op('libPlay', kind, r.id, k); if (!q || !q.ok) say((q && q.msg) || 'Nicht möglich', true); }, 'padding:1px 7px'); pl.disabled = !ms;
+    const nb = btn(String(k), ms ? 'Auf die Zahl klicken: genau diese Variante ' + k + ' neu erzeugen' : 'Auf die Zahl klicken: diese Variante ' + k + ' erzeugen', () => make(kind, r.id, k, nb), 'padding:1px 8px;font-weight:700;' + (ms ? '' : 'background:#c98a00;color:#fff')); nb.className = 'sec';
+    s.append(rd, pl, nb); if (bad) s.appendChild(el('span', 'color:#ff9a1a;font-size:12px', '⚠')); return s;
+  }
+  function draw() {
+    mark(); const t = TABS.find(x => x.id === cur); hint.textContent = t.hint; tools.textContent = ''; body.textContent = ''; stat.textContent = '';
+    if (cur === 'test') return drawTest();
+    const rows = state[cur] || [], kind = cur;
+    tools.appendChild(btn('Alle fehlenden erzeugen', 'Erzeugt alle noch fehlenden Varianten dieser Liste nacheinander (der Server muss laufen)', async () => { const r = await op('libMissing', kind, names()); if (r && r.ok === false) say(r.msg || 'Nicht möglich', true); }, 'padding:3px 10px;background:#1f9d55;color:#fff'));
+    tools.appendChild(btn('Abbrechen', 'Stoppt das Erzeugen (Fertiges bleibt)', () => op('libCancel')));
+    if (t.editable) {
+      tools.appendChild(btn('+ Zeile', 'Neue Zeile mit eigenem Text', async () => { const r = await op('libAdd', kind, ''); if (r && r.ok === false) say(r.msg, true); refresh(kind); }));
+      tools.appendChild(btn('Standardtexte ergänzen', 'Fügt die Beispielsätze hinzu, die noch fehlen', async () => { const r = await op('libDefaults', kind); say((r && r.added || 0) + ' Beispielsätze ergänzt'); refresh(kind); }));
+    } else {
+      const sel = el('select', 'min-width:150px'); sel.appendChild(new Option('alle Bots zeigen', '')); for (const r of rows) sel.appendChild(new Option(r.text, r.id)); sel.value = state._botFilter || ''; sel.onchange = () => { state._botFilter = sel.value; draw(); };
+      tools.appendChild(sel); tools.appendChild(btn('Ordner öffnen (WAV zum Anhören)', 'Öffnet einen Ordner mit abspielbaren WAV-Dateien der Bot-Namen und Einleitungen', async () => { const q = await api.voiceOpenBotFolder(names()); say(q && q.count ? q.count + ' WAV-Dateien im Ordner' : 'Noch nichts zum Anhören da.', !(q && q.count)); }));
+    }
+    const filt = state._botFilter; const list = t.editable || !filt ? rows : rows.filter(r => r.id === filt);
+    const full = rows.filter(r => r.ms.every(Boolean)).length; stat.textContent = rows.length + ' Zeilen, davon ' + full + ' mit allen 3 Varianten, ' + rows.filter(r => r.use && r.chosen && r.ms[r.chosen - 1]).length + ' im Spiel. Zahl anklicken = diese Variante neu erzeugen. Punkt = ins Spiel übernehmen. Orange ⚠ = Störung erkannt (trotzdem anhörbar).';
+    const head = el('div', 'display:grid;grid-template-columns:26px 54px 1fr auto;gap:6px;font-size:12px;opacity:.7;margin-bottom:2px'); for (const h of ['#', 'ins Spiel', 'Text', 'Variante 1 · 2 · 3']) head.appendChild(el('span', '', h)); body.appendChild(head);
+    list.forEach((r, i) => {
+      const row = el('div', 'display:grid;grid-template-columns:26px 54px 1fr auto;gap:6px;align-items:center;padding:3px 0;border-top:1px solid #ffffff14');
+      row.appendChild(el('span', 'opacity:.7;font-size:12px', String(rows.indexOf(r) + 1)));
+      const use = el('input'); use.type = 'checkbox'; use.checked = r.use; use.disabled = !(r.chosen && r.ms[r.chosen - 1]); use.title = use.disabled ? 'Erst eine Variante erzeugen und wählen' : 'Diese Zeile im Spiel benutzen'; use.style.justifySelf = 'center';
+      use.onchange = async () => { await op('libUse', kind, r.id, use.checked); refresh(kind); }; row.appendChild(use);
+      if (t.editable) { const tx = el('input', 'width:100%;min-width:120px'); tx.type = 'text'; tx.value = r.text; tx.maxLength = 200; tx.placeholder = 'Text eintragen (englisch)'; tx.onchange = async () => { if (r.ms.some(Boolean) && !confirm('Der Text wurde geändert: die 3 Varianten dieser Zeile werden gelöscht und müssen neu erzeugt werden. Fortfahren?')) { tx.value = r.text; return; } await op('libText', kind, r.id, tx.value); refresh(kind); }; row.appendChild(tx); }
+      else row.appendChild(el('b', '', r.text));
+      const sl = el('div', 'display:flex;align-items:center;flex-wrap:wrap'); for (let k = 1; k <= 3; k++) sl.appendChild(slot(kind, r, k));
+      if (t.editable) sl.appendChild(btn('🗑', 'Zeile löschen', async () => { if (confirm('Diese Zeile mit ihren Varianten löschen?')) { await op('libDel', kind, r.id); refresh(kind); } }, 'padding:1px 7px')); row.appendChild(sl); body.appendChild(row);
+    });
+    if (!list.length) body.appendChild(el('div', 'opacity:.7;padding:8px', 'Noch keine Zeilen. „+ Zeile“ drücken oder „Standardtexte ergänzen“.'));
+  }
+  function drawTest() {
+    stat.textContent = 'Spielt eine zufällige Kombination so ab, wie das Spiel sie bei einem neuen Bot spricht: eine Einleitung, ein Bot-Name, ein Schlusssatz (nur Zeilen mit „ins Spiel“ und gewählter Variante).';
+    const row = el('div', 'display:flex;gap:6px;align-items:center;flex-wrap:wrap'); const n = el('input', 'width:60px'); n.type = 'number'; n.min = 1; n.max = 20; n.value = 3; const info = el('span', 'font-size:12px;opacity:.9', '');
+    const go = btn('Zufällige Kombinationen testen', 'Spielt so viele Kombinationen nacheinander ab', async () => {
+      if (go.classList.contains('busy')) return; go.classList.add('busy'); go.disabled = true; const N = Math.max(1, Math.min(20, +n.value || 3)); const out = [];
+      try { for (let i = 0; i < N; i++) { info.textContent = 'Kombination ' + (i + 1) + ' von ' + N + ' ...'; const r = await op('compose', names()); if (!r || !r.ok) { say((r && r.msg) || 'Nicht möglich', true); info.textContent = (r && r.msg) || ''; break; } out.push((i + 1) + ': ' + r.desc); info.textContent = out.join('   '); await new Promise(res => setTimeout(res, (r.ms || 3000) + 900)); } if (out.length) say(out.length + ' Kombinationen abgespielt'); }
+      finally { go.classList.remove('busy'); go.disabled = false; }
+    }, 'padding:3px 10px;background:#1f9d55;color:#fff');
+    row.append(go, el('span', '', 'Anzahl'), n, info); body.appendChild(row);
+    const ov = el('div', 'margin-top:10px;font-size:13px'); const lines = []; for (const t of TABS) { if (t.id === 'test') continue; const rows = state[t.id] || []; const use = rows.filter(r => r.use && r.chosen && r.ms[r.chosen - 1]); lines.push('<b>' + t.label + ':</b> ' + use.length + ' von ' + rows.length + ' Zeilen im Spiel' + (use.length ? ' &ndash; ' + use.map(r => '„' + String(r.text).replace(/</g, '&lt;') + '“').slice(0, 12).join(', ') : '')); }
+    ov.innerHTML = lines.join('<br>'); body.appendChild(ov);
+  }
+  function show(id) { cur = id; try { localStorage.setItem('vlibTab', id); } catch (e) { /* optional */ } if (id === 'test') { Promise.all(TABS.filter(t => t.id !== 'test').map(t => op('lib', t.id, names()).then(r => { state[t.id] = r || []; }))).then(() => { draw(); counts(); }); } else refresh(id); }
+  api.onVoiceLib(m => {
+    if (m.error) { say(m.error, true); stat.textContent = m.error; return; }
+    if (m.start) { stat.textContent = 'Erzeuge ' + m.total + ' Varianten ...'; return; }
+    if (m.progress) { stat.textContent = 'Erzeuge ' + (m.progress.i + 1) + ' von ' + m.progress.total + ' (Variante ' + m.progress.k + ') ...'; return; }
+    if (m.making && m.attempt > 1) { stat.textContent = 'Versuch ' + m.attempt + ' von 3: ' + (m.why || '') ; return; }
+    if (m.made) { if (!body.contains(document.activeElement) || document.activeElement.tagName !== 'INPUT') refresh(m.made.kind); return; }
+    if (m.done) { stat.textContent = (m.cancelled ? 'Abgebrochen: ' : 'Fertig: ') + m.made + ' Varianten erzeugt.'; if (cur !== 'test') refresh(cur); else counts(); if (!m.cancelled && m.made) say(m.made + ' Varianten erzeugt'); }
+  });
+  show(cur);
+})();
