@@ -70,7 +70,7 @@ contextBridge.exposeInMainWorld('api', {
   fpsLog: l => ipcRenderer.send('perf:log', l),
   gpuMem: () => ipcRenderer.invoke('perf:gpu'),
   voicePregenTest: names => ipcRenderer.invoke('voice:pregenTest', names),
-  voiceTakesTest: (kind, name) => ipcRenderer.invoke('voice:takesTest', kind, name),
+  voiceTakesTest: (kind, name, text) => ipcRenderer.invoke('voice:takesTest', kind, name, text),
   voiceScanSaved: pct => ipcRenderer.invoke('voice:scanSaved', pct),
   voiceKeepTake: i => ipcRenderer.invoke('voice:keepTake', i),
   voicePlayTake: i => ipcRenderer.invoke('voice:playTake', i),

@@ -323,14 +323,15 @@ module.exports = {
     const tpl = tpls[Math.floor(Math.random() * tpls.length)];
     return say([{ text: countryText(name, tpl), key: countryKey(id, tpl) }], 'country');
   },
-  takesTest(kind, name) {
-    const o = opts(), nm = cleanName(name, o.voiceBlock) || 'Anna';
-    return kind === 'country' ? takesTest(countryText(String(name || 'Brazil'), tplList()[0]), countryKey('BR', tplList()[0])) : takesTest(tplA().replace(/\{name\}/gi, nm), gkey(nm));
+  takesTest(kind, name, text) {
+    const o = opts(), nm = cleanName(name, o.voiceBlock) || 'Anna', free = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (kind === 'country') { const std = countryText('Brazil', tplList()[0]); return takesTest(free || std, !free || free === std ? countryKey('BR', tplList()[0]) : null); }
+    const std = tplA().replace(/\{name\}/gi, nm); return takesTest(free || std, !free || free === std ? gkey(nm) : null);      // (own text: only a listening sample, it has no place among the saved sounds)
   },
   /** plays one version of the last listening test again */
   playTake(i) { if (!lastTakes || !lastTakes.takes[i]) return { ok: false, msg: 'Erst einen Hörtest machen.' }; const pcm = trimSilence(lastTakes.takes[i]); H.toGame('ctl', { type: 'voice', kind: '', mark: null, pcm, rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); return { ok: true, ms: Math.round(pcm.length / 2 / RATE * 1000) }; },
   /** keeps one version of the last listening test as the saved sound of that sentence */
-  keepTake(i) { if (!lastTakes || !lastTakes.takes[i] || !lastTakes.key) return { ok: false, msg: 'Erst einen Hörtest machen.' }; writeCache(lastTakes.key, lastTakes.takes[i]); logLine('Version ' + (i + 1) + ' behalten für: ' + lastTakes.text); return { ok: true, msg: 'Version ' + (i + 1) + ' ist jetzt der gespeicherte Ton für: ' + lastTakes.text }; },
+  keepTake(i) { if (!lastTakes || !lastTakes.takes[i]) return { ok: false, msg: 'Erst einen Hörtest machen.' }; if (!lastTakes.key) return { ok: false, msg: 'Bei einem eigenen Text kann keine Version gespeichert werden (das ist nur eine Hörprobe). Speichern geht nur mit dem Standardsatz.' }; writeCache(lastTakes.key, lastTakes.takes[i]); logLine('Version ' + (i + 1) + ' behalten für: ' + lastTakes.text); return { ok: true, msg: 'Version ' + (i + 1) + ' ist jetzt der gespeicherte Ton für: ' + lastTakes.text }; },
   /** the greeting sounds of the bots, the demo players and the viewer simulation (a test: kept in the folder stimme/test) */
   async pregenTest(names, progress) {
     const list = [...new Set(names.map(x => cleanName(x, opts().voiceBlock)).filter(Boolean))]; let n = 0, fail = 0;
