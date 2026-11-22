@@ -788,6 +788,7 @@ $('demoSpeed').oninput = () => { $('demoLbl').textContent = parseFloat($('demoSp
   }
 }
 function drawSounds(names) {
+  window.__sndNames = names;
   document.querySelectorAll('.snd').forEach(row => { const n = (names || {})[row.dataset.snd]; row.children[1].textContent = n || 'eingebaut'; row.children[1].style.color = n ? 'var(--ok)' : ''; });
   document.querySelectorAll('[data-sndst]').forEach(b => { const n = (names || {})[b.dataset.sndst]; b.textContent = n ? 'eigene Datei: ' + n : 'mitgelieferter Ton'; b.style.color = n ? 'var(--ok)' : ''; });
 }
@@ -1046,6 +1047,40 @@ function scaleRow(card, key) {
   r.oninput = () => { upd(); extraScale[key] = +r.value; if (extraScale[key] === 100) delete extraScale[key]; api.saveConfig({ extraScale }); api.ctl({ type: 'opts', extraScale: esFac() }); };
   card.appendChild(w);
 }
+/** the sounds that belong to a picture: shown in its card in the picture editor as well (the same settings as in the block "Eigene Töne": a change in one place counts in the other) */
+const PIC_MOTHER = { snd: [['ufofly', 'Einflug-Ton'], ['cowsnd', 'Kühe-Ton (Abwurf und Muh)']], slide: ['cowsAt', 'Kühe-Ton startet', 's nach dem Einflug-Beginn'] };
+const PIC_CAT = { snd: [['catsnd', 'Miau-Ton (sobald der Kopf ganz zu sehen ist)']] };
+const PIC_SOUNDS = { ufo_drop: PIC_MOTHER, cow: PIC_MOTHER, santa: { snd: [['santasnd', 'Ton (Schlitten, Glöckchen, Ho-Ho-Ho)']], slide: ['santaAt', 'Ton startet', 's nach Beginn des Auftritts'] }, cat_head: PIC_CAT, cat_paw: PIC_CAT };
+function soundRows(card, name) {
+  const def = PIC_SOUNDS[name]; if (!def) return;
+  const box = document.createElement('div'); box.className = 'picsnd';
+  for (const [key, label] of def.snd) {
+    const row = document.createElement('div'); row.className = 'r';
+    row.innerHTML = '<span class="lb"></span><button class="sec" title="Diesen Ton jetzt abspielen">\u25B6</button><button class="sec">Datei...</button><button class="sec">Zurück</button><b data-sndst="' + key + '"></b>';
+    row.querySelector('.lb').textContent = label;
+    const [pl, pk, cl] = row.querySelectorAll('button');
+    pl.onclick = () => api.ctl({ type: 'sfxTest', name: key }); pk.onclick = async () => drawSounds(await api.soundPick(key)); cl.onclick = async () => drawSounds(await api.soundClear(key));
+    const files = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+    row.addEventListener('dragover', e => { if (!files(e)) return; e.preventDefault(); e.stopPropagation(); row.classList.add('musicDrop'); });
+    row.addEventListener('dragleave', e => { if (!row.contains(e.relatedTarget)) row.classList.remove('musicDrop'); });
+    row.addEventListener('drop', async e => { if (!files(e)) return; e.preventDefault(); e.stopPropagation(); row.classList.remove('musicDrop'); const f = [...e.dataTransfer.files].find(x => /\.(mp3|wav|ogg|m4a|aac|flac|opus)$/i.test(x.name)); if (f) drawSounds(await api.soundSetData(key, f.name, new Uint8Array(await f.arrayBuffer()))); });
+    box.appendChild(row);
+  }
+  if (def.slide) {      // the start time of the sound: a second slider for the same setting
+    const [xo, label, unit] = def.slide, prim = document.querySelector('[data-xo="' + xo + '"]');
+    if (prim) {
+      const row = document.createElement('div'); row.className = 'r'; row.innerHTML = '<span class="lb"></span><input type="range" style="width:130px"><span class="v"></span>';
+      row.querySelector('.lb').textContent = label; const r = row.querySelector('input'), v = row.querySelector('.v');
+      for (const a of ['min', 'max', 'step']) r.setAttribute(a, prim.getAttribute(a));
+      const fn = () => { r.value = prim.value; v.textContent = (+prim.value).toFixed(2).replace('.', ',') + ' ' + unit; }; fn();
+      r.oninput = () => { prim.value = r.value; prim.dispatchEvent(new Event('input')); prim.dispatchEvent(new Event('change', { bubbles: true })); fn(); };
+      prim.__syncs = (prim.__syncs || []).filter(o => o.el.isConnected); prim.__syncs.push({ el: r, fn });
+      if (!prim.__hook) { prim.__hook = true; prim.addEventListener('input', () => (prim.__syncs || []).forEach(o => { if (o.el.isConnected) o.fn(); })); }
+      box.appendChild(row);
+    }
+  }
+  card.appendChild(box); if (window.__sndNames) drawSounds(window.__sndNames);
+}
 /** cards with picture, Replace / Original / Folder (and the size slider): used for the game pictures and for the wheel icons */
 async function fillCards(grid, names, o = {}) {
   for (const [name, title] of names) {
@@ -1065,7 +1100,7 @@ async function fillCards(grid, names, o = {}) {
       db.onclick = async () => { if (!confirm('Wolke „' + title + '“ komplett löschen?\n\nSie wird aus dem Spiel entfernt und die Datei von der Festplatte gelöscht. Das lässt sich nicht rückgängig machen.')) return; await api.cloudDel(name); delete extraScale[name]; cloudOff.delete(key); api.saveConfig({ extraScale, cloudOff: [...cloudOff] }); api.ctl({ type: 'opts', extraScale: esFac() }); api.ctl({ type: 'reloadExtras' }); drawPicEdit(); };
       (card.querySelector('.hrt') || fb).after(db);
       if (!CLOUD_DEF[key]) ob.style.display = 'none';      // an own cloud has no original to go back to
-    } fb.onclick = () => api.showFile('builtin', name); if (sb) sb.onclick = () => api.ctl({ type: 'showExtra', name }); if (o.scale) scaleRow(card, name);
+    } fb.onclick = () => api.showFile('builtin', name); if (sb) sb.onclick = () => api.ctl({ type: 'showExtra', name }); if (o.scale) { scaleRow(card, name); soundRows(card, name); }
     rb.onclick = async () => { if (await api.extraReplace(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); drawWheelIcons(); } };
     ob.onclick = async () => { if (await api.extraRestore(name)) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); drawWheelIcons(); } };
     grid.appendChild(card);
@@ -1095,6 +1130,7 @@ async function drawPicEdit() {
 $('picAdd').onclick = async () => { if (await api.extraAdd()) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
 $('picOpenCustom').onclick = () => api.openFolder('custom');
 drawPicEdit(); drawWheelIcons();
+cfgReady.then(() => setTimeout(() => document.querySelectorAll('[data-xo="cowsAt"], [data-xo="santaAt"]').forEach(p => (p.__syncs || []).forEach(o => { if (o.el.isConnected) o.fn(); })), 600));
 
 // ---- the three films of the maw's head: single pictures or one animated file become one sheet of pictures (webp with alpha) that the game cuts up ----
 (() => {
