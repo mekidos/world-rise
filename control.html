@@ -54,6 +54,7 @@
   body.dragBlk .bandfree { min-width:150px; border:2px dashed #38ff5e66; color:#7dff9b; } .bandfree.dropcol { background:#38ff5e14; border-color:#38ff5e; }
   @keyframes flashbox { 0%, 100% { box-shadow:0 0 0 0 #38ff5e00; } 25% { box-shadow:0 0 0 4px #38ff5e, 0 0 26px #38ff5eaa; } 60% { box-shadow:0 0 0 3px #38ff5e88, 0 0 16px #38ff5e66; } } .flash { animation:flashbox 2.4s ease; }
   .backbtn { margin:0 !important; background:#2a4a8a !important; color:#fff; }
+  .xsnd-box { margin-top:5px; text-align:left; } .xsnd-list .xr { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-top:4px; padding:4px 5px; background:#161624; border-radius:6px; font-size:11px; } .xsnd-list .xr .nm { flex-basis:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; } .xsnd-list .xr input[type=number] { width:58px; margin:0; padding:2px 4px; font-size:11px; } .xsnd-list .xr button, .xsnd-box > button { margin:0; padding:2px 7px; font-size:11px; } .xsnd-box.musicDrop { outline:2px dashed #4da3ff; } #picSndGroup .xr .pt { flex-basis:100%; color:var(--muted); }
   .picsnd { margin-top:6px; padding:5px 6px; border:1px dashed #556; border-radius:6px; text-align:left; font-size:11px; } .picsnd .r { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-top:3px; } .picsnd .lb { flex-basis:100%; color:var(--muted); } .picsnd button { margin:0; padding:2px 7px; font-size:11px; } .picsnd b { font-weight:600; font-size:10px; }
   .bh .fz { flex:none; width:64px; margin:0; accent-color:#6b8cff; cursor:pointer; opacity:.75; } .bh .fz:hover { opacity:1; }
   .bh .bt { flex:none; margin:0; padding:0 7px; background:none; border:1px solid #3a3a52; color:var(--muted); border-radius:6px; font-size:13px; line-height:20px; cursor:pointer; } .bh .bt:hover { color:#fff; border-color:#6b6b92; } .bh .bt.on { color:#fff; background:#2fd16a55; border-color:#2fd16a; }
@@ -207,6 +208,8 @@
 </div></section>
 <section class="blk " data-blk="gear" data-title="Einstellungen dieses Fensters"><div class="bb">
       <div id="winBox">
+      <div class="row"><button class="sec" id="winArrangeBig" style="margin:0">Beide Fenster nebeneinander (so groß wie möglich)</button><button class="sec" id="winArrange" style="margin:0">Beide Fenster nebeneinander (Standardgrößen)</button></div>
+      <p class="hint">Beide setzen das Spielfenster nach links oben und das Einstellungsfenster rechts daneben, auf dem Bildschirm, auf dem das Spielfenster gerade steht. „Standardgrößen“ nimmt die gespeicherten Größen (Spiel 360 Pixel breit, Einstellungen 900 × 672), „so groß wie möglich“ nutzt den Bildschirm voll aus: das Spielfenster in voller Höhe, die Einstellungen im Rest der Breite. <b>Das „Standardgrößen“-Anordnen läuft bei jedem Start des Programms automatisch.</b></p>
       <label>Einstellungsfenster (dieses Fenster)</label><div class="status" id="winSize">-</div>
       <div class="row"><button class="sec" data-sw="900x672" style="margin:0">900 × 672</button><button class="sec" data-sw="1100x800" style="margin:0">1100 × 800</button><button class="sec" data-sw="1350x940" style="margin:0">1350 × 940</button><button class="sec" data-sw="1600x1000" style="margin:0">1600 × 1000</button><button class="sec" data-sw="max" style="margin:0">Maximal</button></div>
       <div class="row"><input type="number" id="winW" min="900" max="4000" value="900" style="width:90px"> <span>×</span> <input type="number" id="winH" min="620" max="3000" value="672" style="width:90px"> <button id="winApply" style="margin:0;background:#ff8a1a;color:#2a1400">Übernehmen</button></div>
@@ -218,8 +221,6 @@
       <div class="row"><input type="number" id="gwW" min="360" max="2160" value="540" style="width:90px"> <span>Pixel breit, Höhe automatisch (9:16)</span> <button id="gwApply" style="margin:0;background:#ff8a1a;color:#2a1400">Übernehmen</button></div>
       <div class="status" id="gwMsg" style="display:none"></div>
       <p class="hint">Auch hier gilt: Ein Klick setzt das Spielfenster sofort und speichert die Größe als Standardgröße. Das Spielbild ist immer 9:16 und wird nie abgeschnitten, das Fenster passt also nur in einer Größe auf deinen Bildschirm. <b>Ist ein Knopf größer als dein Bildschirm erlaubt, wird auf das Maximum begrenzt und das steht hier unter dem Knopf</b> (bei dir ist die Höhe des Bildschirms der Grund).</p>
-      <div class="row"><button class="sec" id="winArrange" style="margin:0">Beide Fenster nebeneinander (Standardgrößen)</button><button class="sec" id="winArrangeBig" style="margin:0">Beide Fenster nebeneinander (so groß wie möglich)</button></div>
-      <p class="hint">Beide setzen das Spielfenster nach links oben und das Einstellungsfenster rechts daneben, auf dem Bildschirm, auf dem das Spielfenster gerade steht. „Standardgrößen“ nimmt die gespeicherten Größen (Spiel 360 Pixel breit, Einstellungen 900 × 672), „so groß wie möglich“ nutzt den Bildschirm voll aus: das Spielfenster in voller Höhe, die Einstellungen im Rest der Breite. <b>Das „Standardgrößen“-Anordnen läuft bei jedem Start des Programms automatisch.</b></p>
       </div>
       <label style="margin-top:12px">Leistungsmessung (Bilder pro Sekunde)</label>
       <label class="sw" id="perfSw"><input type="checkbox" id="perfOn"><span class="tr"><i></i></span><b id="perfT">AUS</b><em>Misst, wie flüssig das Spiel läuft und welche Tätigkeit bremst</em></label>
@@ -380,6 +381,7 @@
         <span style="flex-basis:100%">Ton startet</span><input type="range" data-xo="santaAt" min="0" max="4" step="0.05" value="0" style="width:180px"><span class="rv"></span><span>Sekunden nach dem Beginn des Auftritts</span>
         <button class="sec" id="santaTest" title="Den Weihnachtsmann im Spiel zeigen">Weihnachtsmann testen</button>
       </div>
+      <div id="picSndGroup"></div>
       <div id="sndList"></div>
 </div></section>
 <section class="blk " data-blk="audioout" data-title="Tonausgabe"><div class="bb">
@@ -501,9 +503,11 @@ Next stop is {country}!</textarea>
       <div class="row"><button class="sec" id="voiceCheck">Server prüfen</button><button class="sec" id="voicePregen" title="Erzeugt den Ton aller Länder, von „Welcome, new friend!“ und der Namen oben einmal im Voraus und speichert ihn. Dann gibt es später keine Wartezeit.">Länder und Begrüßungen vorab erzeugen</button><span id="voiceStat" class="hint" style="margin:0"></span></div>
       <p class="hint">Server starten (einmalig installiert mit <code>pip install -e .[streamingtts]</code>): <code>python demo/vibevoice_realtime_demo.py --model_path microsoft/VibeVoice-Realtime-0.5B</code>. Namen mit Emojis, Unterstrichen oder fremden Schriftzeichen werden bereinigt, ein leerer Rest ergibt „Welcome, new friend!“. Alles läuft in einer Warteschlange, nichts überlappt.</p>
 </div></section>
-<section class="blk " data-blk="fps" data-title="Bildrate (FPS) anzeigen"><div class="bb">
-      <p class="hint">Zeigt oben links im Spielfenster, wie schnell das Bild wirklich läuft: Bilder pro Sekunde, das schlechteste einzelne Bild, Zeichenaufrufe, Dreiecke und was im Grafikspeicher liegt (Texturen und Geometrien: wachsen sie dauernd, gibt es ein Speicherleck). Nur zum Testen einschalten, die Zuschauer sehen die Anzeige sonst mit.</p>
-      <label class="sw"><input type="checkbox" data-xo="fpsOn"><span class="tr"><i></i></span><em>FPS-Anzeige im Spielfenster</em></label>
+<section class="blk " data-blk="fps" data-title="Bildrate (FPS)"><div class="bb">
+      <p class="hint">Zeigt live, wie schnell das Spielbild wirklich läuft, nur hier im Einstellungsfenster (die Zuschauer sehen nichts). Mit Linie der letzten Minute: grün ab 50 FPS, gelb ab 30, rot darunter. Dazu das schlechteste einzelne Bild, Zeichenaufrufe, Dreiecke, Texturen und Geometrien im Grafikspeicher (wachsen sie dauernd, gibt es ein Leck) und der Speicher. Alle 10 Sekunden schreibt das Programm eine Zeile in messung\spiel_&lt;Datum&gt;.log.</p>
+      <label class="sw"><input type="checkbox" data-xo="fpsOn"><span class="tr"><i></i></span><em>Messung läuft (aus = keine Messung, keine Rechenzeit)</em></label>
+      <div id="fpsLive" class="status" style="white-space:pre;font:13px Consolas,monospace;min-height:84px">Messung aus.</div>
+      <canvas id="fpsChart" width="560" height="110" style="width:100%;max-width:560px;height:110px;background:#101018;border:1px solid var(--line);border-radius:6px"></canvas>
 </div></section>
 <section class="blk " data-blk="duel2" data-title="Duell-Balken: neue Zusätze"><div class="bb">
       <p class="hint">Vier Zusätze für den Duell-Balken (Platz 1 gegen Platz 2). Der Balken selbst wird bei „Spielideen“ eingeschaltet. Jeder Zusatz lässt sich einzeln an- und ausschalten.</p>

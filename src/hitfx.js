@@ -365,10 +365,11 @@ export function createHitFx(hud, globe) {
       if (!extras.santa) return;      // only the picture file (changeable in the settings)
       parts.push({ k: 'pic', pic: extras.santa, x: W + 280, y, vx: -235, vy: 6, rot: 0, vr: 0, size: 170, life: 6.4, age: 0 });
     },
-    mypic(file) {                  // one of the user's own pictures drifts past (a certain one when a file name is given)
+    mypic(arg) {                  // one of the user's own pictures drifts past (a certain one when a file name is given; with {onPick} the game is told which one it is)
       if (!custom.length) return;
-      const side = Math.random() < 0.5 ? 1 : -1;
-      parts.push({ k: 'pic', pic: custom.find(c => c.file === file) || custom[Math.floor(Math.random() * custom.length)], x: side > 0 ? -190 : W + 190, y: rnd(0.3, 0.55) * H, vx: side * 120, vy: rnd(-12, 12), rot: rnd(-0.4, 0.4), vr: side * rnd(0.1, 0.3), size: 320, life: 9.2, age: 0 });
+      const file = typeof arg === 'string' ? arg : null, side = Math.random() < 0.5 ? 1 : -1, pick = custom.find(c => c.file === file) || custom[Math.floor(Math.random() * custom.length)];
+      if (arg && arg.onPick) { try { arg.onPick(pick.file); } catch (e) { /* optional */ } }
+      parts.push({ k: 'pic', pic: pick, x: side > 0 ? -190 : W + 190, y: rnd(0.3, 0.55) * H, vx: side * 120, vy: rnd(-12, 12), rot: rnd(-0.4, 0.4), vr: side * rnd(0.1, 0.3), size: 320, life: 9.2, age: 0 });
     },
     cat(o) { parts.push({ k: 'cat', y: rnd(0.42, 0.5) * H, life: o && o.destroy ? 12 : 5.6, age: 0, destroy: !!(o && o.destroy), onHit: o && o.onHit, onBoom: o && o.onBoom, onHead: o && o.onHead }); },      // a giant cat gives the globe a push
     invaders() { parts.push({ k: 'inv', y: 0.29 * H, life: 8.2, age: 0 }); },           // little invaders march across the sky

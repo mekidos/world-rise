@@ -11,7 +11,7 @@ import { createLayout, LAYOUT_ITEMS } from './layout.js';
 import { createWheel, WHEEL_ITEMS, setWheelIcons, drawnIconURL } from './wheel.js';
 import { giftEmoji, giftTier } from './giftart.js';
 import { blackfx, BF_LIST } from './blackfx.js';
-import { sfx, playPcm, setMusic, toggleMusic, setVolumes, currentLevel, audioState, setCustomSound } from './audio.js';
+import { sfx, playPcm, setExtraSound, setMusic, toggleMusic, setVolumes, currentLevel, audioState, setCustomSound } from './audio.js';
 
 const api = window.api;
 const $ = id => document.getElementById(id);
@@ -412,19 +412,19 @@ const isBigEnough = c => { const x = opts.x, min = x.botBigOnly === false ? 0 : 
 let rkKey = '', bdKey = '';
 // ---- FPS display (switch in the settings, tab 1): how fast the picture really runs, the worst single frame and what lives in the graphics memory ----
 let fpsAcc = { n: 0, sum: 0, min: 1e9, worst: 0, t0: 0 };
-let fpsEl = null, fpsLast = 0, fpsFrames = 0, fpsWorst = 0, fpsT0 = 0, fpsGpu = '', fpsGpuAt = 0;
+let fpsLast = 0, fpsFrames = 0, fpsWorst = 0, fpsT0 = 0, fpsGpu = '', fpsGpuAt = 0;
 function fpsTick(t) {
-  if (!opts.x.fpsOn) { if (fpsEl) { fpsEl.remove(); fpsEl = null; fpsLast = 0; } return; }
-  if (!fpsEl) { fpsEl = document.createElement('div'); fpsEl.style.cssText = 'position:fixed;left:0.8vw;top:0.8vw;z-index:9999;font:700 2.1vw/1.3 Consolas,monospace;color:#7dff6b;background:#000b;padding:0.5vw 1.2vw;border-radius:1vw;pointer-events:none;white-space:pre'; document.body.appendChild(fpsEl); fpsT0 = t; fpsFrames = 0; fpsWorst = 0; }
+  if (!opts.x.fpsOn) { fpsLast = 0; return; }
+  if (!fpsT0) { fpsT0 = t; fpsFrames = 0; fpsWorst = 0; }
   if (fpsLast) { const d = t - fpsLast; fpsFrames++; if (d > fpsWorst) fpsWorst = d; } fpsLast = t;
   if (t - fpsT0 >= 500) {
     const fps = fpsFrames / ((t - fpsT0) / 1000); let s = { calls: 0, tris: 0, tex: 0, geo: 0 }; try { s = globe.stats(); } catch (e) { /* no globe yet */ }
     const mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0;
-    fpsEl.style.color = fps >= 50 ? '#7dff6b' : fps >= 30 ? '#ffd84a' : '#ff6b6b';
-    fpsEl.textContent = 'FPS ' + fps.toFixed(0) + '   schlechtester Frame ' + fpsWorst.toFixed(0) + ' ms\nAufrufe ' + s.calls + '  Dreiecke ' + (s.tris / 1000).toFixed(0) + ' k\nTexturen ' + s.tex + '  Geometrien ' + s.geo + '\nJS-Speicher ' + mem + ' MB' + (fpsGpu ? '  GPU-Prozess ' + fpsGpu + ' MB' : '');
+    const state = (standbyOn ? 'Warten' : round.state) + (globe.monsterActive() ? ', Monster' : '') + (focusId ? ', Land' : ', Globus') + (voiceBusy ? ', Stimme' : '');
+    try { api.ctl({ type: 'fps', fps, worst: fpsWorst, calls: s.calls, tris: s.tris, tex: s.tex, geo: s.geo, js: mem, gpu: fpsGpu, state }); } catch (e) { /* optional */ }
     fpsAcc.n++; fpsAcc.sum += fps; fpsAcc.min = Math.min(fpsAcc.min, fps); fpsAcc.worst = Math.max(fpsAcc.worst, fpsWorst); if (!fpsAcc.t0) fpsAcc.t0 = t;
     if (t - fpsAcc.t0 >= 10000) {      // every 10 seconds one line for the log file (messung/spiel_<date>.log)
-      try { window.api.fpsLog('FPS Ø ' + (fpsAcc.sum / fpsAcc.n).toFixed(0) + ' / min ' + fpsAcc.min.toFixed(0) + ' / schlechtestes Bild ' + fpsAcc.worst.toFixed(0) + ' ms | Texturen ' + s.tex + ' Geometrien ' + s.geo + ' | ' + (standbyOn ? 'Warten' : round.state) + (globe.monsterActive() ? ', Monster' : '') + (focusId ? ', Land' : ', Globus') + (voiceBusy ? ', Stimme' : '')); } catch (e) { /* optional */ }
+      try { window.api.fpsLog('FPS Ø ' + (fpsAcc.sum / fpsAcc.n).toFixed(0) + ' / min ' + fpsAcc.min.toFixed(0) + ' / schlechtestes Bild ' + fpsAcc.worst.toFixed(0) + ' ms | Texturen ' + s.tex + ' Geometrien ' + s.geo + ' | ' + state); } catch (e) { /* optional */ }
       fpsAcc = { n: 0, sum: 0, min: 1e9, worst: 0, t0: t };
     }
     fpsT0 = t; fpsFrames = 0; fpsWorst = 0;
@@ -432,6 +432,10 @@ function fpsTick(t) {
   }
 }
 const voiceQ = []; let voiceBusy = false;
+// ---- extra sounds of the pictures (settings: picture editor): each starts some seconds after the appearance of its picture began ----
+let picSnd = {};      // { pictureName: [{ key, delay }] }
+const KIND_PICS = { astronaut: ['astronaut'], cat: ['cat_head', 'cat_paw'], invaders: ['alien', 'invader'], ufo: ['ufo'], cows: ['ufo_drop', 'cow'], santa: ['santa'], hero: ['hero'] };
+function picSoundsFor(pics) { const no = round.no; for (const p of pics || []) for (const e of picSnd[p] || []) setTimeout(() => { if (round.no === no && round.state !== 'results') sfx(e.key, 1); }, Math.max(0, +e.delay || 0) * 1000); }
 { const x = new XMLHttpRequest(); x.open('GET', 'buildinfo.json'); x.responseType = 'json';      // the version number stands in the corner for the first seconds after the start only (the picture goes to the viewers)
   x.onload = () => { const b = x.response; if (!b) return; const e = document.createElement('div'); e.textContent = 'Version ' + b.build + '  ' + b.time; e.style.cssText = 'position:fixed;left:1vw;bottom:0.8vw;z-index:99;font:700 2.4vw "Segoe UI",sans-serif;color:#fff;background:#000a;padding:0.3vw 1.2vw;border-radius:1vw;pointer-events:none;transition:opacity 1.5s'; document.body.appendChild(e); setTimeout(() => { e.style.opacity = '0'; }, 8000); setTimeout(() => e.remove(), 10000); }; x.send(); }
 if (window.api && window.api.testMode) window.__wr = { stats: () => globe.stats(), doom: k => doom(k), handleMessage, scores: () => scores, bonus: () => duelBonus };      // (only in test copies: lets the tests feed the game)
@@ -1031,7 +1035,8 @@ const SHOWS = { mypic: 9000, ufo: 4200, astronaut: 11500, station: 8200, hero: 7
 const MONSTERS = ['kraken', 'golem', 'worm', 'maw', 'frost', 'meteor', 'station'];
 const THREATS = [...MONSTERS, 'hero', 'cat'];      // they come when the whole globe is in view, but not in the first 15 seconds of a round
 let showBag = [];
-function runShow(kind) {
+function runShow(kind) { const ok = runShow0(kind); if (ok && kind !== 'mypic') picSoundsFor(KIND_PICS[kind]); return ok; }
+function runShow0(kind) {
   if (kind === 'mypic' && !hitFx.hasCustom()) return false;
   if (kind === 'hero') { globe.hero(false); heroSounds(7); warnSfx(); }
   else if (MONSTERS.includes(kind)) { if (!globe.monster(kind, 'charge', n => { if (n === 'roar' && WARN_KINDS.includes(kind)) { warnSfx(); return; } if (kind === 'station' && n === 'whoosh') { warnSfx(); return; } sfx(n, n === 'roar' ? 0.8 + Math.random() * 0.4 : 1); })) return false; }
@@ -1040,7 +1045,7 @@ function runShow(kind) {
     return false;      // none of the places is on the visible side right now
   }
   else {
-    hitFx.sky(kind); if (kind === 'cat') warnSfx();
+    hitFx.sky(kind, kind === 'mypic' ? { onPick: f => picSoundsFor(['custom:' + f]) } : undefined); if (kind === 'cat') warnSfx();
     if (kind === 'santa') { const no = round.no; setTimeout(() => { if (round.no === no && round.state === 'play') sfx('santasnd'); }, Math.max(0, (+opts.x.santaAt || 0) * 1000)); }      // sleigh bells, hooves and "Ho ho ho" (one sound file for the whole flight)
     if (kind === 'cows') { sfx('ufofly'); const no = round.no; setTimeout(() => { if (round.no === no && round.state === 'play') sfx('cowsnd'); }, Math.max(0, (+opts.x.cowsAt || 2.0) * 1000)); }      // the ship flies in (synthesized), the drop of the cows (the file) starts when the first cow falls
     if (kind === 'cat') setTimeout(() => { if (round.state === 'play') { globe.spin(3.2); globe.shake(0.02, 0.5); sfx('gong'); } }, 1500);
@@ -1263,11 +1268,12 @@ function doom(kind = 'station') {
     // The cat is drawn on the canvas of the picture effects, which is hidden (with the whole HUD) during a destruction: it is shown for the cat, and the 3-second "nothing is going on" check waits for it.
     warnSfx(); round.catBusy = true; const hc = $('hud').querySelector(':scope > canvas'); if (hc) hc.style.setProperty('visibility', 'visible', 'important');
     const catDone = () => { round.catBusy = false; if (hc) hc.style.removeProperty('visibility'); }; setTimeout(catDone, 16000);
+    picSoundsFor(KIND_PICS.cat);
     hitFx.sky('cat', { destroy: true, onHead: () => { if (still()) sfx('catsnd'); }, onHit: () => { if (!still()) return; globe.shake(0.05, 1.8); sfx('gong'); }, onBoom: () => { setTimeout(catDone, 900); if (!still()) return; globe.blast(); sfx('boom'); pops(); afterBoom(); } });
     return;
   }
   const hero = kind === 'hero', rate = kind === 'eye' ? 0.7 : 1, at = hero ? 5000 : 3250;
-  if (hero) { globe.hero(true); heroSounds(11); warnSfx(); }      // (started only in the wide view: see whenOverview)
+  if (hero) { globe.hero(true); heroSounds(11); warnSfx(); picSoundsFor(KIND_PICS.hero); }      // (started only in the wide view: see whenOverview)
   else {
     globe.station('fire', kind); sfx('whoosh');
     setTimeout(() => { if (still()) sfx('charge', 2.4 * rate); }, 1350);                  // the weapon charges
@@ -1334,6 +1340,8 @@ api.onCtl(m => {
   }
   else if (m.type === 'sound') setCustomSound(m.name, m.data);
   else if (m.type === 'sfxTest') sfx(m.name, 1);
+  else if (m.type === 'picSound') setExtraSound(m.key, m.data);
+  else if (m.type === 'picSoundMap') picSnd = m.map || {};
   else if (m.type === 'pause') { if ((likeWait || titleWait) && !m.on) return; setPaused(m.on); if (layout && !editing) { if (m.on) layout.startLive(); else layout.stop(); } }      // the music plays on; while paused every visible text can be moved
   else if (!globe) return;
   else if (m.type === 'layout') layout.set(m.layout || {});

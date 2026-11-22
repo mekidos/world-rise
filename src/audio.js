@@ -185,6 +185,12 @@ export async function setCustomSound(name, bytes) {
   catch (e) { console.error('Sound decode failed', e); buffers[name] = builtIn[name]; }
 }
 
+/** an extra sound (of a picture): any name, played with sfx(name) */
+export async function setExtraSound(key, bytes) {
+  if (!bytes) { delete buffers[key]; return; }
+  try { buffers[key] = await actx.decodeAudioData(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)); } catch (e) { console.error('Extra sound decode failed', e); }
+}
+
 let activeVoices = 0; const lastPlayed = {};
 const MAX_VOICES = 12;
 const MIN_GAP = { chomp: 0.15, point: 0.05, whoosh: 0.25, lead: 0.8, tick: 0.2 };

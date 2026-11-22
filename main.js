@@ -292,7 +292,32 @@ ipcMain.handle('sound:setData', (_e, name, fname, bytes) => {      // a sound fi
   return soundNames();
 });
 ipcMain.handle('sound:clear', (_e, name) => { const s = { ...(readCfg().sounds || {}) }; delete s[name]; writeCfg({ sounds: s }); sendSound(name); return soundNames(); });
-ipcMain.handle('sound:load', () => { for (const k of Object.keys(readCfg().sounds || {})) sendSound(k); return soundNames(); });
+// ---- extra sounds for the pictures: any number per picture, each with its own delay (seconds after the appearance starts); the files are copied into toene/bild ----
+const picSndDir = () => { const d = path.join(userDir('toene'), 'bild'); fs.mkdirSync(d, { recursive: true }); return d; };
+const picSnds = () => { const o = readCfg().picSounds; return o && typeof o === 'object' ? o : {}; };
+const sendPicSndMap = () => { const m = {}; for (const [pic, list] of Object.entries(picSnds())) m[pic] = list.map(e => ({ key: 'ps_' + e.id, delay: +e.delay || 0 })); toGame('ctl', { type: 'picSoundMap', map: m }); };
+const sendPicSnd = e => { try { toGame('ctl', { type: 'picSound', key: 'ps_' + e.id, data: fs.readFileSync(path.join(picSndDir(), e.file)) }); } catch { /* the file is gone */ } };
+const sendAllPicSnds = () => { for (const list of Object.values(picSnds())) for (const e of list) sendPicSnd(e); sendPicSndMap(); };
+const AUDIO_RE = /\.(mp3|wav|ogg|m4a|aac|flac|opus)$/i;
+function addPicSnd(pic, srcName, buf) {
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), file = id + '__' + path.basename(srcName).replace(/[^\w .()\-]/g, '_');
+  fs.writeFileSync(path.join(picSndDir(), file), buf);
+  const o = { ...picSnds() }; o[pic] = [...(o[pic] || []), { id, file, name: path.basename(srcName), delay: 0 }]; writeCfg({ picSounds: o }); sendPicSnd({ id, file }); sendPicSndMap();
+}
+ipcMain.handle('picsnd:list', () => picSnds());
+ipcMain.handle('picsnd:add', async (_e, pic) => {
+  const r = await dialog.showOpenDialog(ctlWin, { filters: [{ name: 'Audio', extensions: ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac', 'opus'] }], properties: ['openFile', 'multiSelections'] });
+  if (!r.canceled) for (const f of r.filePaths) { try { addPicSnd(String(pic), f, fs.readFileSync(f)); } catch { /* unreadable: skipped */ } }
+  return picSnds();
+});
+ipcMain.handle('picsnd:addData', (_e, pic, fname, bytes) => { try { if (AUDIO_RE.test(String(fname)) && bytes && bytes.length < 40e6) addPicSnd(String(pic), String(fname), Buffer.from(bytes)); } catch { /* nothing changes */ } return picSnds(); });
+ipcMain.handle('picsnd:delay', (_e, pic, id, d) => { const o = { ...picSnds() }; o[pic] = (o[pic] || []).map(e => (e.id === id ? { ...e, delay: Math.max(0, Math.min(120, +d || 0)) } : e)); writeCfg({ picSounds: o }); sendPicSndMap(); return o; });
+ipcMain.handle('picsnd:remove', (_e, pic, id) => {
+  const o = { ...picSnds() }, e = (o[pic] || []).find(x => x.id === id); o[pic] = (o[pic] || []).filter(x => x.id !== id); if (!o[pic].length) delete o[pic]; writeCfg({ picSounds: o });
+  if (e) { try { fs.unlinkSync(path.join(picSndDir(), e.file)); } catch { /* gone */ } toGame('ctl', { type: 'picSound', key: 'ps_' + e.id, data: null }); }
+  sendPicSndMap(); return o;
+});
+ipcMain.handle('sound:load', () => { for (const k of Object.keys(readCfg().sounds || {})) sendSound(k); sendAllPicSnds(); return soundNames(); });
 ipcMain.handle('music:state', () => { const c = readCfg(); return { musicVol: c.musicVol ?? 0.05, sfxVol: c.sfxVol ?? 0.05 }; });      // remembered; 5 % the first time
 ipcMain.on('vol', (_e, v) => { writeCfg({ musicVol: v.music, sfxVol: v.sfx }); toGame('ctl', { type: 'vol', music: process.env.WR_MUTE ? 0 : v.music, sfx: process.env.WR_MUTE ? 0 : v.sfx }); });
 

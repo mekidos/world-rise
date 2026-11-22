@@ -18,8 +18,8 @@ const DEFAULT_TABS = [
   mkTab('monster', 'Monster und Rad', [['doom', 'wheelfx', 'monbar'], ['blackfx', 'wheelicons', 'giftev']]),
   mkTab('titel', 'Titel und Abschluss', [['covers']]),
   mkTab('tonsprache', 'Ton und Sprache', [['music', 'sounds', 'audioout'], ['voice']]),
-  mkTab('testbots', 'Test und Bots', [['test', 'showall', 'demoset', 'fps'], ['bots', 'botsim', 'bottest']]),
-  mkTab('auswertung', 'Auswertung', [['livestats', 'roses'], ['chatlog']]),
+  mkTab('testbots', 'Test und Bots', [['test', 'showall', 'demoset'], ['bots', 'botsim', 'bottest']]),
+  mkTab('auswertung', 'Auswertung', [['fps', 'livestats', 'roses'], ['chatlog']]),
   mkTab('bilder', 'Bilder', [['cloudpics']], ['picedit']),
   mkTab('new1', '1', [])      // everything that is new is first put into the tab called "1" (there it is easy to find)
 ];
@@ -338,6 +338,11 @@ cfgReady.then(c => {
     activeTab = tabs.find(q => q.id === 'betrieb') ? 'betrieb' : tabs[0].id; draw(); setTimeout(saveTabs, 300); return;
   }
   tabs = normalize(sv);
+  if (!c.fpsMoved) {      // once: the FPS block belongs to the tab "Auswertung"
+    const at = tabs.find(q => /^auswertung$/i.test(q.name));
+    if (at && !blocksOf(at).includes('fps')) { for (const q of tabs) for (const col of allCols(q)) col.b = col.b.filter(b => b !== 'fps'); for (const q of tabs) dropEmptyCols(q); if (!at.cols.length) at.cols.push({ b: [], w: null }); at.cols[0].b.unshift('fps'); setTimeout(saveTabs, 300); }
+    api.saveConfig({ fpsMoved: true });
+  }
   { const dt = tabs.find(q => /^doom$/i.test(q.name));      // the user's DOOM tab: the wheel blocks move in once (then they can be moved around freely)
     if (dt && !c.doomMoved) {
       for (const q of tabs) if (q !== dt) for (const col of q.cols) col.b = col.b.filter(b => !['wheelfx', 'monbar', 'wheelicons'].includes(b));
@@ -696,6 +701,7 @@ api.onCtl(m => {
   }
   else if (m.type === 'likeWait') { $('likesStat').textContent = m.on ? 'wartet: ' + m.got + ' / ' + m.need + ' Likes' : ''; }
   else if (m.type === 'musicState') { $('musicToggle').textContent = m.on ? 'Musik pausieren' : 'Musik fortsetzen'; }
+  else if (m.type === 'fps') { if (window.__fpsUpdate) window.__fpsUpdate(m); }
   else if (m.type === 'voiceLog') { if (window.__voiceLogStart && m.kind === 'start') window.__voiceLogStart(m.name); }
   else if (m.type === 'scene') { clearTimeout(sceneTimer); sceneTimer = setTimeout(() => { if (m.scene !== curScene) { curScene = m.scene; applyScene(); } else if (!playing) applyScene(); }, 700); }      // (only when the picture stays: short flickers do not change the music)
   else if (m.type === 'musicEnded') {
@@ -1065,13 +1071,62 @@ function gotoSound(key, fromName) {
   back.onclick = () => { const pt = tabOf('picedit'); if (!pt) return; showTab(pt.id); setTimeout(() => { const card = document.querySelector('.pic[data-name="' + fromName + '"]'); if (card) { card.scrollIntoView({ block: 'center' }); flash(card); } }, 60); back.remove(); };
   target.appendChild(back); setTimeout(() => { target.scrollIntoView({ block: 'center' }); flash(target); }, 60);
 }
+// ---- extra sounds of the pictures: any number, each with its own delay; shown in the card of the picture and in the block "Eigene Töne" (the same list) ----
+const EVENT_PICS = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'ufo_drop', 'cow', 'santa', 'hero'];      // pictures of an appearance in the game (the satellite orbits all the time, title and ending pictures are covers)
+let picSnds = {};
+const picTitle = p => { if (p.startsWith('custom:')) return 'Eigenes Bild: ' + p.slice(7); const f = PIC_NAMES.find(x => x[0] === p); return f ? f[1] : p; };
+async function refreshPicSnds() { try { picSnds = (await api.picSoundList()) || {}; } catch (e) { picSnds = {}; } renderPicSnds(); }
+function picSndRow(pic, e, group) {
+  const r = document.createElement('div'); r.className = 'xr';
+  if (group) { const pt = document.createElement('span'); pt.className = 'pt'; pt.textContent = picTitle(pic); r.appendChild(pt); }
+  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = e.name; nm.title = e.name; r.appendChild(nm);
+  const l1 = document.createElement('span'); l1.textContent = 'startet nach'; const inp = document.createElement('input'); inp.type = 'number'; inp.min = '0'; inp.max = '120'; inp.step = '0.1'; inp.value = String(e.delay || 0); const l2 = document.createElement('span'); l2.textContent = 's';
+  inp.title = 'Sekunden nach dem Beginn des Auftritts dieses Bildes im Spiel';
+  inp.onchange = async () => { picSnds = await api.picSoundDelay(pic, e.id, inp.value); renderPicSnds(); };
+  const pl = document.createElement('button'); pl.type = 'button'; pl.className = 'sec'; pl.textContent = '▶'; pl.title = 'Diesen Ton jetzt abspielen'; pl.onclick = () => api.ctl({ type: 'sfxTest', name: 'ps_' + e.id });
+  const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'sec'; rm.textContent = '✕'; rm.title = 'Diesen Ton entfernen'; rm.onclick = async () => { if (confirm('\u201E' + e.name + '\u201C von diesem Bild entfernen?')) { picSnds = await api.picSoundRemove(pic, e.id); renderPicSnds(); } };
+  r.append(l1, inp, l2, pl, rm);
+  if (group) { const back = document.createElement('button'); back.type = 'button'; back.className = 'sec'; back.textContent = '\u21A9 zum Bild'; back.title = 'Springt zur Karte dieses Bildes im Bilder-Editor'; back.onclick = () => jumpToPic(pic); r.appendChild(back); }
+  return r;
+}
+function jumpToPic(pic) {
+  const pt = tabOf('picedit'); if (!pt) return; showTab(pt.id);
+  const blk = blockEls.get('picedit'); if (blk && blk.classList.contains('collapsed')) { blk.classList.remove('collapsed'); delete folded.picedit; api.saveConfig({ folded }); exportTabs(false); }
+  setTimeout(() => { const card = [...document.querySelectorAll('.pic')].find(c => c.dataset.name === pic); if (card) { card.scrollIntoView({ block: 'center' }); flash(card); } }, 80);
+}
+function renderPicSnds() {
+  document.querySelectorAll('.xsnd-list').forEach(box => { box.textContent = ''; for (const e of picSnds[box.dataset.pic] || []) box.appendChild(picSndRow(box.dataset.pic, e, false)); });
+  const g = $('picSndGroup'); if (!g) return; g.textContent = '';
+  const all = Object.entries(picSnds).filter(([, l]) => l && l.length), n = all.reduce((s, [, l]) => s + l.length, 0);
+  const det = document.createElement('details'); det.className = 'sg'; det.open = n > 0; const sm = document.createElement('summary'); sm.textContent = 'Zusätzliche Töne zu Bildern (' + n + ')'; det.appendChild(sm);
+  if (!n) { const h = document.createElement('p'); h.className = 'hint'; h.textContent = 'Noch keine. Im Bilder-Editor bei einem Bild auf „+ Ton hinzufügen“ klicken: Datei wählen und einstellen, wie viele Sekunden nach dem Auftritt des Bildes der Ton starten soll.'; det.appendChild(h); }
+  const list = document.createElement('div'); list.className = 'xsnd-list';
+  for (const [pic, l] of all) for (const e of l) list.appendChild(picSndRow(pic, e, true));
+  det.appendChild(list); g.appendChild(det);
+}
 function soundRows(card, name) {
-  const def = PIC_SOUNDS[name]; if (!def) return;
-  const box = document.createElement('div'); box.className = 'picsnd'; const row = document.createElement('div'); row.className = 'r';
-  const go = document.createElement('button'); go.type = 'button'; go.className = 'sec nt'; go.textContent = '\u266A Ton einstellen'; go.title = 'Springt zu den Einstellungen dieses Tons (Block „Eigene Töne“); dort führt ein Knopf wieder zurück zum Bild';
-  go.onclick = () => gotoSound(def.go, name); row.appendChild(go);
-  for (const [key, label] of def.play) { const b = document.createElement('button'); b.type = 'button'; b.className = 'sec'; b.textContent = '\u25B6 ' + label; b.title = 'Diesen Ton jetzt abspielen'; b.onclick = () => api.ctl({ type: 'sfxTest', name: key }); row.appendChild(b); }
-  box.appendChild(row); card.appendChild(box);
+  const def = PIC_SOUNDS[name], custom = name.startsWith('custom:'), ev = custom || EVENT_PICS.includes(name); if (!def && !ev) return;
+  if (custom) card.dataset.name = name;
+  const box = document.createElement('div'); box.className = 'picsnd';
+  if (def) {
+    const row = document.createElement('div'); row.className = 'r';
+    const go = document.createElement('button'); go.type = 'button'; go.className = 'sec nt'; go.textContent = '♪ Ton einstellen'; go.title = 'Springt zu den Einstellungen dieses Tons (Block „Eigene Töne“); dort führt ein Knopf wieder zurück zum Bild';
+    go.onclick = () => gotoSound(def.go, name); row.appendChild(go);
+    for (const [key, label] of def.play) { const b = document.createElement('button'); b.type = 'button'; b.className = 'sec'; b.textContent = '▶ ' + label; b.title = 'Diesen Ton jetzt abspielen'; b.onclick = () => api.ctl({ type: 'sfxTest', name: key }); row.appendChild(b); }
+    box.appendChild(row);
+  }
+  if (ev) {
+    const x = document.createElement('div'); x.className = 'xsnd-box';
+    const add = document.createElement('button'); add.type = 'button'; add.className = 'sec'; add.textContent = '+ Ton hinzufügen'; add.title = 'Einen weiteren Ton zu diesem Bild: er startet einige Sekunden nach dem Auftritt des Bildes im Spiel (die Zeit stellst du danach ein)';
+    add.onclick = async () => { picSnds = await api.picSoundAdd(name); renderPicSnds(); };
+    const list = document.createElement('div'); list.className = 'xsnd-list'; list.dataset.pic = name; x.append(add, list);
+    const files = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+    x.addEventListener('dragover', e => { if (!files(e)) return; e.preventDefault(); e.stopPropagation(); x.classList.add('musicDrop'); });
+    x.addEventListener('dragleave', e => { if (!x.contains(e.relatedTarget)) x.classList.remove('musicDrop'); });
+    x.addEventListener('drop', async e => { if (!files(e)) return; e.preventDefault(); e.stopPropagation(); x.classList.remove('musicDrop'); for (const f of [...e.dataTransfer.files]) if (/\.(mp3|wav|ogg|m4a|aac|flac|opus)$/i.test(f.name)) picSnds = await api.picSoundAddData(name, f.name, new Uint8Array(await f.arrayBuffer())); renderPicSnds(); });
+    box.appendChild(x);
+  }
+  card.appendChild(box); renderPicSnds();
 }
 /** cards with picture, Replace / Original / Folder (and the size slider): used for the game pictures and for the wheel icons */
 async function fillCards(grid, names, o = {}) {
@@ -1114,6 +1169,7 @@ async function drawPicEdit() {
     const card = document.createElement('div'); card.className = 'pic'; card.innerHTML = '<div class="th"><img></div><span></span><br><button class="sec">Entfernen</button><button class="sec">Ordner</button><button class="sec">Im Spiel zeigen</button>'; card.dataset.name = it.file;
     card.querySelector('img').src = it.url; card.querySelector('span').textContent = it.file;
     card.querySelectorAll('button')[1].classList.add('ord'); card.querySelectorAll('button')[1].onclick = () => api.showFile('custom', it.file); card.querySelectorAll('button')[2].onclick = () => api.ctl({ type: 'showExtra', name: it.file }); scaleRow(card, it.file);
+    soundRows(card, 'custom:' + it.file);
     card.querySelector('button').onclick = async () => { if (confirm('„' + it.file + '“ aus dem Ordner entfernen?')) { await api.extraDel(it.file); api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
     cu.appendChild(card);
   }
@@ -1121,7 +1177,7 @@ async function drawPicEdit() {
 }
 $('picAdd').onclick = async () => { if (await api.extraAdd()) { api.ctl({ type: 'reloadExtras' }); drawPicEdit(); } };
 $('picOpenCustom').onclick = () => api.openFolder('custom');
-drawPicEdit(); drawWheelIcons();
+drawPicEdit(); drawWheelIcons(); refreshPicSnds();
 
 // ---- the three films of the maw's head: single pictures or one animated file become one sheet of pictures (webp with alpha) that the game cuts up ----
 (() => {
@@ -1301,6 +1357,29 @@ if ($('optQuality') && api.getQuality) {
   }
 }
 
+
+// ================= FPS block (tab "Auswertung"): the numbers come from the game window; a line shows the last minute =================
+{
+  const hist = [], MAXN = 120, live = $('fpsLive'), cv = $('fpsChart');
+  const draw = () => {
+    if (!cv) return; const g = cv.getContext('2d'), W = cv.width, H = cv.height, top = 144; g.clearRect(0, 0, W, H);
+    g.font = '11px Consolas, monospace'; g.fillStyle = '#6b6b92'; g.strokeStyle = '#2b2b40'; g.lineWidth = 1;
+    for (const v of [30, 60, 120]) { const y = H - 14 - (H - 24) * v / top; g.beginPath(); g.moveTo(26, y); g.lineTo(W, y); g.stroke(); g.fillText(String(v), 2, y + 4); }
+    if (hist.length < 2) return;
+    const x = i => 28 + (W - 32) * i / (MAXN - 1), y = v => H - 14 - (H - 24) * Math.min(top, v) / top;
+    for (let i = 1; i < hist.length; i++) { const v = hist[i]; g.strokeStyle = v >= 50 ? '#7dff6b' : v >= 30 ? '#ffd84a' : '#ff6b6b'; g.lineWidth = 2; g.beginPath(); g.moveTo(x(i - 1), y(hist[i - 1])); g.lineTo(x(i), y(v)); g.stroke(); }
+    g.fillStyle = '#6b6b92'; g.fillText('letzte Minute', W - 84, H - 2);
+  };
+  let lastAt = 0;
+  window.__fpsUpdate = m => {
+    lastAt = Date.now(); hist.push(m.fps); while (hist.length > MAXN) hist.shift();
+    const mn = Math.min(...hist), av = hist.reduce((a, b) => a + b, 0) / hist.length;
+    live.style.color = m.fps >= 50 ? '#7dff6b' : m.fps >= 30 ? '#ffd84a' : '#ff6b6b';
+    live.textContent = 'FPS ' + m.fps.toFixed(0) + '   (Ø ' + av.toFixed(0) + ', niedrigster Wert der letzten Minute ' + mn.toFixed(0) + ')' + String.fromCharCode(10) + 'Schlechtestes Bild ' + m.worst.toFixed(0) + ' ms   Zeichenaufrufe ' + m.calls + '   Dreiecke ' + (m.tris / 1000).toFixed(0) + ' k' + String.fromCharCode(10) + 'Texturen ' + m.tex + '   Geometrien ' + m.geo + String.fromCharCode(10) + 'JS-Speicher ' + m.js + ' MB' + (m.gpu ? '   Speicher des Grafikprozesses ' + m.gpu + ' MB' : '') + String.fromCharCode(10) + 'Im Spiel: ' + m.state;
+    draw();
+  };
+  if (cv) { draw(); setInterval(() => { if (lastAt && Date.now() - lastAt > 3000 && live) { live.style.color = ''; live.textContent = 'Keine Messwerte (Messung aus, Spiel nicht gestartet oder Spielfenster zu).'; lastAt = 0; hist.length = 0; draw(); } }, 1500); }
+}
 
 // ================= version number (counted up at every build of the program) =================
 { const x = new XMLHttpRequest(); x.open('GET', 'buildinfo.json'); x.responseType = 'json';
