@@ -42,7 +42,7 @@ function generate(text, tries = 2, key, ov) {
   });
 }
 const hash = s => { let h = 5381; for (const ch of String(s)) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0; return h.toString(36); };
-const tplA = () => String(opts().voiceGreetA || 'Hi there, {name}.'), tplB = () => String(opts().voiceGreetB || 'Great to see you, thank you for being here!');      // (the two halves of the greeting can be changed in the settings)
+const tplA = () => String(opts().voiceGreetA || 'Hi there, {name}.'), tplB = () => String(opts().voiceGreetB || 'Great to see you, thank you for being here.');      // (the two halves of the greeting can be changed in the settings)
 const gkey = n => 'g1-' + hash(n ? tplA() : 'nf') + '-' + (n ? n.toLowerCase().replace(/[^a-z0-9À-ſ]+/g, '_') : 'newfriend');      // (the first half is kept per name and wording: the same name is instant the next time)
 const slug = n => n.toLowerCase().replace(/[^a-z0-9\u00C0-\u017F]+/g, '_');
 const BACK_TPL = 'Welcome back, {name}!\nHey {name}, great to have you back!\n{name} is back, let us go!';
@@ -215,23 +215,45 @@ function introDelete(kind, id) {
   const keep = id ? idx.filter(x => x.id !== id) : []; for (const x of idx) if (!id || x.id === id) { try { fs.unlinkSync(path.join(d, x.id + '.pcm')); } catch { /* gone */ } }
   try { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'index.json'), JSON.stringify(keep)); } catch { /* optional */ } return { ok: true, total: keep.length };
 }
-/** listening test of the whole: introduction + name (or country) put together, like in the game */
+const wavOf = pcm => { const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(RATE, 24); h.writeUInt32LE(RATE * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40); return Buffer.concat([h, pcm]); };
+const msOf = pcm => Math.round(trimSilence(pcm).length / 2 / RATE * 1000);
+const fail = msg => { send({ error: msg }); return { ok: false, msg }; };
+/** the fixed last sentence: made on request (or found in the saved sounds) */
+async function tailEnsure(force) {
+  const t = tail(); let p = force ? null : readCache(t.key);
+  if (!p) { const g = await gen2(t.text, t.key, null, null); if (!g.pcm || g.why) return null; writeCache(t.key, g.pcm); p = g.pcm; }
+  return p;
+}
+async function waitFree() { for (let w = 0; genActive > 0 && w < 150; w++) await new Promise(r => setTimeout(r, 400)); }
+/** listening test of the whole: introduction + name (or country) + closing sentence put together, like in the game */
 async function introTest(kind, name, src) {
   kind = kind === 'country' ? 'country' : 'greet'; const nm = kind === 'country' ? (String(name || 'Brazil').trim() || 'Brazil') : (cleanName(name, opts().voiceBlock) || 'Anna');
   let ip = null;
-  if (src && src.cand != null && intro.items[+src.cand] && intro.kind === kind) ip = intro.items[+src.cand].pcm;
+  if (src && Array.isArray(src.cands) && src.cands.length && intro.kind === kind) { const ok = src.cands.map(i => intro.items[+i]).filter(x => x && x.pcm && !x.bad); if (ok.length) ip = ok[Math.floor(Math.random() * ok.length)].pcm; }
+  else if (src && src.cand != null && intro.items[+src.cand] && intro.kind === kind) ip = intro.items[+src.cand].pcm;
   else if (src && src.saved) { const f = introLoad(kind).find(x => x.id === src.saved); if (f) ip = f.pcm; }
   if (!ip) ip = introPick(kind);
-  if (!ip) { send({ error: 'Es gibt noch keine Einleitung zum Anhören (erzeugen und anklicken oder speichern).' }); return false; }
+  if (!ip) return fail('Es gibt noch keine Einleitung: erst Einleitungen erzeugen und anhaken (oder speichern).');
+  let chk = { ok: false }; for (let i = 0; i < 2 && !chk.ok; i++) chk = await module.exports.check(8000);
+  const key = kind === 'country' ? 'cn-test-' + slug(nm) : nameKey4(nm), text = nm + (kind === 'country' ? '.' : '!');
+  let npcm = readCache(key, true);
+  if (!npcm && !chk.ok) return fail('Der Name „' + nm + '“ ist noch nicht erzeugt und der Sprachserver ist nicht erreichbar. Server starten oder erst die Bot-Namen erzeugen.');
   pauseFill = true;
   try {
-    for (let w = 0; genActive > 0 && w < 150; w++) await new Promise(r => setTimeout(r, 400));
-    const key = kind === 'country' ? 'cn-test-' + slug(nm) : nameKey4(nm), text = nm + (kind === 'country' ? '.' : '!');
-    let npcm = readCache(key, true);
-    if (!npcm) { send({ testing: 'Der Name wird erzeugt ...' }); const g = await gen2(text, kind === 'country' ? 'cn-x' : 'g4-x', null, null); if (!g.pcm || g.why) { send({ error: 'Der Name konnte nicht sauber erzeugt werden (' + (g.why || 'kein Ton') + '). Nochmal versuchen.' }); return false; } npcm = g.pcm; writeCache(key, npcm, true); }
-    playPcm(ip); playPcm(npcm); if (kind === 'greet') { const t = tail(); const tp = readCache(t.key); if (tp) playPcm(tp); }
-    send({ tested: true }); return true;
+    await waitFree();
+    if (!npcm) { send({ testing: 'Der Name „' + nm + '“ wird erzeugt ...' }); const g = await gen2(text, kind === 'country' ? 'cn-x' : 'g4-x', null, null); if (!g.pcm || g.why) return fail('Der Name konnte nicht sauber erzeugt werden (' + (g.why || 'kein Ton') + '). Nochmal versuchen.'); npcm = g.pcm; writeCache(key, npcm, true); }
+    let tp = null; if (kind === 'greet') { tp = readCache(tail().key); if (!tp && chk.ok) { send({ testing: 'Der Schlusssatz wird erzeugt ...' }); tp = await tailEnsure(false); } }
+    playPcm(ip); playPcm(npcm); if (tp) playPcm(tp);
+    send({ tested: true, name: nm, tail: !!tp }); return { ok: true, ms: msOf(ip) + msOf(npcm) + (tp ? msOf(tp) : 0), tail: !!tp };
   } finally { pauseFill = false; }
+}
+/** writes playable WAV copies of the bot names (and the closing sentence and the chosen introductions) into the folder stimme/test/wav */
+function exportBotWav(names) {
+  const d = path.join(H.dir('stimme'), 'test', 'wav'); try { fs.mkdirSync(d, { recursive: true }); } catch { /* exists */ } let n = 0;
+  for (const raw of names) { const nm = cleanName(raw, opts().voiceBlock) || String(raw), p = readCache(nameKey4(nm), true); if (p) { try { fs.writeFileSync(path.join(d, 'name_' + slug(nm) + '.wav'), wavOf(trimSilence(p))); n++; } catch { /* skip */ } } }
+  const tp = readCache(tail().key); if (tp) { try { fs.writeFileSync(path.join(d, 'schlusssatz.wav'), wavOf(trimSilence(tp))); n++; } catch { /* skip */ } }
+  let k = 0; for (const it of introLoad('greet')) { try { fs.writeFileSync(path.join(d, 'einleitung_' + (++k) + '.wav'), wavOf(trimSilence(it.pcm))); n++; } catch { /* skip */ } }
+  return { dir: d, count: n };
 }
 const it_silent = p => !!p.bgItem;
 /** one part of a sentence: from the saved sounds, or made by the server (and saved) */
@@ -485,6 +507,12 @@ module.exports = {
     if (op === 'playSaved') { const f = introLoad(a).find(x => x.id === b); if (!f) return { ok: false }; playPcm(f.pcm); return { ok: true, ms: Math.round(trimSilence(f.pcm).length / 2 / RATE * 1000) }; }
     if (op === 'delete') return introDelete(a, b);
     if (op === 'test') return introTest(a, b, c);
+    if (op === 'tailGen') { pauseFill = true; try { await waitFree(); const p = await tailEnsure(!!a); if (!p) return fail('Der Schlusssatz konnte nicht sauber erzeugt werden (Server läuft? Nochmal versuchen).'); playPcm(p); return { ok: true, ms: msOf(p) }; } finally { pauseFill = false; } }
+    if (op === 'tailPlay') { const p = readCache(tail().key); if (!p) return fail('Der Schlusssatz ist noch nicht erzeugt: auf „Erzeugen“ drücken.'); playPcm(p); return { ok: true, ms: msOf(p) }; }
+    if (op === 'tailInfo') { const p = readCache(tail().key); return { has: !!p, ms: p ? msOf(p) : 0, text: tplB() }; }
+    if (op === 'botNames') return (Array.isArray(a) ? a : []).map(n => { const nm = cleanName(n, opts().voiceBlock) || String(n), p = readCache(nameKey4(nm), true); return { name: String(n), has: !!p, ms: p ? msOf(p) : 0 }; });
+    if (op === 'botPlay') { const nm = cleanName(a, opts().voiceBlock) || String(a), p = readCache(nameKey4(nm), true); if (!p) return fail('Der Name „' + a + '“ ist noch nicht erzeugt (Knopf „Namen der 20 Bots vorab erzeugen“).'); playPcm(p); return { ok: true, ms: msOf(p) }; }
+    if (op === 'botExport') return exportBotWav(Array.isArray(a) ? a : []);
     return null;
   },
   playTake(i) { if (!lastTakes || !lastTakes.takes[i]) return { ok: false, msg: 'Erst einen Hörtest machen.' }; const pcm = trimSilence(lastTakes.takes[i]); H.toGame('ctl', { type: 'voice', kind: '', mark: null, pcm, rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); return { ok: true, ms: Math.round(pcm.length / 2 / RATE * 1000) }; },
@@ -493,8 +521,9 @@ module.exports = {
     const list = [...new Set(names.map(x => cleanName(x, opts().voiceBlock)).filter(Boolean))]; let n = 0, fail = 0;
     const t = tail(); if (!readCache(t.key)) { const p = await makeSound(t.text, 1, t.key); if (p && p.length) writeCache(t.key, p); }
     for (const nm of list) {
-      const np = nameOf(greetParts(nm)), key = np.key;
-      if (!readCache(key, true)) { const pcm = await makeSound(np.text, 1, key); if (pcm && pcm.length) writeCache(key, pcm, true); else { fail++; if (fail >= 3 && !n) return { done: 0, total: list.length, error: true }; } }
+      const nkey = nameKey4(nm);      // (the name part for introduction + name: always made; the whole sentence only when no introductions are saved)
+      if (!readCache(nkey, true)) { const pcm = await makeSound(nm + '!', 1, nkey); if (pcm && pcm.length) writeCache(nkey, pcm, true); else { fail++; if (fail >= 3 && !n) return { done: 0, total: list.length, error: true }; } }
+      if (!introOn('greet')) { const np = nameOf(greetParts(nm)), key = np.key; if (!readCache(key, true)) { const pcm = await makeSound(np.text, 1, key); if (pcm && pcm.length) writeCache(key, pcm, true); } }
       n++; progress && progress(n, list.length);
     }
     return { done: n, total: list.length, error: false };

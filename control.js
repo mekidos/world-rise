@@ -45,7 +45,7 @@ for (const [id, el] of blockEls) {      // header with a grip: the block is drag
 }
 cfgReady.then(() => setTimeout(() => {      // the old standard sentences end with "!": the point sounds better, so they are replaced (own texts stay)
   const fix = (sel, from, to) => { const e = document.querySelector(sel); if (e && e.value === from) { e.value = to; e.dispatchEvent(new Event('change', { bubbles: true })); } };
-  fix('[data-xo="voiceGreetA"]', 'Hi there, {name}!', 'Hi there, {name}.');
+  fix('[data-xo="voiceGreetA"]', 'Hi there, {name}!', 'Hi there, {name}.'); fix('[data-xo="voiceGreetB"]', 'Great to see you, thank you for being here!', 'Great to see you, thank you for being here.');
   fix('[data-xo="voiceCountryTpl"]', 'And the country is {country}!\nNow we are looking at {country}!\nHere comes {country}, what a place!\nNext stop is {country}!', 'And the country is {country}.\nNow we are looking at {country}.\nHere comes {country}, what a place.\nNext stop is {country}.');
 }, 600));
 cfgReady.then(cf => { for (const [id, v] of Object.entries(cf.folded || {})) if (v && blockEls.get(id)) { folded[id] = true; blockEls.get(id).classList.add('collapsed'); } });
@@ -1400,9 +1400,26 @@ if ($('optQuality') && api.getQuality) {
       const r = await api.voiceIntro('save', kindOf(), idxs); if (r && r.ok) { toast(r.added + ' Einleitungen gespeichert (insgesamt ' + r.total + ')'); rows.forEach(x => { x.cb.checked = false; }); refreshSaved(); } else toast((r && r.msg) || 'Fehler', true);
     };
     $('introTest').onclick = busyRun($('introTest'), async () => {
-      const sel = rows.filter(r => r.cb.checked), src = sel.length === 1 ? { cand: sel[0].idx } : null;
-      const ok = await api.voiceIntro('test', kindOf(), $('introTestName').value, src); if (!ok) throw new Error('Zusammensetzen nicht möglich (siehe Meldung).'); return 'Einleitung und Name zusammen abgespielt';
+      const sel = rows.filter(r => r.cb.checked && !r.cb.disabled), src = sel.length ? { cands: sel.map(r => r.idx) } : null;
+      const r = await api.voiceIntro('test', kindOf(), $('introTestName').value, src); if (!r || !r.ok) throw new Error((r && r.msg) || 'Zusammensetzen nicht möglich.'); return 'Einleitung, Name' + (r.tail ? ' und Schlusssatz' : '') + ' zusammen abgespielt';
     });
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const tailInfo = async () => { const r = await api.voiceIntro('tailInfo'); if ($('tailInfo')) $('tailInfo').textContent = r && r.has ? 'erzeugt (' + (r.ms / 1000).toFixed(1) + ' s)' : 'noch nicht erzeugt'; };
+    $('tailGen').onclick = busyRun($('tailGen'), async () => { const r = await api.voiceIntro('tailGen', true); tailInfo(); if (!r || !r.ok) throw new Error((r && r.msg) || 'Nicht möglich.'); return 'Schlusssatz erzeugt und abgespielt'; });
+    $('tailPlay').onclick = async () => { const r = await api.voiceIntro('tailPlay'); if (!r || !r.ok) toast((r && r.msg) || 'Nicht möglich.', true); };
+    const botList = async () => {
+      const items = await api.voiceIntro('botNames', DEMO_USERS) || [], box = $('botNameList'); if (!box) return; box.textContent = '';
+      for (const it of items) { const b = document.createElement('button'); b.className = 'sec'; b.style.cssText = 'padding:2px 8px;' + (it.has ? 'border:1px solid #1f9d55' : 'opacity:.55'); b.textContent = (it.has ? '\u25B6 ' : '\u25CB ') + it.name; b.title = it.has ? 'Anhören (' + (it.ms / 1000).toFixed(1) + ' s)' : 'noch nicht erzeugt'; b.onclick = async () => { const r = await api.voiceIntro('botPlay', it.name); if (!r || !r.ok) toast((r && r.msg) || 'Nicht möglich.', true); }; box.appendChild(b); }
+      if ($('botTestStat')) $('botTestStat').textContent = items.filter(x => x.has).length + ' von ' + items.length + ' Bot-Namen erzeugt';
+    };
+    $('botFolder').onclick = async () => { const r = await api.voiceOpenBotFolder(DEMO_USERS); toast(r && r.count ? r.count + ' WAV-Dateien im Ordner (Namen, Schlusssatz, Einleitungen)' : 'Der Ordner ist noch leer: erst Namen erzeugen.', !(r && r.count)); };
+    $('botTestRand').onclick = busyRun($('botTestRand'), async () => {
+      const have = (await api.voiceIntro('botNames', DEMO_USERS) || []).filter(x => x.has).map(x => x.name); if (!have.length) throw new Error('Noch kein Bot-Name erzeugt: erst „Namen der 20 Bots vorab erzeugen“ drücken.');
+      const n = Math.max(1, Math.min(20, +$('botTestN').value || 3)), sel = rows.filter(r => r.cb.checked && !r.cb.disabled), src = sel.length ? { cands: sel.map(r => r.idx) } : null, order = have.slice().sort(() => Math.random() - 0.5).slice(0, n);
+      for (let i = 0; i < order.length; i++) { $('botTestStat').textContent = 'Bot ' + (i + 1) + ' von ' + order.length + ': ' + order[i]; const r = await api.voiceIntro('test', 'greet', order[i], src); if (!r || !r.ok) throw new Error((r && r.msg) || 'Nicht möglich.'); await sleep((r.ms || 3000) + 900); }
+      botList(); return order.length + ' Bots abgespielt: ' + order.join(', ');
+    });
+    tailInfo(); botList(); setInterval(() => { tailInfo(); botList(); }, 8000);
     refreshSaved();
   }
   if ($('voiceNamesSoundClear')) { const b = $('voiceNamesSoundClear'); const run = busyRun(b, async () => { st('Lösche ...'); const m = (await api.voiceClearSaved(true)) + ' Spieler-Namen-Töne gelöscht'; st(m); return m; }); b.onclick = () => { if (confirm('Die gespeicherten Töne aller Spieler-Namen (Begrüßung und „Willkommen zurück“) löschen? Sie werden bei Bedarf neu erzeugt.')) run(); }; }
