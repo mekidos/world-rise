@@ -650,7 +650,7 @@ ipcMain.handle('voice:bot', (_e, name) => voice.botName(String(name || '')));
 ipcMain.handle('voice:testInfo', () => voice.testInfo());
 ipcMain.handle('voice:testClear', () => voice.testClear());
 ipcMain.on('voice:idle', (_e, on) => { try { voice.setIdle(!!on); } catch { /* optional */ } });
-ipcMain.handle('voice:clearSaved', (_e, onlyNames) => voice.clearSaved(!!onlyNames));
+ipcMain.handle('voice:clearSaved', (_e, mode) => voice.clearSaved(mode));
 ipcMain.handle('voice:serverStart', () => voice.serverStart());
 ipcMain.handle('voice:serverStop', () => voice.serverStop());
 ipcMain.handle('voice:pickDir', async () => { const r = await dialog.showOpenDialog(ctlWin, { title: 'Ordner des Sprachservers (VibeVoice) wählen', properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0]; });
@@ -667,9 +667,8 @@ ipcMain.on('perf:log', (_e, line) => {      // one line every 10 seconds from th
 });
 ipcMain.handle('perf:gpu', () => { try { const g = app.getAppMetrics().find(p => p.type === 'GPU'); return g ? Math.round(g.memory.workingSetSize / 1024) : null; } catch { return null; } });
 ipcMain.handle('voice:pregenTest', (_e, demoNames) => {
-  let bots = []; try { bots = JSON.parse(fs.readFileSync(path.join(__dirname, 'botnames.json'), 'utf8')).slice(0, 25).map(String); } catch { /* none */ }
-  const sims = []; for (let i = 0; i < 100; i++) if (bots.length) sims.push(bots[(i * 7 + 3) % bots.length].toLowerCase() + (10 + (i * 13) % 89));      // (the names of the viewer simulation: the same formula as in the game)
-  return voice.pregenTest([...bots, ...(Array.isArray(demoNames) ? demoNames : []), ...sims].map(String), (d, t) => send('voice-progress', { done: d, total: t }));
+  let bots = []; try { bots = JSON.parse(fs.readFileSync(path.join(__dirname, 'botnames.json'), 'utf8')).slice(0, 20).map(String); } catch { /* none */ }      // (only "Bots" exist now: 20 names for the bot test, the demo and the viewer simulation)
+  return voice.pregenTest(bots.map(String), (d, t) => send('voice-progress', { done: d, total: t }));
 });
 ipcMain.handle('voice:takesTest', (_e, kind, name) => voice.takesTest(String(kind || 'name'), String(name || '')));
 ipcMain.handle('voice:scanSaved', (_e, pct) => voice.scanSaved(pct));
@@ -689,7 +688,7 @@ async function startChat(username) {
   tiktok.on(WebcastEvent.CHAT, d => {
     // tiktok-live-connector v2: the text is in `content` (older versions used `comment`)
     const u = d.user || {};
-    try { voice.noteName(u.nickname || u.displayId || u.uniqueId || ''); } catch { /* optional */ }
+    try { const nm = u.nickname || u.displayId || u.uniqueId || ''; voice.noteName(nm); voice.back(nm); } catch { /* optional */ }
     send('chat', {
       id: 'c' + (++chatSeq),
       delayMs: (Number(d.common?.createTime) > 0) ? Math.max(0, Date.now() - Number(d.common.createTime)) : null,

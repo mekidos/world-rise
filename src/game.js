@@ -551,7 +551,7 @@ setInterval(() => { try { bot.tick(); } catch (e) { console.error(e); } }, 250);
 const SIM_GIFTS = [['Rose', 1, 35], ['TikTok', 1, 15], ['Heart', 1, 12], ['Finger Heart', 5, 12], ['Perfume', 20, 8], ['Doughnut', 30, 6], ['Hand Heart', 100, 5], ['Corgi', 299, 2.5], ['Money Gun', 500, 1.5], ['Swan', 699, 1]];
 const SIM_CHAT = ['hello', 'lol', 'first!', '\u{1F525}\u{1F525}', 'nice', 'wow', 'where is my country', 'haha', 'gg', 'hi from Germany'];
 const sim = { nextGift: 0, trend: [], trendAt: 0, last: new Map(), n: 0, viewersAt: 0, phaseT0: 0, wasOn: false,
-  name(i) { return BOT_NAMES[(i * 7 + 3) % BOT_NAMES.length].toLowerCase() + (10 + (i * 13) % 89); },
+  name(i) { return BOT_NAMES[(i * 7 + 3) % BOT_NAMES.length]; },      // (the viewer simulation uses the 20 bots too)
   rate(N) {      // messages per second of the whole crowd
     const k = N / 20, p = opts.x.simPreset || 'low', now = performance.now();
     if (p === 'empty') return 0; if (p === 'full') return Math.min(10, 1.8 * k); if (p === 'wave') { const ph = ((now - (this.phaseT0 || (this.phaseT0 = now))) / 1000) % 120; return ph < 60 ? Math.min(10, 1.8 * k) : 0; }

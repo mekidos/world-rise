@@ -7,7 +7,7 @@ const sv = body => 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="
 const eyes = (y = 62, dx = 17, r = 6) => `<circle cx="${64 - dx}" cy="${y}" r="${r}" fill="#222"/><circle cx="${64 + dx}" cy="${y}" r="${r}" fill="#222"/><circle cx="${64 - dx + 2}" cy="${y - 2}" r="2" fill="#fff"/><circle cx="${64 + dx + 2}" cy="${y - 2}" r="2" fill="#fff"/>`;
 const smile = (y = 82, w = 16) => `<path d="M${64 - w} ${y} Q64 ${y + 16} ${64 + w} ${y}" stroke="#222" stroke-width="4" fill="none" stroke-linecap="round"/>`;
 
-export const BOT_NAMES = ALL_BOT_NAMES.slice(0, 25);      // (25 bots: the first 25 names of the list)
+export const BOT_NAMES = ALL_BOT_NAMES.slice(0, 20);      // (20 bots: the first 20 names of the list; there is no other group of test viewers)
 export const BOT_AVATARS = [
   // 1 boy with brown hair on blue
   sv('<rect width="128" height="128" fill="#4aa8ff"/><circle cx="64" cy="120" r="42" fill="#ff7a59"/><circle cx="64" cy="66" r="36" fill="#ffd2a8"/><path d="M28 62 Q30 24 64 24 Q98 24 100 62 Q86 44 64 46 Q42 44 28 62Z" fill="#6b4226"/>' + eyes() + smile()),

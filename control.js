@@ -758,7 +758,7 @@ function nextDemoCountry() {
   if (!demoBag.length) { const min = demoBigOnly(); demoBag = DEMO_COUNTRIES.filter(n => !min || (DEMO_SIZE.get(n) ?? 1e9) >= min); for (let i = demoBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [demoBag[i], demoBag[j]] = [demoBag[j], demoBag[i]]; } }
   return demoBag.pop();
 }
-const DEMO_USERS = ['Mia', 'Leon', 'Sofia', 'Noah', 'Emma', 'Lukas', 'Aylin', 'Mateo', 'Yuki', 'Omar'];      // (10 demo players)
+const DEMO_USERS = ['Mia', 'Leon', 'Sofia', 'Noah', 'Emma', 'Lukas', 'Aylin', 'Mateo', 'Yuki', 'Omar', 'Chloe', 'Ivan', 'Zara', 'Diego', 'Hana', 'Tom', 'Lena', 'Finn', 'Nora', 'Elias'];      // (the 20 bots)
 let demoTimer = null, demoLast = '', demoQuiet = false;
 function demoTick() {
   if (frozen || demoQuiet) { demoTimer = setTimeout(demoTick, 400); return; }      // (quiet: the demo viewers write nothing, the list that is already there is only worked off)      // paused game: no demo viewers either
@@ -1322,9 +1322,9 @@ if ($('optQuality') && api.getQuality) {
   const label = v => { const m = /^([a-z]+)-(.+?)_(man|woman)$/.exec(v); return m ? (LANG[m[1]] || m[1]) + ': ' + m[2] + ' (' + (m[3] === 'man' ? 'Mann' : 'Frau') + ')' : v; };
   const sel = $('voiceName');
   const addVoice = v => { if (sel && ![...sel.options].some(o => o.value === v)) sel.add(new Option(label(v), v)); };
-  { const cnt = async () => { const n = await api.voiceNames(); const e = $('voiceNameCount'); if (e) e.textContent = 'Gemerkte Namen: ' + n; }; if ($('voiceNamesClear')) { $('voiceNamesClear').onclick = async () => { await api.voiceClearNames(); cnt(); }; cnt(); setInterval(cnt, 15000); } }
+  { const cnt = async () => { const n = await api.voiceNames(); const e = $('voiceNameCount'); if (e) e.textContent = 'Gemerkte Namen: ' + n + ' (bleiben für immer gemerkt)'; }; cnt(); setInterval(cnt, 15000); }
   { const info = async () => { const r = await api.voiceTestInfo(); const e = $('voiceTestInfo'); if (e) e.textContent = 'Test-Töne der Bots: ' + r.files + ' Dateien, ' + (r.bytes / 1048576).toFixed(1).replace('.', ',') + ' MB'; };
-    if ($('voiceTestClear')) { $('voiceTestClear').onclick = async () => { const n = await api.voiceTestClear(); st(n + ' Test-Töne gelöscht'); info(); }; info(); setInterval(info, 10000); } }
+    if ($('voiceTestClear')) { $('voiceTestClear').onclick = async () => { st('Lösche ...'); const n = await api.voiceTestClear(); st(n + ' Bot-Namen-Töne gelöscht'); info(); }; info(); setInterval(info, 10000); } }
   { const box = $('voiceLog'); let first = true; const trig = {};      // the list: when the bot wrote, how long the server needed, when the voice began
     const tm = d => d.toLocaleTimeString('de-DE') + ',' + String(d.getMilliseconds()).padStart(3, '0').slice(0, 1);
     const add = (txt, cls) => { if (!box) return; if (first) { box.textContent = ''; first = false; } const d = document.createElement('div'); d.textContent = tm(new Date()) + '  ' + txt; if (cls) d.style.color = cls; box.appendChild(d); while (box.childNodes.length > 80) box.removeChild(box.firstChild); box.scrollTop = box.scrollHeight; };
@@ -1341,10 +1341,11 @@ if ($('optQuality') && api.getQuality) {
     if ($('voiceCheck2')) $('voiceCheck2').onclick = () => $('voiceCheck').click();
     if ($('voiceDirPick')) $('voiceDirPick').onclick = async () => { const d = await api.voicePickDir(); if (d) { const f = document.querySelector('[data-xo="voiceServerDir"]'); f.value = d; f.dispatchEvent(new Event('change', { bubbles: true })); } };
   }
-  if ($('voiceNamesSoundClear')) $('voiceNamesSoundClear').onclick = async () => { if (confirm('Die gespeicherten Töne aller Namen löschen? Sie werden bei Bedarf neu erzeugt.')) st((await api.voiceClearSaved(true)) + ' Namen-Töne gelöscht'); };
+  if ($('voiceNamesSoundClear')) $('voiceNamesSoundClear').onclick = async () => { if (confirm('Die gespeicherten Töne aller Spieler-Namen (Begrüßung und „Willkommen zurück“) löschen? Sie werden bei Bedarf neu erzeugt.')) { st('Lösche ...'); st((await api.voiceClearSaved(true)) + ' Spieler-Namen-Töne gelöscht'); } };
+  if ($('voiceCountrySoundClear')) $('voiceCountrySoundClear').onclick = async () => { if (confirm('Die gespeicherten Töne aller Länder löschen? Sie werden bei Bedarf neu erzeugt.')) { st('Lösche ...'); st((await api.voiceClearSaved('countries')) + ' Länder-Töne gelöscht'); } };
   if ($('voicePregenTest')) $('voicePregenTest').onclick = async () => { st('erzeuge die Namen ...'); const r = await api.voicePregenTest(DEMO_USERS); st(r.error ? 'Server nicht erreichbar' : 'fertig: ' + r.done + ' von ' + r.total + ' Namen (Test-Ordner)'); };
   if ($('voiceTakesName')) { $('voiceTakesName').onclick = async () => { await api.voiceTakesTest('name', $('voiceTestName').value); }; $('voiceTakesCountry').onclick = async () => { await api.voiceTakesTest('country', 'Brazil'); }; for (let k = 0; k < 3; k++) if ($('voiceKeep' + k)) $('voiceKeep' + k).onclick = async () => { const r = await api.voiceKeepTake(k); st(r.msg); }; }
-  if ($('voiceScanSaved')) $('voiceScanSaved').onclick = async () => { if (confirm('Die 10 % der gespeicherten Töne mit den höchsten Tonhöhen-Spitzen löschen? Sie werden beim nächsten Vorabeinlesen neu erzeugt.')) { const r = await api.voiceScanSaved(10); st(r.checked + ' Töne geprüft, ' + r.deleted + ' gelöscht'); } };
+  if ($('voiceScanSaved')) $('voiceScanSaved').onclick = async () => { if (confirm('Die 10 % der gespeicherten Töne mit den höchsten Tonhöhen-Spitzen löschen? Sie werden beim nächsten Vorabeinlesen neu erzeugt.')) { st('Prüfe ...'); const r = await api.voiceScanSaved(10); st(r.checked + ' Töne geprüft, ' + r.deleted + ' gelöscht'); } };
   if ($('voiceSavedClear')) $('voiceSavedClear').onclick = async () => { if (confirm('Alle gespeicherten Sprachtöne löschen? Sie werden bei Bedarf neu erzeugt.')) st((await api.voiceClearSaved()) + ' Töne gelöscht'); };
   if (sel) { sel.add(new Option('Standard des Servers (Carter)', '')); VOICES.forEach(addVoice); }
   if ($('voiceTestGreet')) {
