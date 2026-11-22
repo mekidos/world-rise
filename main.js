@@ -482,7 +482,7 @@ ipcMain.handle('monsters:add', async () => {
   let n = 0; for (const f of r.filePaths) { fs.copyFileSync(f, path.join(userDir('monsters'), path.basename(f))); n++; } return n;
 });
 ipcMain.handle('folder:show', (_e, kind, name) => { const f = kind === 'custom' ? path.join(customDir(), path.basename(String(name))) : (extraFile(cleanName(name)) || path.join(extraDir(cleanName(name)), 'x.svg')); if (fs.existsSync(f)) shell.showItemInFolder(f); else shell.openPath(path.dirname(f)); return true; });
-ipcMain.handle('folder:open', (_e, name) => shell.openPath(name === 'custom' ? customDir() : userDir(name === 'monsters' ? 'monsters' : 'extras')));
+ipcMain.handle('folder:open', (_e, name) => shell.openPath(name === 'custom' ? customDir() : name === 'toene' ? userDir('toene') : userDir(name === 'monsters' ? 'monsters' : 'extras')));
 const dayFile = key => path.join(statsDir(), key + '.json');
 function readDay(key) { try { return JSON.parse(fs.readFileSync(dayFile(key), 'utf8')); } catch { return { date: key, sessions: [] }; } }
 function writeDay(day) { fs.writeFileSync(dayFile(day.date), JSON.stringify(day, null, 1)); }
