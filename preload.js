@@ -73,6 +73,8 @@ contextBridge.exposeInMainWorld('api', {
   voiceTakesTest: (kind, name) => ipcRenderer.invoke('voice:takesTest', kind, name),
   voiceScanSaved: pct => ipcRenderer.invoke('voice:scanSaved', pct),
   voiceKeepTake: i => ipcRenderer.invoke('voice:keepTake', i),
+  voicePlayTake: i => ipcRenderer.invoke('voice:playTake', i),
+  onVoiceTake: cb => on('voice-take', cb),
   picSoundList: () => ipcRenderer.invoke('picsnd:list'),
   picSoundAdd: pic => ipcRenderer.invoke('picsnd:add', pic),
   picSoundAddData: (pic, f, b) => ipcRenderer.invoke('picsnd:addData', pic, f, b),

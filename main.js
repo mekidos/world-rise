@@ -672,6 +672,7 @@ ipcMain.handle('voice:pregenTest', (_e, demoNames) => {
 });
 ipcMain.handle('voice:takesTest', (_e, kind, name) => voice.takesTest(String(kind || 'name'), String(name || '')));
 ipcMain.handle('voice:scanSaved', (_e, pct) => voice.scanSaved(pct));
+ipcMain.handle('voice:playTake', (_e, i) => voice.playTake(+i || 0));
 ipcMain.handle('voice:keepTake', (_e, i) => voice.keepTake(+i || 0));
 ipcMain.handle('voice:names', () => voice.knownCount());
 ipcMain.handle('voice:clearNames', () => voice.clearKnown());

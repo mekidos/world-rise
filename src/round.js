@@ -147,12 +147,15 @@ const CSS = `
   .monbar .mb-n { display:block; text-align:center; font:900 2.4vw "Segoe UI",sans-serif; font-style:normal; color:#fff; margin-top:0.3vw; text-shadow:0 0.2vw 0.5vw #000; }
   .monbar.hot .sk b { animation:mbHot .5s ease-in-out infinite alternate; }
   .monbar.pulse { animation:mbPulse .6s ease-out; }
-  .monbar .mb-hint { display:none; }
+  .monbar .mb-hint, .monbar .mb-ann { display:none; }
+  .monbar.ann .mb-top, .monbar.ann .mb-skulls, .monbar.ann .mb-n, .monbar.ann .mb-hint { display:none; }
+  .monbar.ann .mb-ann { display:block; text-align:center; padding:3vw 3vw; font:900 5.4vw "Segoe UI",sans-serif; letter-spacing:.03em; color:#fff; text-shadow:0 0 1.6vw #ff2d3d, 0 0.3vw 0.6vw #000; background:#2a0508e6; border:0.5vw solid #ff2d3d; border-radius:3vw; animation:mbAnn .45s ease-in-out infinite alternate; }
+  @keyframes mbAnn { from { box-shadow:0 0 2vw #ff2d3d, inset 0 0 2vw #ff2d3d99; } to { box-shadow:0 0 8vw #ff1a1a, 0 0 3vw #ff5a3a, inset 0 0 6vw #ff1a1acc; } }
   .monbar.hint .mb-top, .monbar.hint .mb-skulls, .monbar.hint .mb-n { display:none; }
   .monbar.hint .mb-hint { display:flex; flex-direction:column; align-items:center; gap:1vw; padding:1.2vw 3vw; background:#1a1f38dd; border:0.25vw solid #ffffff33; border-radius:3vw; }
   .monbar .mb-hint .pr { display:flex; align-items:center; justify-content:center; gap:2.4vw; font:900 6.4vw "Segoe UI",sans-serif; color:#fff; line-height:1; }
   .monbar .mb-hint .pr i { font-style:normal; color:#ffd84a; } .monbar .mb-hint .pr img { width:8vw; height:8vw; object-fit:contain; } .monbar .mb-hint .pr s { text-decoration:none; font-size:6.4vw; }
-  #hud .rk.big { transform:translate(var(--bx,-8vw),var(--by,12vh)) scale(var(--bs,1.7)); transform-origin:100% 0; transition:transform 1s cubic-bezier(.2,.8,.3,1), opacity .3s; z-index:30; }
+  #hud .rk.big { width:65.2vw; transform:translate(var(--bx,0px),var(--by,0px)) scale(var(--bs,1.38)); transform-origin:0 0; transition:transform 1s cubic-bezier(.2,.8,.3,1), width 1s, opacity .3s; z-index:30; }
   @keyframes mbHot { from { filter:brightness(1); } to { filter:brightness(1.6); } }
   @keyframes mbPulse { 0% { transform:translateX(-50%) scale(1.07); border-color:#ff2040; background:#3a0a14f2; box-shadow:0 0 5vw 1.8vw #ff1030, 0 0 0 0.5vw #ff2040, inset 0 0 3vw #ff1030aa; } 55% { transform:translateX(-50%) scale(1.02); border-color:#ff2040; box-shadow:0 0 3vw 1vw #ff1030aa, 0 0 0 0.35vw #ff2040; } 100% { transform:translateX(-50%) scale(1); } }
   .rd-x2 { position:absolute; left:50%; top:22.6%; transform:translateX(-50%); padding:0.3vw 2vw 0.5vw; border-radius:1.6vw; font:900 2.6vw "Segoe UI",sans-serif; white-space:nowrap; display:none;
@@ -409,7 +412,7 @@ export function createRoundHud(hud) {
   duel.innerHTML = '<div class="b"></div><div class="a"></div><div class="mid"></div><div class="gp"></div><div class="t l"><span></span><em></em><i></i><div class="fans"></div></div><div class="t r"><div class="fans"></div><b class="bonus">x2</b><i></i><em></em><span></span></div>';
   duel.querySelectorAll('i').forEach(e => { e.style.fontStyle = 'normal'; });
   const monEl = document.createElement('div'); monEl.className = 'monbar';
-  const MON_HTML = '<div class="mb-top"><b>Send Roses \u{1F339} to summon the Wheel of DOOM</b></div><div class="mb-skulls">' + '<s class="sk"><b></b></s>'.repeat(10) + '</div><em class="mb-n">0 / 100</em><div class="mb-hint"></div>';
+  const MON_HTML = '<div class="mb-top"><b>Send Roses \u{1F339} to summon the Wheel of DOOM</b></div><div class="mb-skulls">' + '<s class="sk"><b></b></s>'.repeat(10) + '</div><em class="mb-n">0 / 100</em><div class="mb-hint"></div><div class="mb-ann"></div>';
   const paintMon = (p, txt) => { monEl.querySelectorAll('.sk b').forEach((q, i) => q.style.setProperty('--f', (Math.max(0, Math.min(1, p * 10 - i)) * 100) + '%')); monEl.querySelector('.mb-n').textContent = txt; };
   monEl.innerHTML = MON_HTML;
   hud.append(head, duel, timerBox, hurry, x2, monEl);
@@ -580,14 +583,15 @@ export function createRoundHud(hud) {
     setDouble(on) { x2.classList.toggle('on', !!on); },
     /** the MON bar: n of need words typed; n = null hides it */
     setMon(n, need) {
-      if (n == null) { if (!monEl.classList.contains('hint')) monEl.classList.remove('on', 'hot'); return; }
-      monEl.classList.remove('hint');
+      if (n == null) { if (!monEl.classList.contains('hint') && !monEl.classList.contains('ann')) monEl.classList.remove('on', 'hot'); return; }
+      monEl.classList.remove('hint', 'ann');
       const p = Math.max(0, Math.min(1, n / Math.max(1, need)));
       monEl.classList.add('on'); paintMon(p, n + ' / ' + need); monEl.classList.toggle('hot', p >= 0.8);
     },
     /** the hint strip "monster = gift": items [{icon (picture or ''), emoji, gift}] in the place of the MON bar */
     monHint(items) {
       if (!items) { if (monEl.classList.contains('hint')) monEl.classList.remove('on', 'hint'); return; }
+      monEl.classList.remove('ann');
       const box = monEl.querySelector('.mb-hint'); box.textContent = '';
       for (const it of items) {
         const p = document.createElement('div'); p.className = 'pr';
@@ -596,8 +600,21 @@ export function createRoundHud(hud) {
       }
       monEl.classList.add('on', 'hint'); monEl.classList.remove('hot');
     },
+    /** the announcement in the place of the MON bar (red glowing edges); text = null: the bar is hidden */
+    monAnn(text) {
+      if (text == null) { monEl.classList.remove('on', 'ann', 'hint', 'hot'); return; }
+      monEl.querySelector('.mb-ann').textContent = text; monEl.classList.remove('hint', 'hot'); monEl.classList.add('on', 'ann');
+    },
     /** the ranking list steps forward (big, like the result table) */
-    rankBig(on) { rank.classList.toggle('big', !!on); },
+    rankBig(on) {      // the same place and size as the list of the result screen (5 % from the left, 90 % wide, rows 4.9vw high, from 26.5 % of the height): measured, so it also fits when the list was moved in the layout
+      if (!on) { rank.classList.remove('big'); return; }
+      const S = 4.9 / 3.55; rank.style.transition = 'none'; rank.style.setProperty('--bx', '0px'); rank.style.setProperty('--by', '0px'); rank.style.setProperty('--bs', '1'); rank.classList.add('big');
+      const R0 = rank.getBoundingClientRect(), rw = rankRows.getBoundingClientRect(), L = (R0.width / (rank.offsetWidth || 1)) || 1, W = innerWidth, H = innerHeight;
+      const dx = (0.05 * W - R0.left) / L, dy = (0.265 * H - R0.top - (rw.top - R0.top) * S) / L;
+      rank.classList.remove('big'); void rank.offsetWidth; rank.style.transition = '';
+      rank.style.setProperty('--bx', dx.toFixed(1) + 'px'); rank.style.setProperty('--by', dy.toFixed(1) + 'px'); rank.style.setProperty('--bs', S.toFixed(4));
+      rank.classList.add('big');
+    },
     monPulse() { monEl.classList.remove('pulse'); void monEl.offsetWidth; monEl.classList.add('pulse'); },      // every MON: only the box lights up red
     /** a, b: {id, name, iso2, pts} of the two leading countries, or nothing to hide the bar */
     setDuel(a, b, ex = {}) {

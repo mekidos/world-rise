@@ -103,7 +103,8 @@ function applyLook() {
 }
 const mon = { n: 0, seen: new Map(), who: new Map() };      // who: viewers that typed MON (uid -> {name, avatar, real})      // the MON bar: how often the word was typed, and when each viewer typed it last
 let monUntil = 0;      // the MON bar is only there for 2 s: when somebody types MON, and once a minute as a reminder
-function monShow() { if (!hud) return; if (opts.flags.monBar && round.state === 'play' && !editing && !round.doomed && performance.now() < monUntil) hud.setMon(mon.n, opts.mon.need); else hud.setMon(null); }
+let summoning = false;      // a gift calls a monster: the MON bar is controlled by that sequence
+function monShow() { if (!hud || summoning) return; if (opts.flags.monBar && round.state === 'play' && !editing && !round.doomed && performance.now() < monUntil) hud.setMon(mon.n, opts.mon.need); else hud.setMon(null); }
 let monHintT = 0, monHintOff = 0;
 function monFlash() { monUntil = performance.now() + 2800; monShow(); setTimeout(monShow, 2850); clearTimeout(monHintT); monHintT = setTimeout(monHintShow, 2800); }      // (the same bar switches to the hint "monster = gift" for 2 s, then it fades out)
 function monHintShow() {
@@ -147,16 +148,26 @@ function monGiftAdd(n, user, uid, avatarUrl) {
   return ok;
 }
 /** a certain gift calls a certain monster at once (no wheel): the globe is destroyed the way that monster does it */
-function summonMonster(kind) {
+const MON_TITLE = { kraken: 'The Kraken', golem: 'The Golem', worm: 'The Giant Worm', maw: 'The Maw', frost: 'The Frost Crystal', meteor: 'The Meteor', station: 'The Battle Station', hero: 'The Superhero', cat: 'The Lucky Cat' };
+/** a gift calls a monster: first the MON bar shows, then the gift with the monster (the same bar), then the announcement with red glowing edges (2 s); only then the monster comes */
+function summonMonster(kind, giftName) {
   if (round.state !== 'play' || round.doomed || (wheel && wheel.isBusy())) return false;
-  const no = round.no; round.doomed = true; queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8);
-  setTimeout(() => { if (round.state === 'play' && round.no === no) doom(kind); }, 900); return true;
+  const no = round.no, same = () => round.no === no && round.state === 'play';
+  round.doomed = true; queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8); clearTimeout(monHintT);
+  let icon = ''; try { icon = drawnIconURL(kind) || ''; } catch (e) { /* emoji instead */ }
+  summoning = true;
+  if (hud && opts.flags.monBar) hud.setMon(mon.n, opts.mon.need);      // 1: the MON bar
+  setTimeout(() => { if (same() && hud) hud.monHint([{ icon, emoji: '\u{1F47E}', gift: giftEmoji(giftName || '') }]); }, 1700);      // 2: the gift with the monster
+  setTimeout(() => { if (same() && hud) hud.monAnn((MON_TITLE[kind] || 'The monster') + ' is being summoned!'); sfx('point'); }, 3300);      // 3: the announcement
+  setTimeout(() => { summoning = false; if (hud) hud.monAnn(null); }, 5300);
+  setTimeout(() => { if (same()) doom(kind); }, 5500);
+  return true;
 }
 function monsterGiftCheck(g) {
   const name = String(g.gift || '').toLowerCase(); if (!name) return false;
   for (let i = 1; i <= 3; i++) {
     const want = String(opts.x['monGift' + i + 'Name'] || '').trim().toLowerCase(), kind = opts.x['monGift' + i + 'Kind'];
-    if (want && kind && kind !== 'off' && name.includes(want)) return summonMonster(kind) || true;
+    if (want && kind && kind !== 'off' && name.includes(want)) return summonMonster(kind, want) || true;
   }
   return false;
 }
