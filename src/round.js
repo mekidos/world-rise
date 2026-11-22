@@ -403,7 +403,7 @@ export function createRoundHud(hud) {
   duel.innerHTML = '<div class="b"></div><div class="a"></div><div class="mid"></div><div class="gp"></div><div class="t l"><span></span><em></em><i></i><div class="fans"></div></div><div class="t r"><div class="fans"></div><b class="bonus">x2</b><i></i><em></em><span></span></div>';
   duel.querySelectorAll('i').forEach(e => { e.style.fontStyle = 'normal'; });
   const monEl = document.createElement('div'); monEl.className = 'monbar';
-  const MON_HTML = '<div class="mb-top"><b>Type \u201CMON\u201D to summon the Wheel of DOOM</b></div><div class="mb-skulls">' + '<s class="sk"><b></b></s>'.repeat(10) + '</div><em class="mb-n">0 / 100</em>';
+  const MON_HTML = '<div class="mb-top"><b>Send Roses \u{1F339} to summon the Wheel of DOOM</b></div><div class="mb-skulls">' + '<s class="sk"><b></b></s>'.repeat(10) + '</div><em class="mb-n">0 / 100</em>';
   const paintMon = (p, txt) => { monEl.querySelectorAll('.sk b').forEach((q, i) => q.style.setProperty('--f', (Math.max(0, Math.min(1, p * 10 - i)) * 100) + '%')); monEl.querySelector('.mb-n').textContent = txt; };
   monEl.innerHTML = MON_HTML;
   hud.append(head, duel, timerBox, hurry, x2, monEl);

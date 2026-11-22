@@ -21,7 +21,7 @@ const DEFAULT_TABS = [
   mkTab('testbots', 'Test und Bots', [['test', 'showall', 'demoset'], ['bots', 'botsim', 'bottest']]),
   mkTab('auswertung', 'Auswertung', [['fps', 'livestats', 'roses'], ['chatlog']]),
   mkTab('bilder', 'Bilder', [['cloudpics']], ['picedit']),
-  mkTab('new1', '1', [])      // everything that is new is first put into the tab called "1" (there it is easy to find)
+  mkTab('new1', '1', [['giftmon']])      // everything that is new is first put into the tab called "1" (there it is easy to find)
 ];
 const folded = {};      // blocks the user folded up: { blockId: true }
 const HIDE = new Set((window.MOBILE && window.MOBILE.hide) || []);      // blocks that do not exist in the phone / tablet version
@@ -91,7 +91,7 @@ function normalize(saved) {
   }
   if (!t.find(x => x.id === '__gear')) t.unshift({ id: '__gear', name: '\u2699', cols: [], top: [], back: {} });
   for (const d of DEFAULT_TABS) for (const b of d.blocks) if (!seen.has(b) && !HIDE.has(b)) {      // new blocks go to the tab where they belong by default, or the first tab
-    const x = (['duel2', 'landfx', 'rknew', 'borders', 'sat', 'voice', 'fps'].includes(b) && t.find(q => q.name.trim() === '1')) || (['bots', 'botsim', 'bottest'].includes(b) && t.find(q => /bot/i.test(q.name))) || (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (['doom', 'wheelicons'].includes(b) && t.find(q => /^doom$/i.test(q.name))) || (b === 'covers' && t.find(q => /^aussehen$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
+    const x = (['duel2', 'landfx', 'rknew', 'borders', 'sat', 'voice', 'fps', 'giftmon'].includes(b) && t.find(q => q.name.trim() === '1')) || (['bots', 'botsim', 'bottest'].includes(b) && t.find(q => /bot/i.test(q.name))) || (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (['doom', 'wheelicons'].includes(b) && t.find(q => /^doom$/i.test(q.name))) || (b === 'covers' && t.find(q => /^aussehen$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
   }
   const gi = t.findIndex(x => x.id === '__gear'); if (gi > 0) t.unshift(...t.splice(gi, 1));
   t[0].name = '\u2699';
@@ -701,6 +701,7 @@ api.onCtl(m => {
   }
   else if (m.type === 'likeWait') { $('likesStat').textContent = m.on ? 'wartet: ' + m.got + ' / ' + m.need + ' Likes' : ''; }
   else if (m.type === 'musicState') { $('musicToggle').textContent = m.on ? 'Musik pausieren' : 'Musik fortsetzen'; }
+  else if (m.type === 'monState') { if (window.__monState) window.__monState(m); }
   else if (m.type === 'fps') { if (window.__fpsUpdate) window.__fpsUpdate(m); }
   else if (m.type === 'voiceLog') { if (window.__voiceLogStart && m.kind === 'start') window.__voiceLogStart(m.name); }
   else if (m.type === 'scene') { clearTimeout(sceneTimer); sceneTimer = setTimeout(() => { if (m.scene !== curScene) { curScene = m.scene; applyScene(); } else if (!playing) applyScene(); }, 700); }      // (only when the picture stays: short flickers do not change the music)
@@ -764,7 +765,7 @@ function demoTick() {
   // now and then a second viewer names the country that just came, so rankings and combos have something to show
   const user = DEMO_USERS[Math.floor(Math.random() * DEMO_USERS.length)], r = Math.random() * 100, pc = id => Math.max(0, Math.min(100, +$(id).value || 0));
   if ($('demoGift').checked && Math.random() * 100 < pc('demoGiftPct')) demoGiftSend(user);
-  if ($('demoMon').checked && r < pc('demoMonPct')) sendToGame(user, 'MON', 'test');
+  if ($('demoMon').checked && r < pc('demoMonPct')) api.ctl({ type: 'monGift', n: 1, user, uid: 'demo-' + user });      // (a demo viewer sends a rose)
   else {
     const fav = $('demoFav').value.trim(), name = fav && Math.random() * 100 < pc('demoFavPct') ? fav : demoLast && Math.random() < 0.22 ? demoLast : nextDemoCountry();
     demoLast = name; sendToGame(user, name, 'test');
@@ -1379,6 +1380,20 @@ if ($('optQuality') && api.getQuality) {
     draw();
   };
   if (cv) { draw(); setInterval(() => { if (lastAt && Date.now() - lastAt > 3000 && live) { live.style.color = ''; live.textContent = 'Keine Messwerte (Messung aus, Spiel nicht gestartet oder Spielfenster zu).'; lastAt = 0; hist.length = 0; draw(); } }, 1500); }
+}
+
+// ================= test block "Geschenke: Rosen und Monster": the MON bar is filled by roses =================
+{
+  const state = $('gmState'); let timer = null;
+  const show = m => { if (state) state.textContent = 'MON-Leiste: ' + m.n + ' von ' + m.need + ' Rosen' + (m.need ? '  (' + Math.round(m.n / m.need * 100) + ' %)' : ''); };
+  window.__monState = show;
+  document.querySelectorAll('[data-gmrose]').forEach(b => { b.onclick = () => {
+    if (b.dataset.gmrose !== 'series') { api.ctl({ type: 'monGift', n: +b.dataset.gmrose, user: 'Du', uid: 'test-rose' }); return; }
+    let i = 0; clearInterval(timer); timer = setInterval(() => { api.ctl({ type: 'monGift', n: 1, user: 'Du', uid: 'test-rose' }); if (++i >= 10) clearInterval(timer); }, 280);
+  }; });
+  if ($('gmReset')) $('gmReset').onclick = () => api.ctl({ type: 'monReset' });
+  document.querySelectorAll('[data-mgtest]').forEach(b => { b.onclick = () => { const i = b.dataset.mgtest, f = document.querySelector('[data-xo="monGift' + i + 'Name"]'), name = (f && f.value.trim()) || ''; if (!name) { if (state) state.textContent = 'Erst den Namen des Geschenks eintragen.'; return; } api.testGift({ user: 'Du', gift: name, diamonds: 1, count: 1 }); }; });
+  setTimeout(() => api.ctl({ type: 'monSyncReq' }), 2500);
 }
 
 // ================= version number (counted up at every build of the program) =================

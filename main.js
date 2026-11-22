@@ -708,9 +708,15 @@ async function startChat(username) {
   tiktok.on(WebcastEvent.FOLLOW, d => { try { const u = d.user || {}; voice.greet(u.nickname || u.displayId || u.uniqueId || ''); } catch { /* the greeting is only decoration */ } });      // a new follower is greeted by voice
   tiktok.on(WebcastEvent.MEMBER, d => { try { const u = d.user || {}; voice.noteName(u.nickname || u.displayId || u.uniqueId || ''); } catch { /* optional */ } });      // someone enters the live room: the name is known before the first message
   tiktok.on(WebcastEvent.LIKE, d => { toGame('ctl', { type: 'likes', add: Math.max(1, Number(d.likeCount) || 1), total: Number(d.totalLikeCount) || 0 }); });      // taps on the screen
+  const roseStreaks = new Map();      // viewer + gift -> how many roses of the row were counted already
   tiktok.on(WebcastEvent.GIFT, d => {
     // gifts that can be sent in a row ("combo") report every step: count them once, when the row has ended
     const gift = d.gift || {}, combo = gift.combo || gift.type === 1;
+    if (/rose/i.test(String(gift.name || ''))) {      // the MON bar: every single rose is one point, also while a row of roses is still running
+      const u0 = d.user || {}, uid0 = String(u0.id || u0.idStr || u0.displayId || u0.uniqueId || u0.nickname || '?'), key = uid0 + '|' + (d.giftId || ''), cnt = Math.max(1, Number(d.repeatCount) || 1), prev = roseStreaks.get(key) || 0;
+      const delta = cnt >= prev ? cnt - prev : cnt; roseStreaks.set(key, cnt); if (Number(d.repeatEnd) || !combo) roseStreaks.delete(key);
+      if (delta > 0) toGame('ctl', { type: 'monGift', n: delta, user: u0.nickname || u0.displayId || '?', uid: uid0, avatar: u0.avatarThumb?.urlList?.[0] || null });
+    }
     if (combo && !Number(d.repeatEnd)) return;
     const u = d.user || {};
     recordGift({ t: Date.now(), uid: String(u.id || u.idStr || u.displayId || u.uniqueId || u.nickname || '?'), user: u.nickname || u.displayId || '?', avatar: u.avatarThumb?.urlList?.[0] || null,

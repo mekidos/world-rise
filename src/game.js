@@ -112,9 +112,31 @@ function monAdd(k = 1, uid = null) {
   const now = performance.now();
   if (uid != null && opts.mon.gap > 0 && now - (mon.seen.get(uid) || -1e9) < opts.mon.gap * 1000) return false;
   if (uid != null) mon.seen.set(uid, now);
-  mon.n = Math.min(opts.mon.need, mon.n + k); monFlash(); hud.monPulse(); sfx('point');
-  if (mon.n >= opts.mon.need) { setTimeout(() => { mon.n = 0; mon.seen.clear(); monShow(); }, 1200); startWheel(); }
+  mon.n = Math.min(opts.mon.need, mon.n + k); monFlash(); hud.monPulse(); sfx('point'); monSync();
+  if (mon.n >= opts.mon.need) { setTimeout(() => { mon.n = 0; mon.seen.clear(); monShow(); monSync(); }, 1200); startWheel(); }
   return true;
+}
+/** the state of the MON bar for the settings window (live display in the test block) */
+function monSync() { try { api.ctl({ type: 'monState', n: mon.n, need: opts.mon.need }); } catch (e) { /* optional */ } }
+/** roses fill the MON bar (every rose one point): n roses of a viewer; the viewer's picture goes into the wheel's black screen */
+function monGiftAdd(n, user, uid, avatarUrl) {
+  const ok = monAdd(Math.max(1, Math.round(+n || 1)));
+  if (ok && (user || uid)) { const key = String(uid || user), rec = mon.who.get(key) || { name: user || 'Viewer', avatar: null, real: true }; mon.who.set(key, rec); if (avatarUrl && !rec.avatar) avatarFor({ avatar: avatarUrl }).then(a => { if (a) rec.avatar = a; }).catch(() => {}); }
+  return ok;
+}
+/** a certain gift calls a certain monster at once (no wheel): the globe is destroyed the way that monster does it */
+function summonMonster(kind) {
+  if (round.state !== 'play' || round.doomed || (wheel && wheel.isBusy())) return false;
+  const no = round.no; round.doomed = true; queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8);
+  setTimeout(() => { if (round.state === 'play' && round.no === no) doom(kind); }, 900); return true;
+}
+function monsterGiftCheck(g) {
+  const name = String(g.gift || '').toLowerCase(); if (!name) return false;
+  for (let i = 1; i <= 3; i++) {
+    const want = String(opts.x['monGift' + i + 'Name'] || '').trim().toLowerCase(), kind = opts.x['monGift' + i + 'Kind'];
+    if (want && kind && kind !== 'off' && name.includes(want)) return summonMonster(kind) || true;
+  }
+  return false;
 }
 const HOLD_MS = 5000;      // how long the "how to play" card stands at the start of a round
 const HEIGHT_MODES = ['pulse', 'bounce', 'heartbeat', 'tower', 'slam', 'rocket'];
@@ -334,10 +356,9 @@ async function handleMessage(m, real = false) {
     else report(m.id, 'roundover');
     return;
   }
-  if (opts.flags.monBar && /^\s*mon\s*$/i.test(String(m.text || ''))) {
-    const mu = String(m.uid || m.user || '?'), ok = monAdd(1, mu);
-    if (ok) { const rec = mon.who.get(mu) || { name: m.user || 'Viewer', avatar: null, real }; mon.who.set(mu, rec); if (m.avatar && !rec.avatar) avatarFor(m).then(a => { if (a) rec.avatar = a; }).catch(() => {}); }
-    report(m.id, ok ? 'accepted:MON ' + mon.n + ' / ' + opts.mon.need : 'cooldown'); return;
+  if (/^\s*mon\s*$/i.test(String(m.text || ''))) {      // the word MON does not fill the bar any more: only roses do. The invented viewers (bots, simulation, demo) send a rose this way.
+    if (opts.flags.monBar && (m.bot || m.sim || m.demo)) { const ok = monGiftAdd(1, m.user, m.uid, null); report(m.id, ok ? 'accepted:rose ' + mon.n + ' / ' + opts.mon.need : 'cooldown'); return; }
+    report(m.id, 'ignored'); return;
   }
   const c = globe && findCountry(m.text);
   if (!c) { report(m.id, 'ignored'); return; }
@@ -593,9 +614,6 @@ function paintLikes() {
   hud.coverLikes(likeWait ? { got: Math.min(likesGot, need), need } : null);
   api.ctl({ type: 'likeWait', on: likeWait, got: Math.min(likesGot, need), need });
 }
-// a click with the mouse on the MON bar counts like a viewer who writes MON
-let monClicks = 0;
-document.addEventListener('pointerdown', e => { if (e.button !== 0 || !e.target.closest || !e.target.closest('.monbar')) return; handleMessage({ id: 'mc' + Date.now(), user: 'Du', uid: 'mouse-' + (++monClicks), text: 'MON', boost: true }); });
 // a click with the mouse on the game picture counts as one like (to try it out without TikTok)
 document.addEventListener('pointerdown', e => { if (!likeWait || coverEdit || e.button !== 0) return; likesGot++; paintLikes(); if (likesGot >= Math.max(1, +opts.x.titleLikesNeed || 100)) endLikeWait(); });
 /** the title picture waits for likes: the whole game stands still (no sounds, no events) until the likes are there */
@@ -820,7 +838,8 @@ window.addEventListener('keydown', e => { if (e.key === 'Escape' && layout && la
 // a gift arrives: say thank you in the picture
 // safety net: a gift whose thank-you banner does not come up is reported to the settings window (red entry in the protocol), never silently lost
 api.onGift(async g => {
-  try { giftEventCheck(g); } catch (e) { console.error(e); }
+  let summoned = false; try { summoned = monsterGiftCheck(g); } catch (e) { console.error(e); }
+  if (!summoned) try { giftEventCheck(g); } catch (e) { console.error(e); }
   try { await onGiftInner(g); } catch (e) { console.error(e); api.ctl({ type: 'giftWarn', text: 'Fehler bei Geschenk ' + g.gift + ': ' + (e && e.message || e) }); return; }
   if (opts.flags.thanks && hud && !editing) setTimeout(() => { if (!document.querySelector('#hud .bn.thanks')) api.ctl({ type: 'giftWarn', text: 'Geschenk ' + g.gift + ' von ' + g.user + ' angekommen, aber das Danke-Banner ist nicht zu sehen (Einblendung â€žDank fÃ¼r Geschenkeâ€œ ausgeschaltet?).' }); }, 500);
 });
@@ -1367,7 +1386,9 @@ api.onCtl(m => {
   else if (m.type === 'newRound') startRound(standbyOn ? true : undefined);
   else if (m.type === 'wheel') startWheel(m.fx && m.fx !== 'all' ? m.fx : null, m.pick || null, !!m.test, m.bf || null, m.wx || null, m.zoom || null);
   else if (m.type === 'monAdd') { if (m.full) monAdd(opts.mon.need); else monAdd(+m.n || 1); }
-  else if (m.type === 'monReset') { mon.n = 0; mon.seen.clear(); monShow(); }
+  else if (m.type === 'monReset') { mon.n = 0; mon.seen.clear(); monShow(); monSync(); }
+  else if (m.type === 'monGift') monGiftAdd(m.n, m.user, m.uid, m.avatar);
+  else if (m.type === 'monSyncReq') monSync();
   else if (m.type === 'doom') { if (round.state === 'play' && !round.doomed) { const no = round.no; round.doomed = true; queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8); setTimeout(() => { if (round.state === 'play' && round.no === no) doom(m.kind); }, 900); } }      // test button in the settings window
   else if (m.type === 'showExtra') {
     if (round.state === 'play' && !round.doomed) {
