@@ -4,6 +4,7 @@ const on = (ch, cb) => ipcRenderer.on(ch, (_e, d) => cb(d));
 
 contextBridge.exposeInMainWorld('api', {
   loadConfig: () => ipcRenderer.invoke('config:load'),
+  exportTabs: t => ipcRenderer.invoke('tabs:export', t),
   saveConfig: c => ipcRenderer.invoke('config:save', c),
   startChat: u => ipcRenderer.invoke('chat:start', u),
   stopChat: () => ipcRenderer.invoke('chat:stop'),

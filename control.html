@@ -198,6 +198,7 @@
       <label class="sw"><input type="checkbox" id="ovTop"><span class="tr"><i></i></span><b id="ovTopT">AUS</b><em>Overlay immer im Vordergrund halten</em></label>
 </div></section>
 <section class="blk " data-blk="gear" data-title="Einstellungen dieses Fensters"><div class="bb">
+      <div class="row" style="margin-bottom:6px"><button class="sec" id="tabsExport" title="Schreibt die Anordnung aller Tabs und Blöcke in die Datei tabs-anordnung.txt im Ordner export neben dem Programm (sie wird auch bei jeder Änderung automatisch aktualisiert)">Tab-Anordnung als Datei speichern</button><span id="tabsExportMsg" class="hint" style="margin:0"></span></div>
       <div id="winBox">
       <label>Einstellungsfenster (dieses Fenster)</label><div class="status" id="winSize">-</div>
       <div class="row"><button class="sec" data-sw="900x672" style="margin:0">900 × 672</button><button class="sec" data-sw="1100x800" style="margin:0">1100 × 800</button><button class="sec" data-sw="1350x940" style="margin:0">1350 × 940</button><button class="sec" data-sw="1600x1000" style="margin:0">1600 × 1000</button><button class="sec" data-sw="max" style="margin:0">Maximal</button></div>
@@ -294,8 +295,8 @@
       <label>Titel-Text (groß)</label><input type="text" data-xo="titleHead" value="WORLD RISE" style="width:100%">
       <label>Willkommens-Text (unten)</label><input type="text" data-xo="titleSub" value="Welcome to the game, have fun!" style="width:100%">
       <label style="margin-top:8px">Schrift (Titelbild)</label><div class="row"><select data-xo="titleFont" style="width:auto"><option value="Segoe UI" style="font-family:'Segoe UI'">Segoe UI</option><option value="Arial" style="font-family:'Arial'">Arial</option><option value="Verdana" style="font-family:'Verdana'">Verdana</option><option value="Tahoma" style="font-family:'Tahoma'">Tahoma</option><option value="Trebuchet MS" style="font-family:'Trebuchet MS'">Trebuchet MS</option><option value="Georgia" style="font-family:'Georgia'">Georgia</option><option value="Times New Roman" style="font-family:'Times New Roman'">Times New Roman</option><option value="Courier New" style="font-family:'Courier New'">Courier New</option><option value="Impact" style="font-family:'Impact'">Impact</option><option value="Comic Sans MS" style="font-family:'Comic Sans MS'">Comic Sans MS</option></select></div>
-      <div class="row cvst"><b style="width:105px">Großer Text</b><span>Größe</span><input type="range" data-xo="titleHeadSize" min="3" max="20" step="0.1" value="11.5" style="width:110px"><span class="rv"></span><input type="color" data-xo="titleHeadColor" value="#ffffff" style="width:42px;padding:0"><label class="chk"><input type="checkbox" data-xo="titleHeadBold" checked> fett</label><label class="chk"><input type="checkbox" data-xo="titleHeadItalic"> kursiv</label><span>Ort X</span><input type="number" data-xo="titleHeadX" min="0" max="100" step="0.5" value="50" style="width:60px"><span>Y</span><input type="number" data-xo="titleHeadY" min="0" max="100" step="0.5" value="12" style="width:60px"></div>
-      <div class="row cvst"><b style="width:105px">Unterer Text</b><span>Größe</span><input type="range" data-xo="titleSubSize" min="3" max="20" step="0.1" value="5.8" style="width:110px"><span class="rv"></span><input type="color" data-xo="titleSubColor" value="#ffe14a" style="width:42px;padding:0"><label class="chk"><input type="checkbox" data-xo="titleSubBold" checked> fett</label><label class="chk"><input type="checkbox" data-xo="titleSubItalic"> kursiv</label><span>Ort X</span><input type="number" data-xo="titleSubX" min="0" max="100" step="0.5" value="50" style="width:60px"><span>Y</span><input type="number" data-xo="titleSubY" min="0" max="100" step="0.5" value="90" style="width:60px"></div>
+      <div class="row cvst"><b style="width:105px">Großer Text</b><span>Größe</span><input type="range" data-xo="titleHeadSize" min="3" max="20" step="0.1" value="11.5" style="width:110px"><span class="rv"></span><input type="color" data-xo="titleHeadColor" value="#ffffff" style="width:42px;padding:0"><label class="sw" style="margin:0"><input type="checkbox" data-xo="titleHeadBold" checked><span class="tr"><i></i></span><em>fett</em></label><label class="sw" style="margin:0"><input type="checkbox" data-xo="titleHeadItalic"><span class="tr"><i></i></span><em>kursiv</em></label><span>Ort X</span><input type="number" data-xo="titleHeadX" min="0" max="100" step="0.5" value="50" style="width:60px"><span>Y</span><input type="number" data-xo="titleHeadY" min="0" max="100" step="0.5" value="12" style="width:60px"></div>
+      <div class="row cvst"><b style="width:105px">Unterer Text</b><span>Größe</span><input type="range" data-xo="titleSubSize" min="3" max="20" step="0.1" value="5.8" style="width:110px"><span class="rv"></span><input type="color" data-xo="titleSubColor" value="#ffe14a" style="width:42px;padding:0"><label class="sw" style="margin:0"><input type="checkbox" data-xo="titleSubBold" checked><span class="tr"><i></i></span><em>fett</em></label><label class="sw" style="margin:0"><input type="checkbox" data-xo="titleSubItalic"><span class="tr"><i></i></span><em>kursiv</em></label><span>Ort X</span><input type="number" data-xo="titleSubX" min="0" max="100" step="0.5" value="50" style="width:60px"><span>Y</span><input type="number" data-xo="titleSubY" min="0" max="100" step="0.5" value="90" style="width:60px"></div>
       <div class="row"><span>Mehrere Titelbilder aktiv:</span><select data-xo="coverOrder" style="width:auto"><option value="first">immer das erste Bild</option><option value="seq">in meiner Reihenfolge (bei jedem Start das nächste)</option><option value="random">zufällig</option></select><span class="hint" style="margin:0">(gilt auch für die Abschlussbilder)</span></div>
       <p class="hint" style="margin:2px 0 6px">Bild anklicken = ein/aus (grün = wird gezeigt, ✓). Sind mehrere grün, zeigt die Zahl ihre Reihenfolge. Reihenfolge ändern: ein Bild mit der Maus an eine andere Stelle ziehen oder mit ◀ ▶ (beim Darüberfahren) verschieben. „+“ oder ein Bild aus dem Explorer hineinziehen = neues Bild hinzufügen, das ✕ entfernt ein hinzugefügtes Bild wieder.</p>
       <label class="sw" id="cvEditTSw"><input type="checkbox" id="cvEditT"><span class="tr"><i></i></span><b id="cvEditTT">AUS</b><em>Texte im Spielfenster verschieben (Bild bleibt stehen, Texte mit der Maus ziehen)</em></label>
@@ -323,8 +324,8 @@
       <label>Abschluss-Text (groß)</label><input type="text" data-xo="endHead" value="THANK YOU FOR PLAYING!" style="width:100%">
       <label>Abschluss-Text (unten)</label><input type="text" data-xo="endSub" value="The game is over now. See you next time!" style="width:100%">
       <label style="margin-top:8px">Schrift (Abschlussbild)</label><div class="row"><select data-xo="endFont" style="width:auto"><option value="Segoe UI" style="font-family:'Segoe UI'">Segoe UI</option><option value="Arial" style="font-family:'Arial'">Arial</option><option value="Verdana" style="font-family:'Verdana'">Verdana</option><option value="Tahoma" style="font-family:'Tahoma'">Tahoma</option><option value="Trebuchet MS" style="font-family:'Trebuchet MS'">Trebuchet MS</option><option value="Georgia" style="font-family:'Georgia'">Georgia</option><option value="Times New Roman" style="font-family:'Times New Roman'">Times New Roman</option><option value="Courier New" style="font-family:'Courier New'">Courier New</option><option value="Impact" style="font-family:'Impact'">Impact</option><option value="Comic Sans MS" style="font-family:'Comic Sans MS'">Comic Sans MS</option></select></div>
-      <div class="row cvst"><b style="width:105px">Großer Text</b><span>Größe</span><input type="range" data-xo="endHeadSize" min="3" max="20" step="0.1" value="10" style="width:110px"><span class="rv"></span><input type="color" data-xo="endHeadColor" value="#ffffff" style="width:42px;padding:0"><label class="chk"><input type="checkbox" data-xo="endHeadBold" checked> fett</label><label class="chk"><input type="checkbox" data-xo="endHeadItalic"> kursiv</label><span>Ort X</span><input type="number" data-xo="endHeadX" min="0" max="100" step="0.5" value="50" style="width:60px"><span>Y</span><input type="number" data-xo="endHeadY" min="0" max="100" step="0.5" value="12" style="width:60px"></div>
-      <div class="row cvst"><b style="width:105px">Unterer Text</b><span>Größe</span><input type="range" data-xo="endSubSize" min="3" max="20" step="0.1" value="5.8" style="width:110px"><span class="rv"></span><input type="color" data-xo="endSubColor" value="#ffe14a" style="width:42px;padding:0"><label class="chk"><input type="checkbox" data-xo="endSubBold" checked> fett</label><label class="chk"><input type="checkbox" data-xo="endSubItalic"> kursiv</label><span>Ort X</span><input type="number" data-xo="endSubX" min="0" max="100" step="0.5" value="50" style="width:60px"><span>Y</span><input type="number" data-xo="endSubY" min="0" max="100" step="0.5" value="90" style="width:60px"></div>
+      <div class="row cvst"><b style="width:105px">Großer Text</b><span>Größe</span><input type="range" data-xo="endHeadSize" min="3" max="20" step="0.1" value="10" style="width:110px"><span class="rv"></span><input type="color" data-xo="endHeadColor" value="#ffffff" style="width:42px;padding:0"><label class="sw" style="margin:0"><input type="checkbox" data-xo="endHeadBold" checked><span class="tr"><i></i></span><em>fett</em></label><label class="sw" style="margin:0"><input type="checkbox" data-xo="endHeadItalic"><span class="tr"><i></i></span><em>kursiv</em></label><span>Ort X</span><input type="number" data-xo="endHeadX" min="0" max="100" step="0.5" value="50" style="width:60px"><span>Y</span><input type="number" data-xo="endHeadY" min="0" max="100" step="0.5" value="12" style="width:60px"></div>
+      <div class="row cvst"><b style="width:105px">Unterer Text</b><span>Größe</span><input type="range" data-xo="endSubSize" min="3" max="20" step="0.1" value="5.8" style="width:110px"><span class="rv"></span><input type="color" data-xo="endSubColor" value="#ffe14a" style="width:42px;padding:0"><label class="sw" style="margin:0"><input type="checkbox" data-xo="endSubBold" checked><span class="tr"><i></i></span><em>fett</em></label><label class="sw" style="margin:0"><input type="checkbox" data-xo="endSubItalic"><span class="tr"><i></i></span><em>kursiv</em></label><span>Ort X</span><input type="number" data-xo="endSubX" min="0" max="100" step="0.5" value="50" style="width:60px"><span>Y</span><input type="number" data-xo="endSubY" min="0" max="100" step="0.5" value="90" style="width:60px"></div>
       <label class="sw" id="cvEditESw"><input type="checkbox" id="cvEditE"><span class="tr"><i></i></span><b id="cvEditET">AUS</b><em>Texte im Spielfenster verschieben (Bild bleibt stehen, Texte mit der Maus ziehen)</em></label>
       
       </details>
@@ -447,7 +448,7 @@
       <div class="row"><span>Farbsättigung (stufenlos)</span><input type="range" data-xo="landSat" min="0" max="250" step="1" value="100" style="width:240px"><span class="rv"></span><span>%</span></div>
 </div></section>
 <section class="blk " data-blk="voice" data-title="Sprachausgabe (Experiment)"><div class="bb">
-      <p class="hint">Eine englische KI-Stimme (VibeVoice-Realtime-0.5B, MIT-Lizenz) spricht Begrüßungen und Ländernamen. Sie läuft als eigener lokaler Server (Python, PyTorch, Grafikkarte) und muss vorher gestartet sein. Ohne Server passiert nichts, das Spiel läuft normal weiter. <b>Wichtig:</b> Eine KI-Stimme sollte im Stream als solche gekennzeichnet werden, und bei kommerzieller Nutzung rät Microsoft zu eigenen Tests.</p>
+      <p class="hint">Eine englische KI-Stimme (VibeVoice-Realtime-0.5B, MIT-Lizenz) spricht Begrüßungen und Ländernamen. Sie läuft als eigener lokaler Server (Python, PyTorch, Grafikkarte) und muss vorher gestartet sein. Ohne Server passiert nichts, das Spiel läuft normal weiter.</p>
       <div class="row" style="gap:6px"><button class="sec" id="voiceSrvStart" title="Sprachserver starten" style="background:#1f9d55;color:#fff;padding:3px 10px">&#9654; Start</button><button class="sec" id="voiceSrvStop" title="Sprachserver beenden (auch einen, der von Hand gestartet wurde)" style="background:#a52a3a;color:#fff;padding:3px 10px">&#9632; Stopp</button><label class="sw" style="margin:0 0 0 6px" title="Den Sprachserver beim Programmstart automatisch starten (wenn Follower begrüßen oder Ländernamen sprechen an ist). Beim Schließen des Programms wird er immer beendet."><input type="checkbox" data-xo="voiceServerAuto"><span class="tr"><i></i></span><em>Auto-Start</em></label><button class="sec" id="voiceCheck2" style="padding:3px 10px">Prüfen</button><span id="voiceLamp" style="margin-left:8px;padding:2px 10px;border-radius:10px;background:#a52a3a;color:#fff;font-size:12px;font-weight:700">&#9679; Server aus</span></div>
       <div class="row"><span>Ordner des Servers</span><input type="text" data-xo="voiceServerDir" placeholder="leer = Ordner VibeVoice neben dem Spiel" style="flex:1"><button class="sec" id="voiceDirPick" style="padding:3px 10px">Wählen...</button></div>
       <p class="hint" style="margin:4px 0"><b>Wichtig für deine Grafikkarte (4 GB):</b> Das Sprachmodell braucht etwa 3 GB Grafikspeicher, das Spiel selbst mehrere hundert MB bis über 1 GB. Zusammen ist das zu viel: Dann lagert die Karte Daten in den normalen Arbeitsspeicher aus, und sowohl das Spiel (Ruckeln) als auch die Sprache (25-Sekunden-Aussetzer) werden extrem langsam. Deshalb laufen die zwei Schalter unten standardmäßig so: Der Server läuft nur im Wartezustand und wird beendet, sobald ein Spiel läuft. Neue Namen werden dann nicht live erzeugt, sondern gemerkt und beim nächsten Warten nachgeholt.</p>
@@ -498,19 +499,19 @@ Next stop is {country}!</textarea>
 </div></section>
 <section class="blk " data-blk="duel2" data-title="Duell-Balken: neue Zusätze"><div class="bb">
       <p class="hint">Vier Zusätze für den Duell-Balken (Platz 1 gegen Platz 2). Der Balken selbst wird bei „Spielideen“ eingeschaltet. Jeder Zusatz lässt sich einzeln an- und ausschalten.</p>
-      <label class="chk"><input type="checkbox" class="flag" data-flag="duelBonus" checked> Duell: Comeback-Bonus (das weit zurückliegende Land bekommt 10 Sekunden doppelte Punkte, mit Anzeige am Balken)</label>
-      <label class="chk"><input type="checkbox" class="flag" data-flag="duelHot" checked> Duell: Kopf-an-Kopf-Flamme (liegen die Länder dicht beisammen, brennt der Balken)</label>
-      <label class="chk"><input type="checkbox" class="flag" data-flag="duelFans" checked> Duell: die drei besten Unterstützer mit Profilbild bei jedem Land</label>
-      <label class="chk"><input type="checkbox" class="flag" data-flag="duelSwap" checked> Duell: Führungswechsel (das VS blitzt auf, die Flaggen schütteln sich)</label>
+      <label class="sw"><input type="checkbox" class="flag" data-flag="duelBonus" checked><span class="tr"><i></i></span><em>Duell: Comeback-Bonus (das weit zurückliegende Land bekommt 10 Sekunden doppelte Punkte, mit Anzeige am Balken)</em></label>
+      <label class="sw"><input type="checkbox" class="flag" data-flag="duelHot" checked><span class="tr"><i></i></span><em>Duell: Kopf-an-Kopf-Flamme (liegen die Länder dicht beisammen, brennt der Balken)</em></label>
+      <label class="sw"><input type="checkbox" class="flag" data-flag="duelFans" checked><span class="tr"><i></i></span><em>Duell: die drei besten Unterstützer mit Profilbild bei jedem Land</em></label>
+      <label class="sw"><input type="checkbox" class="flag" data-flag="duelSwap" checked><span class="tr"><i></i></span><em>Duell: Führungswechsel (das VS blitzt auf, die Flaggen schütteln sich)</em></label>
 </div></section>
 <section class="blk " data-blk="landfx" data-title="Effekte am Land"><div class="bb">
       <p class="hint">Was zusätzlich passiert, wenn ein Land Punkte bekommt und hochschnellt. Schalte beliebig viele gleichzeitig ein.</p>
       <b class="eh">Zusatzeffekte am Land, wenn es hochschnellt (jeder einzeln an- oder ausschaltbar, auch mehrere zugleich)</b>
-      <label class="chk"><input type="checkbox" data-xo="lfx_rim" checked> Rand blinkt kurz auf (leuchtende Ränder)</label>
-      <label class="chk"><input type="checkbox" data-xo="lfx_flash"> Weißer Blitz über dem ganzen Land</label>
-      <label class="chk"><input type="checkbox" data-xo="lfx_wave"> Bunte Farbwelle (drei Ringe in Regenbogenfarben)</label>
-      <label class="chk"><input type="checkbox" data-xo="lfx_beam"> Lichtsäule von oben auf das Land</label>
-      <label class="chk"><input type="checkbox" data-xo="lfx_breathe"> Das Land atmet (schwillt zweimal an)</label>
+      <label class="sw"><input type="checkbox" data-xo="lfx_rim" checked><span class="tr"><i></i></span><em>Rand blinkt kurz auf (leuchtende Ränder)</em></label>
+      <label class="sw"><input type="checkbox" data-xo="lfx_flash"><span class="tr"><i></i></span><em>Weißer Blitz über dem ganzen Land</em></label>
+      <label class="sw"><input type="checkbox" data-xo="lfx_wave"><span class="tr"><i></i></span><em>Bunte Farbwelle (drei Ringe in Regenbogenfarben)</em></label>
+      <label class="sw"><input type="checkbox" data-xo="lfx_beam"><span class="tr"><i></i></span><em>Lichtsäule von oben auf das Land</em></label>
+      <label class="sw"><input type="checkbox" data-xo="lfx_breathe"><span class="tr"><i></i></span><em>Das Land atmet (schwillt zweimal an)</em></label>
 </div></section>
 <section class="blk " data-blk="bots" data-title="Bot-Spieler (virtuelle Zuschauer)"><div class="bb">
       <div class="status" id="botMonitor">Bot-Monitor: aus</div>
@@ -576,14 +577,14 @@ Next stop is {country}!</textarea>
         <div class="dd">
           <button type="button" class="sec ddBtn"><span>Spielideen</span><b></b></button>
           <div class="ddList">
-            <label class="chk"><input type="checkbox" class="flag" data-flag="lastMinute" checked> Letzte 30 Sekunden: doppelte Punkte mit großer Einblendung</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="combo" checked> Combo Breaker: 3 verschiedene Zuschauer nacheinander für dasselbe Land = doppelte Punkte, mit ihren Profilbildern</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="captain" checked> Kapitän: bester Spieler eines Landes trägt eine Krone</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="newLeader" checked> „NEW LEADER“, wenn Platz 1 wechselt</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="howTo" checked> Spielanleitung 5 Sekunden vor jeder Runde (die Uhr startet danach)</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="thanks" checked> Dank für Geschenke einblenden</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="duel"> Duell-Balken: Platz 1 gegen Platz 2</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="podium"> Podest der 3 besten Spieler im Endbild, Stern vor ihrem Namen in der nächsten Runde</label>
+            <label class="sw"><input type="checkbox" class="flag" data-flag="lastMinute" checked><span class="tr"><i></i></span><em>Letzte 30 Sekunden: doppelte Punkte mit großer Einblendung</em></label>
+            <label class="sw"><input type="checkbox" class="flag" data-flag="combo" checked><span class="tr"><i></i></span><em>Combo Breaker: 3 verschiedene Zuschauer nacheinander für dasselbe Land = doppelte Punkte, mit ihren Profilbildern</em></label>
+            <label class="sw"><input type="checkbox" class="flag" data-flag="captain" checked><span class="tr"><i></i></span><em>Kapitän: bester Spieler eines Landes trägt eine Krone</em></label>
+            <label class="sw"><input type="checkbox" class="flag" data-flag="newLeader" checked><span class="tr"><i></i></span><em>„NEW LEADER“, wenn Platz 1 wechselt</em></label>
+            <label class="sw"><input type="checkbox" class="flag" data-flag="howTo" checked><span class="tr"><i></i></span><em>Spielanleitung 5 Sekunden vor jeder Runde (die Uhr startet danach)</em></label>
+            <label class="sw"><input type="checkbox" class="flag" data-flag="thanks" checked><span class="tr"><i></i></span><em>Dank für Geschenke einblenden</em></label>
+            <label class="sw"><input type="checkbox" class="flag" data-flag="duel"><span class="tr"><i></i></span><em>Duell-Balken: Platz 1 gegen Platz 2</em></label>
+            <label class="sw"><input type="checkbox" class="flag" data-flag="podium"><span class="tr"><i></i></span><em>Podest der 3 besten Spieler im Endbild, Stern vor ihrem Namen in der nächsten Runde</em></label>
           </div>
         </div>
       
@@ -591,18 +592,18 @@ Next stop is {country}!</textarea>
 <section class="blk " data-blk="details" data-title="Extra-Details"><div class="bb">
 
         <label>Wolken (mehrere möglich, alle ausgeschaltet = keine Wolken)</label>
-        <label class="chk"><input type="checkbox" class="flag" data-flag="cl_shapes" checked> Formwolken (Tiere und Symbole)</label>
+        <label class="sw"><input type="checkbox" class="flag" data-flag="cl_shapes" checked><span class="tr"><i></i></span><em>Formwolken (Tiere und Symbole)</em></label>
         <p class="hint" style="margin:0 0 6px 24px">Die acht Formwolken kannst du selbst bauen: im Tab „Aussehen“ gibt es den eigenen Block „Formwolken (Editor)“ (PNG mit durchsichtigem Hintergrund, auch per Ziehen ins Fenster).</p>
-        <label class="chk"><input type="checkbox" class="flag" data-flag="cl_veil" checked> Schleierwolken</label>
-        <label class="chk"><input type="checkbox" class="flag" data-flag="cl_heap"> Haufenwolken</label>
-        <label class="chk"><input type="checkbox" class="flag" data-flag="cl_storm"> Sturmwirbel</label>
+        <label class="sw"><input type="checkbox" class="flag" data-flag="cl_veil" checked><span class="tr"><i></i></span><em>Schleierwolken</em></label>
+        <label class="sw"><input type="checkbox" class="flag" data-flag="cl_heap"><span class="tr"><i></i></span><em>Haufenwolken</em></label>
+        <label class="sw"><input type="checkbox" class="flag" data-flag="cl_storm"><span class="tr"><i></i></span><em>Sturmwirbel</em></label>
         <label>Wie viel Himmel die Wolken bedecken: <span id="cloudAmtLbl">80</span> %</label>
         <input type="range" id="optCloudAmt" min="10" max="100" step="5" value="80">
         <label>Wie häufig die Formwolken erscheinen: <span id="shapeNLbl">4</span> von 12</label>
         <input type="range" id="optShapeN" min="1" max="12" step="1" value="4">
-        <label class="chk"><input type="checkbox" id="optLabels" checked> Ländernamen mit Flagge auf dem Globus</label>
-        <label class="chk"><input type="checkbox" id="optMeteors" checked> Sternschnuppen</label>
-        <label class="chk"><input type="checkbox" class="flag" data-flag="planes" checked> Flugzeuge mit Kondensstreifen</label>
+        <label class="sw"><input type="checkbox" id="optLabels" checked><span class="tr"><i></i></span><em>Ländernamen mit Flagge auf dem Globus</em></label>
+        <label class="sw"><input type="checkbox" id="optMeteors" checked><span class="tr"><i></i></span><em>Sternschnuppen</em></label>
+        <label class="sw"><input type="checkbox" class="flag" data-flag="planes" checked><span class="tr"><i></i></span><em>Flugzeuge mit Kondensstreifen</em></label>
         <label>Symbol für Platz 1 in der Länder-Rangliste</label>
         <select id="optIcon">
           <option value="crown">&#128081; Krone</option>
@@ -618,13 +619,13 @@ Next stop is {country}!</textarea>
         <div class="dd">
           <button type="button" class="sec ddBtn"><span>Ganzer Globus: beim Start einer Runde und wenn niemand tippt</span><b></b></button>
           <div class="ddList">
-            <label class="chk"><input type="checkbox" class="flag" data-flag="moon" checked> Mond kreist um die Erde</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="sats"> Satelliten in der Umlaufbahn</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="ufo" checked> UFO entführt eine Kuh</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="astronaut" checked> Astronaut mit Skelett im Helm schwebt nah vorbei</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="santa" checked> Rentierschlitten zieht mit Glitzerspur vorbei</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="invaders" checked> Kleine Außerirdische marschieren in Reihen über den Himmel</label>
-            <label class="chk"><input type="checkbox" class="flag" data-flag="cows" checked> Ein Mutterraumschiff schwebt über den Globus und wirft die Kühe wieder ab</label>
+            <label class="sw"><input type="checkbox" class="flag" data-flag="moon" checked><span class="tr"><i></i></span><em>Mond kreist um die Erde</em></label>
+            <label class="sw"><input type="checkbox" class="flag" data-flag="sats"><span class="tr"><i></i></span><em>Satelliten in der Umlaufbahn</em></label>
+            <label class="sw"><input type="checkbox" class="flag" data-flag="ufo" checked><span class="tr"><i></i></span><em>UFO entführt eine Kuh</em></label>
+            <label class="sw"><input type="checkbox" class="flag" data-flag="astronaut" checked><span class="tr"><i></i></span><em>Astronaut mit Skelett im Helm schwebt nah vorbei</em></label>
+            <label class="sw"><input type="checkbox" class="flag" data-flag="santa" checked><span class="tr"><i></i></span><em>Rentierschlitten zieht mit Glitzerspur vorbei</em></label>
+            <label class="sw"><input type="checkbox" class="flag" data-flag="invaders" checked><span class="tr"><i></i></span><em>Kleine Außerirdische marschieren in Reihen über den Himmel</em></label>
+            <label class="sw"><input type="checkbox" class="flag" data-flag="cows" checked><span class="tr"><i></i></span><em>Ein Mutterraumschiff schwebt über den Globus und wirft die Kühe wieder ab</em></label>
           </div>
         </div>
         <p class="hint">Tippt eine ganze Runde lang niemand, zerstört am Ende der Superheld oder eines der Monster den Globus (siehe Block „Monster“).</p>
@@ -633,7 +634,7 @@ Next stop is {country}!</textarea>
 <section class="blk " data-blk="doom" data-title="Monster auswählen (Glücksrad und Besuche)"><div class="bb">
       <p class="hint"><b>Das ist die einzige Regel für alle Monster:</b> Ein grün geschaltetes Monster darf erscheinen, und zwar auf dem Glücksrad <b>und</b> bei den zufälligen Besuchen im Spiel. Ein rot geschaltetes Monster erscheint nie. „Nur Auftritt“ zeigt das Monster, ohne dass etwas zerstört wird. „Mit Zerstörung“ zerstört den Globus. Das kleine Rad-Symbol rechts neben den Schaltern schaltet das Glücksrad selbst an (farbig) oder aus (grau): ist es aus, kommt das gewählte Monster direkt, ohne dass sich vorher ein Rad dreht.</p>
       <div class="status" id="doomCount">-</div>
-      <div class="row"><button class="sec" id="doomAllOn" style="margin:0" title="Alle Monster grün schalten: alle dürfen erscheinen">Alle einschalten</button><button class="sec" id="doomAllOff" style="margin:0" title="Alle Monster rot schalten: keines erscheint">Alle ausschalten</button><button class="sec" id="doomThree" style="margin:0" title="Schaltet zufällig 3 Monster ein und alle anderen aus">Zufällig nur 3</button><label class="wicon" title="Glücksrad an/aus: farbig = vor dem Monster dreht sich das Rad, grau = das Monster kommt direkt, ohne Rad"><input type="checkbox" class="flag" data-flag="wheelShow" checked><svg viewBox="0 0 40 40" width="30" height="30"><circle cx="20" cy="20" r="17" fill="#ffc83a" stroke="#8a5a00" stroke-width="2.5"/><g><path d="M20 20 L20 5 A15 15 0 0 1 33 12.5Z" fill="#e0344a"/><path d="M20 20 L33 12.5 A15 15 0 0 1 33 27.5Z" fill="#3a8cff"/><path d="M20 20 L33 27.5 A15 15 0 0 1 20 35Z" fill="#2fc46a"/><path d="M20 20 L20 35 A15 15 0 0 1 7 27.5Z" fill="#a050e0"/><path d="M20 20 L7 27.5 A15 15 0 0 1 7 12.5Z" fill="#ff9a2a"/><path d="M20 20 L7 12.5 A15 15 0 0 1 20 5Z" fill="#20c8d0"/></g><circle cx="20" cy="20" r="4" fill="#ffe27a" stroke="#8a5a00" stroke-width="1.5"/><path d="M17 1 L23 1 L20 7Z" fill="#e0344a" stroke="#fff" stroke-width="1"/><line class="slash" x1="5" y1="35" x2="35" y2="5" stroke="#ff4d6a" stroke-width="4" stroke-linecap="round"/></svg></label></div>
+      <div class="row"><button class="sec" id="doomAllOn" style="margin:0" title="Alle Monster grün schalten: alle dürfen erscheinen">Alle einschalten</button><button class="sec" id="doomAllOff" style="margin:0" title="Alle Monster rot schalten: keines erscheint">Alle ausschalten</button><button class="sec" id="doomThree" style="margin:0" title="Schaltet zufällig 3 Monster ein und alle anderen aus">Zufällig nur 3</button><label class="sw" title="Glücksrad an/aus: farbig = vor dem Monster dreht sich das Rad, grau = das Monster kommt direkt, ohne Rad"><input type="checkbox" class="flag" data-flag="wheelShow" checked><span class="tr"><i></i></span><svg viewBox="0 0 40 40" width="30" height="30"><circle cx="20" cy="20" r="17" fill="#ffc83a" stroke="#8a5a00" stroke-width="2.5"/><g><path d="M20 20 L20 5 A15 15 0 0 1 33 12.5Z" fill="#e0344a"/><path d="M20 20 L33 12.5 A15 15 0 0 1 33 27.5Z" fill="#3a8cff"/><path d="M20 20 L33 27.5 A15 15 0 0 1 20 35Z" fill="#2fc46a"/><path d="M20 20 L20 35 A15 15 0 0 1 7 27.5Z" fill="#a050e0"/><path d="M20 20 L7 27.5 A15 15 0 0 1 7 12.5Z" fill="#ff9a2a"/><path d="M20 20 L7 12.5 A15 15 0 0 1 20 5Z" fill="#20c8d0"/></g><circle cx="20" cy="20" r="4" fill="#ffe27a" stroke="#8a5a00" stroke-width="1.5"/><path d="M17 1 L23 1 L20 7Z" fill="#e0344a" stroke="#fff" stroke-width="1"/><line class="slash" x1="5" y1="35" x2="35" y2="5" stroke="#ff4d6a" stroke-width="4" stroke-linecap="round"/></svg><em>Glücksrad vor dem Monster</em></label></div>
       <div class="dm"><span class="dmn">🐙 Auge mit Tentakeln</span><label class="sw" title="Darf vom Glücksrad gewählt werden (grün) oder nicht (rot)"><input type="checkbox" class="flag" data-flag="wh_kraken" checked><span class="tr"><i></i></span></label><button class="sec" data-dpick="kraken" data-destroy="0" style="margin:0">Nur Auftritt</button><button class="sec" data-dpick="kraken" data-destroy="1" style="margin:0;background:#6b2a2a">Mit Zerstörung</button></div>
       <div class="dm"><span class="dmn">🗿 Golem</span><label class="sw" title="Darf vom Glücksrad gewählt werden (grün) oder nicht (rot)"><input type="checkbox" class="flag" data-flag="wh_golem" checked><span class="tr"><i></i></span></label><button class="sec" data-dpick="golem" data-destroy="0" style="margin:0">Nur Auftritt</button><button class="sec" data-dpick="golem" data-destroy="1" style="margin:0;background:#6b2a2a">Mit Zerstörung</button></div>
       <div class="dm"><span class="dmn">🪱 Riesenwurm</span><label class="sw" title="Darf vom Glücksrad gewählt werden (grün) oder nicht (rot)"><input type="checkbox" class="flag" data-flag="wh_worm" checked><span class="tr"><i></i></span></label><button class="sec" data-dpick="worm" data-destroy="0" style="margin:0">Nur Auftritt</button><button class="sec" data-dpick="worm" data-destroy="1" style="margin:0;background:#6b2a2a">Mit Zerstörung</button></div>
@@ -697,12 +698,12 @@ Next stop is {country}!</textarea>
       <div id="wiGrid" class="pics"></div>
 </div></section>
 <section class="blk " data-blk="monbar" data-title="MON-Balken (Auslöser für das Glücksrad)"><div class="bb">
-      <label class="chk"><input type="checkbox" class="flag" data-flag="monBar" checked> MON-Balken im Spiel zeigen: Zuschauer tippen das Wort MON</label>
+      <label class="sw"><input type="checkbox" class="flag" data-flag="monBar" checked><span class="tr"><i></i></span><em>MON-Balken im Spiel zeigen: Zuschauer tippen das Wort MON</em></label>
       <label>Wie oft muss MON getippt werden, bis der Balken 100 % hat?</label>
       <div class="row"><input type="number" id="monNeed" min="1" max="100000" value="100" style="width:90px"> <span>Mal, dann startet das Glücksrad</span></div>
       <label>Pause pro Zuschauer</label>
       <div class="row"><input type="number" id="monGap" min="0" max="3600" value="0" style="width:90px"> <span>Sekunden (0 = jeder darf so oft er will)</span></div>
-      <label class="chk"><input type="checkbox" class="flag" data-flag="monReset" checked> Der Balken beginnt mit jeder neuen Runde bei 0</label>
+      <label class="sw"><input type="checkbox" class="flag" data-flag="monReset" checked><span class="tr"><i></i></span><em>Der Balken beginnt mit jeder neuen Runde bei 0</em></label>
       <label>Zum Testen</label>
       <div class="row"><button class="sec" data-monadd="1" style="margin:0">+ 1</button><button class="sec" data-monadd="10" style="margin:0">+ 10</button><button class="sec" data-monadd="full" style="margin:0">Auf 100 % (Rad startet)</button><button class="sec" id="monReset" style="margin:0">Leeren</button></div>
       <p class="hint">Auch im Testfeld funktioniert das Tippen von MON. Der Balken steht nur während einer laufenden Runde im Bild und lässt sich bei „Anordnung der Einblendungen“ verschieben. Weitere Auslöser kommen später dazu.</p>
@@ -722,7 +723,7 @@ Next stop is {country}!</textarea>
 </div></section>
 <section class="blk wide" data-blk="picedit" data-title="Bilder (Editor)"><div class="bb">
       <p class="hint">Hier siehst du alle Bilder, die im Spiel durchs Bild fliegen. „Ersetzen“ kopiert dein SVG in den richtigen Ordner unter den richtigen Namen, „Original“ holt das mitgelieferte Bild zurück. Das Spiel übernimmt Änderungen sofort.</p>
-      <label class="chk"><input type="checkbox" class="flag" data-flag="mypic" checked> Eigene Bilder fliegen ab und zu durchs Bild</label>
+      <label class="sw"><input type="checkbox" class="flag" data-flag="mypic" checked><span class="tr"><i></i></span><em>Eigene Bilder fliegen ab und zu durchs Bild</em></label>
       <div id="picBuilt"></div>
       <details class="sg" style="margin-top:12px"><summary>Schlund-Kopf (drei Filme) - zum Aufklappen</summary>
       <p class="hint">Der Kopf des Schlunds besteht aus drei kurzen Filmen: <b>Lauern</b> (ruhige Schleife bei der Ankunft), <b>Fauchen</b> (einmal, endet mit weit offenem Maul, läuft kurz vor der Schockwelle) und <b>Saugen</b> (Schleife, wenn der Globus eingesogen wird). Jeder lässt sich ersetzen: entweder <b>alle Einzelbilder</b> (PNG oder WebP mit durchsichtigem Hintergrund, nummeriert) auf einmal wählen oder <b>eine animierte Datei</b> (WebP, APNG, GIF). Das Programm setzt daraus einen Bilderbogen zusammen. Weniger Bilder und eine kleinere Bildseite sparen Speicher.</p>
@@ -796,7 +797,7 @@ Next stop is {country}!</textarea>
       </select>
 </div></section>
 <section class="blk " data-blk="roses" data-title="Rosen-Bonus"><div class="bb">
-      <label class="chk"><input type="checkbox" class="flag" data-flag="roseBonus" checked> Geschenke geben Punkte für das Land, das der Spender zuletzt genannt hat</label>
+      <label class="sw"><input type="checkbox" class="flag" data-flag="roseBonus" checked><span class="tr"><i></i></span><em>Geschenke geben Punkte für das Land, das der Spender zuletzt genannt hat</em></label>
       <label>Punkte pro Münze (1 Münze = 1 Punkt)</label>
       <div class="row"><input type="number" id="rosePts" min="0.1" max="1000" value="1" step="0.1" style="width:90px"> <span>m pro Münze</span></div>
       <label>Danke-Banner erst ab so vielen Münzen</label>
@@ -805,11 +806,11 @@ Next stop is {country}!</textarea>
 </div></section>
 <section class="blk " data-blk="demoset" data-title="Demo-Einstellungen"><div class="bb">
       <p class="hint">Gilt nur für die Demo („Demo starten“ im Tab Test), nicht für den echten TikTok-Chat.</p>
-      <label class="chk"><input type="checkbox" id="demoMon" checked> Demo-Zuschauer tippen ab und zu MON (füllt den MON-Balken)</label>
+      <label class="sw"><input type="checkbox" id="demoMon" checked><span class="tr"><i></i></span><em>Demo-Zuschauer tippen ab und zu MON (füllt den MON-Balken)</em></label>
       <div class="row"><span>so oft:</span><input type="number" id="demoMonPct" min="0" max="100" value="6" style="width:70px"><span>% der Nachrichten</span></div>
       <label>Land, das die Demo-Zuschauer öfter tippen</label>
       <div class="row"><input type="text" id="demoFav" placeholder="z. B. Bolivia" style="flex:1"><input type="number" id="demoFavPct" min="0" max="100" value="35" style="width:70px"><span>%</span></div>
-      <label class="chk"><input type="checkbox" id="demoGift" checked> Demo-Zuschauer verschenken ab und zu Geschenke (5 verschiedene, abwechselnd)</label>
+      <label class="sw"><input type="checkbox" id="demoGift" checked><span class="tr"><i></i></span><em>Demo-Zuschauer verschenken ab und zu Geschenke (5 verschiedene, abwechselnd)</em></label>
       <div class="row"><span>so oft:</span><input type="number" id="demoGiftPct" min="0" max="100" value="8" style="width:70px"><span>% der Nachrichten</span></div>
       <div class="row" style="margin-top:8px"><button id="demoWheel" style="margin:0;background:#ff8a1a;color:#2a1400">Glücksrad sofort starten</button></div>
 </div></section>

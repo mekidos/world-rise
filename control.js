@@ -74,7 +74,19 @@ function normalize(saved) {
   t[0].name = '\u2699';
   return HIDE.size ? t.filter(x => x.id === '__gear' || x.cols.length) : t;      // phone version: tabs whose blocks do not exist there disappear
 }
-function saveTabs() { api.saveConfig({ tabsLayout: { tabs, active: activeTab, heights, widths } }); }
+/** the arrangement of all tabs and blocks as plain text (so it can be read and discussed without screenshots) */
+function tabsText() {
+  const L = ['ANORDNUNG DER TABS UND BLÖCKE  ' + new Date().toLocaleString('de-DE'), ''];
+  for (const t of tabs) {
+    L.push('TAB „' + t.name + '“' + (t.id === activeTab ? '   (gerade offen)' : ''));
+    (t.cols || []).forEach((col, i) => { L.push('  Spalte ' + (i + 1) + ':'); for (const b of col.b || []) { const el = blockEls.get(b), ti = el ? (el.dataset.title || (el.querySelector('h2') || {}).textContent || b) : b; L.push('    - ' + ti + '   [' + b + ']' + (folded[b] ? '  (zugeklappt)' : '') + (heights[b] ? '  Höhe ' + heights[b] : '') + (widths[b] ? '  Breite ' + widths[b] : '')); } });
+    L.push('');
+  }
+  return L.join(String.fromCharCode(10));
+}
+let tabsExportT = null;
+function exportTabs(manual) { clearTimeout(tabsExportT); tabsExportT = setTimeout(async () => { try { const p = await api.exportTabs(tabsText()); if (manual && $('tabsExportMsg')) $('tabsExportMsg').textContent = p ? 'Gespeichert: ' + p : 'Konnte nicht gespeichert werden'; } catch (e) { /* optional */ } }, manual ? 0 : 1500); }
+function saveTabs() { api.saveConfig({ tabsLayout: { tabs, active: activeTab, heights, widths } }); exportTabs(false); }
 function applySize(id) {
   const el = blockEls.get(id), h = heights[id];
   el.style.height = h ? h + 'px' : ''; el.classList.toggle('hsized', !!h);
@@ -929,9 +941,9 @@ function drawLayVis() {
   for (const [k, name, sc] of LAY_ITEMS) {
     if (sc !== lvScene) continue;
     const row = document.createElement('div'); row.className = 'lvRow';
-    const l1 = document.createElement('label'); l1.className = 'chk nm'; const c = document.createElement('input'); c.type = 'checkbox'; c.checked = !layHidden[k];
+    const l1 = document.createElement('label'); l1.className = 'sw nm'; const c = document.createElement('input'); c.type = 'checkbox'; c.checked = !layHidden[k];
     c.onchange = () => { if (c.checked) delete layHidden[k]; else layHidden[k] = true; api.saveConfig({ layHidden }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); drawLayVis(); };
-    l1.append(c, ' ' + name);
+    { const tr = document.createElement('span'); tr.className = 'tr'; tr.appendChild(document.createElement('i')); const em = document.createElement('em'); em.textContent = name; l1.append(c, tr, em); }
     row.append(l1); list.appendChild(row);
   }
 }
@@ -1111,9 +1123,9 @@ if ($('optQuality') && api.getQuality) {
     for (const sc of ['play', 'events', 'results']) {
       const h = document.createElement('h4'); h.textContent = SC[sc]; h.style.margin = '10px 0 4px'; box.appendChild(h);
       for (const [k, label, s] of SA) if (s === sc) {
-        const l = document.createElement('label'); l.className = 'chk'; const i = document.createElement('input'); i.type = 'checkbox'; i.dataset.k = k;
+        const l = document.createElement('label'); l.className = 'sw'; const i = document.createElement('input'); i.type = 'checkbox'; i.dataset.k = k;
         i.onchange = () => { on = true; if ($('saClean')) { $('saClean').checked = true; $('saSwT').textContent = 'AN'; } if (i.checked) sel.add(k); else sel.delete(k); send(); };
-        l.append(i, ' ' + label); box.appendChild(l);
+        { const tr = document.createElement('span'); tr.className = 'tr'; tr.appendChild(document.createElement('i')); const em = document.createElement('em'); em.textContent = label; l.append(i, tr, em); } box.appendChild(l);
       }
     }
     const all = on => { box.querySelectorAll('input').forEach(i => { i.checked = on; if (on) sel.add(i.dataset.k); else sel.delete(i.dataset.k); }); send(); };
@@ -1179,6 +1191,8 @@ if ($('optQuality') && api.getQuality) {
     api.onVoiceStatus(t => st(t));
   }
 }
+
+if ($('tabsExport')) $('tabsExport').onclick = () => exportTabs(true);
 
 // ================= version number (counted up at every build of the program) =================
 { const x = new XMLHttpRequest(); x.open('GET', 'buildinfo.json'); x.responseType = 'json';

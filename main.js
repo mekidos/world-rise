@@ -225,6 +225,7 @@ ipcMain.on('ctl', (e, msg) => {
 });
 
 ipcMain.handle('config:load', () => readCfg());
+ipcMain.handle('tabs:export', (_e, text) => { try { const f = path.join(userDir('export'), 'tabs-anordnung.txt'); fs.writeFileSync(f, '﻿' + String(text || ''), 'utf8'); return f; } catch { return null; } });
 ipcMain.handle('config:save', (_e, cfg) => writeCfg(cfg));
 
 // ---------- Music (list of titles) ----------
