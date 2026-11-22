@@ -43,6 +43,11 @@ for (const [id, el] of blockEls) {      // header with a grip: the block is drag
   h.addEventListener('dragstart', e => { if (!h.draggable || e.target !== h) { e.preventDefault(); return; } e.dataTransfer.setData('text/plain', 'blk:' + id); e.dataTransfer.effectAllowed = 'move'; setTimeout(() => el.classList.add('dragging'), 0); document.body.classList.add('dragBlk'); });
   h.addEventListener('dragend', () => { el.classList.remove('dragging'); document.body.classList.remove('dragBlk'); clearDrop(); setTimeout(() => el.classList.remove('dragging'), 80); });
 }
+cfgReady.then(() => setTimeout(() => {      // the old standard sentences end with "!": the point sounds better, so they are replaced (own texts stay)
+  const fix = (sel, from, to) => { const e = document.querySelector(sel); if (e && e.value === from) { e.value = to; e.dispatchEvent(new Event('change', { bubbles: true })); } };
+  fix('[data-xo="voiceGreetA"]', 'Hi there, {name}!', 'Hi there, {name}.');
+  fix('[data-xo="voiceCountryTpl"]', 'And the country is {country}!\nNow we are looking at {country}!\nHere comes {country}, what a place!\nNext stop is {country}!', 'And the country is {country}.\nNow we are looking at {country}.\nHere comes {country}, what a place.\nNext stop is {country}.');
+}, 600));
 cfgReady.then(cf => { for (const [id, v] of Object.entries(cf.folded || {})) if (v && blockEls.get(id)) { folded[id] = true; blockEls.get(id).classList.add('collapsed'); } });
 const blockZoom = {};      // font size of single blocks in per cent (missing = 100)
 let zoomT = null;
@@ -1348,6 +1353,57 @@ if ($('optQuality') && api.getQuality) {
     $('voiceSrvStop').onclick = async () => { const r = await api.voiceServerStop(); startedAt = 0; st(r.msg); lamp(); };
     if ($('voiceCheck2')) $('voiceCheck2').onclick = () => $('voiceCheck').click();
     if ($('voiceDirPick')) $('voiceDirPick').onclick = async () => { const d = await api.voicePickDir(); if (d) { const f = document.querySelector('[data-xo="voiceServerDir"]'); f.value = d; f.dispatchEvent(new Event('change', { bubbles: true })); } };
+  }
+  if ($('introList')) {
+    const list = $('introList'), stat = $('introStat'), kindOf = () => (document.querySelector('input[name=introKind]:checked') || {}).value || 'greet';
+    const rows = []; let playT = null;
+    const lit = i => rows.forEach((r, k) => { r.el.style.outline = k === i ? '2px solid #38ff5e' : 'none'; });
+    const setDefaults = () => { const g = kindOf() === 'greet'; $('introText').value = g ? 'Hi there,' : 'And the country is'; $('introTestName').value = g ? 'Anna' : 'Brazil'; };
+    const refreshSaved = async () => {
+      const k = kindOf(), items = await api.voiceIntro('saved', k) || [], box = $('introSaved'); box.textContent = '';
+      if (!items.length) { box.innerHTML = '<span class="hint">Noch nichts gespeichert (' + (k === 'greet' ? 'Begrüßung' : 'Länder') + '). Ohne gespeicherte Einleitung wird der ganze Satz wie bisher in einem Stück gesprochen.</span>'; return; }
+      for (const it of items) {
+        const d = document.createElement('div'); d.className = 'row'; d.style.cssText = 'margin:2px 0;gap:6px';
+        const p = document.createElement('button'); p.className = 'sec'; p.style.padding = '2px 8px'; p.textContent = '\u25B6'; p.onclick = () => api.voiceIntro('playSaved', k, it.id);
+        const t = document.createElement('span'); t.textContent = it.label + '  (' + (it.ms / 1000).toFixed(1) + ' s)';
+        const x = document.createElement('button'); x.className = 'sec'; x.style.padding = '2px 8px'; x.textContent = 'Löschen'; x.onclick = async () => { await api.voiceIntro('delete', k, it.id); refreshSaved(); };
+        d.append(p, t, x); box.appendChild(d);
+      }
+      const all = document.createElement('button'); all.className = 'sec'; all.textContent = 'Alle gespeicherten ' + (k === 'greet' ? 'Begrüßungs' : 'Länder') + '-Einleitungen löschen'; all.onclick = async () => { if (confirm('Alle gespeicherten Einleitungen dieser Art löschen?')) { await api.voiceIntro('delete', k, ''); refreshSaved(); toast('Gelöscht'); } }; box.appendChild(all);
+    };
+    document.querySelectorAll('input[name=introKind]').forEach(r => r.onchange = () => { setDefaults(); refreshSaved(); list.style.display = 'none'; list.textContent = ''; rows.length = 0; });
+    api.onVoiceIntro(m => {
+      if (m.error) { toast(m.error, true); stat.textContent = m.error; return; }
+      if (m.testing) { stat.textContent = m.testing; return; }
+      if (m.tested) { stat.textContent = 'Zusammengesetzt abgespielt.'; return; }
+      if (m.done) { stat.textContent = (m.cancelled ? 'Abgebrochen: ' : 'Fertig: ') + m.made + ' Varianten. Anhören, anhaken, dann „Häkchen-Auswahl speichern“.'; return; }
+      if (m.start) { rows.length = 0; list.textContent = ''; list.style.display = 'block'; stat.textContent = '0 von ' + m.n; return; }
+      if (m.making != null) { stat.textContent = 'Erzeuge ' + (m.making + 1) + ' von ' + m.n + ': „' + m.text + '“' + (m.attempt > 1 ? ' (Versuch ' + m.attempt + ' von 3: ' + (m.why || '') + ')' : '') + ' ...'; return; }
+      if (m.made != null) {
+        const el = document.createElement('div'); el.style.cssText = 'display:flex;gap:6px;align-items:center;padding:2px 4px;border-radius:6px'; const idx = m.made;
+        const cb = document.createElement('input'); cb.type = 'checkbox'; cb.disabled = !!m.bad; cb.title = m.bad ? 'Störung erkannt: ' + m.bad : 'ins Spiel übernehmen';
+        const p = document.createElement('button'); p.className = 'sec'; p.style.padding = '2px 8px'; p.textContent = '\u25B6'; p.onclick = async () => { const r = await api.voiceIntro('play', idx); lit(idx); clearTimeout(playT); playT = setTimeout(() => lit(-1), (r && r.ms || 1500) + 400); };
+        const t = document.createElement('span'); t.style.fontSize = '12px'; t.textContent = (idx + 1) + ': ' + m.label + '  (' + (m.ms / 1000).toFixed(1) + ' s)' + (m.bad ? '  ⚠ Störung: ' + m.bad : '');
+        el.append(cb, p, t); list.appendChild(el); rows.push({ el, cb, idx }); list.scrollTop = list.scrollHeight; stat.textContent = (idx + 1) + ' von ' + m.n + ' fertig'; return;
+      }
+      if (m.done) stat.textContent = (m.cancelled ? 'Abgebrochen: ' : 'Fertig: ') + m.made + ' Varianten. Anhören, anhaken, dann „Häkchen-Auswahl speichern“.';
+    });
+    $('introGo').onclick = busyRun($('introGo'), async () => {
+      const ends = [...document.querySelectorAll('[data-end]')].filter(c => c.checked).map(c => c.dataset.end);
+      if (!ends.length) throw new Error('Bitte mindestens eine Endung ankreuzen.');
+      const ok = await api.voiceIntro('gen', kindOf(), $('introText').value, +$('introCount').value || 30, ends);
+      return ok ? 'Einleitungen erzeugt' : '';
+    });
+    $('introStop').onclick = () => api.voiceIntro('cancel');
+    $('introSave').onclick = async () => {
+      const idxs = rows.filter(r => r.cb.checked).map(r => r.idx); if (!idxs.length) { toast('Erst Häkchen bei den Varianten setzen, die ins Spiel sollen.', true); return; }
+      const r = await api.voiceIntro('save', kindOf(), idxs); if (r && r.ok) { toast(r.added + ' Einleitungen gespeichert (insgesamt ' + r.total + ')'); rows.forEach(x => { x.cb.checked = false; }); refreshSaved(); } else toast((r && r.msg) || 'Fehler', true);
+    };
+    $('introTest').onclick = busyRun($('introTest'), async () => {
+      const sel = rows.filter(r => r.cb.checked), src = sel.length === 1 ? { cand: sel[0].idx } : null;
+      const ok = await api.voiceIntro('test', kindOf(), $('introTestName').value, src); if (!ok) throw new Error('Zusammensetzen nicht möglich (siehe Meldung).'); return 'Einleitung und Name zusammen abgespielt';
+    });
+    refreshSaved();
   }
   if ($('voiceNamesSoundClear')) { const b = $('voiceNamesSoundClear'); const run = busyRun(b, async () => { st('Lösche ...'); const m = (await api.voiceClearSaved(true)) + ' Spieler-Namen-Töne gelöscht'; st(m); return m; }); b.onclick = () => { if (confirm('Die gespeicherten Töne aller Spieler-Namen (Begrüßung und „Willkommen zurück“) löschen? Sie werden bei Bedarf neu erzeugt.')) run(); }; }
   if ($('voiceCountrySoundClear')) { const b = $('voiceCountrySoundClear'); const run = busyRun(b, async () => { st('Lösche ...'); const m = (await api.voiceClearSaved('countries')) + ' Länder-Töne gelöscht'; st(m); return m; }); b.onclick = () => { if (confirm('Die gespeicherten Töne aller Länder löschen? Sie werden bei Bedarf neu erzeugt.')) run(); }; }
