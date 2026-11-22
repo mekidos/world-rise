@@ -198,13 +198,19 @@ let activeVoices = 0; const lastPlayed = {};
 const MAX_VOICES = 12;
 const MIN_GAP = { chomp: 0.15, point: 0.05, whoosh: 0.25, lead: 0.8, tick: 0.2 };
 const DUCK = { catsnd: 0.4, santasnd: 0.35, cowsnd: 0.4, ufofly: 0.3, monwarn: 0.4, stationsnd: 0.5, mawroar: 0.6, kiss: 0.2, wave: 0.55, roar: 0.5, punch: 0.65, squeeze: 0.4, crack: 0.3, drill: 0.45, suck: 0.45, chomp: 0.3, freeze: 0.35, beam: 0.3, gong: 0.65, charge: 0.45, laser: 0.5, boom: 0.6, rebuild: 0.5, cheer: 0.5, win: 0.55, lead: 0.4, point: 0.2, whoosh: 0.1, tick: 0.1 };
+const livePlays = {};      // the long effects (sleigh, mothership) can be stopped when their picture has left the screen
+export function stopSfx(name, fade = 0.25) {
+  const l = livePlays[name]; if (!l) return; delete livePlays[name];
+  for (const { src, g } of l) { try { const t = actx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); src.stop(t + fade + 0.02); } catch (e) { /* already over */ } }
+}
 export function sfx(name, rate = 1) {
   const now = actx.currentTime;
   if (!buffers[name] || activeVoices >= MAX_VOICES || now - (lastPlayed[name] ?? -9) < (MIN_GAP[name] ?? 0.02)) return;
   lastPlayed[name] = now;
   bus.duck(DUCK[name] ?? 0.25, 0.09, 0.25);
-  const src = actx.createBufferSource(); src.buffer = buffers[name]; src.playbackRate.value = rate; src.connect(bus.sfxGain);
-  activeVoices++; src.onended = () => { activeVoices--; };
+  const src = actx.createBufferSource(); src.buffer = buffers[name]; src.playbackRate.value = rate; const g = actx.createGain(); src.connect(g); g.connect(bus.sfxGain);
+  activeVoices++; src.onended = () => { activeVoices--; const l = livePlays[name]; if (l) { const i = l.findIndex(x => x.src === src); if (i >= 0) l.splice(i, 1); } };
+  if (name === 'santasnd' || name === 'cowsnd' || name === 'ufofly') (livePlays[name] || (livePlays[name] = [])).push({ src, g });
   src.start();
 }
 

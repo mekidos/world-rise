@@ -9,9 +9,9 @@ import { createRoundHud, HEADER_EFFECTS, TROPHY_POS, FLAG_POS } from './round.js
 import { createHitFx, HIT_EFFECTS } from './hitfx.js';
 import { createLayout, LAYOUT_ITEMS } from './layout.js';
 import { createWheel, WHEEL_ITEMS, setWheelIcons, drawnIconURL } from './wheel.js';
-import { giftEmoji, giftTier } from './giftart.js';
+import { giftEmoji, giftTier, isKnownGift } from './giftart.js';
 import { blackfx, BF_LIST } from './blackfx.js';
-import { sfx, playPcm, setExtraSound, setMusic, toggleMusic, setVolumes, currentLevel, audioState, setCustomSound, setKeepAlive } from './audio.js';
+import { sfx, playPcm, setExtraSound, setMusic, toggleMusic, setVolumes, currentLevel, audioState, setCustomSound, setKeepAlive, stopSfx } from './audio.js';
 
 const api = window.api;
 const $ = id => document.getElementById(id);
@@ -379,7 +379,7 @@ async function play(ev, backlog) {
   fx.drop({
     nameLen: opts.x.nameLenPill,
     streak: (n => (n >= 10 ? n : 0))(streakOf(ev.uid)), countryId: c.id, countryName: c.name, code: codeOf(c), user: (stars.has(ev.uid) ? '\u2B50 ' : '') + ev.user, avatar: ev.avatarUrl, captain: isCaptain(ev.uid, c.id),
-    gainText: '+' + ev.gain + ' m',
+    gainText: '+' + ev.gain + ' m' + (ev.bonus ? '  \u{1F381} +' + ev.bonus : ''),
     totalText: landed => (landed ? ev.total : ev.total - ev.gain).toLocaleString('en-US') + ' m',
     onCoin: i => sfx('point', 0.9 + i * 0.07),
     onFirst: () => {
@@ -451,7 +451,6 @@ async function handleMessage(m, real = false) {
   let bonus = 0;
   for (const k of [uid, 'n:' + (m.user || '')]) { const rb = roseBank.get(k); if (rb) { bonus += rb; roseBank.delete(k); } }      // the points account of this viewer (gifts given before the country was typed) goes to this country
   gain += bonus;
-  if (bonus) setTimeout(() => { if (round.state === 'play') hud.banner({ kind: 'event', small: 'GIFT POINTS  \u2192  ' + c.name, text: (m.user || 'Viewer').slice(0, Math.max(1, +opts.x.nameLenBonus || 14)) + '   +' + bonus + ' m', icon: { id: c.id, iso2: c.iso2 }, ms: 2800 }); }, 700);
   u.lastC = c.id;
   // combo: three different viewers name the same country one after the other -> this message counts double
   if (combo.id !== c.id) combo = { id: c.id, uids: new Set() };
@@ -487,7 +486,7 @@ async function handleMessage(m, real = false) {
   // (while the how-to card stands, the viewer who typed first keeps the place and the picture)
   if (waiting) { waiting.gain += gain; waiting.total = s.pts; waiting.ids.push(m.id); if (!waiting.held) { waiting.user = u.name; waiting.uid = uid; waiting.avatarUrl = u.avatar; } return; }
   if (queue.length >= 60) { api.ctl({ type: 'shown', ids: [m.id] }); return; }
-  queue.push({ c, uid, user: u.name, avatarUrl: u.avatar, gain, total: s.pts, ids: [m.id], held: now < round.holdUntil });
+  queue.push({ c, uid, user: u.name, avatarUrl: u.avatar, gain, bonus, total: s.pts, ids: [m.id], held: now < round.holdUntil });
   pump();
 }
 
@@ -756,7 +755,6 @@ function timeUp() {
   else setTimeout(() => { if (round.state === 'over' && round.no === no) endRound(); }, 2150);
 }
 function endRound() {
-  if (hud) hud.rankBig(false);
   if (round.state !== 'play' && round.state !== 'over') return;
   round.lastTick = -1;
   round.lastRound = shouldEnd(); if (round.lastRound) hud.hideTimerBox(true);      // the game ends after this round: the result is shown, but no counter for a next round
@@ -766,7 +764,9 @@ function endRound() {
   const res = results(), no = round.no;
   const still = () => round.state === 'results' && round.no === no;
   sfx('win');
-  hud.showResults(res); lastRes = res;
+  const turned = !!(res.konto && res.konto.length && hud.rankIsBig() && hud.rankFlip(res.konto));      // the big list turns round: its back shows the ten best players
+  if (!turned) hud.rankBig(false);
+  hud.showResults(res, { turned }); lastRes = res;
   if (!res.winner) globe.overview(1.2);
   else {
     // the camera flies to the winner; there the country leaves the globe and flies to its place on the result screen
@@ -949,7 +949,7 @@ async function onGiftInner(g) {
   const coins0 = Math.max(1, (Number(g.diamonds) || 1) * Math.max(1, Number(g.count) || 1));
   kontoAdd(g.uid, g.user, Math.round(coins0 * kNum('kontoCoin', 1)));      // the value of the gift in coins goes to the account of the giver
   if (lastAward && coins0 <= 10 && hud) { const id = lastAward.id; setTimeout(() => { if (round.state === 'play') hud.rankFly(id, giftEmoji(g.gift)); }, 250); }      // small gift: a little picture flies into the points of the country in the list
-  if (!hud || !opts.flags.thanks || coins0 < (opts.x.thanksMin ?? 2)) return;      // (a one-coin gift gets no banner, so many roses do not flood the picture)
+  if (!hud || !opts.flags.thanks || coins0 < (opts.x.thanksMin ?? 2) || !isKnownGift(g.gift)) return;      // (the thank-you banner only for the gifts of the price list)      // (a one-coin gift gets no banner, so many roses do not flood the picture)
   const avatar = g.avatar ? await avatarFor({ avatar: g.avatar }) : null;
   const coins = Math.max(1, (Number(g.diamonds) || 1) * Math.max(1, Number(g.count) || 1)), tier = giftTier(coins), gp = Math.round(coins * (opts.coinPts || 1)), cn = roseTo ? roseTo.split('  ')[0] : '';
   hud.banner({ kind: 'thanks', small: cn ? 'THANK YOU  \u2192  ' + cn : 'THANK YOU', text: String(g.user).slice(0, Math.max(1, +opts.x.nameLenThanks || 16)), icon: { avatar, name: g.user }, rose: isRose,
@@ -1135,7 +1135,17 @@ const SHOWS = { mypic: 9000, ufo: 4200, astronaut: 11500, station: 8200, hero: 7
 const MONSTERS = ['kraken', 'golem', 'worm', 'maw', 'frost', 'meteor', 'station'];
 const THREATS = [...MONSTERS, 'hero', 'cat'];      // they come when the whole globe is in view, but not in the first 15 seconds of a round
 let showBag = [];
-function runShow(kind) { const ok = runShow0(kind); if (ok && kind !== 'mypic') picSoundsFor(KIND_PICS[kind]); return ok; }
+let specT = 0;
+const SPECIAL = new Set(['santa', 'ufo', 'cows', 'astronaut', 'invaders']);
+/** a special event (sleigh, mothership, astronaut, aliens): the overlays fade out softly, the game goes on when the picture has really left the screen */
+function specialBegin(kind) {
+  if (!SPECIAL.has(kind) || !hud) return;
+  const ms = kind === 'santa' ? Math.round((window.innerWidth + 450) / 235 * 1000) + 300 : (SHOWS[kind] || 6000);      // (the sleigh flies 235 px per second: gone after that time)
+  hud.setSpecial(true); clearTimeout(specT);
+  specT = setTimeout(() => { hud.setSpecial(false); if (kind === 'santa') stopSfx('santasnd', 0.3); if (kind === 'ufo' || kind === 'cows') { stopSfx('ufofly', 0.3); stopSfx('cowsnd', 0.3); } }, ms);
+  showHoldUntil = Math.min(showHoldUntil, performance.now() + ms + 400);
+}
+function runShow(kind) { const ok = runShow0(kind); if (ok && kind !== 'mypic') { picSoundsFor(KIND_PICS[kind]); specialBegin(kind); } return ok; }
 function runShow0(kind) {
   if (kind === 'mypic' && !hitFx.hasCustom()) return false;
   if (kind === 'hero') { globe.hero(false); heroSounds(7); warnSfx(); }

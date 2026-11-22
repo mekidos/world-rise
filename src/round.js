@@ -129,6 +129,7 @@ const CSS = `
   .bn.double b { font-size:7.4vw; color:#ffe14a; line-height:1.05; }
   @keyframes bn-in { 0% { transform:translate(-50%,-50%) scale(.2) rotate(-6deg); opacity:0; } 10% { transform:translate(-50%,-50%) scale(1.08); opacity:1; } 15%,88% { transform:translate(-50%,-50%) scale(1); opacity:1; }
     100% { transform:translate(-50%,-180%) scale(.8); opacity:0; } }
+  #hud.special .rk, #hud.special .duel, #hud.special .bn, #hud.special .monbar, #hud.special .x2, #hud.special .hurry { opacity:0 !important; transition:opacity .7s ease !important; pointer-events:none; }
   .bn.tilt { animation:bn-in-t var(--ms,2.6s) cubic-bezier(.2,1.5,.4,1) both; }
   @keyframes bn-in-t { 0% { transform:translate(-50%,-50%) perspective(var(--bp,70vw)) rotateX(var(--bx,0deg)) rotateY(var(--by,0deg)) rotateZ(var(--bz,0deg)) scale(.2) rotate(-6deg); opacity:0; } 10% { transform:translate(-50%,-50%) perspective(var(--bp,70vw)) rotateX(var(--bx,0deg)) rotateY(var(--by,0deg)) rotateZ(var(--bz,0deg)) scale(1.08); opacity:1; } 15%,88% { transform:translate(-50%,-50%) perspective(var(--bp,70vw)) rotateX(var(--bx,0deg)) rotateY(var(--by,0deg)) rotateZ(var(--bz,0deg)) scale(1); opacity:1; }
     100% { transform:translate(-50%,-180%) perspective(var(--bp,70vw)) rotateX(var(--bx,0deg)) rotateY(var(--by,0deg)) rotateZ(var(--bz,0deg)) scale(.8); opacity:0; } }
@@ -158,6 +159,10 @@ const CSS = `
   .monbar.hint .mb-hint { display:flex; flex-direction:column; align-items:center; gap:1vw; padding:1.2vw 3vw; background:#1a1f38dd; border:0.25vw solid #ffffff33; border-radius:3vw; }
   .monbar .mb-hint .pr { display:flex; align-items:center; justify-content:center; gap:2.4vw; font:900 6.4vw "Segoe UI",sans-serif; color:#fff; line-height:1; }
   .monbar .mb-hint .pr i { font-style:normal; color:#ffd84a; } .monbar .mb-hint .pr img { width:8vw; height:8vw; object-fit:contain; } .monbar .mb-hint .pr s { text-decoration:none; font-size:6.4vw; }
+  #hud .rk.big.flip { transform-style:preserve-3d; transform:translate(var(--bx,0px),var(--by,0px)) scale(var(--bs,1.38)) translateX(32.6vw) perspective(90vw) rotateY(var(--flip,0deg)) translateX(-32.6vw); } #hud .rk.flip { filter:none; } #hud .rk.flip > .rk-title, #hud .rk.flip > .rk-rows { backface-visibility:hidden; -webkit-backface-visibility:hidden; }
+  .rk-back { position:absolute; left:0; top:0; width:100%; backface-visibility:hidden; transform:rotateY(180deg); } .rk-back .rk-title { border-radius:1.3vw 1.3vw 0 0; } .rk-brows { background:#0b102680; border-radius:0 0 1.3vw 1.3vw; overflow:hidden; }
+  .rk-brow { height:3.0vw; display:flex; align-items:center; gap:0.9vw; padding:0 1.1vw 0 0.5vw; background:#0b1026e0; border-bottom:0.15vw solid #ffffff14; font:700 2.1vw "Segoe UI",sans-serif; color:#fff; } .rk-brow.r1 { background:linear-gradient(90deg,#7a5500f0,#0b1026e0 80%); }
+  .rk-brow .bn1 { width:2.7vw; text-align:center; color:#ffd84a; font-weight:900; flex:none; } .rk-brow .ba { width:2.4vw; height:2.4vw; border-radius:50%; background:#223 center/cover no-repeat; border:0.2vw solid #ffd84a; flex:none; } .rk-brow .bm { flex:1; min-width:0; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .rk-brow .bp { color:#fff27a; font-weight:800; white-space:nowrap; font-variant-numeric:tabular-nums; }
   #hud .rk.big { width:65.2vw; transform:translate(var(--bx,0px),var(--by,0px)) scale(var(--bs,1.38)); transform-origin:0 0; transition:transform 1s cubic-bezier(.2,.8,.3,1), width 1s, opacity .3s; z-index:30; }
   @keyframes mbHot { from { filter:brightness(1); } to { filter:brightness(1.6); } }
   @keyframes mbPulse { 0% { transform:translateX(-50%) scale(1.07); border-color:#ff2040; background:#3a0a14f2; box-shadow:0 0 5vw 1.8vw #ff1030, 0 0 0 0.5vw #ff2040, inset 0 0 3vw #ff1030aa; } 55% { transform:translateX(-50%) scale(1.02); border-color:#ff2040; box-shadow:0 0 3vw 1vw #ff1030aa, 0 0 0 0.35vw #ff2040; } 100% { transform:translateX(-50%) scale(1); } }
@@ -548,7 +553,7 @@ export function createRoundHud(hud) {
       if (!isT && bannerEl) bannerEl.remove();
       const b = document.createElement('div'); if (isT) thanksEl = b; else bannerEl = b; b.className = 'bn ' + (o.kind || ''); b.style.setProperty('--ms', (o.ms || 2600) + 'ms');
       if (o.gift) b.classList.add('gt' + o.gift.tier);
-      if (o.tilt && rank.classList.contains('v2')) { b.classList.add('tilt'); for (const [a, v] of [['--bx', '--rkx'], ['--by', '--rky'], ['--bz', '--rkz'], ['--bp', '--rkp']]) { const val = rank.style.getPropertyValue(v); if (val) b.style.setProperty(a, val); } }      // (the same angle as the list of top countries)
+      if ((o.tilt || o.kind === 'event') && rank.classList.contains('v2')) { b.classList.add('tilt'); for (const [a, v] of [['--bx', '--rkx'], ['--by', '--rky'], ['--bz', '--rkz'], ['--bp', '--rkp']]) { const val = rank.style.getPropertyValue(v); if (val) b.style.setProperty(a, val); } }      // (the same angle as the list of top countries)
       if (o.icon && !(o.kind === 'combo' && o.people)) {
         const ic = document.createElement('span'); ic.className = 'ic';
         if (typeof o.icon === 'string') ic.textContent = o.icon;
@@ -611,8 +616,25 @@ export function createRoundHud(hud) {
       monEl.querySelector('.mb-ann').textContent = text; monEl.classList.remove('hint', 'hot'); monEl.classList.add('on', 'ann');
     },
     /** the ranking list steps forward (big, like the result table) */
+    /** special events (sleigh, mothership, astronaut, aliens): the overlays fade out softly and come back when the event is over */
+    setSpecial(on) { hud.classList.toggle('special', !!on); },
+    rankIsBig() { return rank.classList.contains('big'); },
+    /** the big list turns round by 180 degrees (like a card, around the vertical axis) and shows the ten best players on its back */
+    rankFlip(players) {
+      if (!rank.classList.contains('big') || !players || !players.length) return false;
+      rank.querySelectorAll('.rk-back').forEach(e => e.remove());
+      const back = document.createElement('div'); back.className = 'rk-back'; const bt = document.createElement('div'); bt.className = 'rk-title'; bt.textContent = 'TOP 10 PLAYERS'; back.appendChild(bt);
+      const rows = document.createElement('div'); rows.className = 'rk-brows';
+      players.slice(0, 10).forEach((p, k) => { const row = document.createElement('div'); row.className = 'rk-brow' + (k === 0 ? ' r1' : ''); const n = document.createElement('span'); n.className = 'bn1'; n.textContent = k === 0 ? '\u{1F451}' : String(k + 1); const a = document.createElement('span'); a.className = 'ba'; a.style.backgroundImage = 'url("' + (p.avatar || placeholderAvatar(p.name)) + '")'; const m = document.createElement('span'); m.className = 'bm'; m.textContent = p.name; const t = document.createElement('span'); t.className = 'bp'; t.textContent = fmt(p.pts) + ' pts'; row.append(n, a, m, t); rows.appendChild(row); });
+      back.appendChild(rows); rank.appendChild(back); rank.classList.add('flip');
+      const cs = getComputedStyle(rank), bx = cs.getPropertyValue('--bx').trim() || '0px', by = cs.getPropertyValue('--by').trim() || '0px', bs = parseFloat(cs.getPropertyValue('--bs')) || 1.38;
+      const f = (deg, k) => 'translate(' + bx + ',' + by + ') scale(' + (bs * k).toFixed(4) + ') translateX(32.6vw) perspective(90vw) rotateY(' + deg + 'deg) translateX(-32.6vw)';
+      rank.style.setProperty('--flip', '180deg');
+      try { rank.animate([{ transform: f(0, 1) }, { transform: f(90, 1.07), offset: 0.5 }, { transform: f(180, 1) }], { duration: 1300, easing: 'ease-in-out' }); } catch (e) { /* the end state is set by the variable */ }
+      return true;
+    },
     rankBig(on) {      // the same place and size as the list of the result screen (5 % from the left, 90 % wide, rows 4.9vw high, from 26.5 % of the height): measured, so it also fits when the list was moved in the layout
-      if (!on) { rank.classList.remove('big'); return; }
+      if (!on) { rank.classList.remove('big', 'flip'); rank.style.removeProperty('--flip'); rank.querySelectorAll('.rk-back').forEach(e => e.remove()); return; }
       const S = 4.9 / 3.55; rank.style.transition = 'none'; rank.style.setProperty('--bx', '0px'); rank.style.setProperty('--by', '0px'); rank.style.setProperty('--bs', '1'); rank.classList.add('big');
       const R0 = rank.getBoundingClientRect(), rw = rankRows.getBoundingClientRect(), L = (R0.width / (rank.offsetWidth || 1)) || 1, W = innerWidth, H = innerHeight;
       const dx = (0.05 * W - R0.left) / L, dy = (0.265 * H - R0.top - (rw.top - R0.top) * S) / L;
@@ -710,9 +732,10 @@ export function createRoundHud(hud) {
     },
     setHeaderFx(name) { head.className = 'rd-head' + (HEADER_EFFECTS.includes(name) ? ' fx-' + name : ''); },
     /** res: { winner: {id, name, iso2, pts, capital} | null, countries: [{id, name, iso2, pts, players, top: [{name, avatar}]}] } */
-    showResults(res) {
+    showResults(res, opt) {
+      const turned = !!(opt && opt.turned);
       this.hideResults();
-      rank.style.display = 'none'; hurry.classList.remove('on');
+      if (!turned) rank.style.display = 'none'; hurry.classList.remove('on');
       const wait = res.winner ? LIST_DELAY : 0.45;
       const podium = res.podium && res.podium.length ? res.podium : null;
       x2.classList.remove('on'); duel.classList.remove('on'); duelIds = '';
@@ -730,7 +753,8 @@ export function createRoundHud(hud) {
         el('rs-sub', r, 'TOP COUNTRIES AND THEIR BEST PLAYERS').style.animationDelay = (wait - 0.15) + 's';
       }
       const list = document.createElement('ol'); list.className = 'rs-list'; r.appendChild(list);
-      if (res.konto && res.konto.length) {      // the points accounts: the ten best players take the place of the list of countries (that one stays hidden, it can be switched back in the settings)
+      if (turned) { list.style.display = 'none'; const sub = r.querySelector('.rs-sub'); if (sub) sub.textContent = ''; }      // (the big list that turned round is the list now: its back shows the players)
+      else if (res.konto && res.konto.length) {      // the points accounts: the ten best players take the place of the list of countries (that one stays hidden, it can be switched back in the settings)
         list.style.display = 'none'; const sub = r.querySelector('.rs-sub'); if (sub) sub.textContent = 'TOP 10 PLAYERS';
         const pl = document.createElement('ol'); pl.className = 'rs-plist'; r.appendChild(pl);
         res.konto.slice(0, 10).forEach((p, k) => { const li = document.createElement('li'); li.style.animationDelay = (wait + k * 0.12) + 's'; const n = document.createElement('span'); n.className = 'pn'; n.textContent = k === 0 ? '\u{1F451}' : String(k + 1); const a = document.createElement('span'); a.className = 'pa'; a.style.backgroundImage = 'url("' + (p.avatar || placeholderAvatar(p.name)) + '")'; const m = document.createElement('span'); m.className = 'pm'; m.textContent = p.name; const t = document.createElement('span'); t.className = 'pp'; t.textContent = fmt(p.pts) + ' pts'; li.append(n, a, m, t); pl.appendChild(li); });

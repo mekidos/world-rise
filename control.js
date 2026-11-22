@@ -28,16 +28,17 @@ const HIDE = new Set((window.MOBILE && window.MOBILE.hide) || []);      // block
 const blockEls = new Map([...document.querySelectorAll('#store .blk')].map(e => [e.dataset.blk, e]));
 for (const [id, el] of blockEls) {      // header with a grip: the block is dragged by it
   const h = document.createElement('div'); h.className = 'bh'; h.draggable = true;
-  h.innerHTML = '<span class="grip">⠿</span><h2></h2><input type="range" class="fz" min="60" max="160" step="1" value="100" title="Schriftgröße in diesem Block, stufenlos (Doppelklick: 100 %)"><button type="button" class="bt up" title="Ganz nach oben schieben (neben einen schmaleren breiten Block, wenn dort Platz ist)">⤒</button><button type="button" class="bt wd" title="Volle Breite: der Block geht über die ganze Breite, ganz oben im Tab. Mit dem Griff am rechten Rand lässt er sich wieder schmaler machen, daneben kannst du andere Blöcke ablegen. Noch einmal klicken: zurück in die Spalte">↔</button><button type="button" class="fold" title="Block zu- oder aufklappen">▾</button>'; h.children[1].textContent = el.dataset.title; el.prepend(h);
+  h.innerHTML = '<span class="grip">⠿</span><h2></h2><input type="range" class="fz" min="60" max="160" step="1" value="100" title="Schriftgröße in diesem Block, stufenlos (Doppelklick: 100 %)"><button type="button" class="bt up" title="Ganz nach oben schieben (neben einen schmaleren breiten Block, wenn dort Platz ist)">⤒</button><button type="button" class="bt dn" title="Ganz nach unten schieben (ans Ende seiner Spalte)">⤓</button><button type="button" class="bt wd" title="Volle Breite: der Block geht an seiner Stelle über die ganze Breite (was darüber steht, bleibt darüber). Mit dem Griff am rechten Rand lässt er sich wieder schmaler machen, daneben kannst du andere Blöcke ablegen. Noch einmal klicken: zurück in die Spalte">↔</button><button type="button" class="fold" title="Block zu- oder aufklappen">▾</button>'; h.children[1].textContent = el.dataset.title; el.prepend(h);
   h.lastChild.onclick = ev => { ev.stopPropagation(); el.classList.toggle('collapsed'); folded[id] = el.classList.contains('collapsed'); if (!folded[id]) delete folded[id]; api.saveConfig({ folded }); exportTabs(false); };
-  { const fz = h.querySelector('.fz'), up = h.querySelector('.bt.up'), wd = h.querySelector('.bt.wd');
-    for (const x of [fz, up, wd]) { x.draggable = false; x.addEventListener('mousedown', e => e.stopPropagation()); }
+  { const fz = h.querySelector('.fz'), up = h.querySelector('.bt.up'), wd = h.querySelector('.bt.wd'), dn = h.querySelector('.bt.dn');
+    for (const x of [fz, up, dn, wd]) { x.draggable = false; x.addEventListener('mousedown', e => e.stopPropagation()); }
     // the slider is used: the header can not be dragged meanwhile (no block moves by accident), until the button is released
     const lock = () => { h.draggable = false; const free = () => { h.draggable = true; window.removeEventListener('pointerup', free, true); window.removeEventListener('mouseup', free, true); window.removeEventListener('pointercancel', free, true); window.removeEventListener('blur', free); }; window.addEventListener('pointerup', free, true); window.addEventListener('mouseup', free, true); window.addEventListener('pointercancel', free, true); window.addEventListener('blur', free); };
     fz.addEventListener('pointerdown', e => { lock(); try { fz.setPointerCapture(e.pointerId); } catch (err) { /* optional */ } }); fz.addEventListener('mousedown', lock); fz.addEventListener('touchstart', lock, { passive: true }); fz.addEventListener('dragstart', e => { e.preventDefault(); e.stopPropagation(); });
     fz.addEventListener('input', () => { blockZoom[id] = +fz.value; if (+fz.value === 100) delete blockZoom[id]; applyZoom(id); saveZoomSoon(); });
     fz.addEventListener('dblclick', () => { fz.value = 100; delete blockZoom[id]; applyZoom(id); saveZoomSoon(); });
     up.onclick = ev => { ev.stopPropagation(); moveTop(id); };
+    dn.onclick = ev => { ev.stopPropagation(); moveBottom(id); };
     wd.onclick = ev => { ev.stopPropagation(); toggleWide(id); }; }
   h.lastChild.draggable = false; h.children[1].ondblclick = () => h.lastChild.click();
   h.addEventListener('dragstart', e => { if (!h.draggable || e.target !== h) { e.preventDefault(); return; } e.dataTransfer.setData('text/plain', 'blk:' + id); e.dataTransfer.effectAllowed = 'move'; setTimeout(() => el.classList.add('dragging'), 0); document.body.classList.add('dragBlk'); });
@@ -275,18 +276,32 @@ function insertInto(t, ids, how) {
   else if (how.type === 'append' && t.cols.length) t.cols[t.cols.length - 1].b.push(...col);
   else t.cols.push({ b: col, w: null });
 }
-/** full width: the block goes into a band of its own on top of the tab and fills the whole width (its width can be reduced with the handle on the right edge, other blocks can then be put beside it); once more: back into the column */
+/** full width at the place of the block: what stands above it stays above (in columns), the block fills a row of its own, everything below follows in the columns again; once more: back into the column */
 function toggleWide(id) {
   const t = tabOf(id); if (!t) return; const loc = locate(t, id); if (!loc) return; t.back = t.back || {};
   if (loc.band) {
     const bk = t.back[id]; loc.c.b = loc.c.b.filter(x => x !== id); dropEmptyCols(t);
     if (!t.cols.length) t.cols.push({ b: [], w: null });
-    const col = t.cols[Math.min(bk ? bk.ci : 0, t.cols.length - 1)]; col.b.splice(Math.min(bk ? bk.pos : col.b.length, col.b.length), 0, id); delete t.back[id];
+    const col = t.cols[Math.min(bk ? bk.ci : 0, t.cols.length - 1)]; col.b.splice(Math.min(bk ? bk.pos : 0, col.b.length), 0, id); delete t.back[id];
   } else {
-    t.back[id] = { ci: loc.ci, pos: loc.c.b.indexOf(id) }; loc.c.b = loc.c.b.filter(x => x !== id); dropEmptyCols(t);
-    t.top = t.top || []; t.top.unshift({ cols: [{ b: [id], w: null, full: true }] }); delete widths[id];
+    const el = blockEls.get(id), top = el && el.isConnected && el.offsetParent ? el.getBoundingClientRect().top : null, above = new Set();
+    if (top != null) for (const c of t.cols) for (const x of c.b) { if (x === id) continue; const e2 = blockEls.get(x); if (e2 && e2.isConnected && e2.offsetParent && e2.getBoundingClientRect().bottom <= top + 8) above.add(x); }
+    const pos = loc.c.b.filter(x => !above.has(x)).indexOf(id);
+    t.back[id] = { ci: loc.ci, pos: Math.max(0, pos) };
+    t.top = t.top || [];
+    if (above.size) { const up = t.cols.map(c => ({ b: c.b.filter(x => above.has(x)), w: c.w })).filter(c => c.b.length); for (const c of t.cols) c.b = c.b.filter(x => !above.has(x)); t.top.push({ cols: up }); }
+    loc.c.b = loc.c.b.filter(x => x !== id); dropEmptyCols(t);
+    t.top.push({ cols: [{ b: [id], w: null, full: true }] }); delete widths[id];
   }
-  draw(); saveTabs();
+  draw(); saveTabs(); setTimeout(() => { const e = blockEls.get(id); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'nearest' }); }, 60);
+}
+/** all the way to the bottom: the end of its column (a block from a band goes to the end of the last column) */
+function moveBottom(id) {
+  const t = tabOf(id); if (!t) return; const loc = locate(t, id); if (!loc) return;
+  loc.c.b = loc.c.b.filter(x => x !== id); if (t.back) delete t.back[id]; const wasBand = !!loc.band; dropEmptyCols(t);
+  if (!t.cols.length) t.cols.push({ b: [], w: null });
+  const col = wasBand ? t.cols[t.cols.length - 1] : (t.cols.includes(loc.c) ? loc.c : t.cols[Math.min(loc.ci, t.cols.length - 1)]); col.b.push(id);
+  draw(); saveTabs(); setTimeout(() => { const e = blockEls.get(id); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'end', behavior: 'smooth' }); }, 80);
 }
 /** all the way to the top: beside a wide block when there is room, else as a band of its own above everything */
 function moveTop(id) {

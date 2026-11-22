@@ -21,6 +21,7 @@ const E = {
   'tiktok universe+': '🌌', 'thunder falcon': '🦅', 'tiktok stars': '🌟', 'fire phoenix': '🔥', pegasus: '🦄', 'the fair king': '👑', "yuki's vigilance": '🦊', 'tiktok universe': '🌌', 'tiktok wonderland': '🎠'
 };
 const KEY = [[/rose|tulip|bloom|flower/i, '🌹'], [/heart|love|kiss/i, '❤️'], [/lion|tiger|cheetah/i, '🦁'], [/dragon/i, '🐲'], [/car|jet/i, '🏎️'], [/crown|king|queen|legend/i, '👑'], [/universe|galaxy|nebula|star/i, '🌌'], [/whale/i, '🐋'], [/castle/i, '🏰']];
+export const isKnownGift = name => Object.prototype.hasOwnProperty.call(E, String(name || '').trim().toLowerCase());      // (the price list: only these gifts get a thank-you banner)
 export function giftEmoji(name) { const n = String(name || '').trim().toLowerCase(); if (E[n]) return E[n]; for (const [re, e] of KEY) if (re.test(n)) return e; return '🎁'; }
 /** 1 = under 10 coins ... 5 = 10,000 coins and more */
 export function giftTier(coins) { return coins >= 10000 ? 5 : coins >= 1000 ? 4 : coins >= 100 ? 3 : coins >= 10 ? 2 : 1; }
