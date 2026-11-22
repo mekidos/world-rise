@@ -1407,25 +1407,35 @@ if ($('optQuality') && api.getQuality) {
     const tailInfo = async () => { const r = await api.voiceIntro('tailInfo'); if ($('tailInfo')) $('tailInfo').textContent = r && r.has ? 'erzeugt (' + (r.ms / 1000).toFixed(1) + ' s)' : 'noch nicht erzeugt'; };
     $('tailGen').onclick = busyRun($('tailGen'), async () => { const r = await api.voiceIntro('tailGen', true); tailInfo(); if (!r || !r.ok) throw new Error((r && r.msg) || 'Nicht möglich.'); return 'Schlusssatz erzeugt und abgespielt'; });
     $('tailPlay').onclick = async () => { const r = await api.voiceIntro('tailPlay'); if (!r || !r.ok) toast((r && r.msg) || 'Nicht möglich.', true); };
-    const botList = async () => {
-      const items = await api.voiceIntro('botVariants', DEMO_USERS) || [], box = $('botNameList'); if (!box) return;
-      const sig = JSON.stringify(items); if (box._sig === sig) return; box._sig = sig; box.textContent = ''; box.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 10px;margin:4px 0';
-      let have = 0;
-      for (const it of items) {
-        const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:4px;flex-wrap:wrap'; const nm = document.createElement('b'); nm.style.cssText = 'min-width:62px;font-size:13px'; nm.textContent = it.name; row.appendChild(nm);
-        let any = false;
-        it.ms.forEach((ms, i) => {
-          const k = i + 1, lab = document.createElement('label'); lab.style.cssText = 'display:inline-flex;align-items:center;gap:2px;opacity:' + (ms ? 1 : .35) + ';padding:1px 4px;border-radius:6px;' + (it.chosen === k && ms ? 'background:#1f9d5555;outline:1px solid #1f9d55' : '');
-          const r = document.createElement('input'); r.type = 'radio'; r.name = 'bv_' + it.name; r.checked = it.chosen === k && !!ms; r.disabled = !ms; r.title = ms ? 'Diese Variante für ' + it.name + ' ins Spiel übernehmen' : 'noch nicht erzeugt';
-          r.onchange = async () => { const q = await api.voiceIntro('botChoose', it.name, k); if (q && q.ok) { toast(it.name + ': Variante ' + k + ' übernommen'); box._sig = ''; botList(); } else toast((q && q.msg) || 'Nicht möglich', true); };
-          const pl = document.createElement('button'); pl.className = 'sec'; pl.style.padding = '1px 7px'; pl.textContent = '\u25B6 ' + k; pl.disabled = !ms; pl.title = ms ? 'Anhören (' + (ms / 1000).toFixed(1) + ' s)' : 'noch nicht erzeugt';
-          pl.onclick = async () => { const q = await api.voiceIntro('botVarPlay', it.name, k); if (!q || !q.ok) toast((q && q.msg) || 'Nicht möglich', true); };
-          lab.append(r, pl); row.appendChild(lab); if (ms) any = true;
-        });
-        if (any) have++; box.appendChild(row);
-      }
-      if ($('botTestStat') && !$('botTestRand').classList.contains('busy')) $('botTestStat').textContent = have + ' von ' + items.length + ' Bot-Namen erzeugt (je 3 Varianten; Punkt anklicken = ins Spiel übernehmen)';
+    const botRow = (it, big) => {
+      const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:4px;flex-wrap:wrap'; const nm = document.createElement('b'); nm.style.cssText = 'min-width:62px;font-size:13px'; nm.textContent = it.name; row.appendChild(nm);
+      it.ms.forEach((ms, i) => {
+        const k = i + 1, lab = document.createElement('label'); lab.style.cssText = 'display:inline-flex;align-items:center;gap:2px;opacity:' + (ms ? 1 : .35) + ';padding:1px 4px;border-radius:6px;' + (it.chosen === k && ms ? 'background:#1f9d5555;outline:1px solid #1f9d55' : '');
+        const r = document.createElement('input'); r.type = 'radio'; r.name = 'bv_' + (big ? 's_' : 'g_') + it.name; r.checked = it.chosen === k && !!ms; r.disabled = !ms; r.title = ms ? 'Diese Variante für ' + it.name + ' ins Spiel übernehmen' : 'noch nicht erzeugt';
+        r.onchange = async () => { const q = await api.voiceIntro('botChoose', it.name, k); if (q && q.ok) { toast(it.name + ': Variante ' + k + ' übernommen'); botList(true); } else toast((q && q.msg) || 'Nicht möglich', true); };
+        const pl = document.createElement('button'); pl.className = 'sec'; pl.style.padding = '1px 7px'; pl.textContent = '\u25B6 ' + k; pl.disabled = !ms; pl.title = ms ? 'Anhören (' + (ms / 1000).toFixed(1) + ' s)' : 'noch nicht erzeugt';
+        pl.onclick = async () => { const q = await api.voiceIntro('botVarPlay', it.name, k); if (!q || !q.ok) toast((q && q.msg) || 'Nicht möglich', true); };
+        lab.append(r, pl); row.appendChild(lab);
+      });
+      return row;
     };
+    let botItems = [];
+    const botList = async force => {
+      const items = await api.voiceIntro('botVariants', DEMO_USERS) || [], box = $('botNameList'), sel = $('botSel'), sbox = $('botSelBox'); if (!box || !sel) return;
+      const sig = JSON.stringify(items) + '|' + sel.value; if (!force && box._sig === sig) return; box._sig = sig; botItems = items;
+      const cur = sel.value || (items[0] && items[0].name); sel.textContent = '';
+      for (const it of items) { const n = it.ms.filter(Boolean).length, o = document.createElement('option'); o.value = it.name; o.textContent = it.name + (n === it.ms.length ? '  \u2713 erzeugt' : n ? '  \u25D0 ' + n + ' von ' + it.ms.length : '  \u25CB fehlt'); sel.appendChild(o); }
+      sel.value = cur; sbox.textContent = ''; const sit = items.find(x => x.name === sel.value); if (sit) sbox.appendChild(botRow(sit, true));
+      box.textContent = ''; box.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 10px;margin:4px 0';
+      for (const it of items) box.appendChild(botRow(it, false));
+      if ($('botTestStat') && !$('botTestRand').classList.contains('busy')) $('botTestStat').textContent = items.filter(x => x.ms.every(Boolean)).length + ' von ' + items.length + ' Bots fertig erzeugt (je 3 Varianten; Punkt anklicken = ins Spiel übernehmen)';
+    };
+    $('botSel').onchange = () => botList(true);
+    $('botMakeOne').onclick = busyRun($('botMakeOne'), async () => {
+      const name = $('botSel').value, it = botItems.find(x => x.name === name), has = it && it.ms.some(Boolean);
+      if (has && !confirm('Die vorhandenen Varianten von „' + name + '“ werden ersetzt. Fortfahren?')) return '';
+      const r = await api.voiceIntro('botMake', name, !!has); botList(true); if (!r || !r.ok) throw new Error((r && r.msg) || 'Nicht möglich.'); return name + ': ' + r.got + ' Varianten erzeugt (zum Anhören und Auswählen oben)';
+    });
     $('botFolder').onclick = async () => { const r = await api.voiceOpenBotFolder(DEMO_USERS); toast(r && r.count ? r.count + ' WAV-Dateien im Ordner (Namen, Schlusssatz, Einleitungen)' : 'Der Ordner ist noch leer: erst Namen erzeugen.', !(r && r.count)); };
     $('botTestRand').onclick = busyRun($('botTestRand'), async () => {
       const have = (await api.voiceIntro('botVariants', DEMO_USERS) || []).filter(x => x.chosen && x.ms[x.chosen - 1]).map(x => x.name); if (!have.length) throw new Error('Noch kein Bot-Name erzeugt: erst „Namen der 20 Bots vorab erzeugen“ drücken.');

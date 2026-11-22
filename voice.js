@@ -539,6 +539,17 @@ module.exports = {
     if (op === 'botExport') return exportBotWav(Array.isArray(a) ? a : []);
     if (op === 'botVariants') { const ch = readChoices(); return (Array.isArray(a) ? a : []).map(n => { const nm = cleanName(n, opts().voiceBlock) || String(n), vs = []; for (let k = 1; k <= BOT_VARIANTS; k++) { const p = botVarRead(nm, k); vs.push(p ? msOf(p) : 0); } return { name: String(n), ms: vs, chosen: ch[slug(nm)] || 0 }; }); }
     if (op === 'botVarPlay') { const nm = cleanName(a, opts().voiceBlock) || String(a), p = botVarRead(nm, +b); if (!p) return fail('Diese Variante gibt es noch nicht (Knopf „Namen der 20 Bots vorab erzeugen“).'); playPcm(p); return { ok: true, ms: msOf(p) }; }
+    if (op === 'botMake') {      // one bot name: (re)make the three variants
+      const nm = cleanName(a, opts().voiceBlock) || String(a); let chk = { ok: false }; for (let i = 0; i < 2 && !chk.ok; i++) chk = await module.exports.check(8000);
+      if (!chk.ok) return fail('Der Sprachserver ist nicht erreichbar. Starte ihn oben mit „Start“.');
+      pauseFill = true;
+      try {
+        await waitFree();
+        if (b) { for (let k = 1; k <= BOT_VARIANTS; k++) { try { fs.unlinkSync(varFile(nm, k)); } catch { /* none */ } } try { fs.unlinkSync(cacheFile(nameKey4(nm), true)); } catch { /* none */ } const c = readChoices(); delete c[slug(nm)]; try { fs.writeFileSync(choiceFile(), JSON.stringify(c)); } catch { /* optional */ } }
+        const ok = await botVariantsMake(nm); if (!ok) return fail('Der Name „' + nm + '“ konnte nicht sauber erzeugt werden (3 Versuche je Variante). Nochmal versuchen.');
+        let got = 0; for (let k = 1; k <= BOT_VARIANTS; k++) if (botVarRead(nm, k)) got++; return { ok: true, got };
+      } finally { pauseFill = false; }
+    }
     if (op === 'botChoose') { const nm = cleanName(a, opts().voiceBlock) || String(a), p = botVarRead(nm, +b); if (!p) return fail('Diese Variante gibt es nicht.'); writeCache(nameKey4(nm), p, true); writeChoice(nm, +b); return { ok: true }; }
     return null;
   },
