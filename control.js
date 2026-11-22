@@ -25,13 +25,24 @@ const HIDE = new Set((window.MOBILE && window.MOBILE.hide) || []);      // block
 const blockEls = new Map([...document.querySelectorAll('#store .blk')].map(e => [e.dataset.blk, e]));
 for (const [id, el] of blockEls) {      // header with a grip: the block is dragged by it
   const h = document.createElement('div'); h.className = 'bh'; h.draggable = true;
-  h.innerHTML = '<span class="grip">⠿</span><h2></h2><button type="button" class="fold" title="Block zu- oder aufklappen">▾</button>'; h.children[1].textContent = el.dataset.title; el.prepend(h);
-  h.lastChild.onclick = ev => { ev.stopPropagation(); el.classList.toggle('collapsed'); folded[id] = el.classList.contains('collapsed'); if (!folded[id]) delete folded[id]; api.saveConfig({ folded }); };
+  h.innerHTML = '<span class="grip">⠿</span><h2></h2><input type="range" class="fz" min="60" max="160" step="1" value="100" title="Schriftgröße in diesem Block, stufenlos (Doppelklick: 100 %)"><button type="button" class="bt up" title="Ganz nach oben schieben (neben einen schmaleren breiten Block, wenn dort Platz ist)">⤒</button><button type="button" class="bt wd" title="Volle Breite: der Block geht über die ganze Breite, ganz oben im Tab. Mit dem Griff am rechten Rand lässt er sich wieder schmaler machen, daneben kannst du andere Blöcke ablegen. Noch einmal klicken: zurück in die Spalte">↔</button><button type="button" class="fold" title="Block zu- oder aufklappen">▾</button>'; h.children[1].textContent = el.dataset.title; el.prepend(h);
+  h.lastChild.onclick = ev => { ev.stopPropagation(); el.classList.toggle('collapsed'); folded[id] = el.classList.contains('collapsed'); if (!folded[id]) delete folded[id]; api.saveConfig({ folded }); exportTabs(false); };
+  { const fz = h.querySelector('.fz'), up = h.querySelector('.bt.up'), wd = h.querySelector('.bt.wd');
+    for (const x of [fz, up, wd]) { x.draggable = false; x.addEventListener('mousedown', e => e.stopPropagation()); }
+    fz.addEventListener('input', () => { blockZoom[id] = +fz.value; if (+fz.value === 100) delete blockZoom[id]; applyZoom(id); saveZoomSoon(); });
+    fz.addEventListener('dblclick', () => { fz.value = 100; delete blockZoom[id]; applyZoom(id); saveZoomSoon(); });
+    up.onclick = ev => { ev.stopPropagation(); moveTop(id); };
+    wd.onclick = ev => { ev.stopPropagation(); toggleWide(id); }; }
   h.lastChild.draggable = false; h.children[1].ondblclick = () => h.lastChild.click();
   h.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', 'blk:' + id); e.dataTransfer.effectAllowed = 'move'; setTimeout(() => el.classList.add('dragging'), 0); document.body.classList.add('dragBlk'); });
   h.addEventListener('dragend', () => { el.classList.remove('dragging'); document.body.classList.remove('dragBlk'); clearDrop(); setTimeout(() => el.classList.remove('dragging'), 80); });
 }
 cfgReady.then(cf => { for (const [id, v] of Object.entries(cf.folded || {})) if (v && blockEls.get(id)) { folded[id] = true; blockEls.get(id).classList.add('collapsed'); } });
+const blockZoom = {};      // font size of single blocks in per cent (missing = 100)
+let zoomT = null;
+function applyZoom(id) { const el = blockEls.get(id), bb = el && el.querySelector(':scope > .bb'), z = blockZoom[id] || 100; if (bb) bb.style.zoom = z === 100 ? '' : String(z / 100); const fz = el && el.querySelector('.bh .fz'); if (fz) { fz.value = z; fz.title = 'Schriftgröße in diesem Block: ' + z + ' % (Doppelklick: 100 %)'; } }
+function saveZoomSoon() { clearTimeout(zoomT); zoomT = setTimeout(() => { api.saveConfig({ blockZoom: { ...blockZoom } }); exportTabs(false); }, 400); }
+cfgReady.then(cf => { for (const [id, v] of Object.entries(cf.blockZoom || {})) if (blockEls.has(id) && +v >= 60 && +v <= 160) blockZoom[id] = +v; for (const id of blockEls.keys()) applyZoom(id); });
 let tabs = [], activeTab = '', dragTab = null, heights = {}, widths = {};      // size of single blocks in pixels (missing = standard)
 const tabbar = $('tabbar'), panes = $('panes');
 // the gear tab is an ordinary tab (always the first): its block holds search, round status, window size and the standard layout
@@ -47,9 +58,16 @@ $('winArrangeBig').onclick = () => api.winArrange(true);
 cfgReady.then(c => { if (c.winStd) { $('winW').value = c.winStd.w; $('winH').value = c.winStd.h; } else { $('winW').value = 900; $('winH').value = 672; } });
 setInterval(async () => { const i = await api.windowInfo(), e = $('winSize'); if (i && e) e.textContent = 'Fenster ' + i.w + ' × ' + i.h + ' Pixel (nutzbarer Bildschirm ' + i.areaW + ' × ' + i.areaH + ', Skalierung ' + Math.round(i.scale * 100) + ' %)'; }, 700);
 const clone = o => JSON.parse(JSON.stringify(o));
-const blocksOf = t => t.cols.flatMap(c => c.b);
+/** a tab has bands on top (each a row of its own with one or more columns, the first one can be a block over the full width) and below them the normal columns */
+const allCols = t => [...(t.top || []).flatMap(r => r.cols), ...t.cols];
+const blocksOf = t => allCols(t).flatMap(c => c.b);
+function locate(t, id) {
+  for (const r of t.top || []) for (let ci = 0; ci < r.cols.length; ci++) if (r.cols[ci].b.includes(id)) return { list: r.cols, ci, c: r.cols[ci], band: r };
+  for (let ci = 0; ci < t.cols.length; ci++) if (t.cols[ci].b.includes(id)) return { list: t.cols, ci, c: t.cols[ci], band: null };
+  return null;
+}
 const tabOf = id => tabs.find(t => blocksOf(t).includes(id));
-const colOf = id => { for (const t of tabs) for (const c of t.cols) if (c.b.includes(id)) return c; return null; };
+const colOf = id => { for (const t of tabs) for (const c of allCols(t)) if (c.b.includes(id)) return c; return null; };
 /** a flat list of blocks becomes columns: up to two columns, the chat log gets a column of its own */
 function colsFromFlat(ids) {
   const rest = ids.filter(x => x !== 'chatlog'), n = rest.length >= 3 ? 2 : 1, cols = [];
@@ -64,22 +82,26 @@ function normalize(saved) {
   for (const x of t) {
     if (!Array.isArray(x.cols)) x.cols = colsFromFlat(x.blocks || []);
     delete x.blocks;
+    x.top = (Array.isArray(x.top) ? x.top : []).map(r => ({ cols: (r.cols || []).map(c => ({ b: (c.b || []).filter(b => blockEls.has(b) && !HIDE.has(b) && !seen.has(b) && seen.add(b)), w: Number.isFinite(c.w) ? c.w : null, full: !!c.full })).filter(c => c.b.length) })).filter(r => r.cols.length);
+    x.back = x.back && typeof x.back === 'object' ? x.back : {};
     x.cols = x.cols.map(c => ({ b: (c.b || []).filter(b => blockEls.has(b) && !HIDE.has(b) && !seen.has(b) && seen.add(b)), w: Number.isFinite(c.w) ? c.w : null })).filter(c => c.b.length);
   }
-  if (!t.find(x => x.id === '__gear')) t.unshift({ id: '__gear', name: '\u2699', cols: [] });
+  if (!t.find(x => x.id === '__gear')) t.unshift({ id: '__gear', name: '\u2699', cols: [], top: [], back: {} });
   for (const d of DEFAULT_TABS) for (const b of d.blocks) if (!seen.has(b) && !HIDE.has(b)) {      // new blocks go to the tab where they belong by default, or the first tab
     const x = (['duel2', 'landfx', 'rknew', 'borders', 'sat', 'voice', 'fps'].includes(b) && t.find(q => q.name.trim() === '1')) || (['bots', 'botsim', 'bottest'].includes(b) && t.find(q => /bot/i.test(q.name))) || (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (['doom', 'wheelicons'].includes(b) && t.find(q => /^doom$/i.test(q.name))) || (b === 'covers' && t.find(q => /^aussehen$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
   }
   const gi = t.findIndex(x => x.id === '__gear'); if (gi > 0) t.unshift(...t.splice(gi, 1));
   t[0].name = '\u2699';
-  return HIDE.size ? t.filter(x => x.id === '__gear' || x.cols.length) : t;      // phone version: tabs whose blocks do not exist there disappear
+  return HIDE.size ? t.filter(x => x.id === '__gear' || allCols(x).length) : t;      // phone version: tabs whose blocks do not exist there disappear
 }
 /** the arrangement of all tabs and blocks as plain text (so it can be read and discussed without screenshots) */
 function tabsText() {
   const L = ['ANORDNUNG DER TABS UND BLÖCKE  ' + new Date().toLocaleString('de-DE'), ''];
+  const line = b => { const el = blockEls.get(b), ti = el ? (el.dataset.title || (el.querySelector('h2') || {}).textContent || b) : b; return '- ' + ti + '   [' + b + ']' + (folded[b] ? '  (zugeklappt)' : '') + (heights[b] ? '  Höhe ' + heights[b] : '') + (widths[b] ? '  Breite ' + widths[b] : '') + (blockZoom[b] ? '  Schrift ' + blockZoom[b] + ' %' : ''); };
   for (const t of tabs) {
     L.push('TAB „' + t.name + '“' + (t.id === activeTab ? '   (gerade offen)' : ''));
-    (t.cols || []).forEach((col, i) => { L.push('  Spalte ' + (i + 1) + ':'); for (const b of col.b || []) { const el = blockEls.get(b), ti = el ? (el.dataset.title || (el.querySelector('h2') || {}).textContent || b) : b; L.push('    - ' + ti + '   [' + b + ']' + (folded[b] ? '  (zugeklappt)' : '') + (heights[b] ? '  Höhe ' + heights[b] : '') + (widths[b] ? '  Breite ' + widths[b] : '')); } });
+    (t.top || []).forEach((r, ri) => { L.push('  Streifen oben ' + (ri + 1) + ' (über der ganzen Breite):'); r.cols.forEach((col, i) => { L.push('    Spalte ' + (i + 1) + (col.full ? ' (volle Breite)' : '') + ':'); for (const b of col.b || []) L.push('      ' + line(b)); }); });
+    t.cols.forEach((col, i) => { L.push('  Spalte ' + (i + 1) + ':'); for (const b of col.b || []) L.push('    ' + line(b)); });
     L.push('');
   }
   return L.join(String.fromCharCode(10));
@@ -93,9 +115,9 @@ function applySize(id) {
 }
 // every block has its own width (missing = the standard width of its column); the column is as wide as its widest block
 function colStyle(c, colEl) {
-  const base = c.w || 440, full = c.b.some(id => blockEls.get(id).classList.contains('wide') && !widths[id]);
+  const base = c.w || 440, isW = id => c.full || blockEls.get(id).classList.contains('wide'), full = c.b.some(id => isW(id) && !widths[id]);
   let max = base;
-  for (const id of c.b) { const w = widths[id], el = blockEls.get(id); if (w) max = Math.max(max, w); el.style.width = w ? w + 'px' : (el.classList.contains('wide') ? '100%' : base + 'px'); el.style.maxWidth = '100%'; }
+  for (const id of c.b) { const w = widths[id], el = blockEls.get(id); if (w) max = Math.max(max, w); el.style.width = w ? w + 'px' : (isW(id) ? '100%' : base + 'px'); el.style.maxWidth = '100%'; }
   colEl.style.flex = (full ? '1 1 ' : '0 1 ') + max + 'px';
 }
 // resize handles: right edge = width of the column, bottom edge = height of the block, corner = both; double click = standard
@@ -153,11 +175,18 @@ function draw() {
     });
     tabbar.appendChild(b);
     const pane = document.createElement('div'); pane.className = 'pane' + (t.id === activeTab ? ' on' : ''); pane.dataset.tab = t.id;
-    t.cols.forEach((c, ci) => {
-      const colEl = document.createElement('div'); colEl.className = 'col'; colEl.dataset.ci = ci;
-      for (const id of c.b) colEl.appendChild(blockEls.get(id));
-      colStyle(c, colEl); pane.appendChild(colEl);
-    });
+    const mkCol = (c, ci, band) => { const colEl = document.createElement('div'); colEl.className = 'col'; colEl.dataset.ci = ci; colEl.__band = band; colEl.__col = c; for (const id of c.b) colEl.appendChild(blockEls.get(id)); colStyle(c, colEl); return colEl; };
+    for (const r of t.top || []) {      // bands on top: a row of its own; free room beside the blocks is a place to drop other blocks
+      const row = document.createElement('div'); row.className = 'band'; row.__band = r;
+      r.cols.forEach((c, ci) => row.appendChild(mkCol(c, ci, r)));
+      const free = document.createElement('div'); free.className = 'bandfree'; free.textContent = 'Hier daneben ablegen';
+      free.addEventListener('dragover', e => { if (!document.body.classList.contains('dragBlk')) return; e.preventDefault(); e.stopPropagation(); clearDrop(); free.classList.add('dropcol'); });
+      free.addEventListener('dragleave', () => free.classList.remove('dropcol'));
+      free.addEventListener('drop', e => { const v = e.dataTransfer.getData('text/plain'); if (!v.startsWith('blk:')) return; e.preventDefault(); e.stopPropagation(); clearDrop(); placeBlock(v.slice(4), t.id, { type: 'bandend', band: r }); });
+      row.appendChild(free); pane.appendChild(row);
+    }
+    const mainRow = document.createElement('div'); mainRow.className = 'band main';
+    t.cols.forEach((c, ci) => mainRow.appendChild(mkCol(c, ci, null))); pane.appendChild(mainRow);
     // free space: a block dropped into a column goes to its bottom, anywhere else it opens a new column at the end
     pane.addEventListener('dragover', e => {
       if (!document.body.classList.contains('dragBlk') && !document.body.classList.contains('dragTab')) return;
@@ -166,7 +195,7 @@ function draw() {
     pane.addEventListener('dragleave', e => { if (!pane.contains(e.relatedTarget)) clearDrop(); });
     pane.addEventListener('drop', e => {
       if (e.defaultPrevented) return;
-      const v = e.dataTransfer.getData('text/plain'), col = e.target.closest('.col'), how = col ? { type: 'colend', ci: +col.dataset.ci } : { type: 'end' };
+      const v = e.dataTransfer.getData('text/plain'), col = e.target.closest('.col'), how = col ? (col.__band ? { type: 'bandcol', band: col.__band, col: col.__col } : { type: 'colend', ci: +col.dataset.ci }) : { type: 'end' };
       e.preventDefault(); clearDrop();
       if (v.startsWith('blk:')) placeBlock(v.slice(4), t.id, how); else if (v.startsWith('tab:')) mergeTab(v.slice(4), t.id, how);
     });
@@ -185,9 +214,22 @@ function draw() {
   tabbar.appendChild(plus);
   const sp = document.createElement('span'); sp.className = 'sp'; tabbar.appendChild(sp); toEnd(sp);
   $('gearReset').onclick = () => { if (confirm('Alle Tabs, Blöcke und Größen wieder in den Standardaufbau zurücksetzen? Die Namen der Tabs gehen dabei verloren.')) { tabs = normalize(null); heights = {}; widths = {}; for (const id of blockEls.keys()) applySize(id); activeTab = tabs[0].id; draw(); saveTabs(); } };
+  for (const t of tabs) for (const r of t.top || []) for (const c of r.cols) for (const id of c.b) { const w = blockEls.get(id).querySelector('.bh .bt.wd'); if (w) w.classList.add('on'); }
+  for (const t of tabs) for (const c of t.cols) for (const id of c.b) { const w = blockEls.get(id).querySelector('.bh .bt.wd'); if (w) w.classList.remove('on'); }
+  for (const id of blockEls.keys()) applyZoom(id);
   applySearch(false);
 }
-function newTab() { let n = 1; while (tabs.find(t => t.id === 'n' + n)) n++; const t = { id: 'n' + n, name: 'Neu ' + n, cols: [] }; tabs.push(t); return t; }
+// while a block or a tab is dragged near the upper or lower edge of the page, the page scrolls along (so a block can be dropped anywhere in a long tab)
+let autoV = 0;
+document.addEventListener('dragover', e => {
+  if (!document.body.classList.contains('dragBlk') && !document.body.classList.contains('dragTab')) { autoV = 0; return; }
+  const r = panes.getBoundingClientRect(), edge = 90; let v = 0;
+  if (e.clientY < r.top + edge) v = -(1 - Math.max(0, e.clientY - r.top) / edge) * 30; else if (e.clientY > r.bottom - edge) v = (1 - Math.max(0, r.bottom - e.clientY) / edge) * 30;
+  autoV = v;
+}, true);
+document.addEventListener('dragend', () => { autoV = 0; }, true); document.addEventListener('drop', () => { autoV = 0; }, true);
+setInterval(() => { if (autoV) panes.scrollTop += autoV; }, 16);
+function newTab() { let n = 1; while (tabs.find(t => t.id === 'n' + n)) n++; const t = { id: 'n' + n, name: 'Neu ' + n, cols: [], top: [], back: {} }; tabs.push(t); return t; }
 const DROP_CLS = ['dropl', 'dropr', 'dropt', 'dropb', 'dropcol', 'dropend', 'over', 'insL', 'insR'];
 function clearDrop() { document.querySelectorAll('.' + DROP_CLS.join(',.')).forEach(e => e.classList.remove(...DROP_CLS)); }
 // on which edge of a block the pointer is: l, r, t or b (the nearest edge, distances scaled to the shape of the block)
@@ -196,21 +238,46 @@ function dropSide(e, el) {
   const d = { l: (e.clientX - r.left) * k, r: (r.right - e.clientX) * k, t: e.clientY - r.top, b: r.bottom - e.clientY };
   return Object.keys(d).reduce((m, x) => (d[x] < d[m] ? x : m), 't');
 }
-function dropEmptyCols(t) { t.cols = t.cols.filter(c => c.b.length); }
+function dropEmptyCols(t) { t.cols = t.cols.filter(c => c.b.length); for (const r of t.top || []) r.cols = r.cols.filter(c => c.b.length); t.top = (t.top || []).filter(r => r.cols.length); }
 /** how: {type:'near', ref, side} next to the block ref | {type:'colend', ci} bottom of a column | {type:'end'} new column at the end | {type:'append'} bottom of the last column */
 function insertInto(t, ids, how) {
   const col = ids.slice();
   if (how.type === 'near') {
-    const ci = t.cols.findIndex(c => c.b.includes(how.ref)), c = t.cols[ci];
+    const loc = locate(t, how.ref), c = loc.c;
     if (how.side === 't' || how.side === 'b') c.b.splice(c.b.indexOf(how.ref) + (how.side === 'b' ? 1 : 0), 0, ...col);
-    else t.cols.splice(ci + (how.side === 'r' ? 1 : 0), 0, { b: col, w: null });
-  } else if (how.type === 'colend' && t.cols[how.ci]) t.cols[how.ci].b.push(...col);
+    else loc.list.splice(loc.ci + (how.side === 'r' ? 1 : 0), 0, { b: col, w: null });
+  } else if (how.type === 'bandend' && how.band) how.band.cols.push({ b: col, w: null });
+  else if (how.type === 'bandcol' && how.col) how.col.b.push(...col);
+  else if (how.type === 'colend' && t.cols[how.ci]) t.cols[how.ci].b.push(...col);
   else if (how.type === 'append' && t.cols.length) t.cols[t.cols.length - 1].b.push(...col);
   else t.cols.push({ b: col, w: null });
 }
+/** full width: the block goes into a band of its own on top of the tab and fills the whole width (its width can be reduced with the handle on the right edge, other blocks can then be put beside it); once more: back into the column */
+function toggleWide(id) {
+  const t = tabOf(id); if (!t) return; const loc = locate(t, id); if (!loc) return; t.back = t.back || {};
+  if (loc.band) {
+    const bk = t.back[id]; loc.c.b = loc.c.b.filter(x => x !== id); dropEmptyCols(t);
+    if (!t.cols.length) t.cols.push({ b: [], w: null });
+    const col = t.cols[Math.min(bk ? bk.ci : 0, t.cols.length - 1)]; col.b.splice(Math.min(bk ? bk.pos : col.b.length, col.b.length), 0, id); delete t.back[id];
+  } else {
+    t.back[id] = { ci: loc.ci, pos: loc.c.b.indexOf(id) }; loc.c.b = loc.c.b.filter(x => x !== id); dropEmptyCols(t);
+    t.top = t.top || []; t.top.unshift({ cols: [{ b: [id], w: null, full: true }] }); delete widths[id];
+  }
+  draw(); saveTabs();
+}
+/** all the way to the top: beside a wide block when there is room, else as a band of its own above everything */
+function moveTop(id) {
+  const t = tabOf(id); if (!t) return; const loc = locate(t, id); if (!loc) return;
+  let target = null; const pane = panes.querySelector('.pane.on');
+  if (pane) for (const row of pane.querySelectorAll('.band:not(.main)')) { const f = row.querySelector('.bandfree'); if (f && row.__band && f.getBoundingClientRect().width > 250) { target = row.__band; break; } }
+  if (target && target === loc.band) { panes.scrollTop = 0; return; }
+  loc.c.b = loc.c.b.filter(x => x !== id); const keep = target && (t.top || []).includes(target); dropEmptyCols(t);
+  if (keep && (t.top || []).includes(target)) target.cols.push({ b: [id], w: null }); else { t.top = t.top || []; t.top.unshift({ cols: [{ b: [id], w: null }] }); }
+  draw(); saveTabs(); panes.scrollTop = 0;
+}
 function placeBlock(id, tabId, how) {
   if (how.type === 'near' && how.ref === id) return;
-  for (const t of tabs) { for (const c of t.cols) c.b = c.b.filter(b => b !== id); dropEmptyCols(t); }
+  for (const t of tabs) { for (const c of allCols(t)) c.b = c.b.filter(b => b !== id); dropEmptyCols(t); }
   const t = tabs.find(q => q.id === tabId); insertInto(t, [id], how);
   draw(); saveTabs();
 }
@@ -219,9 +286,9 @@ function mergeTab(srcId, dstId, how) {
   const src = tabs.find(q => q.id === srcId), dst = tabs.find(q => q.id === dstId);
   if (!src || !dst || src === dst) return;
   if (how.type === 'near' && (how.side === 'l' || how.side === 'r')) {
-    const ci = dst.cols.findIndex(c => c.b.includes(how.ref)); dst.cols.splice(ci + (how.side === 'r' ? 1 : 0), 0, ...clone(src.cols));
+    const loc = locate(dst, how.ref); loc.list.splice(loc.ci + (how.side === 'r' ? 1 : 0), 0, ...clone(allCols(src)));
   } else if (how.type === 'near' || how.type === 'colend') insertInto(dst, blocksOf(src), how);
-  else dst.cols.push(...clone(src.cols));
+  else dst.cols.push(...clone(allCols(src)));
   tabs = tabs.filter(q => q !== src); activeTab = dst.id; draw(); saveTabs();
 }
 function blockOver(e) {
@@ -1192,7 +1259,6 @@ if ($('optQuality') && api.getQuality) {
   }
 }
 
-if ($('tabsExport')) $('tabsExport').onclick = () => exportTabs(true);
 
 // ================= version number (counted up at every build of the program) =================
 { const x = new XMLHttpRequest(); x.open('GET', 'buildinfo.json'); x.responseType = 'json';

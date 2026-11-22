@@ -1,0 +1,73 @@
+﻿ANORDNUNG DER TABS UND BLÖCKE  22.11.2026, 08:36:01
+
+TAB „⚙“
+  Spalte 1:
+    - Einstellungen dieses Fensters   [gear]
+  Spalte 2:
+    - Musik und Lautstärke   [music]
+    - Tonausgabe   [audioout]
+    - Eigene Töne   [sounds]  Höhe 886
+    - Meldungs-Overlay (Fenster mit den wichtigsten Meldungen)   [overlay]  Höhe 285  Breite 448
+
+TAB „Runde“
+  Spalte 1:
+    - Test ohne TikTok   [test]
+  Spalte 2:
+    - Runde   [round]
+    - Demo-Einstellungen   [demoset]
+
+TAB „Chat-Protokoll“
+  Spalte 1:
+    - Chat-Protokoll und Statistik   [chatlog]  Höhe 435  Breite 835
+    - Live-Zähler   [livestats]  Höhe 280  Breite 826
+    - TikTok-Chat   [chat]  Höhe 243  Breite 318
+    - Rosen-Bonus   [roses]
+
+TAB „TEST“
+  Spalte 1:
+    - Alle Einblendungen ansehen (Test)   [showall]
+  Spalte 2:
+    - Profilbild-Größe im Spiel   [avatar]
+
+TAB „Aussehen“   (gerade offen)
+  Spalte 1:
+    - Bilder (Editor)   [picedit]  Breite 644
+  Spalte 2:
+    - Punkte-Effekte   [hit]
+    - Extra-Details   [details]
+    - Titelbild und Abschlussbild   [covers]
+  Spalte 3:
+    - Spielideen   [ideas]  (zugeklappt)
+    - Ereignisse auf dem Globus   [globeev]  (zugeklappt)
+    - Texte und Kamera   [texts]  (zugeklappt)
+    - Einblendungen: anordnen, ein- und ausschalten   [layout]  (zugeklappt)
+    - Formwolken (Editor)   [cloudpics]
+    - Geschenk löst ein Ereignis aus   [giftev]
+
+TAB „DOOM“
+  Spalte 1:
+    - Monster auswählen (Glücksrad und Besuche)   [doom]  Höhe 582  Breite 585
+    - Glücksrad-Auftritt   [wheelfx]  Breite 585
+    - Glücksrad: schwarzer Übergang   [blackfx]
+    - MON-Balken (Auslöser für das Glücksrad)   [monbar]
+    - Glücksrad-Symbole austauschen   [wheelicons]
+
+TAB „BOTS“
+  Spalte 1:
+    - Bot-Spieler (virtuelle Zuschauer)   [bots]
+    - Zuschauer-Simulation (Superbots zum Testen)   [botsim]
+    - Testlauf-Statistik und Bot-Auswertung   [bottest]
+
+TAB „1“
+  Spalte 1:
+    - Duell-Balken: neue Zusätze   [duel2]
+    - Effekte am Land   [landfx]  (zugeklappt)
+    - Top-Liste: neue Version (drehbar, Hintergrund, Rahmen)   [rknew]  (zugeklappt)
+    - Ländergrenzen: Stärke, Farbe, Leuchten   [borders]
+    - Farbsättigung der Länder   [sat]
+  Spalte 2:
+    - Bildrate (FPS) anzeigen   [fps]
+
+TAB „VOICE“
+  Spalte 1:
+    - Sprachausgabe (Experiment)   [voice]  Höhe 2360  Breite 449
