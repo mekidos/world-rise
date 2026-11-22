@@ -152,7 +152,7 @@ const CSS = `
   .monbar.hint .mb-hint { display:flex; flex-direction:column; align-items:center; gap:1vw; padding:1.2vw 3vw; background:#1a1f38dd; border:0.25vw solid #ffffff33; border-radius:3vw; }
   .monbar .mb-hint .pr { display:flex; align-items:center; justify-content:center; gap:2.4vw; font:900 6.4vw "Segoe UI",sans-serif; color:#fff; line-height:1; }
   .monbar .mb-hint .pr i { font-style:normal; color:#ffd84a; } .monbar .mb-hint .pr img { width:8vw; height:8vw; object-fit:contain; } .monbar .mb-hint .pr s { text-decoration:none; font-size:6.4vw; }
-  .rk.big { translate:var(--bx,-8vw) var(--by,12vh); scale:var(--bs,1.7); transform-origin:100% 0; transition:translate 1s cubic-bezier(.2,.8,.3,1), scale 1s cubic-bezier(.2,.8,.3,1), opacity .3s; z-index:30; }
+  #hud .rk.big { transform:translate(var(--bx,-8vw),var(--by,12vh)) scale(var(--bs,1.7)); transform-origin:100% 0; transition:transform 1s cubic-bezier(.2,.8,.3,1), opacity .3s; z-index:30; }
   @keyframes mbHot { from { filter:brightness(1); } to { filter:brightness(1.6); } }
   @keyframes mbPulse { 0% { transform:translateX(-50%) scale(1.07); border-color:#ff2040; background:#3a0a14f2; box-shadow:0 0 5vw 1.8vw #ff1030, 0 0 0 0.5vw #ff2040, inset 0 0 3vw #ff1030aa; } 55% { transform:translateX(-50%) scale(1.02); border-color:#ff2040; box-shadow:0 0 3vw 1vw #ff1030aa, 0 0 0 0.35vw #ff2040; } 100% { transform:translateX(-50%) scale(1); } }
   .rd-x2 { position:absolute; left:50%; top:22.6%; transform:translateX(-50%); padding:0.3vw 2vw 0.5vw; border-radius:1.6vw; font:900 2.6vw "Segoe UI",sans-serif; white-space:nowrap; display:none;

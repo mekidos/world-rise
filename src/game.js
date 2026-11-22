@@ -105,9 +105,9 @@ const mon = { n: 0, seen: new Map(), who: new Map() };      // who: viewers that
 let monUntil = 0;      // the MON bar is only there for 2 s: when somebody types MON, and once a minute as a reminder
 function monShow() { if (!hud) return; if (opts.flags.monBar && round.state === 'play' && !editing && !round.doomed && performance.now() < monUntil) hud.setMon(mon.n, opts.mon.need); else hud.setMon(null); }
 let monHintT = 0, monHintOff = 0;
-function monFlash() { monUntil = performance.now() + 2800; monShow(); setTimeout(monShow, 2850); clearTimeout(monHintT); monHintT = setTimeout(monHintShow, 4850); }      // (2 s after the bar is gone, the hint strip "monster = gift" stands there for 2 s)
+function monFlash() { monUntil = performance.now() + 2800; monShow(); setTimeout(monShow, 2850); clearTimeout(monHintT); monHintT = setTimeout(monHintShow, 2800); }      // (the same bar switches to the hint "monster = gift" for 2 s, then it fades out)
 function monHintShow() {
-  if (!hud || !opts.flags.monBar || round.state !== 'play' || editing || round.doomed || (wheel && wheel.isBusy()) || performance.now() < monUntil) return;
+  if (!hud || !opts.flags.monBar || round.state !== 'play' || editing || round.doomed || (wheel && wheel.isBusy()) || performance.now() < monUntil - 30) return;
   const items = [];
   for (let i = 1; i <= 3; i++) {
     const name = String(opts.x['monGift' + i + 'Name'] || '').trim(), kind = opts.x['monGift' + i + 'Kind']; if (!name || !kind || kind === 'off') continue;
