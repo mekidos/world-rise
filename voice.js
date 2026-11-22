@@ -61,7 +61,8 @@ const cacheFile = (key, test) => path.join(test ? testDir() : H.dir('stimme'), (
 const readCache = (key, test) => { try { const b = fs.readFileSync(cacheFile(key, test)); return b.length ? b : null; } catch { return null; } };
 const writeCache = (key, pcm, test) => { try { fs.mkdirSync(test ? testDir() : H.dir('stimme'), { recursive: true }); fs.writeFileSync(cacheFile(key, test), pcm); } catch { /* the saved sounds are optional */ } };
 /** sound in the first 50 ms: speech starts later, this is the short music the model sometimes makes at the very beginning */
-function leadNoise(pcm) { const n = Math.min(1200, Math.floor(pcm.length / 2)); if (n < 600) return false; let s = 0; for (let i = 0; i < n; i++) { const v = pcm.readInt16LE(i * 2); s += v * v; } return Math.sqrt(s / n) > 400; }
+const strictK = () => ({ strict: 1.0, normal: 1.25, loose: 1.8 }[opts().voiceStrict] || 1.8);      // (how much a sound may be disturbed before it counts as flawed: loose is the standard)
+function leadNoise(pcm) { const n = Math.min(1200, Math.floor(pcm.length / 2)); if (n < 600) return false; let s = 0; for (let i = 0; i < n; i++) { const v = pcm.readInt16LE(i * 2); s += v * v; } return Math.sqrt(s / n) > 400 * strictK(); }
 /** finds what does not belong in a speech sound: noise or music at the start, background noise between the words, a click or a cut-off at the end; returns the reason, or '' when it is clean */
 function badSound(pcm) {
   if (!pcm || pcm.length < 4800) return 'zu kurz';
@@ -73,23 +74,23 @@ function badSound(pcm) {
   const sp = r.filter(x => x > 0.25 * peak).sort((a, b) => a - b), med = sp[sp.length >> 1] || peak;
   const quiet = r.slice(5).filter(x => x < 0.2 * peak).sort((a, b) => a - b), floor = quiet.length >= 3 ? quiet[quiet.length >> 1] : 0;
   const shortSnd = n < 24000 * 1.5;      // (a single name is short: the measurements are less reliable, so the limits are looser)
-  if (floor / med > (shortSnd ? 0.25 : 0.10)) return 'Hintergrundgeräusch oder Musik zwischen den Wörtern';
-  if (r[r.length - 1] / peak > (shortSnd ? 0.30 : 0.15)) return 'Klick oder abgeschnittenes Ende';
+  const K = strictK(); if (floor / med > (shortSnd ? 0.25 : 0.10) * K) return 'Hintergrundgeräusch oder Musik zwischen den Wörtern';
+  if (r[r.length - 1] / peak > (shortSnd ? 0.30 : 0.15) * K) return 'Klick oder abgeschnittenes Ende';
   let first = r.length, last = -1; for (let i = 0; i < r.length; i++) if (r[i] > 0.2 * peak) { if (first === r.length) first = i; last = i; }
-  { let run = 0; for (let i = 0; i < first - 1; i++) { if (r[i] > 0.08 * peak) { if (++run >= 3) return 'Geräusch oder Musik vor dem ersten Wort'; } else run = 0; } }      // (the whole start is looked at, not only the first moments)
-  { const tail = r.slice(last + 3); if (tail.length >= 8) { const ts = tail.slice().sort((a, b) => a - b), tm = ts[ts.length >> 1], h = tail.length >> 1, m1 = tail.slice(0, h).reduce((a, b) => a + b, 0) / h, m2 = tail.slice(h).reduce((a, b) => a + b, 0) / (tail.length - h); if (!shortSnd && (tm > 0.07 * peak || (m2 > 0.04 * peak && m2 > 0.6 * m1))) return 'Ton oder Musik nach dem Satz'; } }      // (the whole end too: something that goes on or does not fade out after the last word)
-  for (let i = last + 2; i < r.length; i++) if (r[i] > 0.06 * peak && r[i - 1] < 0.03 * peak && r[i] > 2.5 * r[i - 1]) return 'Geräusch nach dem letzten Wort';
+  { let run = 0; for (let i = 0; i < first - 1; i++) { if (r[i] > 0.08 * K * peak) { if (++run >= 3) return 'Geräusch oder Musik vor dem ersten Wort'; } else run = 0; } }      // (the whole start is looked at, not only the first moments)
+  { const tail = r.slice(last + 3); if (tail.length >= 8) { const ts = tail.slice().sort((a, b) => a - b), tm = ts[ts.length >> 1], h = tail.length >> 1, m1 = tail.slice(0, h).reduce((a, b) => a + b, 0) / h, m2 = tail.slice(h).reduce((a, b) => a + b, 0) / (tail.length - h); if (!shortSnd && (tm > 0.07 * K * peak || (m2 > 0.04 * K * peak && m2 > 0.6 * m1))) return 'Ton oder Musik nach dem Satz'; } }      // (the whole end too: something that goes on or does not fade out after the last word)
+  for (let i = last + 2; i < r.length; i++) if (r[i] > 0.06 * K * peak && r[i - 1] < 0.03 * peak && r[i] > 2.5 * r[i - 1]) return 'Geräusch nach dem letzten Wort';
   return '';
 }
 /** makes a sound and checks it: no sound from the server or a disturbing noise in it -> automatically tried again (up to 3 times); returns { pcm, why }: why is '' when clean */
 async function gen2(text, key, ov, label) {
   let last = null, why = 'kein Ton vom Server';
-  for (let a = 1; a <= 3; a++) {
+  for (let a = 1; a <= 5; a++) {
     if (label) label(a, a > 1 ? why : '');
     const pcm = await generate(text, 5, key, ov);
     if (!pcm || !pcm.length) { why = 'kein Ton vom Server'; continue; }
     const w = badSound(pcm); if (!w) return { pcm, why: '' };
-    last = pcm; why = w; H.send('voice-status', 'Störung erkannt (' + w + '), neu erzeugt (Versuch ' + a + ' von 3): ' + text);
+    last = pcm; why = w; H.send('voice-status', 'Störung erkannt (' + w + '), neu erzeugt (Versuch ' + a + ' von 5): ' + text);
   }
   return { pcm: last, why };
 }
@@ -286,10 +287,14 @@ const libRun = fn => { const p = libChain.then(fn, fn); libChain = p.catch(() =>
 const libSend = m => H.send('voice-lib', m);
 const nameBad = () => { try { return JSON.parse(fs.readFileSync(path.join(varDir(), 'bad.json'), 'utf8')); } catch { return {}; } };
 function setNameBad(nm, k, why) { const b = nameBad(); if (why) b[slug(nm) + '_' + k] = why; else delete b[slug(nm) + '_' + k]; try { fs.mkdirSync(varDir(), { recursive: true }); fs.writeFileSync(path.join(varDir(), 'bad.json'), JSON.stringify(b)); } catch { /* optional */ } }
+const extraFile = () => path.join(libDir('name'), 'extra.json');
+const readExtra = () => { try { const a = JSON.parse(fs.readFileSync(extraFile(), 'utf8')); return Array.isArray(a) ? a.map(String) : []; } catch { return []; } };
+const writeExtra = a => { try { fs.mkdirSync(libDir('name'), { recursive: true }); fs.writeFileSync(extraFile(), JSON.stringify(a)); } catch { /* optional */ } };
+function dropNameFiles(n) { const nm = cleanName(n, opts().voiceBlock) || String(n); for (let k = 1; k <= 3; k++) { try { fs.unlinkSync(varFile(nm, k)); } catch { /* none */ } } try { fs.unlinkSync(cacheFile(nameKey4(nm), true)); } catch { /* none */ } const c = readChoices(); delete c[slug(nm)]; try { fs.writeFileSync(choiceFile(), JSON.stringify(c)); } catch { /* optional */ } }
 function libList(kind, names) {
   if (kind === 'name') {
-    const ch = readChoices(), bad = nameBad();
-    return (Array.isArray(names) ? names : []).map(n => { const nm = cleanName(n, opts().voiceBlock) || String(n), ms = [1, 2, 3].map(k => { const p = botVarRead(nm, k); return p ? msOf(p) : 0; }); return { id: String(n), text: String(n), use: true, chosen: ch[slug(nm)] || 0, ms, bad: [1, 2, 3].map(k => bad[slug(nm) + '_' + k] || ''), fixedText: true }; });
+    const ch = readChoices(), bad = nameBad(), core = (Array.isArray(names) ? names : []).map(String), extra = readExtra().filter(x => !core.some(c => c.toLowerCase() === x.toLowerCase()));
+    return core.concat(extra).map(n => { const nm = cleanName(n, opts().voiceBlock) || String(n), ms = [1, 2, 3].map(k => { const p = botVarRead(nm, k); return p ? msOf(p) : 0; }); return { id: String(n), text: String(n), use: true, chosen: ch[slug(nm)] || 0, ms, bad: [1, 2, 3].map(k => bad[slug(nm) + '_' + k] || ''), fixedText: !extra.includes(n), custom: extra.includes(n) }; });
   }
   const idx = libRead(kind); return idx.rows.map(r => ({ id: r.id, text: r.text, use: !!r.use, chosen: r.chosen || 0, ms: libMs(kind, r.id), bad: [1, 2, 3].map(k => (r.bad && r.bad[k]) || '') }));
 }
@@ -305,12 +310,12 @@ async function libMakeOne(kind, id, k) {
     setNameBad(nm, k, g.why || ''); const ch = readChoices()[slug(nm)]; if (!ch || !botVarRead(nm, ch) || ch === k) { writeCache(nameKey4(nm), g.pcm, true); writeChoice(nm, k); }
   } else {
     try { fs.mkdirSync(libDir(kind), { recursive: true }); fs.writeFileSync(libFile(kind, id, k), g.pcm); } catch { return { ok: false, msg: 'Konnte nicht speichern.' }; }
-    const idx = libRead(kind), r = idx.rows.find(x => x.id === id); if (r) { r.bad = r.bad || {}; r.bad[k] = g.why || ''; if (!r.chosen || r.chosen === k) r.chosen = k; libWrite(kind, idx); }
+    const idx = libRead(kind), r = idx.rows.find(x => x.id === id); if (r) { r.bad = r.bad || {}; r.bad[k] = g.why || ''; if (!r.chosen) { r.chosen = k; r.use = true; } else if (r.chosen === k) r.chosen = k; libWrite(kind, idx); }
   }
   libMem[kind] = null; return { ok: true, why: g.why || '', ms: msOf(g.pcm) };
 }
-async function libMissing(kind, names, only) {
-  const tok = ++libTok, rows = libList(kind, names).filter(r => String(r.text).trim() && (!only || r.id === only)), todo = []; for (const r of rows) for (let k = 1; k <= 3; k++) if (!r.ms[k - 1]) todo.push([r.id, k]);
+async function libMissing(kind, names, only, badOnly) {
+  const tok = ++libTok, rows = libList(kind, names).filter(r => String(r.text).trim() && (!only || r.id === only)), todo = []; for (const r of rows) for (let k = 1; k <= 3; k++) if (badOnly ? !!r.bad[k - 1] : !r.ms[k - 1]) todo.push([r.id, k]);
   if (!todo.length) { libSend({ done: true, kind, made: 0 }); return { ok: true, made: 0 }; }
   let chk = { ok: false }; for (let i = 0; i < 2 && !chk.ok; i++) chk = await module.exports.check(8000);
   if (!chk.ok) { libSend({ error: 'Der Sprachserver ist nicht erreichbar. Starte ihn oben mit „Start“.' }); return { ok: false, msg: 'Der Sprachserver ist nicht erreichbar.' }; }
@@ -331,7 +336,7 @@ function libPlayRow(kind, id, k) {
 }
 function libChooseRow(kind, id, k) {
   if (kind === 'name') { const nm = cleanName(id, opts().voiceBlock) || String(id), p = botVarRead(nm, k); if (!p) return fail('Diese Variante gibt es nicht.'); writeCache(nameKey4(nm), p, true); writeChoice(nm, k); return { ok: true }; }
-  const idx = libRead(kind), r = idx.rows.find(x => x.id === id); if (!r || !libPcm(kind, id, k)) return fail('Diese Variante gibt es nicht.'); r.chosen = k; libWrite(kind, idx); libMem[kind] = null; return { ok: true };
+  const idx = libRead(kind), r = idx.rows.find(x => x.id === id); if (!r || !libPcm(kind, id, k)) return fail('Diese Variante gibt es nicht.'); r.chosen = k; r.use = true; libWrite(kind, idx); libMem[kind] = null; return { ok: true };
 }
 /** plays a random combination like the game: introduction + name + closing sentence */
 async function libCompose(names) {
@@ -475,7 +480,8 @@ const libIdx = kind => path.join(libDir(kind), 'index.json');
 const newRow = t => ({ id: 'r' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), text: t, use: false, chosen: 0, bad: {} });
 function libRead(kind) {
   let idx = null; try { idx = JSON.parse(fs.readFileSync(libIdx(kind), 'utf8')); } catch { idx = null; }
-  if (!idx || !Array.isArray(idx.rows)) { idx = { rows: (LIB_DEFAULTS[kind] || []).map(newRow) }; if (kind === 'outro' && idx.rows[0]) idx.rows[0].text = tplB(); libWrite(kind, idx); }
+  if (!idx || !Array.isArray(idx.rows)) { idx = { v: 2, rows: (LIB_DEFAULTS[kind] || []).map(newRow) }; if (kind === 'outro' && idx.rows[0]) idx.rows[0].text = tplB(); libWrite(kind, idx); }
+  if (idx.v !== 2) { idx.v = 2; for (const r of idx.rows) if (r.chosen) r.use = true; libWrite(kind, idx); }      // (once: a chosen variant means the row is in the game)
   return idx;
 }
 function libWrite(kind, idx) { try { fs.mkdirSync(libDir(kind), { recursive: true }); fs.writeFileSync(libIdx(kind), JSON.stringify(idx)); } catch { /* optional */ } }
@@ -640,11 +646,15 @@ module.exports = {
     }
     if (op === 'lib') return libList(a, b);
     if (op === 'libMake') return libRun(async () => { pauseFill = true; try { await waitFree(); const r = await libMakeOne(a, b, +c); return r; } finally { pauseFill = false; } });
-    if (op === 'libMissing') return libRun(() => libMissing(a, b, c));
+    if (op === 'libMissing') return libRun(() => libMissing(a, b, c, false));
+    if (op === 'libBad') return libRun(() => libMissing(a, b, c, true));
     if (op === 'libCancel') { libTok++; return true; }
     if (op === 'libPlay') return libPlayRow(a, b, +c);
     if (op === 'libChoose') return libChooseRow(a, b, +c);
     if (op === 'libUse') { const idx = libRead(a), r = idx.rows.find(x => x.id === b); if (r) { r.use = !!c; libWrite(a, idx); libMem[a] = null; } return { ok: true }; }
+    if (op === 'libText' && a === 'name') { const nn = cleanName(c, opts().voiceBlock); if (!nn) return fail('Der Name ist leer oder gesperrt.'); const ex = readExtra(), i = ex.indexOf(String(b)); if (i < 0) return { ok: false }; if (ex.some((x, j) => j !== i && x.toLowerCase() === nn.toLowerCase())) return fail('Diesen Namen gibt es schon.'); dropNameFiles(b); ex[i] = nn; writeExtra(ex); return { ok: true }; }
+    if (op === 'libAdd' && a === 'name') { const ex = readExtra(); let t = cleanName(b, opts().voiceBlock) || 'Alex'; while (ex.some(x => x.toLowerCase() === t.toLowerCase())) t += 'a'; if (ex.length >= 30) return fail('Mehr Namen gehen nicht (höchstens 30 eigene).'); ex.push(t); writeExtra(ex); return { ok: true, id: t }; }
+    if (op === 'libDel' && a === 'name') { dropNameFiles(b); writeExtra(readExtra().filter(x => x !== String(b))); return { ok: true }; }
     if (op === 'libText') { const idx = libRead(a), r = idx.rows.find(x => x.id === b); if (!r) return { ok: false }; const t = String(c || '').slice(0, 200); if (t !== r.text) { r.text = t; r.use = false; r.chosen = 0; r.bad = {}; for (let k = 1; k <= 3; k++) { try { fs.unlinkSync(libFile(a, b, k)); } catch { /* none */ } } libWrite(a, idx); libMem[a] = null; } return { ok: true }; }
     if (op === 'libAdd') { const idx = libRead(a); if (idx.rows.length >= (LIB[a] ? LIB[a].max : 10)) return fail('Mehr Zeilen gehen nicht (höchstens ' + LIB[a].max + ').'); idx.rows.push(newRow(String(b || ''))); libWrite(a, idx); return { ok: true }; }
     if (op === 'libDel') { const idx = libRead(a); idx.rows = idx.rows.filter(x => x.id !== b); for (let k = 1; k <= 3; k++) { try { fs.unlinkSync(libFile(a, b, k)); } catch { /* none */ } } libWrite(a, idx); libMem[a] = null; return { ok: true }; }
