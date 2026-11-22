@@ -8,17 +8,20 @@ const cfgReady = api.loadConfig().then(c => { cfg = c || {}; return cfg; });
 // to the left or right edge of another block (a new column opens there), to its top or bottom edge (it joins that column),
 // onto another tab, onto "+" (new tab) or onto the free space (a new column at the end). A whole tab can be dropped into another tab in the same way.
 // Tabs can be renamed (double click) and moved. Columns and block heights are resized with the handles.
+// the standard arrangement, sorted by topic: every tab has two columns (or a full-width band on top); the tab "1" stays empty: new things are built there first
+const mkTab = (id, name, cols, top) => ({ id, name, cols: cols.map(b => ({ b, w: null })), top: (top || []).map(b => ({ cols: [{ b: [b], w: null, full: true }] })), blocks: [...(top || []), ...cols.flat()] });
 const DEFAULT_TABS = [
-  { id: '__gear', name: '\u2699', blocks: ['gear', 'overlay'] },
-  { id: 'layout', name: 'Einblendungen', blocks: ['layout'] },
-  { id: 'chat', name: 'TikTok-Chat', blocks: ['chat'] },
-  { id: 'round', name: 'Runde', blocks: ['round'] },
-  { id: 'test', name: 'Test', blocks: ['showall', 'covers', 'test', 'bots', 'botsim', 'bottest'] },
-  { id: 'new1', name: '1', blocks: ['duel2', 'landfx', 'rknew', 'borders', 'sat', 'voice', 'fps'] },      // everything that is new is first put into the tab called "1" (there it is easy to find)
-  { id: 'audio', name: 'Musik und Ton', blocks: ['music', 'sounds', 'audioout'] },
-  { id: 'look', name: 'Aussehen', blocks: ['hit', 'giftev', 'ideas', 'details', 'globeev', 'wheelfx', 'monbar', 'avatar', 'picedit', 'cloudpics', 'texts'] },
-  { id: 'doomtab', name: 'DOOM', blocks: ['doom', 'wheelfx', 'blackfx', 'wheelicons', 'monbar'] },
-  { id: 'log', name: 'Chat-Protokoll', blocks: ['livestats', 'demoset', 'roses', 'chatlog'] }
+  mkTab('__gear', '\u2699', [['gear', 'overlay']]),
+  mkTab('betrieb', 'Betrieb', [['chat', 'round'], ['layout']]),
+  mkTab('globus', 'Globus', [['borders', 'sat', 'landfx', 'hit'], ['avatar', 'texts']]),
+  mkTab('anzeigen', 'Anzeigen', [['rknew', 'duel2', 'ideas'], ['details', 'globeev']]),
+  mkTab('monster', 'Monster und Rad', [['doom', 'wheelfx', 'monbar'], ['blackfx', 'wheelicons', 'giftev']]),
+  mkTab('titel', 'Titel und Abschluss', [['covers']]),
+  mkTab('tonsprache', 'Ton und Sprache', [['music', 'sounds', 'audioout'], ['voice']]),
+  mkTab('testbots', 'Test und Bots', [['test', 'showall', 'demoset', 'fps'], ['bots', 'botsim', 'bottest']]),
+  mkTab('auswertung', 'Auswertung', [['livestats', 'roses'], ['chatlog']]),
+  mkTab('bilder', 'Bilder', [['cloudpics']], ['picedit']),
+  mkTab('new1', '1', [])      // everything that is new is first put into the tab called "1" (there it is easy to find)
 ];
 const folded = {};      // blocks the user folded up: { blockId: true }
 const HIDE = new Set((window.MOBILE && window.MOBILE.hide) || []);      // blocks that do not exist in the phone / tablet version
@@ -213,6 +216,13 @@ function draw() {
   plus.addEventListener('drop', e => { e.preventDefault(); plus.classList.remove('over'); const v = e.dataTransfer.getData('text/plain'); if (v.startsWith('blk:')) { const n = newTab(); placeBlock(v.slice(4), n.id, { type: 'append' }); } });
   tabbar.appendChild(plus);
   const sp = document.createElement('span'); sp.className = 'sp'; tabbar.appendChild(sp); toEnd(sp);
+  if ($('gearRestore')) $('gearRestore').onclick = async () => {
+    const c = await api.loadConfig(), bk = c && c.tabsLayoutBackup;
+    if (!bk) { alert('Es ist keine frühere Anordnung gespeichert.'); return; }
+    if (!confirm('Die Anordnung von vor der Sortierung nach Themen wiederherstellen?')) return;
+    tabs = normalize(bk); heights = (bk.heights && typeof bk.heights === 'object') ? bk.heights : {}; widths = (bk.widths && typeof bk.widths === 'object') ? bk.widths : {};
+    for (const id of blockEls.keys()) applySize(id); activeTab = bk.active || tabs[0].id; draw(); saveTabs();
+  };
   $('gearReset').onclick = () => { if (confirm('Alle Tabs, Blöcke und Größen wieder in den Standardaufbau zurücksetzen? Die Namen der Tabs gehen dabei verloren.')) { tabs = normalize(null); heights = {}; widths = {}; for (const id of blockEls.keys()) applySize(id); activeTab = tabs[0].id; draw(); saveTabs(); } };
   for (const t of tabs) for (const r of t.top || []) for (const c of r.cols) for (const id of c.b) { const w = blockEls.get(id).querySelector('.bh .bt.wd'); if (w) w.classList.add('on'); }
   for (const t of tabs) for (const c of t.cols) for (const id of c.b) { const w = blockEls.get(id).querySelector('.bh .bt.wd'); if (w) w.classList.remove('on'); }
@@ -321,7 +331,12 @@ $('search').addEventListener('input', () => applySearch(true));
 tabs = normalize(null); activeTab = tabs[0].id; draw();
 cfgReady.then(c => {
   const sv = c.tabsLayout;
-  if (!sv) return;
+  if (!sv) { if (!c.layoutThemed1) api.saveConfig({ layoutThemed1: true }); return; }
+  if (!c.layoutThemed1) {      // once: the blocks are sorted by topic (the arrangement the user had is saved and can be restored with a button in the first tab)
+    api.saveConfig({ layoutThemed1: true, tabsLayoutBackup: sv });
+    tabs = normalize(null); heights = {}; widths = {}; for (const id of blockEls.keys()) applySize(id);
+    activeTab = tabs.find(q => q.id === 'betrieb') ? 'betrieb' : tabs[0].id; draw(); setTimeout(saveTabs, 300); return;
+  }
   tabs = normalize(sv);
   { const dt = tabs.find(q => /^doom$/i.test(q.name));      // the user's DOOM tab: the wheel blocks move in once (then they can be moved around freely)
     if (dt && !c.doomMoved) {
