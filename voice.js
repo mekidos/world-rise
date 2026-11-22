@@ -17,8 +17,8 @@ function cleanName(n, block) {
   return s;
 }
 /** voice quality: fast = little work for the graphics card, high = the standard of the model, max = more calculation steps (finer sound, slower) */
-const QUALITY = { fast: { name: 'fast', q: '&cfg=1.0&steps=3' }, high: { name: 'high', q: '&cfg=1.5' }, max: { name: 'max', q: '&cfg=1.5&steps=10' } };
-const quality = key => QUALITY[(isNameKey(key) ? opts().voiceQualityNames : opts().voiceQuality)] || QUALITY.max;      // (the best quality is the standard)      // (the name half of a greeting has its own quality; everything else the main one)
+const QUALITY = { high: { name: 'high', q: '&cfg=1.5' }, max: { name: 'max', q: '&cfg=1.5&steps=10' } };      // ("fast" is gone: its sound was bad; an old saved "fast" counts as high)
+const quality = key => QUALITY[(isNameKey(key) ? opts().voiceQualityNames : opts().voiceQuality)] || QUALITY.high;      // (high is the standard)      // (the name half of a greeting has its own quality; everything else the main one)
 const isNameKey = key => /^g[13]-/.test(String(key || '')) && !/-newfriend$/.test(String(key || ''));
 const opts = () => ((H && H.cfg().xopts) || {});
 const base = () => String(opts().voiceUrl || 'ws://127.0.0.1:3000').replace(/\/+$/, '');
@@ -62,6 +62,34 @@ const readCache = (key, test) => { try { const b = fs.readFileSync(cacheFile(key
 const writeCache = (key, pcm, test) => { try { fs.mkdirSync(test ? testDir() : H.dir('stimme'), { recursive: true }); fs.writeFileSync(cacheFile(key, test), pcm); } catch { /* the saved sounds are optional */ } };
 /** sound in the first 50 ms: speech starts later, this is the short music the model sometimes makes at the very beginning */
 function leadNoise(pcm) { const n = Math.min(1200, Math.floor(pcm.length / 2)); if (n < 600) return false; let s = 0; for (let i = 0; i < n; i++) { const v = pcm.readInt16LE(i * 2); s += v * v; } return Math.sqrt(s / n) > 400; }
+/** finds what does not belong in a speech sound: noise or music at the start, background noise between the words, a click or a cut-off at the end; returns the reason, or '' when it is clean */
+function badSound(pcm) {
+  if (!pcm || pcm.length < 4800) return 'zu kurz';
+  if (leadNoise(pcm)) return 'Geräusch am Anfang';
+  const n = pcm.length >> 1, fr = 480, r = [];
+  for (let s = 0; s + fr <= n; s += fr) { let e = 0; for (let j = 0; j < fr; j++) { const v = pcm.readInt16LE((s + j) * 2) / 32768; e += v * v; } r.push(Math.sqrt(e / fr)); }
+  if (r.length < 8) return 'zu kurz';
+  const peak = Math.max(...r); if (peak < 0.01) return 'fast stumm';
+  const sp = r.filter(x => x > 0.25 * peak).sort((a, b) => a - b), med = sp[sp.length >> 1] || peak;
+  const quiet = r.slice(5).filter(x => x < 0.2 * peak).sort((a, b) => a - b), floor = quiet.length >= 3 ? quiet[quiet.length >> 1] : 0;
+  if (floor / med > 0.10) return 'Hintergrundgeräusch oder Musik zwischen den Wörtern';
+  if (r[r.length - 1] / peak > 0.15) return 'Klick oder abgeschnittenes Ende';
+  let last = -1; for (let i = 0; i < r.length; i++) if (r[i] > 0.2 * peak) last = i;
+  for (let i = last + 2; i < r.length; i++) if (r[i] > 0.06 * peak && r[i - 1] < 0.03 * peak && r[i] > 2.5 * r[i - 1]) return 'Geräusch nach dem letzten Wort';
+  return '';
+}
+/** makes a sound and checks it: no sound from the server or a disturbing noise in it -> automatically tried again (up to 3 times); returns { pcm, why }: why is '' when clean */
+async function gen2(text, key, ov, label) {
+  let last = null, why = 'kein Ton vom Server';
+  for (let a = 1; a <= 3; a++) {
+    if (label) label(a, a > 1 ? why : '');
+    const pcm = await generate(text, 5, key, ov);
+    if (!pcm || !pcm.length) { why = 'kein Ton vom Server'; continue; }
+    const w = badSound(pcm); if (!w) return { pcm, why: '' };
+    last = pcm; why = w; H.send('voice-status', 'Störung erkannt (' + w + '), neu erzeugt (Versuch ' + a + ' von 3): ' + text);
+  }
+  return { pcm: last, why };
+}
 /** looks at the pitch (f0) of a sentence: range, highest peak above the middle, biggest jump from one moment to the next, change of the loudness */
 function analyze(pcm) {
   const n = Math.floor(pcm.length / 2), fr = 960, hop = 480, f0 = [], en = []; if (n < fr * 3) return null;
@@ -88,13 +116,13 @@ const selectMode = key => { const k = String(key || ''), v = /^c-/.test(k) ? opt
 /** makes a sound: with several takes the best one by the chosen rule is kept ("first" = no choice); a take that starts with noise is not taken */
 async function makeSound(text, takes, key) {
   const mode = selectMode(key); takes = mode === 'first' ? 1 : Math.max(1, Math.min(6, takes | 0 || 1));
-  if (takes === 1) { let pcm = await generate(text, 2, key); if (pcm && leadNoise(pcm)) { H.send('voice-status', 'Geräusch am Anfang erkannt, wird neu erzeugt: ' + text); const again = await generate(text, 2, key); if (again && again.length) pcm = again; } return pcm; }
+  if (takes === 1) { const g = await gen2(text, key); return g.why ? null : g.pcm; }      // (a sound with a disturbance is never kept)
   let best = null, bestScore = -1e9, scores = [];
   for (let t = 0; t < takes; t++) {
     H.send('voice-status', 'erzeuge Version ' + (t + 1) + ' von ' + takes + ': ' + text);
-    const pcm = await generate(text, 2, key); if (!pcm || !pcm.length) { if (!t) return null; continue; }
-    const sc = score(pcm, mode) - (leadNoise(pcm) ? 100 : 0); scores.push(sc.toFixed(1));
-    if (sc > bestScore) { bestScore = sc; best = pcm; }
+    const g = await gen2(text, key); if (!g.pcm || g.why) { if (!t && !g.pcm) return null; continue; }
+    const sc = score(g.pcm, mode); scores.push(sc.toFixed(1));
+    if (sc > bestScore) { bestScore = sc; best = g.pcm; }
   }
   if (best) H.send('voice-status', (mode === 'calm' ? 'ausgeglichenste' : 'lebhafteste') + ' Version gewählt (Werte ' + scores.join(' / ') + '): ' + text);
   return best;
@@ -105,33 +133,37 @@ const TEST_VOICES = ['en-Carter_man', 'en-Davis_man', 'en-Frank_man', 'en-Mike_m
 /** the variants of a sentence for a kind of comparison: [{label, text, ov}] */
 function takeItems(mode, text) {
   const base0 = String(text).replace(/[\s!.?…]+$/, '');
-  if (mode === 'quality') return [['Schnell', QUALITY.fast.q], ['Hoch', QUALITY.high.q], ['Sehr hoch', QUALITY.max.q]].map(([label, q]) => ({ label, text, ov: { q } }));
+  if (mode === 'quality') return [['Hoch', QUALITY.high.q], ['Sehr hoch', QUALITY.max.q]].map(([label, q]) => ({ label, text, ov: { q } }));
   if (mode === 'punct') return [['Ausrufezeichen', '!'], ['Punkt', '.'], ['Auslassung', '...']].map(([label, e]) => ({ label: label + ' („' + e + '“)', text: base0 + e, ov: null }));
   if (mode === 'cfg') return [['Wenig Betonung', '&cfg=1.0'], ['Normal', '&cfg=1.5'], ['Viel Betonung', '&cfg=2.2']].map(([label, q]) => ({ label: label + ' (' + q.slice(5) + ')', text, ov: { q } }));
   if (mode === 'voice') return TEST_VOICES.map(v => ({ label: v.replace(/^en-/, '').replace('_man', ' (Mann)').replace('_woman', ' (Frau)'), text, ov: { voice: v } }));
   return [1, 2, 3, 4, 5, 6].map(i => ({ label: 'Zufall ' + i, text, ov: null }));      // 'random': the same sentence six times
 }
+let testToken = 0;      // only one listening test at a time: a new one replaces the old one
 async function takesTest(text, key, mode) {
-  const items = takeItems(mode, text), dir = path.join(H.dir('stimme'), 'versionen'); try { fs.mkdirSync(dir, { recursive: true }); } catch { /* exists */ }
+  const tok = ++testToken, items = takeItems(mode, text), dir = path.join(H.dir('stimme'), 'versionen'); try { fs.mkdirSync(dir, { recursive: true }); } catch { /* exists */ }
   const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, '-'); H.send('voice-status', 'Hörtest: ' + items.length + ' Varianten von „' + text + '“ werden erzeugt und nacheinander gespielt ...');
   let chk = { ok: false }; for (let i = 0; i < 3 && !chk.ok; i++) { chk = await module.exports.check(10000); if (!chk.ok && i < 2) await new Promise(r => setTimeout(r, 1500)); }      // (a busy server answers slowly: three tries, 10 s each)
   if (!chk.ok) { const slow = /timeout|abort/i.test(String(chk.error || '')); const msg = slow ? 'Der Sprachserver antwortet nicht innerhalb von 10 Sekunden (vermutlich ist er gerade beschäftigt oder die Grafikkarte ist voll). Gleich nochmal versuchen.' : 'Der Sprachserver ist nicht erreichbar (' + String(chk.error || 'keine Verbindung') + '). Starte ihn oben mit „Start“ und warte auf „Server läuft“.'; H.send('voice-take', { error: msg }); H.send('voice-status', 'Hörtest nicht möglich: ' + msg); return false; }
   pauseFill = true;
   try {
     for (let w = 0; genActive > 0 && w < 150; w++) { if (!w) H.send('voice-status', 'Der Server erzeugt gerade noch etwas im Hintergrund (Vorabeinlesen). Der Hörtest beginnt, sobald er frei ist ...'); await new Promise(r => setTimeout(r, 400)); }
-    return await takesRun(items, key, dir, stamp, mode);
+    return await takesRun(items, key, dir, stamp, mode, tok);
   } finally { pauseFill = false; }
 }
-async function takesRun(items, key, dir, stamp, mode) {
+async function takesRun(items, key, dir, stamp, mode, tok) {
   H.send('voice-take', { start: true, n: items.length, labels: items.map(i => i.label) });
   lastTakes = { key, takes: [] };
   for (let t = 0; t < items.length; t++) {
-    H.send('voice-take', { making: t }); const t0 = Date.now();
-    const pcm = await generate(items[t].text, 5, key, items[t].ov); if (!pcm || !pcm.length) { H.send('voice-status', 'Hörtest abgebrochen (kein Ton vom Server)'); H.send('voice-take', { error: 'Hörtest abgebrochen: der Server hat keinen Ton geliefert.' }); return false; }
+    if (tok !== testToken) return true;      // (a newer test took over)
+    H.send('voice-take', { making: t, attempt: 1 }); const t0 = Date.now();
+    const g = await gen2(items[t].text, key, items[t].ov, (a, why) => H.send('voice-take', { making: t, attempt: a, why }));
+    if (tok !== testToken) return true;
+    const pcm = g.pcm; if (!pcm || !pcm.length) { H.send('voice-status', 'Hörtest abgebrochen (kein Ton vom Server, 3 Versuche)'); H.send('voice-take', { error: 'Hörtest abgebrochen: der Server hat auch nach 3 Versuchen keinen Ton geliefert.' }); return false; }
     lastTakes.takes.push(pcm); const secs = (Date.now() - t0) / 1000;
     const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(RATE, 24); h.writeUInt32LE(RATE * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
     try { fs.writeFileSync(path.join(dir, mode + (t + 1) + '_' + stamp + '.wav'), Buffer.concat([h, pcm])); } catch { /* optional */ }
-    const trimmed = trimSilence(pcm); H.send('voice-take', { made: t, ms: Math.round(trimmed.length / 2 / RATE * 1000), secs: +secs.toFixed(1), label: items[t].label });
+    const trimmed = trimSilence(pcm); H.send('voice-take', { made: t, ms: Math.round(trimmed.length / 2 / RATE * 1000), secs: +secs.toFixed(1), label: items[t].label, bad: g.why || '' });
     H.toGame('ctl', { type: 'voice', kind: '', mark: { ticks: t + 1 }, pcm: trimmed, rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) });
     await new Promise(r => setTimeout(r, Math.min(7000, trimmed.length / 2 / RATE * 1000 + 700 + (t + 1) * 350)));      // (waits until it has been played: the frame of this variant stays lit meanwhile)
     H.send('voice-status', items[t].label + ' wird gespielt (' + secs.toFixed(1) + ' s erzeugt)');
@@ -291,7 +323,7 @@ module.exports = {
     if (idle) { clearTimeout(stopT); if (o.voiceServerWaitingOnly && voiceOn()) serverStart(); try { ping(); } catch { /* optional */ } idleFill(); }
     else if (o.voiceServerWaitingOnly) { clearTimeout(stopT); stopT = setTimeout(() => { if (!idle) { const r = serverStop(); if (r.ok) H.send('voice-status', 'Spiel läuft: der Sprachserver wurde beendet (gibt Grafikspeicher frei)'); } }, 6000); }
   },
-  warm, noteName, botName, testInfo, testClear,
+  warm, noteName, botName, testInfo, testClear, _badSound: badSound,
   knownCount() { return Object.keys(loadKnown()).length; },
   /** deletes all saved voice sounds (not the list of names and not the bot test sounds) */
   async clearSaved(mode) {      // mode: 'names' (or true) = only the sounds of the names, 'countries' = only the countries, otherwise all (in small steps: the program never stands still)
