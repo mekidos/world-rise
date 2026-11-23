@@ -1470,6 +1470,7 @@ if ($('optQuality') && api.getQuality) {
   { const ok = $('rkOk'), rs = $('rkReset'), msg = $('rkMsg');
     if (ok) ok.onclick = () => { rkSaved = rkNow(); push(); msg.textContent = 'Gespeichert: so bleibt die Liste auch beim nächsten Start.'; setTimeout(() => { msg.textContent = ''; }, 4000); };
     if (rs) rs.onclick = () => { for (const f of RKF) { if (f.type === 'checkbox') f.checked = RKDEF.get(f); else f.value = RKDEF.get(f); if (f.type === 'range') rv(f); } rkSaved = rkNow(); push(); msg.textContent = 'Zurückgesetzt auf die ursprünglichen Werte.'; setTimeout(() => { msg.textContent = ''; }, 4000); }; }
+  { const twins = fields.filter(f => f.dataset.xo === 'kontoBots'); for (const f of twins) f.addEventListener('change', () => { for (const g of twins) g.checked = f.checked; }); }      // (the switch exists in two blocks: both always show the same value)
   for (const f of fields) f.addEventListener('change', push);
   { let t = null; for (const f of fields) if (/^(rk|bd|landSat|avRing)/.test(f.dataset.xo) && (f.type === 'range' || f.type === 'color')) f.addEventListener('input', () => { clearTimeout(t); t = setTimeout(push, 60); }); }      // (the list is seen while a slider or a colour moves)
   window.__xoPush = () => api.ctl({ type: 'xopts', o: collect() });

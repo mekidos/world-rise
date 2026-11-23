@@ -13,6 +13,7 @@ Quelle: `git log` (176 Commits, 16.11.2026 bis 22.11.2026), Branch `main`. Neues
 - **Übergabetest (zweiter Teil):** Das Schild oben rechts im Spielfenster lautet jetzt ÜBERGABETEST · CLAUDE (vorher CODEX), damit der Wechsel sichtbar ist. Spielregeln und Fenstertitel sind unverändert. Neue Fassung (Build 59) liegt in dist-next.
 
 ## 23.11.2026
+- **Bots in der Top-10-Spielerliste:** Im Block „Bot-Spieler (virtuelle Zuschauer)“ gibt es jetzt denselben Schalter wie im Block „Spielerkonto“ (beide zeigen immer den gleichen Stand, Standard aus). Eingeschaltet stehen Bots auf der Rückseite der großen Liste, damit die Drehung mit Bots ausprobiert werden kann.
 - **Große Länderliste am Rundenende:** Während sie sich vergrößert, blenden sich bei jedem Land die kleinen Profilbilder der Spieler ein, die diesem Land die meisten Punkte gegeben haben (bis zu fünf, wie in der Liste „Top Countries and their Best Players“). Die zweite Liste bleibt vorerst bestehen.
 
 ## 22.11.2026 (33 Commits)
