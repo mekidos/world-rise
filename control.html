@@ -196,6 +196,14 @@
   .pic button { margin:3px 2px 0; padding:4px 8px; font-size:11px; }
   .mons { font-size:12px; color:var(--muted); margin:4px 0; }
   .two { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+  .hslist .hsrow { display:flex; gap:8px; align-items:center; padding:5px 8px; border-radius:6px; cursor:pointer; border:1px solid transparent; font-size:12px; flex-wrap:wrap; }
+  .hslist .hsrow:hover { background:#ffffff0d; } .hslist .hsrow.on { background:#2a4a7a66; border-color:#6aa0ff88; } .hslist .hsrow b { min-width:104px; } .hslist .hsrow small { opacity:.75; }
+  .hslist .hsrow button { padding:0 8px; min-height:0; height:22px; min-width:0; width:auto; flex:none; margin-left:auto; font-size:12px; } .hslist .hsrow small { flex-basis:100%; }
+  .hsdetail details { margin:6px 0; border:1px solid #ffffff22; border-radius:6px; padding:4px 8px; } .hsdetail summary { cursor:pointer; font-weight:700; font-size:12px; }
+  .hsdetail table { width:100%; border-collapse:collapse; font-size:12px; margin-top:4px; } .hsdetail td, .hsdetail th { padding:2px 6px; text-align:left; border-bottom:1px solid #ffffff14; } .hsdetail td.r, .hsdetail th.r { text-align:right; font-variant-numeric:tabular-nums; }
+  .hsdetail .chip2 { display:inline-block; padding:0 6px; border-radius:8px; font-size:10px; background:#445; margin-right:4px; } .hsdetail .chip2.real { background:#1f7a3a; } .hsdetail .chip2.bot { background:#7a4a1f; } .hsdetail .chip2.sim { background:#5a3a8a; } .hsdetail .chip2.test { background:#3a5a7a; }
+  .hsdetail .hschat { max-height:260px; overflow:auto; font-size:12px; } .hsdetail .hschat div { padding:1px 0; border-bottom:1px solid #ffffff0d; } .hsdetail .hschat i { opacity:.6; font-style:normal; margin-right:6px; } .hsdetail .hschat em { opacity:.65; margin-left:6px; font-size:11px; }
+  .hsdetail input, .hsdetail select { font-size:12px; margin:3px 4px 3px 0; }
 </style>
 </head>
 <body>
@@ -595,6 +603,12 @@ Next stop is {country}.</textarea>
       <label class="sw"><input type="checkbox" data-xo="lfx_wave"><span class="tr"><i></i></span><em>Bunte Farbwelle (drei Ringe in Regenbogenfarben)</em></label>
       <label class="sw"><input type="checkbox" data-xo="lfx_beam"><span class="tr"><i></i></span><em>Lichtsäule von oben auf das Land</em></label>
       <label class="sw"><input type="checkbox" data-xo="lfx_breathe"><span class="tr"><i></i></span><em>Das Land atmet (schwillt zweimal an)</em></label>
+</div></section>
+<section class="blk " data-blk="history" data-title="Spielverlauf (letzte Spiele nachlesen)"><div class="bb">
+      <p class="hint">Jedes Spiel wird mit Chat, Geschenken, Punkte-Buchungen und Rundenergebnissen aufgezeichnet, auch von Bots und der Zuschauer-Simulation (getrennt markiert: echt, Bot, Simulation, Test). Die letzten 20 Spiele bleiben erhalten, auch nach dem Beenden. Die Dateien liegen im Ordner „spielverlauf“ neben dem Programm (nicht im Paket).</p>
+      <div class="row"><button class="sec" id="hsRefresh">Aktualisieren</button><button class="sec" id="hsFolder">Ordner öffnen</button><button class="sec" id="hsKontoReset" title="Löscht alle gesammelten Punkte der Spielerkonten (Bots, Simulation, Test und echte)">Spielerkonten zurücksetzen</button></div>
+      <div id="hsList" class="hslist"></div>
+      <div id="hsDetail" class="hsdetail"></div>
 </div></section>
 <section class="blk " data-blk="bots" data-title="Bot-Spieler (virtuelle Zuschauer)"><div class="bb">
       <div class="status" id="botMonitor">Bot-Monitor: aus</div>

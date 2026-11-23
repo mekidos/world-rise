@@ -42,6 +42,8 @@ contextBridge.exposeInMainWorld('api', {
   statsDeleteDay: d => ipcRenderer.invoke('stats:deleteDay', d),
   simViewers: n => ipcRenderer.send('sim:viewers', n),
   statsClearTest: () => ipcRenderer.invoke('stats:clearTest'),
+  historyAppend: (id, e) => ipcRenderer.send('history:append', id, e), historyAppendSync: (id, e) => ipcRenderer.sendSync('history:appendSync', id, e),
+  historyList: () => ipcRenderer.invoke('history:list'), historyGet: id => ipcRenderer.invoke('history:get', id), historyDelete: id => ipcRenderer.invoke('history:delete', id), historyOpenFolder: () => ipcRenderer.invoke('history:openFolder'),
   testChatState: () => ipcRenderer.invoke('test:chatState'),
   testLive: (on, g) => ipcRenderer.send('stats:testLive', !!on, !!g),
   testGift: g => ipcRenderer.send('stats:testGift', g),

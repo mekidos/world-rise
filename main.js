@@ -610,7 +610,7 @@ function shownDay(key) {
 ipcMain.on('sim:viewers', (_e, n) => { if (!chatLive) lastViewers = Math.max(0, Math.round(+n || 0)); });      // the viewer simulation reports an invented number of viewers (only without a real LIVE)
 ipcMain.on('stats:testLive', (_e, on, withGift) => { if (!process.env.WR_DATADIR) return; chatLive = !!on; if (cur && on) cur.live = true; if (withGift) recordGift({ t: Date.now(), uid: '1111111', user: 'Echt', gift: 'Rose', giftId: '1', count: 1, diamonds: 1, test: false }); });      // (test hook: only with WR_DATADIR; pretends a real LIVE / a real gift)
 ipcMain.handle('stats:clearTest', () => { memDays.clear(); if (saved) saved.mem = null; return true; });      // (only the test part of the reference is reset: a late real gift still finds its round)
-ipcMain.on('stats:testGift', (_e, g) => recordGift({ t: Date.now(), uid: 'test', user: g?.user || 'Test-Zuschauer', gift: g?.gift || 'Rose', giftId: '0', count: g?.count || 1, diamonds: g?.diamonds ?? 1, test: true }));
+ipcMain.on('stats:testGift', (_e, g) => recordGift({ t: Date.now(), uid: 'test', user: g?.user || 'Test-Zuschauer', gift: g?.gift || 'Rose', giftId: '0', count: g?.count || 1, diamonds: g?.diamonds ?? 1, test: true, sim: !!g?.sim }));
 ipcMain.handle('stats:days', () => {
   const out = {};
   const keys = new Set(memDays.keys());
@@ -723,6 +723,37 @@ ipcMain.handle('voice:intro', async (_e, op, a, b, c, d) => {
   }
 });
 ipcMain.handle('voice:openBotFolder', async (_e, names) => { const r = await voice.intro('botExport', Array.isArray(names) ? names.map(String) : []); await shell.openPath(r.dir); return r; });
+// ---------- Game history: one file per game (one JSON line per event) in the folder "spielverlauf"; the last 20 games are kept ----------
+const HIST_KEEP = 20, histId = s => /^[0-9T-]{10,30}$/.test(String(s)) ? String(s) : null;
+const histDir = () => userDir('spielverlauf');
+function histAppend(id, evs) {
+  id = histId(id); if (!id || !Array.isArray(evs) || !evs.length) return false;
+  const f = path.join(histDir(), id + '.jsonl'), fresh = !fs.existsSync(f);
+  try { fs.appendFileSync(f, evs.map(e => JSON.stringify(e)).join('\n') + '\n'); } catch (e) { noticeUser('Der Spielverlauf konnte nicht gespeichert werden: ' + (e && e.message || e)); return false; }
+  if (fresh) { try { const all = fs.readdirSync(histDir()).filter(n => /\.jsonl$/.test(n)).sort(); for (const n of all.slice(0, Math.max(0, all.length - HIST_KEEP))) fs.unlinkSync(path.join(histDir(), n)); } catch { /* optional */ } }
+  return true;
+}
+function histRead(id) {
+  id = histId(id); if (!id) return [];
+  try { return fs.readFileSync(path.join(histDir(), id + '.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; }
+}
+ipcMain.on('history:append', (_e, id, evs) => { histAppend(id, evs); });
+ipcMain.on('history:appendSync', (e, id, evs) => { e.returnValue = histAppend(id, evs); });
+ipcMain.handle('history:list', () => {
+  let names = []; try { names = fs.readdirSync(histDir()).filter(n => /\.jsonl$/.test(n)).sort().reverse(); } catch { /* none */ }
+  return names.map(n => {
+    const id = n.replace(/\.jsonl$/, ''), ev = histRead(id), s = { id, start: ev.length ? ev[0].t : 0, end: 0, open: true, chat: 0, gifts: 0, coins: 0, rounds: 0, src: {} };
+    for (const e of ev) {
+      if (e.k === 'end') { s.end = e.t; s.open = false; } else if (e.k === 'roundStart') s.rounds++;
+      else if (e.k === 'chat') { s.chat++; s.src[e.src] = (s.src[e.src] || 0) + 1; }
+      else if (e.k === 'gift') { s.gifts += e.n || 1; s.coins += e.coins || 0; }
+    }
+    if (!s.end && ev.length) s.end = ev[ev.length - 1].t; return s;
+  });
+});
+ipcMain.handle('history:get', (_e, id) => histRead(id));
+ipcMain.handle('history:delete', (_e, id) => { id = histId(id); if (!id) return false; try { fs.unlinkSync(path.join(histDir(), id + '.jsonl')); return true; } catch { return false; } });
+ipcMain.handle('history:openFolder', () => shell.openPath(histDir()));
 const kontoFile = () => path.join(userDir('konto'), 'konto.json');
 ipcMain.handle('konto:load', () => { const r = safe.readJson(kontoFile()); return r.data && typeof r.data === 'object' ? r.data : {}; });
 ipcMain.on('konto:save', (_e, o) => { try { safe.writeJson(kontoFile(), o && typeof o === 'object' ? o : {}); } catch (e) { noticeUser('Die Punktekonten konnten nicht gespeichert werden: ' + (e && e.message || e)); } });

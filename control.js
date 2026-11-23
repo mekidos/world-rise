@@ -21,7 +21,7 @@ const DEFAULT_TABS = [
   mkTab('testbots', 'Test und Bots', [['test', 'showall', 'demoset'], ['bots', 'botsim', 'bottest']]),
   mkTab('auswertung', 'Auswertung', [['fps', 'livestats', 'roses'], ['chatlog']]),
   mkTab('bilder', 'Bilder', [['cloudpics']], ['picedit']),
-  mkTab('new1', '1', [['giftmon', 'konto']])      // everything that is new is first put into the tab called "1" (there it is easy to find)
+  mkTab('new1', '1', [['giftmon', 'konto'], ['history']])      // everything that is new is first put into the tab called "1" (there it is easy to find)
 ];
 const folded = {};      // blocks the user folded up: { blockId: true }
 const HIDE = new Set((window.MOBILE && window.MOBILE.hide) || []);      // blocks that do not exist in the phone / tablet version
@@ -1662,5 +1662,79 @@ if ($('cvEditT')) {
     cfgReady.then(async c => { const o = c.coverSel || {}, od = c.coverOrd || {}; for (const k of ['title', 'ending']) { if (Array.isArray(o[k]) && o[k].length) sel[k] = o[k]; if (Array.isArray(od[k])) ord[k] = od[k]; no[k] = +((c.coverNo || {})[k]) || 0; } for (const b of boxes) await draw(b); sendSel(); });
     window.__sendCovers = sendSel;
     window.__coverNoSave = m => { no[m.kind] = m.n; api.saveConfig({ coverNo: { ...no } }); };
+  }
+}
+
+// ================= game history: the last games can be read afterwards =================
+{
+  const SRC = { real: 'echt', bot: 'Bot', sim: 'Simulation', test: 'Test' };
+  const fmtT = t => new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const fmtS = t => new Date(t).toLocaleTimeString('de-DE');
+  const dur = (a, b) => { const s = Math.max(0, Math.round((b - a) / 1000)); return s >= 3600 ? Math.floor(s / 3600) + ' h ' + Math.floor(s % 3600 / 60) + ' min' : Math.floor(s / 60) + ' min ' + (s % 60) + ' s'; };
+  const num = n => (+n || 0).toLocaleString('de-DE');
+  const mk = (tag, parent, text, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; };
+  const chip = (parent, src) => mk('span', parent, SRC[src] || src, 'chip2 ' + src);
+  const table = (parent, head, rows, rightFrom) => {
+    const t = mk('table', parent), tr = mk('tr', mk('thead', t)); head.forEach((x, i) => mk('th', tr, x, i >= rightFrom ? 'r' : ''));
+    const tb = mk('tbody', t); for (const r of rows) { const row = mk('tr', tb); r.forEach((x, i) => { const td = mk('td', row, null, i >= rightFrom ? 'r' : ''); if (x && x.nodeType) td.appendChild(x); else td.textContent = x; }); } return t;
+  };
+  const srcCell = src => { const s = mk('span'); chip(s, src); return s; };
+  let curId = null;
+  async function loadList() {
+    const box = $('hsList'); if (!box) return; const list = await api.historyList(); box.textContent = '';
+    if (!list.length) { mk('p', box, 'Noch kein Spiel aufgezeichnet. Ein Spiel wird mit der ersten Runde angelegt.', 'hint'); $('hsDetail').textContent = ''; return; }
+    for (const s of list) {
+      const row = mk('div', box, null, 'hsrow' + (s.id === curId ? ' on' : '')); mk('b', row, fmtT(s.start));
+      mk('span', row, dur(s.start, s.end) + (s.open ? ' (nicht regulär beendet)' : '')); mk('small', row, s.rounds + ' Runden · ' + s.chat + ' Chat · ' + s.gifts + ' Geschenke · ' + num(s.coins) + ' Münzen · ' + Object.entries(s.src).map(([k, v]) => (SRC[k] || k) + ' ' + v).join(', '));
+      const del = mk('button', row, '✕', 'sec'); del.title = 'Dieses Spiel löschen'; del.onclick = async ev => { ev.stopPropagation(); if (!confirm('Dieses aufgezeichnete Spiel (' + fmtT(s.start) + ') endgültig löschen?')) return; await api.historyDelete(s.id); if (curId === s.id) { curId = null; $('hsDetail').textContent = ''; } loadList(); };
+      row.onclick = () => { curId = s.id; for (const r of box.children) r.classList.remove('on'); row.classList.add('on'); showGame(s); };
+    }
+  }
+  async function showGame(s) {
+    const box = $('hsDetail'); box.textContent = 'Lade ...'; const ev = await api.historyGet(s.id); box.textContent = '';
+    const chats = ev.filter(e => e.k === 'chat'), gifts = ev.filter(e => e.k === 'gift'), pts = ev.filter(e => e.k === 'pts'), rounds = ev.filter(e => e.k === 'roundEnd');
+    // overview
+    { const d = mk('details', box); d.open = true; mk('summary', d, 'Übersicht');
+      const by = {}; for (const e of chats) (by[e.src] = by[e.src] || { c: 0, g: 0, coins: 0 }).c++; for (const e of gifts) { const o = by[e.src] = by[e.src] || { c: 0, g: 0, coins: 0 }; o.g += e.n || 1; o.coins += e.coins || 0; }
+      mk('p', d, 'Dauer ' + dur(s.start, s.end) + ' · ' + s.rounds + ' Runden · ' + chats.length + ' Chat-Nachrichten · ' + s.gifts + ' Geschenke (' + num(s.coins) + ' Münzen)', 'hint');
+      table(d, ['Herkunft', 'Chat', 'Geschenke', 'Münzen'], Object.entries(by).map(([k, o]) => [srcCell(k), num(o.c), num(o.g), num(o.coins)]), 1); }
+    // gifts by kind
+    { const d = mk('details', box); mk('summary', d, 'Geschenke nach Art (' + gifts.length + ' Vorgänge)');
+      const g = new Map(); for (const e of gifts) { const o = g.get(e.gift) || { n: 0, coins: 0, src: {} }; o.n += e.n || 1; o.coins += e.coins || 0; o.src[e.src] = (o.src[e.src] || 0) + (e.n || 1); g.set(e.gift, o); }
+      const rows = [...g.entries()].sort((a, b) => b[1].coins - a[1].coins).map(([k, o]) => [k, num(o.n), num(o.coins), Object.entries(o.src).map(([s, n]) => (SRC[s] || s) + ' ' + n).join(', ')]);
+      if (rows.length) table(d, ['Geschenk', 'Anzahl', 'Münzen', 'Herkunft (Anzahl)'], rows, 1); else mk('p', d, 'Keine Geschenke in diesem Spiel.', 'hint'); }
+    // biggest givers
+    { const d = mk('details', box); mk('summary', d, 'Größte Geber');
+      const g = new Map(); for (const e of gifts) { const k = e.src + '|' + e.u, o = g.get(k) || { u: e.u, src: e.src, n: 0, coins: 0, kinds: new Map() }; o.n += e.n || 1; o.coins += e.coins || 0; o.kinds.set(e.gift, (o.kinds.get(e.gift) || 0) + (e.n || 1)); g.set(k, o); }
+      const rows = [...g.values()].sort((a, b) => b.coins - a.coins).slice(0, 20).map(o => [o.u, srcCell(o.src), num(o.n), num(o.coins), [...o.kinds.entries()].map(([k, n]) => n + '× ' + k).join(', ')]);
+      if (rows.length) table(d, ['Name', 'Herkunft', 'Anzahl', 'Münzen', 'Geschenke'], rows, 2); else mk('p', d, 'Keine Geschenke.', 'hint'); }
+    // point bookings per player
+    { const d = mk('details', box); mk('summary', d, 'Punkte-Buchungen je Spieler (wie kommen die Konten zustande?)');
+      const p = new Map(); for (const e of pts) { const o = p.get(e.key) || { u: e.u, src: e.src, sum: 0, tot: 0, list: [] }; o.sum += e.d; o.tot = e.tot; o.list.push(e); p.set(e.key, o); }
+      const all = [...p.values()].sort((a, b) => b.sum - a.sum);
+      if (!all.length) mk('p', d, 'Keine Buchungen.', 'hint');
+      for (const o of all.slice(0, 30)) {
+        const dd = mk('details', d); const sm = mk('summary', dd); sm.append(o.u + '  '); chip(sm, o.src); sm.append('  in diesem Spiel ' + (o.sum >= 0 ? '+' : '') + num(o.sum) + ', Kontostand danach ' + num(o.tot));
+        const why = new Map(); for (const e of o.list) why.set(e.why || '?', (why.get(e.why || '?') || 0) + e.d);
+        mk('p', dd, 'Zusammensetzung: ' + [...why.entries()].map(([k, v]) => k + ' ' + (v >= 0 ? '+' : '') + num(v)).join(' · '), 'hint');
+        table(dd, ['Zeit', 'Grund', 'Punkte', 'Stand'], o.list.slice(-60).map(e => [fmtS(e.t), e.why || '', (e.d >= 0 ? '+' : '') + num(e.d), num(e.tot)]), 2);
+      } }
+    // rounds
+    { const d = mk('details', box); mk('summary', d, 'Runden (' + rounds.length + ')');
+      if (!rounds.length) mk('p', d, 'Keine abgeschlossene Runde.', 'hint');
+      for (const r of rounds) mk('p', d, 'Runde ' + r.no + ' (' + fmtS(r.t) + '): Sieger ' + (r.winner || '–') + ' (' + num(r.wpts) + ' m) · Länder: ' + (r.countries || []).slice(0, 5).map(c => c.n + ' ' + num(c.pts)).join(', ') + (r.top && r.top.length ? ' · Top-Spieler: ' + r.top.slice(0, 5).map(p => p.n + ' ' + num(p.pts)).join(', ') : ''), 'hint'); }
+    // chat
+    { const d = mk('details', box); mk('summary', d, 'Chat (' + chats.length + ' Nachrichten)');
+      const sel = mk('select', d); for (const [v, t] of [['', 'alle Herkünfte'], ['real', 'nur echt'], ['bot', 'nur Bots'], ['sim', 'nur Simulation'], ['test', 'nur Test']]) { const o = mk('option', sel, t); o.value = v; }
+      const q = mk('input', d); q.placeholder = 'Name oder Text suchen'; const lst = mk('div', d, null, 'hschat');
+      const draw = () => { lst.textContent = ''; const w = q.value.trim().toLowerCase(); const rows = chats.filter(e => (!sel.value || e.src === sel.value) && (!w || (e.u + ' ' + e.text).toLowerCase().includes(w)));
+        for (const e of rows.slice(-400)) { const r = mk('div', lst); mk('i', r, fmtS(e.t)); chip(r, e.src); r.append(e.u + ': ' + e.text); if (e.res) mk('em', r, e.res); }
+        if (rows.length > 400) mk('p', lst, 'Es werden die letzten 400 von ' + rows.length + ' Treffern gezeigt.', 'hint'); if (!rows.length) mk('p', lst, 'Keine Treffer.', 'hint'); };
+      sel.onchange = draw; q.oninput = draw; draw(); }
+  }
+  if ($('hsRefresh')) {
+    $('hsRefresh').onclick = loadList; $('hsFolder').onclick = () => api.historyOpenFolder();
+    $('hsKontoReset').onclick = () => { if (!confirm('Alle Punkte der Spielerkonten (auch echte Zuschauer) wirklich auf 0 setzen?')) return; api.ctl({ type: 'kontoClear' }); };
+    loadList(); setInterval(() => { if (!document.hidden) loadList(); }, 30000);
   }
 }

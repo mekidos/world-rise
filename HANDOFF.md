@@ -1,10 +1,12 @@
 # World Rise – Aktuelle Übergabe
 
-Stand 23.11.2026 · Codex
+- **Neu von Claude Code (Build 63, vorbereitet).** Spielverlauf: Aufzeichnung je Spiel in spielverlauf/*.jsonl (letzte 20), Block „Spielverlauf“ im Reiter 1 (control.js, control.html), IPC history:* in main.js. Build 63 liegt in dist-next, am gewohnten Pfad liegt weiter Build 62, weil WorldRise.exe lief. Nächster Schritt: Spiel schließen, dann Übernahme (Spiel starten.cmd mit WR_NOSTART=1), Buildnummer prüfen, Sichtprüfung des Blocks im echten Spiel.
 
-- **Übergabetest abgeschlossen.** Claude Code änderte das Schild zu ÜBERGABETEST · CLAUDE (Commit 6d5e5ea). Der Benutzer startete Build 59 und bestätigte, dass er das Schild im Spielfenster gesehen hat.
-- **Aufräumen.** Codex hat das vorübergehende Schild aus game.html entfernt. CHANGELOG.md dokumentiert den Abschluss.
-- **Windows.** Build 60 wurde übernommen. Der Benutzer hat World Rise normal gestartet und bestätigt, dass das Spielfenster wieder ohne Testschild erscheint.
-- **Geprüft.** Die EXE liegt vor. game.html, game.bundle.js und buildinfo.json im Paket entsprechen dem Quellstand. Buildnummer 60 und Entfernung des Schildes wurden im Paket geprüft. Die Sichtprüfung von Build 60 wurde vom Benutzer bestätigt.
-- **Nächster Schritt.** Die nächste vom Benutzer gewünschte Spieländerung übernehmen und diese Übergabe beim Wechsel fortführen.
-- **Vorgeschichte.** Die Reparaturen vom 22.11. stehen im CHANGELOG.md und in pruefbericht/Reparaturauftrag_2026-11-22_Protokoll.md. Android war davon ausgenommen. Die dortigen Reparaturtests verwendeten keine echte TikTok-Verbindung.
+Stand 23.11.2026 · Claude Code
+
+- **Neu von Claude Code.** Der Schalter für Bots in der Top 10 steht zusätzlich im Bot-Block und wird mit dem Schalter im Spielerkonto synchronisiert (a22e9f9). Beim Vergrößern der großen Länderliste am Rundenende erscheinen je Land bis zu fünf Profilbilder der besten Spieler (ed42f89). Details im CHANGELOG.md.
+- **Windows.** Build 62 liegt am gewohnten EXE-Pfad dist/WorldRise-win32-x64/WorldRise.exe. Die vorbereitete Fassung wurde übernommen, ohne das Spiel zu starten. Die bisherige Fassung 60 wurde mit einem eindeutigen Namen in dist-old gesichert. Ältere Sicherungen wurden beibehalten.
+- **Geprüft.** Hauptdateien und Spiel-Bundle aus dem vorbereiteten Paket entsprechen den lokalen Dateien. Nach der Übernahme wurden die EXE und Buildnummer 62 am normalen Pfad geprüft. Sichtprüfung der beiden Neuerungen steht aus.
+- **Startweg.** Der Benutzer startet direkt die gewohnte EXE. Die Regeln in AGENTS.md verlangen, geprüfte neue Builds vor der Übergabe zu übernehmen, sobald die EXE geschlossen ist.
+- **Vorgeschichte.** Der Wechseltest zwischen Codex und Claude Code war erfolgreich. Der Benutzer sah Build 59 mit dem Claude-Schild und bestätigte anschließend dessen Entfernung in Build 60.
+- **Build-Protokoll.** BUILD_LOG.md hält ab Build 62 Änderungen, Prüfungen und Paketstatus je Bau fest. AGENTS.md und CLAUDE.md machen die Aktualisierung zum Teil jedes Build-Auftrags.
