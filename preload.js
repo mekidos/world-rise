@@ -44,6 +44,7 @@ contextBridge.exposeInMainWorld('api', {
   statsClearTest: () => ipcRenderer.invoke('stats:clearTest'),
   historyAppend: (id, e) => ipcRenderer.send('history:append', id, e), historyAppendSync: (id, e) => ipcRenderer.sendSync('history:appendSync', id, e),
   historyList: () => ipcRenderer.invoke('history:list'), historyGet: id => ipcRenderer.invoke('history:get', id), historyDelete: id => ipcRenderer.invoke('history:delete', id), historyOpenFolder: () => ipcRenderer.invoke('history:openFolder'),
+  overlayAct: a => ipcRenderer.send('ov:act', a), onOverlayAct: cb => on('overlay-act', cb), overlayStates: s => ipcRenderer.send('ov:states', s),
   testChatState: () => ipcRenderer.invoke('test:chatState'),
   testLive: (on, g) => ipcRenderer.send('stats:testLive', !!on, !!g),
   testGift: g => ipcRenderer.send('stats:testGift', g),

@@ -9,6 +9,8 @@ Quelle: `git log` (176 Commits, 16.11.2026 bis 22.11.2026), Branch `main`. Neues
 - Prüfberichte: `pruefung/Pruefbericht-2026-11-19.md`, `pruefbericht/Pruefbericht_2026-11-22.md`, `…_Behebung.md`.
 
 ## 23.11.2026
+- **Knöpfe im Meldungs-Overlay (nur für dich):** Das Overlay hat vier runde Symbol-Knöpfe: Zuschauer-Simulation, Bots, Pause/Weiter und „Runde beenden“. Grün heißt an bzw. läuft, rot aus bzw. angehalten, jeder Klick wechselt. Das Overlay ist für Bildschirm- und Fensteraufnahmen unsichtbar (Inhaltsschutz), im Stream erscheinen die Knöpfe also nicht.
+- **Kleine Schalter im Einstellungsfenster:** Die großen Schiebeschalter sind jetzt kleine runde Symbole: grünes Häkchen = an, rotes Kreuz = aus. Ein Klick wechselt.
 - **Spielverlauf zum Nachlesen:** Jedes Spiel wird mit Chat, Geschenken, Punkte-Buchungen und Rundenergebnissen aufgezeichnet, auch von Bots und der Zuschauer-Simulation (getrennt markiert: echt, Bot, Simulation, Test). Die letzten 20 Spiele bleiben nach dem Beenden erhalten. Im Reiter „1“ gibt es den Block „Spielverlauf“: Liste der Spiele, je Spiel Übersicht, Geschenke nach Art, größte Geber, Punkte-Buchungen je Spieler (woher kommen die Punkte), Runden und durchsuchbarer Chat. Dazu ein Knopf „Spielerkonten zurücksetzen“. Die Dateien liegen im Ordner „spielverlauf“ neben dem Programm.
 - **Übergabetest abgeschlossen:** Der Benutzer hat das Claude-Schild im Spielfenster gesehen. Das vorübergehende Schild wurde anschließend entfernt.
 - **Übergabetest (zweiter Teil):** Das Schild oben rechts im Spielfenster lautet jetzt ÜBERGABETEST · CLAUDE (vorher CODEX), damit der Wechsel sichtbar ist. Spielregeln und Fenstertitel sind unverändert. Neue Fassung (Build 59) liegt in dist-next.

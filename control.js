@@ -1738,3 +1738,15 @@ if ($('cvEditT')) {
     loadList(); setInterval(() => { if (!document.hidden) loadList(); }, 30000);
   }
 }
+
+// ================= buttons of the overlay window (only for the streamer): they act here, and the overlay shows the state =================
+{
+  const sw = k => document.querySelector('[data-xo="' + k + '"]');
+  if (api.onOverlayAct) api.onOverlayAct(a => {
+    if (a === 'pause') setFrozen(!frozen);
+    else if (a === 'endRound') $('endRoundBtn').click();
+    else if (a === 'bots' || a === 'sim') { const f = sw(a === 'bots' ? 'botsOn' : 'simOn'); if (f) { f.checked = !f.checked; f.dispatchEvent(new Event('change', { bubbles: true })); } }
+  });
+  let last = '';
+  setInterval(() => { const b = sw('botsOn'), s = sw('simOn'); const st = { bots: !!(b && b.checked), sim: !!(s && s.checked), run: !frozen }, j = JSON.stringify(st); if (j !== last) { last = j; try { api.overlayStates(st); } catch (e) { /* optional */ } } }, 500);
+}

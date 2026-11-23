@@ -1,6 +1,6 @@
 # World Rise – Aktuelle Übergabe
 
-- **Neu von Claude Code (Build 63).** Spielverlauf: Aufzeichnung je Spiel in spielverlauf/*.jsonl (letzte 20), Block „Spielverlauf“ im Reiter 1 (control.js, control.html), IPC history:* in main.js. Build 63 liegt am gewohnten Pfad dist/WorldRise-win32-x64/WorldRise.exe, Rückfall Build 62 in dist-sicherung-build62. dist-old ist nicht verschiebbar (Zugriff verweigert, nur Rest von Build 56), Spiel starten.cmd bricht deshalb bei einer künftigen Übernahme ab: dist-old von Hand prüfen oder löschen (Rückfrage beim Benutzer). Offen: Sichtprüfung des Blocks im echten Spiel.
+- **Neu von Claude Code (Build 64).** Overlay-Knöpfe (overlay.html, main.js ov:act/ov:states, control.js) und kleine Symbolschalter (control.html). Build 64 liegt am gewohnten Pfad, Rückfälle: dist-sicherung-build63 und dist-sicherung-build62. dist-old ist weiter nicht verschiebbar (Zugriff verweigert, auch nach Neustart), Spiel starten.cmd bricht deshalb ab: dist-old von Hand prüfen, mit Rückfrage beim Benutzer. Offen: Sichtprüfung im echten Spiel, Inhaltsschutz mit echter Aufnahme prüfen. Davor: Spielverlauf (Build 63) wurde auch noch nicht im echten Spiel gesehen.
 
 Stand 23.11.2026 · Claude Code
 

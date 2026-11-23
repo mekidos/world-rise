@@ -3,6 +3,27 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 23.11.2026 · Windows Build 64
+
+- **Bau und Änderungen:** Claude Code. Meldungs-Overlay mit vier Symbol-Knöpfen
+  (Simulation, Bots, Pause, Runde beenden; grün = an/läuft, rot = aus/angehalten),
+  das Overlay ist per Inhaltsschutz von Aufnahmen ausgenommen. Im
+  Einstellungsfenster sind alle Schalter jetzt kleine runde Symbole (grünes Häkchen
+  oder rotes Kreuz). Dateien: overlay.html, main.js, preload.js, control.js,
+  control.html. Details in CHANGELOG.md.
+- **Geprüft:** Testkopie (WR_DATADIR, unsichtbar, stumm): Knopfklicks im Overlay
+  schalten botsOn und simOn im Einstellungsfenster um und die Farben folgen;
+  Pause wechselt (einmal ging ein Klick in einer schnellen Folge nicht durch, bei
+  Wiederholung alle Wechsel korrekt); „Runde beenden“ führt von play nach results;
+  Symbolschalter 22 px, rot/grün; keine Konsolenfehler. Der Inhaltsschutz wurde nur
+  gesetzt, eine echte Aufnahme (OBS, LIVE Studio) wurde nicht geprüft.
+- **Status:** am gewohnten EXE-Pfad übernommen (Spiel war geschlossen).
+  Spiel starten.cmd brach wieder wegen dist-old ab (Zugriff verweigert, auch nach dem
+  Neustart). Manuell: Fassung 63 nach dist-sicherung-build63, dist-next nach dist.
+  Installiert: Build 64 (buildinfo.json und overlay.html aus dem app.asar geprüft).
+  Sicherungen: dist-sicherung-build62 und dist-sicherung-build63. Das Spiel wurde
+  nicht gestartet, Sichtprüfung steht aus.
+
 ## 23.11.2026 · Windows Build 63
 
 - **Bau und Änderungen:** Claude Code. Spielverlauf: Chat, Geschenke,
