@@ -96,9 +96,18 @@ Kein Server. „Auslieferung“ = der Ordner `dist\WorldRise-win32-x64` (exe) zu
 - `Spiel starten.cmd`/`Messung starten.cmd` sind Stapeldateien (cmd).
 - Pfad enthält Leerzeichen und Punkt (`D:\.CODEX NEU APPS\…`): in Befehlen anführen.
 - Im Git-Bash gelten Unix-Pfade; mehrzeilige Eingaben mit Anführungszeichen führten wiederholt zu Fehlern → Skripte als Datei schreiben und ausführen.
-- Electron-Packager ignoriert beim Verpacken `data-src`, `tools`, `src`, `dist`, `preview` (Regex im `pack`-Skript); `node_modules` wird mit `--prune=true` bereinigt.
+- Electron-Packager ignoriert beim Verpacken `data-src`, `tools`, `src`, `dist`, `preview` und alle Datenordner (`konto`, `spielverlauf`, `stats`, `export`, `messung`, `stimme`, `einstellungen`, `leistung`, `hoerproben`, `pruefbericht`, `pruefung`, `musik`, `toene`, `monsters`, `extras`, `.git`) sowie `*.md`/`*.cmd` (Regex im `pack`-Skript); `node_modules` wird mit `--prune=true` bereinigt. Beim Test des Ausdrucks `|` nie ungeschützt über `cmd` weitergeben (es wirkt als Pipe): Packager mit `node node_modules/@electron/packager/bin/electron-packager.mjs …` starten.
 
 ## 13. Backup / Restore
 - Automatisch seit `cd18cc1`: `<Datei>.bak` neben `einstellungen/config.json`, `konto/konto.json`, `stimme/bausteine/*/index.json`, `stimme/namen.json`, `stimme/test/varianten/auswahl.json` usw.; beschädigte Dateien bleiben als `*.broken-<Zeit>`. [gemessen]
 - Layout der Reiter: `export/tabs-anordnung.txt` (nur Text zum Nachsehen), Konfig-Schlüssel `tabsLayoutBackup` (Anordnung vor der Themen-Sortierung; Wiederherstellen per Knopf im Einstellungsfenster). [Code]
 - Kein Backup der Ton-Caches `stimme/*.pcm` (werden bei Bedarf neu erzeugt).
+
+## 14. Bedienung im Betrieb (Stand Build 66)
+- **Start:** Das Programm startet immer im Wartemodus (Globus, Mond, Satelliten, noch keine Runde). Ein Spiel beginnt, wenn ein echter Zuschauer einen gültigen Ländernamen schreibt, über das Testfeld oder mit ▶ im Overlay beziehungsweise „Neue Runde starten“. Bots, Simulation und Demo starten es nicht. Den früheren Schalter „Auto-Start“ gibt es nicht mehr.
+- **Overlay:** Knopf 📊 oben im Einstellungsfenster oder Schalter im Zahnrad-Reiter. Knöpfe: ▶ Spiel starten, 👥 Simulation, 🤖 Bots (grün = an, rot = aus), ⏸ Pause (grün = Runde läuft, grau = Wartemodus, rot = angehalten), ⏹ Runde beenden. Doppelklick auf die Leiste verkleinert sie auf Lampe und Status. Das Overlay ist für Fenster- und Bildschirmaufnahmen unsichtbar.
+- **Spielverlauf:** Block „Spielverlauf“ im Reiter „1“ und im Reiter „Auswertung“. Nur Spiele mit Geschenken und mindestens einer Minute. Löschen: Spiel (✕), Tag, „Älter als N Tage“, Alles. Das Feld „Tage“ steuert auch das automatische Aufräumen (0 = nie).
+- **Monster per Geschenk:** Geschenk 1 bis 3 in „Geschenke: Rosen und Monster“ ruft sofort ein Monster. Der Spender bekommt dafür keine Punkte (weder Konto noch Land). Hinweis und Ansage stehen in der MON-Leiste, dazu ein Banner „SUMMONED …“.
+- **Konten:** Bot-, Simulations- und Testkonten werden bei jedem Start auf 0 gesetzt; echte Zuschauer (Schlüssel aus mindestens 5 Ziffern) bleiben.
+- **Neuen Build einsetzen:** Läuft `WorldRise.exe` nicht, `npm run pack:next` und dann `Spiel starten.cmd` mit `WR_NOSTART=1`. Scheitert die Sicherungsrotation (`dist-old` ist seit 23.11. nicht verschiebbar, „Zugriff verweigert“), von Hand: `dist\WorldRise-win32-x64` nach `dist-sicherung-build<N>` verschieben, `dist-next\WorldRise-win32-x64` nach `dist\WorldRise-win32-x64`, bei Fehler zurück. Danach die Buildnummer im `app.asar` prüfen (in einen Ordner außerhalb des Projekts extrahieren, nie im Projektordner).
+- **Testhilfen (nur mit `WR_DATADIR`):** `stats:testLive`, `test:chatState`, `WR_FAKETIKTOK` (Ersatzverbindung), in der Testkopie `window.__wr` (`standby`, `kontoAdd`, `summon`, `timeUp`, `handleMessage` …).

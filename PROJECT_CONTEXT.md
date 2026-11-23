@@ -19,7 +19,7 @@ Ein einzelner Streamer (Bediener, kein Programmierer, Oberfläche deutsch, Spiel
 - Sprachausgabe (Experiment): `voice.js` ↔ lokaler VibeVoice-Server; Begrüßung aus Bausteinen (Einleitung + Name + Schlusssatz), Länder-Einleitungen, Störgeräusch-Erkennung, Hörtest, Bot-Namen mit je 3 Varianten. [gemessen mit künstlichem Ersatz-Server; mit echter Stimme **unbekannt**]
 - Bots (20 Namen, `botnames.json`) und Zuschauer-Simulation für Tests.
 - Einstellungsfenster mit 11 Reitern (Zahnrad + 10 benannte) und 41 verschiebbaren Blöcken, 172 Einstellungsfeldern (`data-xo`) und 72 Schaltern (`data-flag`) [gemessen per Zählskript].
-- Statistik pro Tag (`stats/`), Leistungsmessung (FPS-Block, `tools/bench.js`), Overlay-Fenster mit Live-Kennzahlen.
+- Statistik pro Tag (`stats/`), Leistungsmessung (FPS-Block, `tools/bench.js`), Overlay-Fenster mit Live-Kennzahlen und Knöpfen (nur für den Betreiber, von Aufnahmen ausgenommen). Das Programm startet immer im Wartemodus; ein Spiel beginnt mit dem ersten Ländernamen eines echten Zuschauers, über das Testfeld oder mit ▶ im Overlay. Spielverlauf je Spiel (`spielverlauf/`, nur mit Geschenken und ≥ 1 Minute).
 - Android-Fassung (Capacitor) aus denselben Dateien: `tools/build-android.js` → `..\worldrise-android\www` (hier **nicht** geprüft).
 
 ## Tech-Stack
@@ -41,7 +41,7 @@ Ein einzelner Streamer (Bediener, kein Programmierer, Oberfläche deutsch, Spiel
 2. `preload.js` – Brücke `window.api` (contextBridge) für alle drei Fenster.
 3. `game.html` + `game.bundle.js` (aus `src/game.js`) – Spiel-Fenster.
 4. `control.html` + `control.js` + `voicelib.js` + `konto.js` – Einstellungsfenster.
-5. `overlay.html` – kleines Overlay-Fenster (Lampe, Zuschauer, Rundenzeit, Laufzeit).
+5. `overlay.html` – schlanke Overlay-Leiste ohne Titel (Lampe, Viewer, Round, Playtime) mit fünf Symbol-Knöpfen (▶ Spiel starten, Simulation, Bots, Pause mit drei Zuständen, Runde beenden). Immer im Vordergrund, Doppelklick verkleinert, Inhaltsschutz gegen Aufnahmen.
 6. `Spiel starten.cmd` – startet die gepackte exe (setzt vorher `dist-next` an die Stelle von `dist`). `Messung starten.cmd` – `node tools\bench.js`.
 7. `tools/stamp.js` (Build-Zähler), `tools/bench.js` (Messung), `tools/build-android.js`, `tools/build_*.py|mjs`, `tools/blender/*.py`.
 8. `tools/mobile/` (`index.html`, `mobile-api.js`) – Ersatz für `preload.js` auf dem Handy [Code].
@@ -57,7 +57,7 @@ Ein einzelner Streamer (Bediener, kein Programmierer, Oberfläche deutsch, Spiel
 | `control.js` (167 KB), `control.html` (155 KB) | Einstellungsfenster (Reiter/Blöcke, Felder, Testknöpfe) |
 | `voicelib.js`, `konto.js` | Sprachbausteine-Oberfläche und Schnellstart; Konto-Anzeige |
 | `assets/` | Karten, Texturen, Modelle (`models/`), Standard-Töne (`sounds/`), Standard-Bilder (`extras-default/`) |
-| Datenordner neben dem Programm | `einstellungen/`, `konto/`, `stimme/`, `stats/`, `export/`, `extras/`, `monsters/`, `musik/`, `toene/`, `leistung/`, `messung/` (siehe ARCHITECTURE.md) |
+| Datenordner neben dem Programm | `einstellungen/`, `konto/`, `stimme/`, `stats/`, `spielverlauf/`, `export/`, `extras/`, `monsters/`, `musik/`, `toene/`, `leistung/`, `messung/` (siehe ARCHITECTURE.md) |
 | `pruefung/`, `pruefbericht/`, `preview/` | frühere Prüfberichte (19.11. und 22.11.2026), Vorschaubilder |
 
 ## Worauf bei Änderungen besonders zu achten ist
@@ -66,7 +66,7 @@ Ein einzelner Streamer (Bediener, kein Programmierer, Oberfläche deutsch, Spiel
 - **Zeit:** `src/clock.js` ersetzt `performance.now()` und `setTimeout` (Pause hält alles an). Muss vor allen anderen Teilen importiert werden. Eigene Timer im Spiel nur über diese Funktionen.
 - **Kein Test-Gerüst im Repository:** Änderungen müssen im laufenden Programm geprüft werden (siehe RUNBOOK.md, Abschnitt „Testkopie starten“).
 - **Doppelte Wege, die zusammen geändert werden müssen:** siehe DECISIONS.md, Abschnitt „Einschränkungen für künftige Änderungen“.
-- **Datenschutz:** `stimme/` (Zuschauernamen), `stats/`, `export/` stehen in `.gitignore`; `konto/` und `einstellungen/` **nicht** (siehe KNOWN_ISSUES.md K-01).
+- **Datenschutz:** `stimme/` (Zuschauernamen), `stats/`, `export/`, `konto/`, `einstellungen/`, `spielverlauf/` stehen in `.gitignore` und werden von den Paketen ausgeschlossen (`package.json`, Regex im Skript `pack`). `konto/konto.json` steckt noch in früheren Commits (Inhalt nur Test- und Botnamen, Repository privat; siehe KNOWN_ISSUES.md K-01).
 - **BOM:** `src/game.js` beginnt mit einem Byte-Order-Mark (harmlos, aber beim Neuschreiben der Datei erhalten oder bewusst entfernen). [Code]
 
 ## Stabil zu haltende Bereiche

@@ -13,7 +13,7 @@ Stand: Commit `cd18cc1`, 22.11.2026. Sicherheit der Angaben: **[gemessen]**, **[
         ▼                                             ▼                                            ▼
   Spiel-Fenster 9:16                         Einstellungsfenster                          Overlay-Fenster
   game.html + game.bundle.js                 control.html + control.js                    overlay.html
-  (= src/game.js + Module)                   + voicelib.js + konto.js                     (Lampe, Zuschauer,
+  (= src/game.js + Module)                   + voicelib.js + konto.js                     (Lampe, Viewer, Knöpfe,
   Rendering: three.js (WebGL)                                                              Rundenzeit, Laufzeit)
   + 2D-Canvas-Effekte + HTML-HUD                        ▲  ▲
         ▲  │                                            │  └── Nachrichten „ctl“ (beide Richtungen, von main.js weitergereicht)
@@ -24,7 +24,7 @@ Stand: Commit `cd18cc1`, 22.11.2026. Sicherheit der Angaben: **[gemessen]**, **[
                                                          ▼
                                                     VibeVoice-Server (Python, Ordner ..\VibeVoice, getrennt vom Projekt)
 
- Dateien neben dem Programm (userDir):  einstellungen/ konto/ stimme/ stats/ export/ extras/ monsters/ musik/ toene/ leistung/ messung/
+ Dateien neben dem Programm (userDir):  einstellungen/ konto/ stimme/ stats/ spielverlauf/ export/ extras/ monsters/ musik/ toene/ leistung/ messung/
 ```
 [Code; Fensteraufbau und Datenfluss beim Betrieb der Testkopie bestätigt **[gemessen]**]
 
@@ -59,7 +59,7 @@ Stand: Commit `cd18cc1`, 22.11.2026. Sicherheit der Angaben: **[gemessen]**, **[
 | `control.js` | Einstellungsfenster: Reiter/Blöcke-Modell (`tabs`, `allCols`, `locate`, `toggleWide`, `moveTop`, `moveBottom`, `placeBlock`, `normalize`, `DEFAULT_TABS`), Felder (`data-xo` → `collect/push`), Schalter (`data-flag`), `sendOpts`, `gameReady` (alles erneut senden), Test- und Editor-Funktionen, Version, `toast`, `busyRun` |
 | `voicelib.js` | Sprachbausteine (Reiter Einleitung/Name/Schlusssatz/Länder-Einleitung/Zusammensetzen), Schnellstart-Prüfliste, Navigation, Suche |
 | `konto.js` | Live-Liste der Spielerkonten, Testknöpfe |
-| `overlay.html` | Overlay-Fenster |
+| `overlay.html` | Overlay-Leiste (Lampe, Viewer, Round, Playtime, Knöpfe ▶ Simulation Bots Pause Ende); rahmenlos, 720 × 34 (verkleinert 130 × 34), `setAlwaysOnTop('screen-saver')`, `setContentProtection(true)`; Verschieben per Hand (`ov:drag`), Doppelklick = `overlay:set {collapse}`; Knöpfe senden `ov:act` an das Einstellungsfenster, das sie ausführt und den Zustand über `ov:states` zurückmeldet |
 | `tools/*` | siehe RUNBOOK.md |
 
 ## 4. Datenfluss der wichtigsten Abläufe
@@ -67,6 +67,7 @@ Stand: Commit `cd18cc1`, 22.11.2026. Sicherheit der Angaben: **[gemessen]**, **[
 **4.2 Geschenk.** `WebcastEvent.GIFT` → `main.js` (`roseStreaks` berechnet Rosen je Serie; Nachricht `monGift` an das Spiel) und `recordGift` (Statistik) → `api.onGift`: `monsterGiftCheck` (Geschenk ruft Monster) → `giftEventCheck` (Geschenk ruft Sonderereignis) → `onGiftInner`: `awardRose` (Punkte an das zuletzt genannte Land oder auf das Konto bis zum nächsten Land: `roseBank`), `kontoAdd` (Coins × `kontoCoin`), Danke-Banner nur für Geschenke der Preisliste (`isKnownGift`) ab `thanksMin` Coins. [Code, Teilwege gemessen]
 **4.3 Monster.** Auslöser: voller MON-Balken → `startWheel` → Rad wählt → `doom(kind)`; Geschenk (`monsterGiftCheck`) oder Chat-Wort `monster` → `summonMonster(kind, giftName|null)` (MON-Leiste → Hinweis „Monster = Geschenk“ → rotes Ankündigungs-Feld → nach 5,5 s `doom`). `doom` setzt `round.doomed`, leert die Warteschlange, `holdDoom(9000)` (Auftritt-Sperre), `globe.monster(...)`, danach `afterBoom` → Zustand `over` → Rangliste groß (`hud.rankBig`) → Wiederaufbau → `endRound`. [Code; gemessen: Kamera bleibt während der Ankündigung ruhig]
 **4.4 Runde.** `round.state`: `loading` → `play` → `over` (Zeit um oder Zerstörung) → `results` → nächste Runde oder `ended`; dazu `standbyOn` (Warten auf den ersten gültigen Ländernamen), `warmMode` (Optimierungs-Lauf), `likeWait` (Titelbild wartet auf Likes). `timeUp()` zeigt nach 0,9 s die große Liste (`rankBig(true)`) und ruft nach 4,3 s `endRound()`; dort dreht sich die Liste (`rankFlip`) und zeigt auf der Rückseite die Top-10-Spieler, wenn `kontoResults()` Einträge liefert, sonst Länderliste. [gemessen]
+**4.6 Spielverlauf.** `src/game.js: hist*` sammelt Ereignisse im Speicher (`histEv`) und schreibt sie erst, wenn mindestens ein Geschenk kam und ≥ 60 s vergangen sind (`histCheck`); `histBegin` bei `startRound`, `histEnd` bei `standby`/`endGame`; Herkunft `src` = real/bot/sim/test (`srcOfMsg`, `srcOfKey`, Marke `sim:true` an Test-Geschenken). `main.js` (`history:*`) hängt Zeilen an, listet, löscht, räumt auf. Anzeige: Blöcke `history` (Reiter 1) und `history2` (Auswertung) in `control.js`.
 **4.5 Einstellungen.** Feld `data-xo` im Einstellungsfenster → `collect()` → `api.saveConfig({xopts})` (→ `main.js: writeCfg` → `einstellungen/config.json`) und `api.ctl({type:'xopts', o})` → `src/game.js` mischt in `opts.x`. Beim Laden der Einstellungen wird nach „ready“ (Nachricht des Spiels) alles erneut gesendet (`gameReady`: `sendOpts`, `__xoPush`, Layout, Wolkenliste, Bilder). Schalter `data-flag` → `opts.flags`. [gemessen: Schalter kontoOn/kontoList wirken sofort; Wolkenliste nach dem Start angewendet]
 **4.4a Fern-Umstellung.** `main.js: setInterval(applyOverride, 2000)` liest `export/umstellen.json` (Schlüssel `xopts` wird gemischt, andere Schlüssel ersetzen), benennt sie in `umstellen.angewendet.json` um, schreibt `umstellen.ergebnis.txt`, lädt das Einstellungsfenster neu; `snapNow` schreibt `export/einstellungen.json` (alle Einstellungen + Zusammenfassung der Sprachbausteine). [gemessen]
 **4.6 Sprache.** Siehe Abschnitt 6.
@@ -99,7 +100,8 @@ Basis: `userDir(name)` in `main.js` = Programmordner (bei gepackter exe: zwei Eb
 | `einstellungen/config.json` | alle Einstellungen: u. a. `xopts` (172 Felder), `optFlags`/Schalter, `tabsLayout`, `layout`, `winGame/winSettings/winOverlay`, `musicVol`, `sfxVol`, `cloudOff`, `extraScale`, `botNames`, `autoBig`, `sounds`, `user` (TikTok-Name; **privat**). Neu seit `cd18cc1`; beim ersten Start aus dem alten Electron-Datenordner kopiert. Daneben `.bak`, `.broken-*` |
 | `konto/konto.json` | `{ "<uid | n:<Name> | bot-N>": { n, pts, last } }`; echte TikTok-Nutzer = Schlüssel aus ≥5 Ziffern |
 | `stimme/` | `protokoll.txt`, `namen.json` (bekannte Namen), `*.pcm` (Ton-Cache `<Schlüssel>-<Stimme>-<Qualität>.pcm`), `bausteine/…`, `test/…`, `versionen/*.wav` (Hörtest), `fehler.log`; gesamt in `.gitignore` |
-| `stats/` | je Kalendertag eine JSON-Datei (echte Zuschauer/Geschenke), Testrunden nur im Speicher |
+| `stats/` | je Kalendertag eine JSON-Datei (echte Zuschauer/Geschenke), Testrunden nur im Speicher; Lesen/Schreiben über `safefile.js` (Sicherung, `.broken-…`), Pfad über `WR_DATADIR` |
+| `spielverlauf/` | je Spiel eine Datei `<UTC-Zeit>.jsonl` (eine JSON-Zeile je Ereignis: `start`, `roundStart`, `chat` (`src`, `res`), `gift`, `pts` (`why`), `cmd`, `roundEnd`, `end`). Nur Spiele mit Geschenken und ≥ 1 Minute; Aufräumen nach `xopts.histDays` Tagen (Standard 7) |
 | `export/` | `tabs-anordnung.txt`, `einstellungen.json`, `umstellen*.json/txt` (alles in `.gitignore`) |
 | `extras/`, `monsters/`, `musik/`, `toene/` | Nutzer-Bilder, Monster-Dateien, Musik, eigene Töne (werden eingeordnet; `_originale`, `_sonstiges`) |
 | `leistung/`, `messung/` | Leistungsberichte (Einstellungsblock FPS) und `tools/bench.js`-Ergebnisse |
