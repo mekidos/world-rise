@@ -556,7 +556,7 @@ const KIND_PICS = { astronaut: ['astronaut'], cat: ['cat_head', 'cat_paw'], inva
 function picSoundsFor(pics) { const no = round.no; for (const p of pics || []) for (const e of picSnd[p] || []) setTimeout(() => { if (round.no === no && round.state !== 'results') sfx(e.key, 1); }, Math.max(0, +e.delay || 0) * 1000); }
 { const x = new XMLHttpRequest(); x.open('GET', 'buildinfo.json'); x.responseType = 'json';      // the version number stands in the corner for the first seconds after the start only (the picture goes to the viewers)
   x.onload = () => { const b = x.response; if (!b) return; const e = document.createElement('div'); e.textContent = 'Version ' + b.build + '  ' + b.time; e.style.cssText = 'position:fixed;left:1vw;bottom:0.8vw;z-index:99;font:700 2.4vw "Segoe UI",sans-serif;color:#fff;background:#000a;padding:0.3vw 1.2vw;border-radius:1vw;pointer-events:none;transition:opacity 1.5s'; document.body.appendChild(e); setTimeout(() => { e.style.opacity = '0'; }, 8000); setTimeout(() => e.remove(), 10000); }; x.send(); }
-if (window.api && window.api.testMode) window.__wr = { standby: () => standby(), kontoAdd: (u, n, p) => kontoAdd(u, n, p), stats: () => globe.stats(), doom: k => doom(k), timeUp: () => timeUp(), round, acct, queue: () => queue.length, focus: () => focusId, summon: k => summonMonster(k, null), handleMessage, scores: () => scores, bonus: () => duelBonus };      // (only in test copies: lets the tests feed the game)
+if (window.api && window.api.testMode) window.__wr = { waitReset: () => { waitEv.next = 0; }, waitDbg: () => ({ standbyOn, coverKind, kinds: waitKinds(), fly: globe.isFlying(), mon: globe.monsterActive(), paused: isPaused(), likeWait, titleWait, editing, warmMode, state: round.state, opt: opts.x.waitEvents, last: waitEv.last, next: Math.round(waitEv.next - performance.now()) }), standby: () => standby(), kontoAdd: (u, n, p) => kontoAdd(u, n, p), stats: () => globe.stats(), doom: k => doom(k), timeUp: () => timeUp(), round, acct, queue: () => queue.length, focus: () => focusId, summon: k => summonMonster(k, null), handleMessage, scores: () => scores, bonus: () => duelBonus };      // (only in test copies: lets the tests feed the game)
 let duelBonus = null, duelBonusCool = 0;      // the comeback bonus of the duel: { id, until }
 setInterval(() => { if (duelBonus && performance.now() > duelBonus.until) { duelBonus = null; rankDirty = true; } else if (duelBonus) rankDirty = true; }, 1000);
 const BOT_STATES = { aus: 'aus', write: 'schreiben', pause: 'Pause (kleine Ereignisse)', quiet: 'still: echte Zuschauer schreiben', brake: 'Bremse: Länder warten auf ihre Anzeige', low: 'still: genug Länder werden genannt', wait: 'Spiel wartet / Rundenstart', scope: 'aus: nicht im gewählten Einsatz (Live / Test)' };
@@ -669,7 +669,7 @@ setInterval(() => { try { sim.tick(); } catch (e) { console.error(e); } }, 250);
 
 // ---- rounds ----
 function startRound(forceLets) {
-  standbyOn = false; if (hud) hud.rankBig(false); roseQ = 0;
+  standbyOn = false; hud.setSpecial(false); clearTimeout(specT); if (hud) hud.rankBig(false); roseQ = 0;
   const fromResults = round.state === 'results' || forceLets === true; if (hitFx) hitFx.reloadExtras();      // (forceLets: after the wait for likes the round starts like after a result screen, with "LET'S GO")
   hud.hideTimerBox(false); round.lastRound = false;
   roundSeq++; try { localStorage.setItem('roundSeq', String(roundSeq)); } catch { /* storage not available */ }
@@ -722,7 +722,7 @@ function beginTitleHold() {
 let standbyOn = false, sceneNow = '';      // standbyOn: the title picture is over, but no game was started yet (the "auto start" switch in the settings is off)
 /** no game is running: the globe stands calm, nothing counts, until "Start new round" is pressed in the settings */
 function standby() {
-  histEnd(); standbyOn = true; round.state = 'ended'; hud.hideResults(true); globe.setLeader(null); hud.setRanking([]); hud.setTimer(0); hud.hideTimerBox(true); hud.setHint('type'); hud.setDuel();
+  histEnd(); round.double = false; hud.setDouble(false); hud.setSpecial(false); waitEv.next = performance.now() + 8000; standbyOn = true; round.state = 'ended'; hud.hideResults(true); globe.setLeader(null); hud.setRanking([]); hud.setTimer(0); hud.hideTimerBox(true); hud.setHint('type'); hud.setDuel();
   focusId = null; globe.focus(null); globe.overview(1.2);
 }
 // which part of the program is on the screen (the settings window plays the music chosen for it): title picture or waiting = 'title', closing picture = 'ending', else 'game'
@@ -926,6 +926,7 @@ async function start() {
       if (!round.lastRound && sec <= 5 && sec >= 1 && sec !== round.lastTick) { round.lastTick = sec; hud.bigNumber(sec); sfx('tick'); }
       if (left <= 0) { if (shouldEnd()) endGame(); else startRound(); }
     }
+    if (round.double && round.state !== 'play' && !editing) { round.double = false; hud.setDouble(false); }      // (the sign only belongs to a running round)
     if (rankDirty && now - rankAt > 220 && round.state === 'play') drawRanking();
     hitFx.setSantaHidden(!!focusId || globe.camHeight() <= 5.8);      // (Santa flies high above the globe: not seen while the camera looks at a country)
     { const mawOn = globe.monsterKind() === 'maw'; if (mawOn !== lastMawHide) { lastMawHide = mawOn; hitFx.setHidden(mawOn); } }      // the maw is always the top layer: nothing flies over its head
@@ -1191,9 +1192,9 @@ function runShow0(kind) {
   }
   else {
     hitFx.sky(kind, kind === 'mypic' ? { onPick: f => picSoundsFor(['custom:' + f]) } : undefined); if (kind === 'cat') warnSfx();
-    if (kind === 'santa') { const no = round.no; setTimeout(() => { if (round.no === no && round.state === 'play') sfx('santasnd'); }, Math.max(0, (+opts.x.santaAt || 0) * 1000)); }      // sleigh bells, hooves and "Ho ho ho" (one sound file for the whole flight)
-    if (kind === 'cows') { sfx('ufofly'); const no = round.no; setTimeout(() => { if (round.no === no && round.state === 'play') sfx('cowsnd'); }, Math.max(0, (+opts.x.cowsAt || 2.0) * 1000)); }      // the ship flies in (synthesized), the drop of the cows (the file) starts when the first cow falls
-    if (kind === 'cat') setTimeout(() => { if (round.state === 'play') { globe.spin(3.2); globe.shake(0.02, 0.5); sfx('gong'); } }, 1500);
+    if (kind === 'santa') { const no = round.no; setTimeout(() => { if (round.no === no && (round.state === 'play' || standbyOn)) sfx('santasnd'); }, Math.max(0, (+opts.x.santaAt || 0) * 1000)); }      // sleigh bells, hooves and "Ho ho ho" (one sound file for the whole flight)
+    if (kind === 'cows') { sfx('ufofly'); const no = round.no; setTimeout(() => { if (round.no === no && (round.state === 'play' || standbyOn)) sfx('cowsnd'); }, Math.max(0, (+opts.x.cowsAt || 2.0) * 1000)); }      // the ship flies in (synthesized), the drop of the cows (the file) starts when the first cow falls
+    if (kind === 'cat') setTimeout(() => { if (round.state === 'play' || standbyOn) { globe.spin(3.2); globe.shake(0.02, 0.5); sfx('gong'); } }, 1500);
   }
   return true;
 }
@@ -1208,6 +1209,24 @@ function testShow(kind) {
   };
   setTimeout(go, 400);
 }
+
+// ---- waiting mode: the globe waits for the first country name or for the start button. Meanwhile one of the events (Santa, UFO, astronaut, aliens, monsters ...) shows up, every 30 seconds another one. No country is shown, nothing scores.
+// The monsters follow the same switches as the wheel (events tab + "wh_" switch), the other events the switches of their picture effects.
+const waitEv = { next: 0, last: '', bag: [] };
+function waitKinds() { const f = opts.flags; return Object.keys(SHOWS).filter(k => f[k] && (!THREATS.includes(k) || f['wh_' + k] !== false) && !(k === 'mypic' && !(hitFx && hitFx.hasCustom()))); }
+function waitEventTick() {
+  if (!standbyOn || !globe || !hud || !hitFx || isPaused() || editing || warmMode || likeWait || titleWait || coverKind || round.state !== 'ended' || opts.x.waitEvents === false) return;
+  const now = performance.now(); if (now < waitEv.next) return;
+  if (globe.monsterActive() || globe.isFlying()) { waitEv.next = now + 1500; return; }
+  const all = waitKinds(); if (!all.length) { waitEv.next = now + 10000; return; }
+  const pool = all.filter(k => k !== waitEv.last).length ? all.filter(k => k !== waitEv.last) : all;      // never the same event twice in a row
+  if (!waitEv.bag.some(k => pool.includes(k))) { waitEv.bag = [...pool]; for (let i = waitEv.bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [waitEv.bag[i], waitEv.bag[j]] = [waitEv.bag[j], waitEv.bag[i]]; } }
+  const at = waitEv.bag.findIndex(k => pool.includes(k)), kind = waitEv.bag.splice(at, 1)[0];
+  waitEv.last = kind; waitEv.next = now + 30000;      // (30 seconds from start to start; the longest event lasts less than 12 seconds)
+  focusId = null; globe.focus(null); globe.overview(0.8);
+  whenOverview(() => { if (!standbyOn || round.state !== 'ended') return; if (!runShow(kind)) waitEv.next = performance.now() + 2000; }, 4000);
+}
+setInterval(() => { try { waitEventTick(); } catch (e) { console.error(e); } }, 500);
 // ---- title picture (game start, now and then) and closing picture (the very last round) ----
 let roundsRun = 0, coverKind = '';
 const startedAt = Date.now();

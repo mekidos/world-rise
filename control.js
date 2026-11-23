@@ -21,7 +21,7 @@ const DEFAULT_TABS = [
   mkTab('testbots', 'Test und Bots', [['test', 'showall', 'demoset'], ['bots', 'botsim', 'bottest']]),
   mkTab('auswertung', 'Auswertung', [['fps', 'livestats', 'roses'], ['chatlog', 'history2']]),
   mkTab('bilder', 'Bilder', [['cloudpics']], ['picedit']),
-  mkTab('new1', '1', [['giftmon', 'konto'], ['history']])      // everything that is new is first put into the tab called "1" (there it is easy to find)
+  mkTab('new1', '1', [['giftmon', 'konto'], ['history', 'waitev']])      // everything that is new is first put into the tab called "1" (there it is easy to find)
 ];
 const folded = {};      // blocks the user folded up: { blockId: true }
 const HIDE = new Set((window.MOBILE && window.MOBILE.hide) || []);      // blocks that do not exist in the phone / tablet version

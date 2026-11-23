@@ -3,6 +3,32 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 23.11.2026 · Windows Build 67
+
+- **Bau und Änderungen:** Claude Code. Wartemodus mit Ereignissen: nach dem Start
+  zeigt das Spiel im Wartemodus alle 30 Sekunden ein anderes Ereignis (Weihnachtsmann,
+  Ufo, Kühe, Astronaut, Eindringlinge, Held, Katze und die Monster). Die Monster
+  folgen denselben Schaltern wie das Glücksrad (Ereignisschalter und „wh_“-Schalter),
+  die übrigen den Schaltern ihrer Einblendungen. Nie dasselbe zweimal hintereinander,
+  erstes Ereignis nach 8 Sekunden, kein Land wird angezeigt, nichts wird gewertet. Ein
+  Spielstart beendet die Ereignisse. Die Einblendung „Double Points“ wird beim Wechsel
+  in den Wartemodus und außerhalb einer laufenden Runde zusätzlich zurückgesetzt.
+  Neuer Schalter „Ereignisse im Wartemodus“ im Block „Wartemodus: Ereignisse“ (Reiter 1).
+  Dateien: src/game.js (waitEv, waitEventTick, standby, startRound, runShow0),
+  control.html, control.js.
+- **Geprüft (Testkopie, unsichtbar, stumm):** Wartemodus erzeugt nach etwa 8 s das erste
+  Ereignis (Kraken, Screenshot geprüft, kein Land angezeigt), sieben Ereignisse in
+  Folge ohne Wiederholung hintereinander (kraken, invaders, astronaut, cat, golem, ufo,
+  hero), nach „Neue Runde starten“ läuft die Runde, keine Konsolenfehler.
+  Nicht geprüft: Abstand von genau 30 s über längere Zeit (nur über das Zurücksetzen des
+  Zählers), echter Start durch einen TikTok-Zuschauer, Ursache des im Screenshot
+  gemeldeten Dauerzustands „Double Points“ (nicht nachgestellt, nur abgesichert).
+- **Status:** am gewohnten EXE-Pfad übernommen (Spiel war geschlossen), von Hand, weil
+  Spiel starten.cmd an dist-old scheitert. Fassung 66 liegt in dist-sicherung-build66
+  (zusätzlich -build65 bis -build62). Installiert: Build 67 (buildinfo.json und
+  control.html aus dem app.asar geprüft). Das Spiel wurde nicht gestartet, Sichtprüfung
+  steht aus.
+
 ## 23.11.2026 · Windows Build 66
 
 - **Bau und Änderungen:** Claude Code. (1) Geschenk, das ein Monster ruft: keine
