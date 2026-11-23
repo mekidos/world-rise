@@ -69,3 +69,4 @@ Im Programmcode (`main.js`, `voice.js`, `control.js`, `voicelib.js`, `konto.js`,
 - **Nicht im echten Spiel gesehen:** Overlay-Leiste (Vordergrund über Vollbild, Inhaltsschutz in einer echten Aufnahme), Start im Wartemodus, Monster-Banner, Spielverlauf mit echten Zuschauern. Nur in Testkopien geprüft.
 - **Einzelner verlorener Klick:** In einem Testlauf ging ein Klick auf den Pause-Knopf in einer schnellen Folge nicht durch; bei Wiederholung stimmten alle Wechsel. Ursache offen.
 - **Demo und Bots sind zwei Dinge:** Die Demo-Zuschauer laufen im Einstellungsfenster (Reiter Test), die Bots im Spiel, die Simulation nutzt dieselben Namen wie die Bots, hat aber eigene Konten (`n:Name`) und keine Punktegrenze. Das kann verwirren.
+- **„Double Points“ dauerhaft sichtbar (gemeldet 23.11.2026):** nicht nachgestellt; abgesichert durch Zurücksetzen außerhalb einer Runde (Build 67). Ob die Ursache eine stehende Rundenuhr (Monster, Rad oder Pause) war, ist offen.

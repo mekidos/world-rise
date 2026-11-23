@@ -19,7 +19,7 @@ Ein einzelner Streamer (Bediener, kein Programmierer, Oberfläche deutsch, Spiel
 - Sprachausgabe (Experiment): `voice.js` ↔ lokaler VibeVoice-Server; Begrüßung aus Bausteinen (Einleitung + Name + Schlusssatz), Länder-Einleitungen, Störgeräusch-Erkennung, Hörtest, Bot-Namen mit je 3 Varianten. [gemessen mit künstlichem Ersatz-Server; mit echter Stimme **unbekannt**]
 - Bots (20 Namen, `botnames.json`) und Zuschauer-Simulation für Tests.
 - Einstellungsfenster mit 11 Reitern (Zahnrad + 10 benannte) und 41 verschiebbaren Blöcken, 172 Einstellungsfeldern (`data-xo`) und 72 Schaltern (`data-flag`) [gemessen per Zählskript].
-- Statistik pro Tag (`stats/`), Leistungsmessung (FPS-Block, `tools/bench.js`), Overlay-Fenster mit Live-Kennzahlen und Knöpfen (nur für den Betreiber, von Aufnahmen ausgenommen). Das Programm startet immer im Wartemodus; ein Spiel beginnt mit dem ersten Ländernamen eines echten Zuschauers, über das Testfeld oder mit ▶ im Overlay. Spielverlauf je Spiel (`spielverlauf/`, nur mit Geschenken und ≥ 1 Minute).
+- Statistik pro Tag (`stats/`), Leistungsmessung (FPS-Block, `tools/bench.js`), Overlay-Fenster mit Live-Kennzahlen und Knöpfen (nur für den Betreiber, von Aufnahmen ausgenommen). Das Programm startet immer im Wartemodus (mit automatischen Ereignissen alle 30 Sekunden); ein Spiel beginnt mit dem ersten Ländernamen eines echten Zuschauers, über das Testfeld oder mit ▶ im Overlay. Spielverlauf je Spiel (`spielverlauf/`, nur mit Geschenken und ≥ 1 Minute).
 - Android-Fassung (Capacitor) aus denselben Dateien: `tools/build-android.js` → `..\worldrise-android\www` (hier **nicht** geprüft).
 
 ## Tech-Stack

@@ -9,6 +9,8 @@ Quelle: `git log` (176 Commits, 16.11.2026 bis 22.11.2026), Branch `main`. Neues
 - Prüfberichte: `pruefung/Pruefbericht-2026-11-19.md`, `pruefbericht/Pruefbericht_2026-11-22.md`, `…_Behebung.md`.
 
 ## 23.11.2026
+- **Wartemodus mit Ereignissen:** Solange das Spiel auf den ersten Ländernamen oder auf ▶ wartet, zeigt es alle 30 Sekunden ein anderes Ereignis: Weihnachtsmann, Ufo, Kühe, Astronaut, Eindringlinge, Held, Katze und die Monster (nie dasselbe zweimal hintereinander, das erste nach etwa 8 Sekunden). Die Monster folgen denselben Schaltern wie das Glücksrad. Es wird kein Land angezeigt und nichts gewertet; sobald das Spiel startet, enden die Ereignisse. Ein Schalter im Reiter „1“ (Block „Wartemodus: Ereignisse“) schaltet das ab.
+- **„Double Points“** wird außerhalb einer laufenden Runde immer zurückgesetzt und kann nicht mehr hängen bleiben.
 - **Monster per Geschenk:** Ruft ein Geschenk (z. B. der Corgi) sofort ein Monster, bekommt der Spender dafür keine Punkte mehr (weder Konto noch Land). Ein großes Banner zeigt, wer das Monster gerufen hat. Hinweis „Monster = Geschenk“ und die rote Ansage „… is being summoned!“ waren bisher unsichtbar und sind jetzt zu sehen, etwas früher.
 - **Start immer im Wartemodus:** Der Schalter „Auto-Start“ ist weg. Das Spiel beginnt, wenn ein echter Zuschauer einen Ländernamen schreibt, über das Testfeld oder mit ▶ im Overlay. Bots, Simulation und Demo starten es nicht.
 - **Bot-, Simulations- und Testkonten** werden bei jedem Programmstart auf 0 gesetzt. Echte Zuschauer behalten ihre Punkte.
