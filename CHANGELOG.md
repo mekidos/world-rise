@@ -8,6 +8,9 @@ Quelle: `git log` (176 Commits, 16.11.2026 bis 22.11.2026), Branch `main`. Neues
 - **Teststand:** keine automatischen Tests im Repository. Letzter Gesamtlauf in der Testkopie (22.11.): Chat, Geschenke, alle Sonderereignisse, Monster, Sprachbausteine (Ersatz-Server), Begrüßung, Layout, Rundenende → 0 Fehler in beiden Fenstern; Syntaxprüfung aller Dateien fehlerfrei [gemessen]. Nicht geprüft: echte Stimme, echte TikTok-Verbindung, Android (siehe KNOWN_ISSUES.md).
 - Prüfberichte: `pruefung/Pruefbericht-2026-11-19.md`, `pruefbericht/Pruefbericht_2026-11-22.md`, `…_Behebung.md`.
 
+## 23.11.2026
+- **Übergabetest (zweiter Teil):** Das Schild oben rechts im Spielfenster lautet jetzt ÜBERGABETEST · CLAUDE (vorher CODEX), damit der Wechsel sichtbar ist. Spielregeln und Fenstertitel sind unverändert. Neue Fassung (Build 59) liegt in dist-next.
+
 ## 22.11.2026 (33 Commits)
 - **Reparaturauftrag (Build 57):** Konto-Speichern mit Höchstintervall und Speichern beim Schließen, Pakete ohne lokale Daten, Tagesstatistik sicher gelesen/geschrieben, `Spiel starten.cmd` mit Rückfall, Verbindungsversuche mit eigener Kennung, Statistikpfad über `WR_DATADIR`, Testdaten-Löschen trennt kein Geschenk mehr. Protokoll: `pruefbericht/Reparaturauftrag_2026-11-22_Protokoll.md`. Android ausgenommen.
 - `cd18cc1` **Prüfung:** sicheres Schreiben mit Sicherung und Wiederherstellung (`safefile.js`), Löschen mit Rückfrage, Wolkenliste beim Start, Schlusssatz-Feld zurück, Alt-Code der Sprache entfernt, Effekte-Prüfzeile, Bots nicht in der Top 10, Schlitten-Symbol ohne Bild, Einstellungen in eigenem Ordner `einstellungen/`, Fehler bei der „Fertig“-Meldung der Bausteine.

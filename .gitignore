@@ -24,3 +24,5 @@ export/
 # player accounts (private)
 konto/
 einstellungen/
+dist-old/
+dist-old-prev/
