@@ -1,6 +1,6 @@
 # World Rise – Aktuelle Übergabe
 
-- **Neu von Claude Code (Build 63, vorbereitet).** Spielverlauf: Aufzeichnung je Spiel in spielverlauf/*.jsonl (letzte 20), Block „Spielverlauf“ im Reiter 1 (control.js, control.html), IPC history:* in main.js. Build 63 liegt in dist-next, am gewohnten Pfad liegt weiter Build 62, weil WorldRise.exe lief. Nächster Schritt: Spiel schließen, dann Übernahme (Spiel starten.cmd mit WR_NOSTART=1), Buildnummer prüfen, Sichtprüfung des Blocks im echten Spiel.
+- **Neu von Claude Code (Build 63).** Spielverlauf: Aufzeichnung je Spiel in spielverlauf/*.jsonl (letzte 20), Block „Spielverlauf“ im Reiter 1 (control.js, control.html), IPC history:* in main.js. Build 63 liegt am gewohnten Pfad dist/WorldRise-win32-x64/WorldRise.exe, Rückfall Build 62 in dist-sicherung-build62. dist-old ist nicht verschiebbar (Zugriff verweigert, nur Rest von Build 56), Spiel starten.cmd bricht deshalb bei einer künftigen Übernahme ab: dist-old von Hand prüfen oder löschen (Rückfrage beim Benutzer). Offen: Sichtprüfung des Blocks im echten Spiel.
 
 Stand 23.11.2026 · Claude Code
 

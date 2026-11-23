@@ -16,9 +16,13 @@ den tatsächlichen Prüf- und Übernahmestand nachtragen.
   Herkunft und Ergebnis, Buchungen mit Grund (country, gift:Swan), Rundenende,
   Liste und Detailansicht im Block, keine Konsolenfehler. Paket (dist-next): keine
   Einträge zu spielverlauf oder konto im app.asar, Block history in control.html.
-- **Status:** vorbereitet in dist-next. Nicht übernommen, weil WorldRise.exe lief
-  (6 Prozesse). Nach dem Schließen Übernahme über Spiel starten.cmd mit
-  WR_NOSTART=1 und Buildnummer prüfen. Sichtprüfung im echten Spiel steht aus.
+- **Status:** am gewohnten EXE-Pfad übernommen (Claude Code, nach Schließen des
+  Spiels). Spiel starten.cmd brach sicher ab, weil sich dist-old (enthält nur noch
+  „resources“, Build 56) nicht verschieben ließ („Zugriff verweigert“, auch von
+  Hand nicht). Deshalb wurde die Fassung 62 in dist-sicherung-build62 gesichert und
+  dist-next nach dist verschoben. Geprüft: buildinfo.json im app.asar von dist ist
+  Build 63, die Sicherung ist Build 62, kein spielverlauf im Paket. Das Spiel wurde
+  nicht gestartet, Sichtprüfung im echten Spiel steht aus.
 
 ## 23.11.2026 · Windows Build 62
 
