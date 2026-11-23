@@ -204,14 +204,14 @@ function ovCfg() { const c = readCfg(); return { on: !!ovWin && !ovWin.isDestroy
 function ovPush() {
   if (!ovWin || ovWin.isDestroyed()) return;
   const running = !!gameStatus && ['play', 'results'].includes(gameStatus.round) && !gameStatus.paused;
-  ovWin.webContents.send('overlay', { running, viewers: chatLive ? lastViewers : null, roundSec: running ? (Date.now() - roundSince) / 1000 : 0, upSec: (Date.now() - appStart) / 1000, vertical: !!readCfg().overlayVertical, states: ovStates });
+  ovWin.webContents.send('overlay', { running, viewers: chatLive ? lastViewers : null, roundSec: running ? (Date.now() - roundSince) / 1000 : 0, upSec: (Date.now() - appStart) / 1000, vertical: !!readCfg().overlayVertical, states: ovStates, paused: !!(gameStatus && gameStatus.paused), waiting: !gameStatus || !['play', 'results'].includes(gameStatus.round) });
 }
-function ovSize() { if (!ovWin || ovWin.isDestroyed()) return; const v = !!readCfg().overlayVertical; ovWin.setContentSize(v ? 260 : 1010, v ? 300 : 64); }
+function ovSize() { if (!ovWin || ovWin.isDestroyed()) return; const v = !!readCfg().overlayVertical; ovWin.setContentSize(v ? 260 : 1110, v ? 300 : 64); }
 function ovTell() { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-state', ovCfg()); }
 function ovOpen() {
   if (ovWin && !ovWin.isDestroyed()) { ovWin.show(); return; }
   const c = readCfg(), v = !!c.overlayVertical;
-  ovWin = new BrowserWindow({ title: 'World Rise Overlay', useContentSize: true, width: v ? 260 : 1010, height: v ? 300 : 64, backgroundColor: '#0b0e1a', alwaysOnTop: !!c.overlayTop, autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false } });
+  ovWin = new BrowserWindow({ title: 'World Rise Overlay', useContentSize: true, width: v ? 260 : 1110, height: v ? 300 : 64, backgroundColor: '#0b0e1a', alwaysOnTop: !!c.overlayTop, autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false } });
   const b = savedBounds('winOverlay'); if (b) ovWin.setPosition(b.x, b.y);
   rememberBounds(ovWin, 'winOverlay');
   try { ovWin.setContentProtection(true); } catch { /* optional */ }      // the overlay (with its buttons) is for the streamer only: it is left out of screen and window captures
@@ -223,7 +223,7 @@ function ovOpen() {
 function ovClose() { if (ovWin && !ovWin.isDestroyed()) ovWin.close(); }
 setInterval(ovPush, 1000);
 ipcMain.on('ov:states', (_e, s) => { ovStates = s && typeof s === 'object' ? s : {}; ovPush(); });
-ipcMain.on('ov:act', (_e, a) => { if (['sim', 'bots', 'pause', 'endRound'].includes(a) && ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-act', a); });      // the settings window does the work (so that its switches and the saved settings stay in step)
+ipcMain.on('ov:act', (_e, a) => { if (['sim', 'bots', 'pause', 'endRound', 'start', 'demo'].includes(a) && ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-act', a); });      // the settings window does the work (so that its switches and the saved settings stay in step)
 ipcMain.handle('overlay:get', () => ovCfg());
 ipcMain.handle('overlay:set', (_e, o) => {
   o = o || {};

@@ -1,6 +1,6 @@
 # World Rise – Aktuelle Übergabe
 
-- **Neu von Claude Code (Build 64).** Overlay-Knöpfe (overlay.html, main.js ov:act/ov:states, control.js) und kleine Symbolschalter (control.html). Build 64 liegt am gewohnten Pfad, Rückfälle: dist-sicherung-build63 und dist-sicherung-build62. dist-old ist weiter nicht verschiebbar (Zugriff verweigert, auch nach Neustart), Spiel starten.cmd bricht deshalb ab: dist-old von Hand prüfen, mit Rückfrage beim Benutzer. Offen: Sichtprüfung im echten Spiel, Inhaltsschutz mit echter Aufnahme prüfen. Davor: Spielverlauf (Build 63) wurde auch noch nicht im echten Spiel gesehen.
+- **Neu von Claude Code (Build 65).** Overlay-Knöpfe: Spiel starten, Demo, Simulation, Bots, Pause (drei Zustände), Runde beenden (overlay.html, main.js ov:act/ov:states, control.js). Build 65 liegt am gewohnten Pfad, Rückfälle: dist-sicherung-build64, -build63, -build62. dist-old ist weiter nicht verschiebbar (Zugriff verweigert), Spiel starten.cmd bricht deshalb ab: von Hand prüfen, mit Rückfrage beim Benutzer. Offen: Sichtprüfung im echten Spiel (Spielverlauf Build 63, Overlay-Knöpfe Build 64/65).
 
 Stand 23.11.2026 · Claude Code
 

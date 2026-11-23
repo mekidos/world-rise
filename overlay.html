@@ -20,6 +20,7 @@
   #tog:hover { background:#2a3262; }
   .acts { display:flex; gap:8px; align-items:center; margin-left:8px; } #bar.v .acts { justify-content:flex-start; margin:0; flex-wrap:wrap; }
   .ib { width:38px; height:38px; border-radius:50%; border:2px solid #ffffff44; color:#fff; font-size:19px; line-height:1; cursor:pointer; padding:0; display:flex; align-items:center; justify-content:center; background:#c2303c; box-shadow:0 0 0 0 #0000; transition:background .15s, box-shadow .15s, transform .1s; }
+  .ib.act2 { background:#2a6fd6; } .ib.wait { background:#6a7088; box-shadow:none; }
   .ib.on { background:#1fbf5b; box-shadow:0 0 10px #1fbf5b99; } .ib.act { background:#c27a1f; } .ib:hover { transform:scale(1.1); } .ib:active { transform:scale(.94); }
 </style>
 </head>
@@ -30,9 +31,11 @@
   <div class="it"><span class="lbl">Runde</span><span class="val" id="round">00:00</span></div>
   <div class="it"><span class="lbl">Spiel läuft seit</span><span class="val" id="up">0:00:00</span></div>
   <div class="acts">
+    <button class="ib act2" id="aStart" title="Spiel starten: beginnt eine neue Runde (wie „Neue Runde starten“). Im Wartemodus startet das Spiel damit">&#9654;</button>
+    <button class="ib" id="aDemo" title="Demo-Zuschauer (Test): grün = läuft, rot = aus (Klick wechselt)">&#127917;</button>
     <button class="ib" id="aSim" title="Zuschauer-Simulation: grün = läuft, rot = aus (Klick wechselt)">&#128101;</button>
     <button class="ib" id="aBots" title="Bot-Spieler: grün = an, rot = aus (Klick wechselt)">&#129302;</button>
-    <button class="ib" id="aPause" title="Spiel: grün = läuft, rot = angehalten (Klick wechselt Pause und Weiter)">&#10074;&#10074;</button>
+    <button class="ib" id="aPause" title="Pause: grün = Runde läuft, grau = Wartemodus (noch keine Runde), rot = angehalten (Klick wechselt Pause und Weiter)">&#10074;&#10074;</button>
     <button class="ib act" id="aEnd" title="Runde jetzt beenden">&#9209;</button>
   </div>
   <button id="tog" title="Leiste waagerecht oder senkrecht anzeigen">&#8645;</button>
@@ -49,9 +52,9 @@
     $('viewers').textContent = d.viewers == null ? '-' : String(d.viewers);
     $('round').textContent = d.running ? mmss(d.roundSec) : '--:--';
     $('up').textContent = hms(d.upSec);
-    const s = d.states || {}; $('aSim').classList.toggle('on', !!s.sim); $('aBots').classList.toggle('on', !!s.bots); $('aPause').classList.toggle('on', s.run !== false);
+    const s = d.states || {}; $('aSim').classList.toggle('on', !!s.sim); $('aBots').classList.toggle('on', !!s.bots); $('aDemo').classList.toggle('on', !!s.demo); const pa = $('aPause'); pa.classList.remove('on', 'wait'); if (d.paused) { /* red: stopped */ } else if (d.waiting) pa.classList.add('wait'); else pa.classList.add('on');
   });
-  for (const [id, act] of [['aSim', 'sim'], ['aBots', 'bots'], ['aPause', 'pause'], ['aEnd', 'endRound']]) $(id).onclick = () => window.api.overlayAct(act);
+  for (const [id, act] of [['aStart', 'start'], ['aDemo', 'demo'], ['aSim', 'sim'], ['aBots', 'bots'], ['aPause', 'pause'], ['aEnd', 'endRound']]) $(id).onclick = () => window.api.overlayAct(act);
   $('tog').onclick = () => window.api.overlaySet({ vertical: !vertical });
 </script>
 </body>

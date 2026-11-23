@@ -3,6 +3,22 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 23.11.2026 · Windows Build 65
+
+- **Bau und Änderungen:** Claude Code. Overlay: neuer Knopf „Spiel starten“
+  (wie „Neue Runde starten“) und Knopf „Demo“ (wie „Demo starten“). Das Pause-Symbol
+  zeigt jetzt drei Zustände: grün = Runde läuft, grau = Wartemodus (keine Runde),
+  rot = angehalten. Dateien: overlay.html, main.js, control.js, src/game.js
+  (Test-Hilfe __wr.standby). Details in CHANGELOG.md.
+- **Geprüft:** Testkopie (WR_DATADIR, unsichtbar, stumm): im Wartemodus ist
+  Pause grau, „Spiel starten“ bringt die Runde auf play, Demo schaltet grün/rot,
+  Pause wechselt rot und wieder grün, keine Konsolenfehler.
+- **Status:** am gewohnten EXE-Pfad übernommen (Spiel war geschlossen), von Hand,
+  weil Spiel starten.cmd an dist-old scheitert. Fassung 64 liegt in
+  dist-sicherung-build64 (zusätzlich -build62, -build63). Installiert: Build 65
+  (buildinfo.json und overlay.html aus dem app.asar geprüft). Das Spiel wurde nicht
+  gestartet, Sichtprüfung steht aus.
+
 ## 23.11.2026 · Windows Build 64
 
 - **Bau und Änderungen:** Claude Code. Meldungs-Overlay mit vier Symbol-Knöpfen

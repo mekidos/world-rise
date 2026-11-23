@@ -1745,8 +1745,10 @@ if ($('cvEditT')) {
   if (api.onOverlayAct) api.onOverlayAct(a => {
     if (a === 'pause') setFrozen(!frozen);
     else if (a === 'endRound') $('endRoundBtn').click();
+    else if (a === 'start') $('newRoundBtn').click();
+    else if (a === 'demo') $('demoBtn').click();
     else if (a === 'bots' || a === 'sim') { const f = sw(a === 'bots' ? 'botsOn' : 'simOn'); if (f) { f.checked = !f.checked; f.dispatchEvent(new Event('change', { bubbles: true })); } }
   });
   let last = '';
-  setInterval(() => { const b = sw('botsOn'), s = sw('simOn'); const st = { bots: !!(b && b.checked), sim: !!(s && s.checked), run: !frozen }, j = JSON.stringify(st); if (j !== last) { last = j; try { api.overlayStates(st); } catch (e) { /* optional */ } } }, 500);
+  setInterval(() => { const b = sw('botsOn'), s = sw('simOn'); const st = { bots: !!(b && b.checked), sim: !!(s && s.checked), demo: !!demoTimer }, j = JSON.stringify(st); if (j !== last) { last = j; try { api.overlayStates(st); } catch (e) { /* optional */ } } }, 500);
 }
