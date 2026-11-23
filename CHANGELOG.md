@@ -9,7 +9,11 @@ Quelle: `git log` (176 Commits, 16.11.2026 bis 22.11.2026), Branch `main`. Neues
 - Prüfberichte: `pruefung/Pruefbericht-2026-11-19.md`, `pruefbericht/Pruefbericht_2026-11-22.md`, `…_Behebung.md`.
 
 ## 23.11.2026
+- **Übergabetest abgeschlossen:** Der Benutzer hat das Claude-Schild im Spielfenster gesehen. Das vorübergehende Schild wurde anschließend entfernt.
 - **Übergabetest (zweiter Teil):** Das Schild oben rechts im Spielfenster lautet jetzt ÜBERGABETEST · CLAUDE (vorher CODEX), damit der Wechsel sichtbar ist. Spielregeln und Fenstertitel sind unverändert. Neue Fassung (Build 59) liegt in dist-next.
+
+## 23.11.2026
+- **Große Länderliste am Rundenende:** Während sie sich vergrößert, blenden sich bei jedem Land die kleinen Profilbilder der Spieler ein, die diesem Land die meisten Punkte gegeben haben (bis zu fünf, wie in der Liste „Top Countries and their Best Players“). Die zweite Liste bleibt vorerst bestehen.
 
 ## 22.11.2026 (33 Commits)
 - **Reparaturauftrag (Build 57):** Konto-Speichern mit Höchstintervall und Speichern beim Schließen, Pakete ohne lokale Daten, Tagesstatistik sicher gelesen/geschrieben, `Spiel starten.cmd` mit Rückfall, Verbindungsversuche mit eigener Kennung, Statistikpfad über `WR_DATADIR`, Testdaten-Löschen trennt kein Geschenk mehr. Protokoll: `pruefbericht/Reparaturauftrag_2026-11-22_Protokoll.md`. Android ausgenommen.

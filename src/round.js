@@ -160,6 +160,9 @@ const CSS = `
   .monbar .mb-hint .pr { display:flex; align-items:center; justify-content:center; gap:2.4vw; font:900 6.4vw "Segoe UI",sans-serif; color:#fff; line-height:1; }
   .monbar .mb-hint .pr i { font-style:normal; color:#ffd84a; } .monbar .mb-hint .pr img { width:8vw; height:8vw; object-fit:contain; } .monbar .mb-hint .pr s { text-decoration:none; font-size:6.4vw; }
   #hud .rk.big.flip { transform-style:preserve-3d; transform:translate(var(--bx,0px),var(--by,0px)) scale(var(--bs,1.38)) translateX(32.6vw) perspective(90vw) rotateY(var(--flip,0deg)) translateX(-32.6vw); } #hud .rk.flip { filter:none; } #hud .rk.flip > .rk-title, #hud .rk.flip > .rk-rows { backface-visibility:hidden; -webkit-backface-visibility:hidden; }
+  .rk-row .rav { display:none; order:1; flex:none; align-items:center; padding-left:0.8vw; } .rk-row > span.nm { order:0; } .rk-row > span.pl, .rk-row > span.pt { order:2; }
+  #hud .rk.big .rk-row .rav { display:flex; } .rk-row .rav i { width:2.7vw; height:2.7vw; border-radius:50%; background:#223 center/cover no-repeat; border:0.22vw solid #ffd84a; margin-left:-0.8vw; flex:none; animation:rav-in .45s cubic-bezier(.2,.9,.3,1.3) both; animation-delay:var(--d,0s); }
+  @keyframes rav-in { 0% { opacity:0; transform:scale(.2); } 100% { opacity:1; transform:scale(1); } }
   .rk-back { position:absolute; left:0; top:0; width:100%; backface-visibility:hidden; transform:rotateY(180deg); } .rk-back .rk-title { border-radius:1.3vw 1.3vw 0 0; } .rk-brows { background:#0b102680; border-radius:0 0 1.3vw 1.3vw; overflow:hidden; }
   .rk-brow { height:3.0vw; display:flex; align-items:center; gap:0.9vw; padding:0 1.1vw 0 0.5vw; background:#0b1026e0; border-bottom:0.15vw solid #ffffff14; font:700 2.1vw "Segoe UI",sans-serif; color:#fff; } .rk-brow.r1 { background:linear-gradient(90deg,#7a5500f0,#0b1026e0 80%); }
   .rk-brow .bn1 { width:2.7vw; text-align:center; color:#ffd84a; font-weight:900; flex:none; } .rk-brow .ba { width:2.4vw; height:2.4vw; border-radius:50%; background:#223 center/cover no-repeat; border:0.2vw solid #ffd84a; flex:none; } .rk-brow .bm { flex:1; min-width:0; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .rk-brow .bp { color:#fff27a; font-weight:800; white-space:nowrap; font-variant-numeric:tabular-nums; }
@@ -633,8 +636,11 @@ export function createRoundHud(hud) {
       try { rank.animate([{ transform: f(0, 1) }, { transform: f(90, 1.07), offset: 0.5 }, { transform: f(180, 1) }], { duration: 1300, easing: 'ease-in-out' }); } catch (e) { /* the end state is set by the variable */ }
       return true;
     },
-    rankBig(on) {      // the same place and size as the list of the result screen (5 % from the left, 90 % wide, rows 4.9vw high, from 26.5 % of the height): measured, so it also fits when the list was moved in the layout
-      if (!on) { rank.classList.remove('big', 'flip'); rank.style.removeProperty('--flip'); rank.querySelectorAll('.rk-back').forEach(e => e.remove()); return; }
+    rankBig(on, tops) {      // the same place and size as the list of the result screen (5 % from the left, 90 % wide, rows 4.9vw high, from 26.5 % of the height): measured, so it also fits when the list was moved in the layout
+      if (!on) { rank.classList.remove('big', 'flip'); rank.style.removeProperty('--flip'); rank.querySelectorAll('.rk-back, .rav').forEach(e => e.remove()); return; }
+      rank.querySelectorAll('.rav').forEach(e => e.remove());      // the players who gave each country its points appear (small profile pictures) while the list grows
+      if (tops) for (const [id, r] of rankEls) { const L = tops[id]; if (!L || !L.length) continue; const box = document.createElement('span'); box.className = 'rav'; L.slice(0, 5).forEach((u, k) => { const i = document.createElement('i'); i.style.backgroundImage = 'url("' + (u.avatar || placeholderAvatar(u.name)) + '")'; i.style.setProperty('--d', (0.35 + r.i * 0.08 + k * 0.06).toFixed(2) + 's'); i.title = u.name; box.appendChild(i); }); r.row.appendChild(box); }
+
       const S = 4.9 / 3.55; rank.style.transition = 'none'; rank.style.setProperty('--bx', '0px'); rank.style.setProperty('--by', '0px'); rank.style.setProperty('--bs', '1'); rank.classList.add('big');
       const R0 = rank.getBoundingClientRect(), rw = rankRows.getBoundingClientRect(), L = (R0.width / (rank.offsetWidth || 1)) || 1, W = innerWidth, H = innerHeight;
       const dx = (0.05 * W - R0.left) / L, dy = (0.265 * H - R0.top - (rw.top - R0.top) * S) / L;

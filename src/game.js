@@ -249,6 +249,10 @@ const WARN_KINDS = ['kraken', 'worm', 'maw', 'meteor'];      // the eerie announ
 const warnSfx = () => { if (opts.x.monRoar !== false) sfx('monwarn'); };
 let globe = null, fx = null, hud = null, hitFx = null, focusId = null, lastActive = 0, viewH = 1, touring = false, idleRef = 0;
 let rankDirty = false, rankAt = 0;
+function rankTopPlayers() {      // per country of the big list: the five players who gave it the most points
+  const m = {}; for (const s of [...scores.values()].sort((a, b) => b.pts - a.pts || a.at - b.at).slice(0, 10)) m[s.c.id] = [...users.entries()].filter(([, u]) => u.by.get(s.c.id)).sort((a, b) => b[1].by.get(s.c.id) - a[1].by.get(s.c.id)).slice(0, 5).map(([k, u]) => ({ name: u.name, avatar: u.avatar }));
+  return m;
+}
 function drawRanking() {
   rankDirty = false; rankAt = performance.now();
   const list = [...scores.values()].sort((a, b) => b.pts - a.pts || a.at - b.at).slice(0, 10)
@@ -756,7 +760,7 @@ function timeUp() {
   hud.gameOver((x, y, col) => hitFx.pop(x, y, col, 9), opts.overOut);      // some of the ways the letters leave throw sparks
   sfx('lead');      // no second tremor here: the globe shakes only when it bursts
   const no = round.no;
-  if (scores.size) { setTimeout(() => { if (round.state === 'over' && round.no === no) hud.rankBig(true); }, 900); setTimeout(() => { if (round.state === 'over' && round.no === no) endRound(); }, 4300); }      // (the list of top countries steps forward, big like the result table, and stands there for at least 3 s)
+  if (scores.size) { setTimeout(() => { if (round.state === 'over' && round.no === no) hud.rankBig(true, rankTopPlayers()); }, 900); setTimeout(() => { if (round.state === 'over' && round.no === no) endRound(); }, 4300); }      // (the list of top countries steps forward, big like the result table, and stands there for at least 3 s)
   else setTimeout(() => { if (round.state === 'over' && round.no === no) endRound(); }, 2150);
 }
 function endRound() {
@@ -1363,7 +1367,7 @@ function doom(kind = 'station') {
     round.state = 'over'; flushQueue(); hud.setHint('stop'); hud.setTimer(0); hud.setDouble(false); hud.setMon(null); clearTimeout(monHintT); hud.monHint(null); roseQ = 0;
     hud.gameOver((x, y, col) => hitFx.pop(x, y, col, 9), opts.overOut); sfx('lead');
     if (scores.size === 0) { setTimeout(() => { if (round.no === no && round.state === 'over') startRound(); }, 5000); return; }      // nobody scored: no ranking and no podium, the next game starts 5 seconds after the burst (the pieces fly together again in startRound)
-    setTimeout(() => { if (round.no === no && round.state === 'over') hud.rankBig(true); }, 1200);      // the list of top countries steps forward, big like the result table
+    setTimeout(() => { if (round.no === no && round.state === 'over') hud.rankBig(true, rankTopPlayers()); }, 1200);      // the list of top countries steps forward, big like the result table
     setTimeout(() => {
       if (round.no !== no || round.state !== 'over') return;
       if (globe.rebuild()) sfx('rebuild');
