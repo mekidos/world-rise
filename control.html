@@ -198,6 +198,7 @@
   .two { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
   .hslist .hsrow { display:flex; gap:8px; align-items:center; padding:5px 8px; border-radius:6px; cursor:pointer; border:1px solid transparent; font-size:12px; flex-wrap:wrap; }
   .hslist .hsrow:hover { background:#ffffff0d; } .hslist .hsrow.on { background:#2a4a7a66; border-color:#6aa0ff88; } .hslist .hsrow b { min-width:104px; } .hslist .hsrow small { opacity:.75; }
+  .hslist .hsday { margin:4px 0; } .hslist .hsday > summary { cursor:pointer; font-size:13px; padding:3px 4px; } .hslist .hsday > summary .hsdel { float:right; padding:0 8px; min-height:0; height:22px; font-size:11px; }
   .hslist .hsrow button { padding:0 8px; min-height:0; height:22px; min-width:0; width:auto; flex:none; margin-left:auto; font-size:12px; } .hslist .hsrow small { flex-basis:100%; }
   .hsdetail details { margin:6px 0; border:1px solid #ffffff22; border-radius:6px; padding:4px 8px; } .hsdetail summary { cursor:pointer; font-weight:700; font-size:12px; }
   .hsdetail table { width:100%; border-collapse:collapse; font-size:12px; margin-top:4px; } .hsdetail td, .hsdetail th { padding:2px 6px; text-align:left; border-bottom:1px solid #ffffff14; } .hsdetail td.r, .hsdetail th.r { text-align:right; font-variant-numeric:tabular-nums; }
@@ -208,7 +209,7 @@
 </head>
 <body>
 <div id="app">
-  <header id="top"><h1>World Rise Einstellungen <small id="verTag" style="font-size:12px;font-weight:600;color:var(--muted);margin-left:8px"></small></h1><span id="topBtns"><button class="sec" id="hdrOv" title="Meldungs-Overlay an/aus: ein kleines Fenster mit Lampe (Spiel läuft), Zuschauerzahl und Laufzeit">&#128202;</button><button class="sec" id="hdrMute" title="Musik und Effekte mit einem Klick auf 0 % stellen">&#128266;</button><button class="sec" id="hdrStart" title="Aus: nach dem Titelbild wartet das Spiel, bis du „Neue Runde starten“ drückst. An: nach dem Titelbild startet sofort ein Spiel.">&#9654; Auto-Start: AUS</button><input type="checkbox" data-xo="autoStart" id="autoStartChk" style="display:none"><button class="sec" id="hdrPause" title="Pause: das Spiel hält an und alle sichtbaren Teile lassen sich verschieben. Play: es läuft an derselben Stelle weiter.">&#10074;&#10074; Pause</button><button class="sec" id="hdrMove" title="Teile im laufenden Spiel verschieben und vergrößern (im Spielfenster geht auch Strg + Klick)">&#10021; Verschieben</button><button class="sec off" id="hdrWarm" title="Optimierungs-Lauf: das Spiel stoppt, alles wird vorgeladen und vorbereitet, danach startet das Spiel neu. Am besten vor dem LIVE-Start einmal ausführen.">OPT</button><button class="sec off" id="hdrAuto" title="Optimierung beim Start des Spiels: EIN = läuft bei jedem Start automatisch (die Zuschauer sehen nur das Titelbild), AUS = nur per Knopf Optimieren">Start</button></span><span id="warmLine" class="hint" style="margin:0 0 0 12px;white-space:nowrap"></span></header>
+  <header id="top"><h1>World Rise Einstellungen <small id="verTag" style="font-size:12px;font-weight:600;color:var(--muted);margin-left:8px"></small></h1><span id="topBtns"><button class="sec" id="hdrOv" title="Meldungs-Overlay an/aus: ein kleines Fenster mit Lampe (Spiel läuft), Zuschauerzahl und Laufzeit">&#128202;</button><button class="sec" id="hdrMute" title="Musik und Effekte mit einem Klick auf 0 % stellen">&#128266;</button><button class="sec" id="hdrPause" title="Pause: das Spiel hält an und alle sichtbaren Teile lassen sich verschieben. Play: es läuft an derselben Stelle weiter.">&#10074;&#10074; Pause</button><button class="sec" id="hdrMove" title="Teile im laufenden Spiel verschieben und vergrößern (im Spielfenster geht auch Strg + Klick)">&#10021; Verschieben</button><button class="sec off" id="hdrWarm" title="Optimierungs-Lauf: das Spiel stoppt, alles wird vorgeladen und vorbereitet, danach startet das Spiel neu. Am besten vor dem LIVE-Start einmal ausführen.">OPT</button><button class="sec off" id="hdrAuto" title="Optimierung beim Start des Spiels: EIN = läuft bei jedem Start automatisch (die Zuschauer sehen nur das Titelbild), AUS = nur per Knopf Optimieren">Start</button></span><span id="warmLine" class="hint" style="margin:0 0 0 12px;white-space:nowrap"></span></header>
   <div id="gearSrc" style="display:none"><input type="text" id="search" placeholder="Einstellung suchen..."><div id="topStatus" class="status">-</div></div>
   <nav id="tabbar"></nav>
   <main id="panes"></main>
@@ -217,8 +218,6 @@
 <section class="blk " data-blk="overlay" data-title="Meldungs-Overlay (Fenster mit den wichtigsten Meldungen)"><div class="bb">
       <p class="hint">Ein kleines zusätzliches Fenster, das du zum Beispiel in TikTok LIVE Studio einbinden kannst. Es zeigt in einer Reihe: eine <b>Lampe</b> (grün = ein Spiel läuft, rot = kein Spiel), die <b>Zuschauerzahl</b>, wie lange die <b>Runde</b> schon läuft und wie lange das <b>Spiel</b> schon läuft. Mit dem Knopf im Overlay selbst (oder hier) lässt sich die Leiste auch senkrecht anzeigen.</p>
       <label class="sw"><input type="checkbox" id="ovOn"><span class="tr"><i></i></span><b id="ovOnT">AUS</b><em>Overlay-Fenster anzeigen (derselbe Schalter sitzt oben neben dem Lautsprecher)</em></label>
-      <label class="sw"><input type="checkbox" id="ovVert"><span class="tr"><i></i></span><b id="ovVertT">waagerecht</b><em>Leiste senkrecht statt waagerecht</em></label>
-      <label class="sw"><input type="checkbox" id="ovTop"><span class="tr"><i></i></span><b id="ovTopT">AUS</b><em>Overlay immer im Vordergrund halten</em></label>
 </div></section>
 <section class="blk " data-blk="gear" data-title="Einstellungen dieses Fensters"><div class="bb">
       <label class="sw"><input type="checkbox" data-xo="soundOnly"><span class="tr"><i></i></span><em>Nur-Ton-Modus: das Spiel zeichnet den Globus nicht (keine Grafikbelastung, der Lüfter bleibt ruhig). Töne, Sprache und Einstellungen laufen normal weiter. Zum Ausprobieren der Töne; für den echten Betrieb ausschalten.</em></label>
@@ -604,11 +603,23 @@ Next stop is {country}.</textarea>
       <label class="sw"><input type="checkbox" data-xo="lfx_beam"><span class="tr"><i></i></span><em>Lichtsäule von oben auf das Land</em></label>
       <label class="sw"><input type="checkbox" data-xo="lfx_breathe"><span class="tr"><i></i></span><em>Das Land atmet (schwillt zweimal an)</em></label>
 </div></section>
-<section class="blk " data-blk="history" data-title="Spielverlauf (letzte Spiele nachlesen)"><div class="bb">
-      <p class="hint">Jedes Spiel wird mit Chat, Geschenken, Punkte-Buchungen und Rundenergebnissen aufgezeichnet, auch von Bots und der Zuschauer-Simulation (getrennt markiert: echt, Bot, Simulation, Test). Die letzten 20 Spiele bleiben erhalten, auch nach dem Beenden. Die Dateien liegen im Ordner „spielverlauf“ neben dem Programm (nicht im Paket).</p>
-      <div class="row"><button class="sec" id="hsRefresh">Aktualisieren</button><button class="sec" id="hsFolder">Ordner öffnen</button><button class="sec" id="hsKontoReset" title="Löscht alle gesammelten Punkte der Spielerkonten (Bots, Simulation, Test und echte)">Spielerkonten zurücksetzen</button></div>
-      <div id="hsList" class="hslist"></div>
-      <div id="hsDetail" class="hsdetail"></div>
+<section class="blk " data-blk="history" data-title="Spielverlauf (letzte Spiele nachlesen)"><div class="bb hsroot">
+      <p class="hint">Aufgezeichnet werden nur Spiele, in denen Geschenke gegeben wurden und die mindestens eine Minute liefen, mit Chat, Geschenken, Punkte-Buchungen und Runden, auch von Bots und der Simulation (markiert: echt, Bot, Simulation, Test). Die Dateien liegen im Ordner „spielverlauf“ neben dem Programm (nicht im Paket) und brauchen nur wenige KB je Spiel. Dieselbe Liste steht im Reiter „1“ und im Reiter „Auswertung“.</p>
+      <div class="row"><button class="sec" data-hs="refresh">Aktualisieren</button><button class="sec" data-hs="folder">Ordner öffnen</button><button class="sec" data-hs="kontoReset" title="Löscht alle gesammelten Punkte der Spielerkonten (Bots, Simulation, Test und echte)">Spielerkonten zurücksetzen</button></div>
+      <div class="row"><input data-hs="search" placeholder="Suchen: Name, Geschenk, Chat-Text" style="flex:1;min-width:120px"><label class="sw"><input type="checkbox" data-hs="onlyReal"><span class="tr"><i></i></span><em>nur Spiele mit echten Zuschauern</em></label></div>
+      <div class="row"><span>Löschen:</span><button class="sec" data-hs="delToday">Heute</button><button class="sec" data-hs="delOlder">Älter als</button><input type="number" data-xo="histDays" min="0" max="365" value="7" style="width:60px"><span>Tage</span><button class="sec" data-hs="delAll">Alles</button></div>
+      <p class="hint">Das Feld „Tage“ gilt auch für das automatische Aufräumen: Spiele, die älter sind, werden von selbst gelöscht (0 = nie).</p>
+      <div data-hs="list" class="hslist"></div>
+      <div data-hs="detail" class="hsdetail"></div>
+</div></section>
+<section class="blk " data-blk="history2" data-title="Spielverlauf (letzte Spiele nachlesen)"><div class="bb hsroot">
+      <p class="hint">Aufgezeichnet werden nur Spiele, in denen Geschenke gegeben wurden und die mindestens eine Minute liefen, mit Chat, Geschenken, Punkte-Buchungen und Runden, auch von Bots und der Simulation (markiert: echt, Bot, Simulation, Test). Die Dateien liegen im Ordner „spielverlauf“ neben dem Programm (nicht im Paket) und brauchen nur wenige KB je Spiel. Dieselbe Liste steht im Reiter „1“ und im Reiter „Auswertung“.</p>
+      <div class="row"><button class="sec" data-hs="refresh">Aktualisieren</button><button class="sec" data-hs="folder">Ordner öffnen</button><button class="sec" data-hs="kontoReset" title="Löscht alle gesammelten Punkte der Spielerkonten (Bots, Simulation, Test und echte)">Spielerkonten zurücksetzen</button></div>
+      <div class="row"><input data-hs="search" placeholder="Suchen: Name, Geschenk, Chat-Text" style="flex:1;min-width:120px"><label class="sw"><input type="checkbox" data-hs="onlyReal"><span class="tr"><i></i></span><em>nur Spiele mit echten Zuschauern</em></label></div>
+      <div class="row"><span>Löschen:</span><button class="sec" data-hs="delToday">Heute</button><button class="sec" data-hs="delOlder">Älter als</button><input type="number" data-xo-dup="histDays" min="0" max="365" value="7" style="width:60px"><span>Tage</span><button class="sec" data-hs="delAll">Alles</button></div>
+      <p class="hint">Das Feld „Tage“ gilt auch für das automatische Aufräumen: Spiele, die älter sind, werden von selbst gelöscht (0 = nie).</p>
+      <div data-hs="list" class="hslist"></div>
+      <div data-hs="detail" class="hsdetail"></div>
 </div></section>
 <section class="blk " data-blk="bots" data-title="Bot-Spieler (virtuelle Zuschauer)"><div class="bb">
       <div class="status" id="botMonitor">Bot-Monitor: aus</div>

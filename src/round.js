@@ -186,7 +186,9 @@ const CSS = `
   .duel .t { position:absolute; top:0; bottom:0; display:flex; align-items:center; gap:1vw; white-space:nowrap; text-shadow:0 0.2vw 0.5vw #000, 0 0 0.8vw #0008; z-index:2; }
   #hud.monster > *:not(.wheel):not(.lay-edit):not([class^="wh-"]):not(.bn.thanks):not(.bg-word) { visibility:hidden !important; }
   #hud.doomed .rd-timer:not(.next), #hud.doomed .rd-hurry, #hud.doomed .rd-x2, #hud.doomed .monbar { display:none !important; }
-  .duel .t .crown { font-size:3.6vw; line-height:1; filter:drop-shadow(0 0.2vw 0.3vw #000); animation:rk-crown 1.6s ease-in-out infinite; }
+  #hud.doomed .monbar.hint, #hud.doomed .monbar.ann { display:block !important; }      /* the hint and the announcement of a summoned monster stay visible (they were hidden by the line above) */
+  #hud#hud.monster > .monbar.hint, #hud#hud.monster > .monbar.ann { visibility:visible !important; }
+  .duel .t .crown { position:relative; top:-0.16em; display:flex; align-items:center; font-size:3.6vw; line-height:1; filter:drop-shadow(0 0.2vw 0.3vw #000); animation:rk-crown 1.6s ease-in-out infinite; }
   .duel .t.l { left:1.4vw; } .duel .t.r { right:1.4vw; }
   .duel .fans { display:flex; align-items:center; padding-left:0.8vw; } .duel .fans u { width:3.4vw; height:3.4vw; border-radius:50%; background:#223 center/cover no-repeat; border:0.2vw solid #fff; margin-left:-0.9vw; box-shadow:0 0.15vw 0.4vw #000a; } .duel .fans u:first-child { margin-left:0; }
   .duel .t.r .fans { padding-left:0; padding-right:0.8vw; flex-direction:row-reverse; } .duel .t.r .fans u { margin-left:0; margin-right:-0.9vw; } .duel .t.r .fans u:first-child { margin-right:0; }

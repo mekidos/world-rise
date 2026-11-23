@@ -200,18 +200,21 @@ app.on('quit', () => {
 // ---- the overlay window: a small bar with the most important messages while the game runs (lamp, viewers, round time, run time) ----
 let ovWin = null, gameStatus = null, roundSince = 0, lastRoundState = '', ovStates = {};
 const appStart = Date.now();
-function ovCfg() { const c = readCfg(); return { on: !!ovWin && !ovWin.isDestroyed(), vertical: !!c.overlayVertical, top: !!c.overlayTop }; }
+const OV_FULL = { w: 720, h: 34 }, OV_SMALL = { w: 130, h: 34 };      // the bar: full size, or only the lamp area (double click)
+function ovCfg() { const c = readCfg(); return { on: !!ovWin && !ovWin.isDestroyed(), vertical: false, top: true, collapsed: !!c.overlayCollapsed }; }
 function ovPush() {
   if (!ovWin || ovWin.isDestroyed()) return;
   const running = !!gameStatus && ['play', 'results'].includes(gameStatus.round) && !gameStatus.paused;
-  ovWin.webContents.send('overlay', { running, viewers: chatLive ? lastViewers : null, roundSec: running ? (Date.now() - roundSince) / 1000 : 0, upSec: (Date.now() - appStart) / 1000, vertical: !!readCfg().overlayVertical, states: ovStates, paused: !!(gameStatus && gameStatus.paused), waiting: !gameStatus || !['play', 'results'].includes(gameStatus.round) });
+  ovWin.webContents.send('overlay', { running, viewers: chatLive ? lastViewers : null, roundSec: running ? (Date.now() - roundSince) / 1000 : 0, upSec: (Date.now() - appStart) / 1000, collapsed: !!readCfg().overlayCollapsed, states: ovStates, paused: !!(gameStatus && gameStatus.paused), waiting: !gameStatus || !['play', 'results'].includes(gameStatus.round) });
 }
-function ovSize() { if (!ovWin || ovWin.isDestroyed()) return; const v = !!readCfg().overlayVertical; ovWin.setContentSize(v ? 260 : 1110, v ? 300 : 64); }
+function ovSize() { if (!ovWin || ovWin.isDestroyed()) return; const s = readCfg().overlayCollapsed ? OV_SMALL : OV_FULL; ovWin.setContentSize(s.w, s.h); }
 function ovTell() { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-state', ovCfg()); }
 function ovOpen() {
   if (ovWin && !ovWin.isDestroyed()) { ovWin.show(); return; }
   const c = readCfg(), v = !!c.overlayVertical;
-  ovWin = new BrowserWindow({ title: 'World Rise Overlay', useContentSize: true, width: v ? 260 : 1110, height: v ? 300 : 64, backgroundColor: '#0b0e1a', alwaysOnTop: !!c.overlayTop, autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false } });
+  const sz = c.overlayCollapsed ? OV_SMALL : OV_FULL;
+  ovWin = new BrowserWindow({ title: 'World Rise Overlay', frame: false, resizable: false, maximizable: false, minimizable: false, skipTaskbar: false, useContentSize: true, width: sz.w, height: sz.h, backgroundColor: '#0b0e1a', alwaysOnTop: true, autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false } });
+  ovWin.setAlwaysOnTop(true, 'screen-saver');      // in front of all other windows (also of games and full-screen programs)
   const b = savedBounds('winOverlay'); if (b) ovWin.setPosition(b.x, b.y);
   rememberBounds(ovWin, 'winOverlay');
   try { ovWin.setContentProtection(true); } catch { /* optional */ }      // the overlay (with its buttons) is for the streamer only: it is left out of screen and window captures
@@ -222,13 +225,14 @@ function ovOpen() {
 }
 function ovClose() { if (ovWin && !ovWin.isDestroyed()) ovWin.close(); }
 setInterval(ovPush, 1000);
+let ovDragFrom = null;
+ipcMain.on('ov:drag', (_e, what, dx, dy) => { if (!ovWin || ovWin.isDestroyed()) return; if (what === 'start') ovDragFrom = ovWin.getPosition(); else if (ovDragFrom) ovWin.setPosition(Math.round(ovDragFrom[0] + (+dx || 0)), Math.round(ovDragFrom[1] + (+dy || 0))); });      // (the bar is moved by hand: a window drag area would swallow the double click)
 ipcMain.on('ov:states', (_e, s) => { ovStates = s && typeof s === 'object' ? s : {}; ovPush(); });
 ipcMain.on('ov:act', (_e, a) => { if (['sim', 'bots', 'pause', 'endRound', 'start', 'demo'].includes(a) && ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-act', a); });      // the settings window does the work (so that its switches and the saved settings stay in step)
 ipcMain.handle('overlay:get', () => ovCfg());
 ipcMain.handle('overlay:set', (_e, o) => {
   o = o || {};
-  if (o.vertical != null) { writeCfg({ overlayVertical: !!o.vertical }); ovSize(); ovPush(); }
-  if (o.top != null) { writeCfg({ overlayTop: !!o.top }); if (ovWin && !ovWin.isDestroyed()) ovWin.setAlwaysOnTop(!!o.top); }
+  if (o.collapse != null) { const now = !!readCfg().overlayCollapsed; writeCfg({ overlayCollapsed: o.collapse === 'toggle' ? !now : !!o.collapse }); ovSize(); ovPush(); }      // double click: only the lamp area, or the whole bar
   if (o.on != null) { if (o.on) ovOpen(); else ovClose(); }
   ovTell(); return ovCfg();
 });
@@ -726,36 +730,46 @@ ipcMain.handle('voice:intro', async (_e, op, a, b, c, d) => {
   }
 });
 ipcMain.handle('voice:openBotFolder', async (_e, names) => { const r = await voice.intro('botExport', Array.isArray(names) ? names.map(String) : []); await shell.openPath(r.dir); return r; });
-// ---------- Game history: one file per game (one JSON line per event) in the folder "spielverlauf"; the last 20 games are kept ----------
-const HIST_KEEP = 20, histId = s => /^[0-9T-]{10,30}$/.test(String(s)) ? String(s) : null;
+// ---------- Game history: one file per game (one JSON line per event) in the folder "spielverlauf". Only games with gifts that ran at least a minute are kept; files older than N days (setting, 7 by default) are removed ----------
+const histId = s => /^[0-9T-]{10,30}$/.test(String(s)) ? String(s) : null;
 const histDir = () => userDir('spielverlauf');
+const histKeepDays = () => Math.max(0, Math.min(365, Math.round(+((readCfg().xopts || {}).histDays) || 7)));
 function histAppend(id, evs) {
   id = histId(id); if (!id || !Array.isArray(evs) || !evs.length) return false;
-  const f = path.join(histDir(), id + '.jsonl'), fresh = !fs.existsSync(f);
+  const f = path.join(histDir(), id + '.jsonl');
   try { fs.appendFileSync(f, evs.map(e => JSON.stringify(e)).join('\n') + '\n'); } catch (e) { noticeUser('Der Spielverlauf konnte nicht gespeichert werden: ' + (e && e.message || e)); return false; }
-  if (fresh) { try { const all = fs.readdirSync(histDir()).filter(n => /\.jsonl$/.test(n)).sort(); for (const n of all.slice(0, Math.max(0, all.length - HIST_KEEP))) fs.unlinkSync(path.join(histDir(), n)); } catch { /* optional */ } }
   return true;
 }
 function histRead(id) {
   id = histId(id); if (!id) return [];
   try { return fs.readFileSync(path.join(histDir(), id + '.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; }
 }
+function histSummary(id) {
+  const ev = histRead(id), s = { id, start: ev.length ? ev[0].t : 0, end: 0, open: true, chat: 0, gifts: 0, coins: 0, rounds: 0, src: {}, giftSrc: {} };
+  for (const e of ev) {
+    if (e.k === 'end') { s.end = e.t; s.open = false; } else if (e.k === 'roundStart') s.rounds++;
+    else if (e.k === 'chat') { s.chat++; s.src[e.src] = (s.src[e.src] || 0) + 1; }
+    else if (e.k === 'gift') { s.gifts += e.n || 1; s.coins += e.coins || 0; s.giftSrc[e.src] = (s.giftSrc[e.src] || 0) + (e.coins || 0); }
+  }
+  if (!s.end && ev.length) s.end = ev[ev.length - 1].t; return s;
+}
+const histQualifies = s => s.gifts > 0 && s.end - s.start >= 60000;
+function histNames() { try { return fs.readdirSync(histDir()).filter(n => /\.jsonl$/.test(n)).sort().reverse(); } catch { return []; } }
+function histCleanup() {      // too old files and the short games without gifts of the first version go away (a game that is still being written is left alone)
+  const days = histKeepDays(), now = Date.now();
+  for (const n of histNames()) {
+    const f = path.join(histDir(), n); let st; try { st = fs.statSync(f); } catch { continue; }
+    if (now - st.mtimeMs < 10 * 60000) continue;
+    const old = days > 0 && now - st.mtimeMs > days * 86400000;
+    if (old || !histQualifies(histSummary(n.replace(/\.jsonl$/, '')))) { try { fs.unlinkSync(f); } catch { /* optional */ } }
+  }
+}
+app.whenReady().then(() => setTimeout(histCleanup, 4000)); setInterval(histCleanup, 3600000);
 ipcMain.on('history:append', (_e, id, evs) => { histAppend(id, evs); });
 ipcMain.on('history:appendSync', (e, id, evs) => { e.returnValue = histAppend(id, evs); });
-ipcMain.handle('history:list', () => {
-  let names = []; try { names = fs.readdirSync(histDir()).filter(n => /\.jsonl$/.test(n)).sort().reverse(); } catch { /* none */ }
-  return names.map(n => {
-    const id = n.replace(/\.jsonl$/, ''), ev = histRead(id), s = { id, start: ev.length ? ev[0].t : 0, end: 0, open: true, chat: 0, gifts: 0, coins: 0, rounds: 0, src: {} };
-    for (const e of ev) {
-      if (e.k === 'end') { s.end = e.t; s.open = false; } else if (e.k === 'roundStart') s.rounds++;
-      else if (e.k === 'chat') { s.chat++; s.src[e.src] = (s.src[e.src] || 0) + 1; }
-      else if (e.k === 'gift') { s.gifts += e.n || 1; s.coins += e.coins || 0; }
-    }
-    if (!s.end && ev.length) s.end = ev[ev.length - 1].t; return s;
-  });
-});
+ipcMain.handle('history:list', () => histNames().map(n => histSummary(n.replace(/\.jsonl$/, ''))).filter(histQualifies));
 ipcMain.handle('history:get', (_e, id) => histRead(id));
-ipcMain.handle('history:delete', (_e, id) => { id = histId(id); if (!id) return false; try { fs.unlinkSync(path.join(histDir(), id + '.jsonl')); return true; } catch { return false; } });
+ipcMain.handle('history:delete', (_e, ids) => { let n = 0; for (const id of (Array.isArray(ids) ? ids : [ids])) { const x = histId(id); if (!x) continue; try { fs.unlinkSync(path.join(histDir(), x + '.jsonl')); n++; } catch { /* optional */ } } return n; });
 ipcMain.handle('history:openFolder', () => shell.openPath(histDir()));
 const kontoFile = () => path.join(userDir('konto'), 'konto.json');
 ipcMain.handle('konto:load', () => { const r = safe.readJson(kontoFile()); return r.data && typeof r.data === 'object' ? r.data : {}; });

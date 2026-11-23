@@ -19,7 +19,7 @@ const DEFAULT_TABS = [
   mkTab('titel', 'Titel und Abschluss', [['covers']]),
   mkTab('tonsprache', 'Ton und Sprache', [['music', 'sounds', 'audioout'], ['voice']]),
   mkTab('testbots', 'Test und Bots', [['test', 'showall', 'demoset'], ['bots', 'botsim', 'bottest']]),
-  mkTab('auswertung', 'Auswertung', [['fps', 'livestats', 'roses'], ['chatlog']]),
+  mkTab('auswertung', 'Auswertung', [['fps', 'livestats', 'roses'], ['chatlog', 'history2']]),
   mkTab('bilder', 'Bilder', [['cloudpics']], ['picedit']),
   mkTab('new1', '1', [['giftmon', 'konto'], ['history']])      // everything that is new is first put into the tab called "1" (there it is easy to find)
 ];
@@ -762,7 +762,7 @@ api.onCtl(m => {
   else if (m.type === 'perfTick') { const e = $('perfLive'); e.textContent = m.fps + ' Bilder/s   schlechtester Frame: ' + m.worst + ' ms   Tätigkeit: ' + m.act; e.style.color = m.fps >= 55 ? '#4be08a' : m.fps >= 30 ? '#ffd84a' : '#ff6a74'; }
   else if (m.type === 'perfReport') { api.perfSave(m.text, m.fresh).then(f => { if (f) $('perfLive').title = f; }); }
   else if (m.type === 'shown') { for (const id of m.ids || []) { const chip = entries.get(id); if (chip) { dropEntry(chip.parentElement, 1200); entries.delete(id); } } }
-  else if (m.type === 'roundEnded') { if ($('statsView').classList.contains('on')) setTimeout(refreshStats, 300); }
+  else if (m.type === 'roundEnded') { if ($('statsView').classList.contains('on')) setTimeout(refreshStats, 300); if (window.__histRefresh) setTimeout(() => window.__histRefresh(false), 1500); }
   else if (m.type === 'status') {
     lastStatusAt = Date.now(); lastStatus = m;
     if (m.ready) gameReady();      // in case this window opened after the game had already reported "ready"
@@ -1449,13 +1449,7 @@ if ($('optQuality') && api.getQuality) {
 { const x = new XMLHttpRequest(); x.open('GET', 'buildinfo.json'); x.responseType = 'json';
   x.onload = () => { const b = x.response; if (b && $('verTag')) $('verTag').textContent = 'Version ' + b.build + ' · gebaut ' + b.time; }; x.send(); }
 
-// ================= auto start switch (top, next to the loudspeaker) =================
-{
-  const b = $('hdrStart'), c = $('autoStartChk');
-  const paint = () => { b.textContent = c.checked ? '\u25B6 Auto-Start: AN' : '\u25B6 Auto-Start: AUS'; b.classList.toggle('on', c.checked); };
-  b.onclick = () => { c.checked = !c.checked; c.dispatchEvent(new Event('change', { bubbles: true })); paint(); };
-  paint(); setInterval(paint, 700);      // (the saved value arrives a moment after the start)
-}
+// (the auto start switch was removed: the program always starts in the waiting mode)
 
 // ================= extra settings sent to the game (fields with data-xo) =================
 {
@@ -1567,15 +1561,13 @@ if ($('cvEditT')) {
 // ================= overlay window: one switch in the block, one button in the header (next to the speaker) =================
 {
   const upd = o => {
-    if (!o) return; $('ovOn').checked = !!o.on; $('ovVert').checked = !!o.vertical; $('ovTop').checked = !!o.top;
-    $('ovOnT').textContent = o.on ? 'AN' : 'AUS'; $('ovVertT').textContent = o.vertical ? 'senkrecht' : 'waagerecht'; $('ovTopT').textContent = o.top ? 'AN' : 'AUS';
+    if (!o) return; $('ovOn').checked = !!o.on;
+    $('ovOnT').textContent = o.on ? 'AN' : 'AUS';
     $('hdrOv').classList.toggle('on', !!o.on);
   };
   if (api.overlayGet) {
     api.overlayGet().then(upd); if (api.onOverlayState) api.onOverlayState(upd);
     $('ovOn').onchange = async () => upd(await api.overlaySet({ on: $('ovOn').checked }));
-    $('ovVert').onchange = async () => upd(await api.overlaySet({ vertical: $('ovVert').checked }));
-    $('ovTop').onchange = async () => upd(await api.overlaySet({ top: $('ovTop').checked }));
     $('hdrOv').onclick = async () => { const o = await api.overlayGet(); upd(await api.overlaySet({ on: !o.on })); };
   } else { $('hdrOv').style.display = 'none'; }
 }
@@ -1665,10 +1657,12 @@ if ($('cvEditT')) {
   }
 }
 
-// ================= game history: the last games can be read afterwards =================
+// ================= game history: the last games can be read afterwards (the same block stands in the tab "1" and in the tab "Auswertung") =================
 {
   const SRC = { real: 'echt', bot: 'Bot', sim: 'Simulation', test: 'Test' };
-  const fmtT = t => new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const fmtT = t => new Date(t).toLocaleString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const fmtDay = t => new Date(t).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+  const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const fmtS = t => new Date(t).toLocaleTimeString('de-DE');
   const dur = (a, b) => { const s = Math.max(0, Math.round((b - a) / 1000)); return s >= 3600 ? Math.floor(s / 3600) + ' h ' + Math.floor(s % 3600 / 60) + ' min' : Math.floor(s / 60) + ' min ' + (s % 60) + ' s'; };
   const num = n => (+n || 0).toLocaleString('de-DE');
@@ -1679,64 +1673,98 @@ if ($('cvEditT')) {
     const tb = mk('tbody', t); for (const r of rows) { const row = mk('tr', tb); r.forEach((x, i) => { const td = mk('td', row, null, i >= rightFrom ? 'r' : ''); if (x && x.nodeType) td.appendChild(x); else td.textContent = x; }); } return t;
   };
   const srcCell = src => { const s = mk('span'); chip(s, src); return s; };
-  let curId = null;
-  async function loadList() {
-    const box = $('hsList'); if (!box) return; const list = await api.historyList(); box.textContent = '';
-    if (!list.length) { mk('p', box, 'Noch kein Spiel aufgezeichnet. Ein Spiel wird mit der ersten Runde angelegt.', 'hint'); $('hsDetail').textContent = ''; return; }
-    for (const s of list) {
-      const row = mk('div', box, null, 'hsrow' + (s.id === curId ? ' on' : '')); mk('b', row, fmtT(s.start));
-      mk('span', row, dur(s.start, s.end) + (s.open ? ' (nicht regulär beendet)' : '')); mk('small', row, s.rounds + ' Runden · ' + s.chat + ' Chat · ' + s.gifts + ' Geschenke · ' + num(s.coins) + ' Münzen · ' + Object.entries(s.src).map(([k, v]) => (SRC[k] || k) + ' ' + v).join(', '));
-      const del = mk('button', row, '✕', 'sec'); del.title = 'Dieses Spiel löschen'; del.onclick = async ev => { ev.stopPropagation(); if (!confirm('Dieses aufgezeichnete Spiel (' + fmtT(s.start) + ') endgültig löschen?')) return; await api.historyDelete(s.id); if (curId === s.id) { curId = null; $('hsDetail').textContent = ''; } loadList(); };
-      row.onclick = () => { curId = s.id; for (const r of box.children) r.classList.remove('on'); row.classList.add('on'); showGame(s); };
+  const roots = [...document.querySelectorAll('.hsroot')];
+  let list = [], curId = null;
+  const q = (root, k) => root.querySelector('[data-hs="' + k + '"]');
+  // the two "days" fields are one setting
+  { const main = document.querySelector('[data-xo="histDays"]'), dup = document.querySelector('[data-xo-dup="histDays"]');
+    if (main && dup) { const cp = (a, b) => { b.value = a.value; }; main.addEventListener('input', () => cp(main, dup)); dup.addEventListener('input', () => { cp(dup, main); main.dispatchEvent(new Event('change', { bubbles: true })); }); setInterval(() => { if (document.activeElement !== dup) cp(main, dup); }, 1500); } }
+  const matches = (s, w) => !w || (s.search || '').includes(w);
+  function drawList(root) {
+    const box = q(root, 'list'), w = (q(root, 'search').value || '').trim().toLowerCase(), onlyReal = q(root, 'onlyReal').checked; box.textContent = '';
+    const rows = list.filter(s => (!onlyReal || (s.src.real || 0) + (s.giftSrc.real || 0) > 0) && matches(s, w));
+    if (!list.length) { mk('p', box, 'Noch kein Spiel aufgezeichnet. Aufgezeichnet wird, sobald in einem Spiel Geschenke kamen und es eine Minute lief.', 'hint'); q(root, 'detail').textContent = ''; return; }
+    if (!rows.length) mk('p', box, 'Keine Treffer.', 'hint');
+    const days = new Map(); for (const s of rows) { const k = dayKey(s.start); if (!days.has(k)) days.set(k, []); days.get(k).push(s); }
+    let first = true;
+    for (const [k, arr] of days) {
+      const det = mk('details', box, null, 'hsday'); det.open = first || arr.some(s => s.id === curId); first = false;
+      const sm = mk('summary', det); const tot = arr.reduce((a, s) => ({ g: a.g + s.gifts, c: a.c + s.coins, r: a.r + s.rounds }), { g: 0, c: 0, r: 0 });
+      mk('b', sm, fmtDay(arr[0].start)); sm.append('  ' + arr.length + ' Spiele · ' + tot.r + ' Runden · ' + num(tot.g) + ' Geschenke · ' + num(tot.c) + ' Münzen  ');
+      const del = mk('button', sm, 'Tag löschen', 'sec hsdel'); del.onclick = async ev => { ev.preventDefault(); ev.stopPropagation(); if (!confirm('Alle ' + arr.length + ' aufgezeichneten Spiele vom ' + fmtDay(arr[0].start) + ' endgültig löschen?')) return; await api.historyDelete(arr.map(s => s.id)); refresh(true); };
+      for (const s of arr) {
+        const row = mk('div', det, null, 'hsrow' + (s.id === curId ? ' on' : '')); mk('b', row, fmtT(s.start)); mk('span', row, dur(s.start, s.end) + (s.open ? ' (läuft / nicht regulär beendet)' : ''));
+        mk('small', row, s.rounds + ' Runden · ' + s.chat + ' Chat · ' + s.gifts + ' Geschenke · ' + num(s.coins) + ' Münzen' + (s.giftSrc.real ? ' · echt ' + num(s.giftSrc.real) : '') + (s.giftSrc.bot || s.giftSrc.sim || s.giftSrc.test ? ' · Bot/Sim/Test ' + num((s.giftSrc.bot || 0) + (s.giftSrc.sim || 0) + (s.giftSrc.test || 0)) : ''));
+        const d1 = mk('button', row, '✕', 'sec'); d1.title = 'Dieses Spiel löschen'; d1.onclick = async ev => { ev.stopPropagation(); if (!confirm('Dieses aufgezeichnete Spiel (' + fmtDay(s.start) + ' ' + fmtT(s.start) + ') endgültig löschen?')) return; await api.historyDelete([s.id]); if (curId === s.id) curId = null; refresh(true); };
+        row.onclick = () => { curId = s.id; for (const r of roots) { r.querySelectorAll('.hsrow').forEach(e => e.classList.remove('on')); } showGame(s); row.classList.add('on'); };
+      }
     }
   }
   async function showGame(s) {
-    const box = $('hsDetail'); box.textContent = 'Lade ...'; const ev = await api.historyGet(s.id); box.textContent = '';
-    const chats = ev.filter(e => e.k === 'chat'), gifts = ev.filter(e => e.k === 'gift'), pts = ev.filter(e => e.k === 'pts'), rounds = ev.filter(e => e.k === 'roundEnd');
-    // overview
-    { const d = mk('details', box); d.open = true; mk('summary', d, 'Übersicht');
-      const by = {}; for (const e of chats) (by[e.src] = by[e.src] || { c: 0, g: 0, coins: 0 }).c++; for (const e of gifts) { const o = by[e.src] = by[e.src] || { c: 0, g: 0, coins: 0 }; o.g += e.n || 1; o.coins += e.coins || 0; }
-      mk('p', d, 'Dauer ' + dur(s.start, s.end) + ' · ' + s.rounds + ' Runden · ' + chats.length + ' Chat-Nachrichten · ' + s.gifts + ' Geschenke (' + num(s.coins) + ' Münzen)', 'hint');
-      table(d, ['Herkunft', 'Chat', 'Geschenke', 'Münzen'], Object.entries(by).map(([k, o]) => [srcCell(k), num(o.c), num(o.g), num(o.coins)]), 1); }
-    // gifts by kind
-    { const d = mk('details', box); mk('summary', d, 'Geschenke nach Art (' + gifts.length + ' Vorgänge)');
-      const g = new Map(); for (const e of gifts) { const o = g.get(e.gift) || { n: 0, coins: 0, src: {} }; o.n += e.n || 1; o.coins += e.coins || 0; o.src[e.src] = (o.src[e.src] || 0) + (e.n || 1); g.set(e.gift, o); }
-      const rows = [...g.entries()].sort((a, b) => b[1].coins - a[1].coins).map(([k, o]) => [k, num(o.n), num(o.coins), Object.entries(o.src).map(([s, n]) => (SRC[s] || s) + ' ' + n).join(', ')]);
-      if (rows.length) table(d, ['Geschenk', 'Anzahl', 'Münzen', 'Herkunft (Anzahl)'], rows, 1); else mk('p', d, 'Keine Geschenke in diesem Spiel.', 'hint'); }
-    // biggest givers
-    { const d = mk('details', box); mk('summary', d, 'Größte Geber');
-      const g = new Map(); for (const e of gifts) { const k = e.src + '|' + e.u, o = g.get(k) || { u: e.u, src: e.src, n: 0, coins: 0, kinds: new Map() }; o.n += e.n || 1; o.coins += e.coins || 0; o.kinds.set(e.gift, (o.kinds.get(e.gift) || 0) + (e.n || 1)); g.set(k, o); }
-      const rows = [...g.values()].sort((a, b) => b.coins - a.coins).slice(0, 20).map(o => [o.u, srcCell(o.src), num(o.n), num(o.coins), [...o.kinds.entries()].map(([k, n]) => n + '× ' + k).join(', ')]);
-      if (rows.length) table(d, ['Name', 'Herkunft', 'Anzahl', 'Münzen', 'Geschenke'], rows, 2); else mk('p', d, 'Keine Geschenke.', 'hint'); }
-    // point bookings per player
-    { const d = mk('details', box); mk('summary', d, 'Punkte-Buchungen je Spieler (wie kommen die Konten zustande?)');
-      const p = new Map(); for (const e of pts) { const o = p.get(e.key) || { u: e.u, src: e.src, sum: 0, tot: 0, list: [] }; o.sum += e.d; o.tot = e.tot; o.list.push(e); p.set(e.key, o); }
-      const all = [...p.values()].sort((a, b) => b.sum - a.sum);
-      if (!all.length) mk('p', d, 'Keine Buchungen.', 'hint');
-      for (const o of all.slice(0, 30)) {
-        const dd = mk('details', d); const sm = mk('summary', dd); sm.append(o.u + '  '); chip(sm, o.src); sm.append('  in diesem Spiel ' + (o.sum >= 0 ? '+' : '') + num(o.sum) + ', Kontostand danach ' + num(o.tot));
-        const why = new Map(); for (const e of o.list) why.set(e.why || '?', (why.get(e.why || '?') || 0) + e.d);
-        mk('p', dd, 'Zusammensetzung: ' + [...why.entries()].map(([k, v]) => k + ' ' + (v >= 0 ? '+' : '') + num(v)).join(' · '), 'hint');
-        table(dd, ['Zeit', 'Grund', 'Punkte', 'Stand'], o.list.slice(-60).map(e => [fmtS(e.t), e.why || '', (e.d >= 0 ? '+' : '') + num(e.d), num(e.tot)]), 2);
-      } }
-    // rounds
-    { const d = mk('details', box); mk('summary', d, 'Runden (' + rounds.length + ')');
-      if (!rounds.length) mk('p', d, 'Keine abgeschlossene Runde.', 'hint');
-      for (const r of rounds) mk('p', d, 'Runde ' + r.no + ' (' + fmtS(r.t) + '): Sieger ' + (r.winner || '–') + ' (' + num(r.wpts) + ' m) · Länder: ' + (r.countries || []).slice(0, 5).map(c => c.n + ' ' + num(c.pts)).join(', ') + (r.top && r.top.length ? ' · Top-Spieler: ' + r.top.slice(0, 5).map(p => p.n + ' ' + num(p.pts)).join(', ') : ''), 'hint'); }
-    // chat
-    { const d = mk('details', box); mk('summary', d, 'Chat (' + chats.length + ' Nachrichten)');
-      const sel = mk('select', d); for (const [v, t] of [['', 'alle Herkünfte'], ['real', 'nur echt'], ['bot', 'nur Bots'], ['sim', 'nur Simulation'], ['test', 'nur Test']]) { const o = mk('option', sel, t); o.value = v; }
-      const q = mk('input', d); q.placeholder = 'Name oder Text suchen'; const lst = mk('div', d, null, 'hschat');
-      const draw = () => { lst.textContent = ''; const w = q.value.trim().toLowerCase(); const rows = chats.filter(e => (!sel.value || e.src === sel.value) && (!w || (e.u + ' ' + e.text).toLowerCase().includes(w)));
-        for (const e of rows.slice(-400)) { const r = mk('div', lst); mk('i', r, fmtS(e.t)); chip(r, e.src); r.append(e.u + ': ' + e.text); if (e.res) mk('em', r, e.res); }
-        if (rows.length > 400) mk('p', lst, 'Es werden die letzten 400 von ' + rows.length + ' Treffern gezeigt.', 'hint'); if (!rows.length) mk('p', lst, 'Keine Treffer.', 'hint'); };
-      sel.onchange = draw; q.oninput = draw; draw(); }
+    const ev = await api.historyGet(s.id);
+    for (const root of roots) {
+      const box = q(root, 'detail'); box.textContent = '';
+      const chats = ev.filter(e => e.k === 'chat'), gifts = ev.filter(e => e.k === 'gift'), pts = ev.filter(e => e.k === 'pts'), rounds = ev.filter(e => e.k === 'roundEnd');
+      { const d = mk('details', box); d.open = true; mk('summary', d, 'Übersicht');
+        const by = {}; for (const e of chats) (by[e.src] = by[e.src] || { c: 0, g: 0, coins: 0 }).c++; for (const e of gifts) { const o = by[e.src] = by[e.src] || { c: 0, g: 0, coins: 0 }; o.g += e.n || 1; o.coins += e.coins || 0; }
+        mk('p', d, fmtDay(s.start) + ' ' + fmtT(s.start) + ' · Dauer ' + dur(s.start, s.end) + ' · ' + s.rounds + ' Runden · ' + chats.length + ' Chat-Nachrichten · ' + s.gifts + ' Geschenke (' + num(s.coins) + ' Münzen)', 'hint');
+        table(d, ['Herkunft', 'Chat', 'Geschenke', 'Münzen'], Object.entries(by).map(([k, o]) => [srcCell(k), num(o.c), num(o.g), num(o.coins)]), 1); }
+      { const d = mk('details', box); d.open = true; mk('summary', d, 'Geschenke: wer hat was geschenkt (' + gifts.length + ' Vorgänge)');
+        const g = new Map(); for (const e of gifts) { const k = e.src + '|' + e.u, o = g.get(k) || { u: e.u, src: e.src, n: 0, coins: 0, kinds: new Map() }; o.n += e.n || 1; o.coins += e.coins || 0; o.kinds.set(e.gift, (o.kinds.get(e.gift) || 0) + (e.n || 1)); g.set(k, o); }
+        const rows = [...g.values()].sort((a, b) => b.coins - a.coins).slice(0, 40).map(o => [o.u, srcCell(o.src), num(o.n), num(o.coins), [...o.kinds.entries()].map(([k, n]) => n + '× ' + k).join(', ')]);
+        if (rows.length) table(d, ['Name', 'Herkunft', 'Anzahl', 'Münzen', 'Geschenke'], rows, 2); else mk('p', d, 'Keine Geschenke.', 'hint'); }
+      { const d = mk('details', box); mk('summary', d, 'Geschenke nach Art');
+        const g = new Map(); for (const e of gifts) { const o = g.get(e.gift) || { n: 0, coins: 0, src: {} }; o.n += e.n || 1; o.coins += e.coins || 0; o.src[e.src] = (o.src[e.src] || 0) + (e.n || 1); g.set(e.gift, o); }
+        const rows = [...g.entries()].sort((a, b) => b[1].coins - a[1].coins).map(([k, o]) => [k, num(o.n), num(o.coins), Object.entries(o.src).map(([x, n]) => (SRC[x] || x) + ' ' + n).join(', ')]);
+        if (rows.length) table(d, ['Geschenk', 'Anzahl', 'Münzen', 'Herkunft (Anzahl)'], rows, 1); else mk('p', d, 'Keine Geschenke.', 'hint'); }
+      { const d = mk('details', box); mk('summary', d, 'Punkte-Buchungen je Spieler (wie kommen die Konten zustande?)');
+        const p = new Map(); for (const e of pts) { const o = p.get(e.key) || { u: e.u, src: e.src, sum: 0, tot: 0, list: [] }; o.sum += e.d; o.tot = e.tot; o.list.push(e); p.set(e.key, o); }
+        const all = [...p.values()].sort((a, b) => b.sum - a.sum);
+        if (!all.length) mk('p', d, 'Keine Buchungen.', 'hint');
+        for (const o of all.slice(0, 30)) {
+          const dd = mk('details', d); const sm = mk('summary', dd); sm.append(o.u + '  '); chip(sm, o.src); sm.append('  in diesem Spiel ' + (o.sum >= 0 ? '+' : '') + num(o.sum) + ', Kontostand danach ' + num(o.tot));
+          const why = new Map(); for (const e of o.list) why.set(e.why || '?', (why.get(e.why || '?') || 0) + e.d);
+          mk('p', dd, 'Zusammensetzung: ' + [...why.entries()].map(([k, v]) => k + ' ' + (v >= 0 ? '+' : '') + num(v)).join(' · '), 'hint');
+          table(dd, ['Zeit', 'Grund', 'Punkte', 'Stand'], o.list.slice(-60).map(e => [fmtS(e.t), e.why || '', (e.d >= 0 ? '+' : '') + num(e.d), num(e.tot)]), 2);
+        } }
+      { const d = mk('details', box); mk('summary', d, 'Runden (' + rounds.length + ')');
+        if (!rounds.length) mk('p', d, 'Keine abgeschlossene Runde.', 'hint');
+        for (const r of rounds) mk('p', d, 'Runde ' + r.no + ' (' + fmtS(r.t) + '): Sieger ' + (r.winner || '–') + ' (' + num(r.wpts) + ' m) · Länder: ' + (r.countries || []).slice(0, 5).map(c => c.n + ' ' + num(c.pts)).join(', ') + (r.top && r.top.length ? ' · Top-Spieler: ' + r.top.slice(0, 5).map(x => x.n + ' ' + num(x.pts)).join(', ') : ''), 'hint'); }
+      { const d = mk('details', box); mk('summary', d, 'Chat (' + chats.length + ' Nachrichten)');
+        const sel = mk('select', d); for (const [v, t] of [['', 'alle Herkünfte'], ['real', 'nur echt'], ['bot', 'nur Bots'], ['sim', 'nur Simulation'], ['test', 'nur Test']]) { const o = mk('option', sel, t); o.value = v; }
+        const qi = mk('input', d); qi.placeholder = 'Name oder Text suchen'; const lst = mk('div', d, null, 'hschat');
+        const draw = () => { lst.textContent = ''; const w = qi.value.trim().toLowerCase(); const rows = chats.filter(e => (!sel.value || e.src === sel.value) && (!w || (e.u + ' ' + e.text).toLowerCase().includes(w)));
+          for (const e of rows.slice(-400)) { const r = mk('div', lst); mk('i', r, fmtS(e.t)); chip(r, e.src); r.append(e.u + ': ' + e.text); if (e.res) mk('em', r, e.res); }
+          if (rows.length > 400) mk('p', lst, 'Es werden die letzten 400 von ' + rows.length + ' Treffern gezeigt.', 'hint'); if (!rows.length) mk('p', lst, 'Keine Treffer.', 'hint'); };
+        sel.onchange = draw; qi.oninput = draw; draw(); }
+    }
   }
-  if ($('hsRefresh')) {
-    $('hsRefresh').onclick = loadList; $('hsFolder').onclick = () => api.historyOpenFolder();
-    $('hsKontoReset').onclick = () => { if (!confirm('Alle Punkte der Spielerkonten (auch echte Zuschauer) wirklich auf 0 setzen?')) return; api.ctl({ type: 'kontoClear' }); };
-    loadList(); setInterval(() => { if (!document.hidden) loadList(); }, 30000);
+  let lastSig = '';
+  async function refresh(force) {
+    let nl; try { nl = await api.historyList(); } catch (e) { nl = []; }
+    const sig = JSON.stringify(nl.map(s => [s.id, s.end, s.gifts, s.chat])); if (sig === lastSig && force !== true) return; lastSig = sig; list = nl;
+    // the text for the search: every name and every gift of the game would need the whole file; the summary only knows the counts, so the search looks into the files once and keeps the result
+    for (const s of list) if (s.search === undefined) { s.search = ''; }
+    for (const root of roots) drawList(root);
+    const w = (roots[0] && q(roots[0], 'search').value || '').trim().toLowerCase();
+    if (w) await searchIndex();
   }
+  const cache = new Map();      // game id -> lower case text of names, gifts and chat (built on demand for the search)
+  async function searchIndex() {
+    const w = (roots.map(r => q(r, 'search').value).find(v => v && v.trim()) || '').trim().toLowerCase(); if (!w) return;
+    for (const s of list) { if (!cache.has(s.id + ':' + s.end)) { const ev = await api.historyGet(s.id); cache.set(s.id + ':' + s.end, ev.map(e => [e.u, e.text, e.gift].filter(Boolean).join(' ')).join('\n').toLowerCase()); } s.search = cache.get(s.id + ':' + s.end); }
+    for (const root of roots) drawList(root);
+  }
+  for (const root of roots) {
+    q(root, 'refresh').onclick = () => refresh(true); q(root, 'folder').onclick = () => api.historyOpenFolder();
+    q(root, 'kontoReset').onclick = () => { if (!confirm('Alle Punkte der Spielerkonten (auch echte Zuschauer) wirklich auf 0 setzen?')) return; api.ctl({ type: 'kontoClear' }); };
+    let t = null; q(root, 'search').oninput = ev => { for (const r of roots) if (r !== root) q(r, 'search').value = ev.target.value; clearTimeout(t); t = setTimeout(() => { if ((ev.target.value || '').trim()) searchIndex(); else for (const r of roots) drawList(r); }, 250); };
+    q(root, 'onlyReal').onchange = ev => { for (const r of roots) { q(r, 'onlyReal').checked = ev.target.checked; drawList(r); } };
+    q(root, 'delToday').onclick = async () => { const k = dayKey(Date.now()), ids = list.filter(s => dayKey(s.start) === k).map(s => s.id); if (!ids.length) { alert('Heute wurde noch kein Spiel aufgezeichnet.'); return; } if (!confirm(ids.length + ' aufgezeichnete Spiele von heute endgültig löschen?')) return; await api.historyDelete(ids); refresh(true); };
+    q(root, 'delOlder').onclick = async () => { const dEl = root.querySelector('[data-xo="histDays"],[data-xo-dup="histDays"]'), n = Math.max(0, +dEl.value || 0), lim = Date.now() - n * 86400000, ids = list.filter(s => s.end < lim).map(s => s.id); if (!ids.length) { alert('Es gibt keine Spiele, die älter als ' + n + ' Tage sind.'); return; } if (!confirm(ids.length + ' Spiele, die älter als ' + n + ' Tage sind, endgültig löschen?')) return; await api.historyDelete(ids); refresh(true); };
+    q(root, 'delAll').onclick = async () => { const ids = list.map(s => s.id); if (!ids.length) { alert('Es sind keine Spiele gespeichert.'); return; } if (!confirm('ALLE ' + ids.length + ' aufgezeichneten Spiele endgültig löschen? Das lässt sich nicht rückgängig machen.')) return; await api.historyDelete(ids); curId = null; refresh(true); };
+  }
+  if (roots.length) { window.__histRefresh = refresh; refresh(true); setInterval(() => { if (!document.hidden) refresh(false); }, 15000); }
 }
 
 // ================= buttons of the overlay window (only for the streamer): they act here, and the overlay shows the state =================
@@ -1750,5 +1778,5 @@ if ($('cvEditT')) {
     else if (a === 'bots' || a === 'sim') { const f = sw(a === 'bots' ? 'botsOn' : 'simOn'); if (f) { f.checked = !f.checked; f.dispatchEvent(new Event('change', { bubbles: true })); } }
   });
   let last = '';
-  setInterval(() => { const b = sw('botsOn'), s = sw('simOn'); const st = { bots: !!(b && b.checked), sim: !!(s && s.checked), demo: !!demoTimer }, j = JSON.stringify(st); if (j !== last) { last = j; try { api.overlayStates(st); } catch (e) { /* optional */ } } }, 500);
+  setInterval(() => { const b = sw('botsOn'), s = sw('simOn'); const st = { bots: !!(b && b.checked), sim: !!(s && s.checked) }, j = JSON.stringify(st); if (j !== last) { last = j; try { api.overlayStates(st); } catch (e) { /* optional */ } } }, 500);
 }

@@ -3,6 +3,34 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 23.11.2026 · Windows Build 66
+
+- **Bau und Änderungen:** Claude Code. (1) Geschenk, das ein Monster ruft: keine
+  Punkte für Konto und Land, großes Banner mit Namen des Gebers. Hinweis und Ansage
+  in der MON-Leiste waren durch die Regel „#hud.doomed .monbar“ unsichtbar und sind
+  jetzt sichtbar, früher eingeblendet. (2) Auto-Start entfernt, das Spiel startet
+  immer im Wartemodus; dort starten nur echte Zuschauer, das Testfeld oder der
+  Knopf ▶. (3) Konten von Bots, Simulation und Test beim Programmstart auf 0.
+  (4) Krone im Duell-Balken mittig. (5) Overlay: ohne Titelleiste, halb so hoch,
+  Texte Viewer/Round/Playtime, immer im Vordergrund, Doppelklick verkleinert, kein
+  Umschalter senkrecht, Demo-Knopf entfernt. (6) Spielverlauf: nur Spiele mit
+  Geschenken und mindestens 1 Minute, nach Tagen gruppiert, Suche, Löschen je Spiel,
+  Tag, älter als N Tage, alles, automatisches Aufräumen (7 Tage), derselbe Block
+  zusätzlich im Reiter Auswertung. Dateien: src/game.js, src/round.js, main.js,
+  preload.js, overlay.html, control.html, control.js.
+- **Geprüft (Testkopie, unsichtbar, stumm):** Corgi ruft den Maw, Banner und
+  Ansage sichtbar, kein Konto-Eintrag für den Geber; Krone per Pixelvergleich
+  zentriert; Overlay-Größe, Doppelklick, Verschieben; Verlauf: 5 s mit Geschenk keine
+  Datei, nach 70 s eine Datei, Liste in beiden Blöcken gleich, Suche, „Heute
+  löschen“; Konten: Bot- und Testkonten weg, echtes Konto bleibt. Nicht geprüft: Start
+  im Wartemodus (die Testkopie startet im Testmodus sofort), echter TikTok-Zuschauer,
+  Wirkung von setAlwaysOnTop('screen-saver') über Vollbildprogrammen.
+- **Status:** am gewohnten EXE-Pfad übernommen (Spiel war geschlossen), von Hand,
+  weil Spiel starten.cmd an dist-old scheitert. Fassung 65 liegt in
+  dist-sicherung-build65 (zusätzlich -build64, -build63, -build62). Installiert:
+  Build 66 (buildinfo.json und overlay.html aus dem app.asar geprüft). Das Spiel
+  wurde nicht gestartet, Sichtprüfung steht aus.
+
 ## 23.11.2026 · Windows Build 65
 
 - **Bau und Änderungen:** Claude Code. Overlay: neuer Knopf „Spiel starten“

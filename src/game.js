@@ -158,8 +158,8 @@ function summonMonster(kind, giftName) {
   let icon = ''; try { icon = drawnIconURL(kind) || ''; } catch (e) { /* emoji instead */ }
   summoning = true;
   if (hud && opts.flags.monBar) hud.setMon(mon.n, opts.mon.need);      // 1: the MON bar
-  if (giftName !== null) setTimeout(() => { if (same() && hud) hud.monHint([{ icon, emoji: '\u{1F47E}', gift: giftEmoji(giftName || '') }]); }, 1700);      // 2: the gift with the monster (not when it was bought with points)
-  setTimeout(() => { if (same() && hud) hud.monAnn((MON_TITLE[kind] || 'The monster') + ' is being summoned!'); sfx('point'); }, 3300);      // 3: the announcement
+  if (giftName !== null) setTimeout(() => { if (same() && hud) hud.monHint([{ icon, emoji: '\u{1F47E}', gift: giftEmoji(giftName || '') }]); }, 1100);      // 2: the gift with the monster (not when it was bought with points)
+  setTimeout(() => { if (same() && hud) hud.monAnn((MON_TITLE[kind] || 'The monster') + ' is being summoned!'); sfx('point'); }, 2600);      // 3: the announcement
   setTimeout(() => { summoning = false; if (hud) hud.monAnn(null); }, 5300);
   setTimeout(() => { if (same()) doom(kind); }, 5500);
   return true;
@@ -168,7 +168,7 @@ function monsterGiftCheck(g) {
   const name = String(g.gift || '').toLowerCase(); if (!name) return false;
   for (let i = 1; i <= 3; i++) {
     const want = String(opts.x['monGift' + i + 'Name'] || '').trim().toLowerCase(), kind = opts.x['monGift' + i + 'Kind'];
-    if (want && kind && kind !== 'off' && name.includes(want)) return summonMonster(kind, want) || true;
+    if (want && kind && kind !== 'off' && name.includes(want)) { const ok = summonMonster(kind, want); if (ok) { g._summoned = true; g._kind = kind; } return ok || true; }
   }
   return false;
 }
@@ -184,16 +184,18 @@ const round = { state: 'loading', endsAt: 0, resultsUntil: 0, lastTick: -1, star
 // ---- player accounts: every viewer (and bot) has an account with points: gifts, correct country names; points are spent with the chat words (santa, monster) ----
 const acct = new Map(), kontoRound = new Set(), kontoWarn = new Map(); let acctT = 0, topT = 0;
 // ---- game history: everything that happens in a game is written down (chat, gifts, point bookings, rounds), also of the bots and the viewer simulation (marked), so that it can be read afterwards ----
-const hist = { id: null, buf: [], byMsg: new Map() };
+const hist = { id: null, buf: [], byMsg: new Map(), t0: 0, gifts: 0, live: false };      // a game is only kept when gifts were given AND it ran at least a minute (until then everything waits in memory)
+const HIST_MIN_MS = 60000;
 const srcOfKey = k => /^\d{5,}$/.test(String(k)) ? 'real' : /^bot-\d+$/.test(String(k)) ? 'bot' : 'test';
 const srcOfMsg = m => (m.bot || m.demo) ? 'bot' : m.sim ? 'sim' : (m.uid && /^\d{5,}$/.test(String(m.uid))) ? 'real' : 'test';
-function histEv(e) { if (!hist.id) return e; e.t = Date.now(); hist.buf.push(e); if (hist.buf.length >= 40) histFlush(false); return e; }
+function histCheck() { if (hist.id && !hist.live && hist.gifts > 0 && Date.now() - hist.t0 >= HIST_MIN_MS) hist.live = true; }
+function histEv(e) { if (!hist.id) return e; e.t = Date.now(); if (e.k === 'gift') hist.gifts++; if (hist.buf.length < 30000) hist.buf.push(e); histCheck(); if (hist.live && hist.buf.length >= 40) histFlush(false); return e; }
 function histFlush(sync) {
-  if (!hist.id || !hist.buf.length) return; const b = hist.buf; hist.buf = [];
+  histCheck(); if (!hist.id || !hist.live || !hist.buf.length) return; const b = hist.buf; hist.buf = [];
   try { if (sync && api.historyAppendSync) api.historyAppendSync(hist.id, b); else if (api.historyAppend) api.historyAppend(hist.id, b); } catch (e) { /* optional */ }
 }
-function histBegin() { if (hist.id) return; hist.id = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19); hist.buf = []; hist.byMsg.clear(); histEv({ k: 'start' }); histFlush(false); }
-function histEnd() { if (!hist.id) return; histEv({ k: 'end' }); histFlush(true); hist.id = null; }
+function histBegin() { if (hist.id) return; hist.id = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19); hist.buf = []; hist.byMsg.clear(); hist.t0 = Date.now(); hist.gifts = 0; hist.live = false; histEv({ k: 'start' }); }
+function histEnd() { if (!hist.id) return; histEv({ k: 'end' }); histFlush(true); hist.id = null; hist.buf = []; hist.live = false; }
 setInterval(() => histFlush(false), 5000);
 try { window.addEventListener('beforeunload', () => histFlush(true)); window.addEventListener('pagehide', () => histFlush(true)); } catch (e) { /* no window */ }
 const kOn = () => opts.x.kontoOn !== false;
@@ -441,7 +443,7 @@ async function handleMessage(m, real = false) {
   if (hist.id && m.text != null) { const e = histEv({ k: 'chat', u: String(m.user || ''), src: srcOfMsg(m), text: String(m.text).slice(0, 200) }); if (m.id) { hist.byMsg.set(m.id, e); if (hist.byMsg.size > 300) hist.byMsg.delete(hist.byMsg.keys().next().value); } }
   if (real || m.boost || m.sim) bot.noteReal();      // a real viewer (or the test field, or the viewer simulation) writes: the bots step back
   if (isPaused() || editing || warmMode) { report(m.id, 'paused'); return; }
-  if (standbyOn && !m.bot && globe && findCountry(m.text)) { carry.push({ ...m, uid: String(m.uid || m.user || '?') }); startRound(true); return; }      // waiting for the start: the first valid country name (chat, test field or demo) starts the game and counts as the first point
+  if (standbyOn && (real || m.boost) && !m.bot && !m.sim && !m.demo && globe && findCountry(m.text)) { carry.push({ ...m, uid: String(m.uid || m.user || '?') }); startRound(true); return; }      // waiting for the start: the first valid country name (chat, test field or demo) starts the game and counts as the first point
   if (round.state !== 'play' || round.doomed) {
     // result screen: plain names do not count, but a viewer who gave a gift gets the country shown at the start of the next round
     const key = String(m.uid || m.user || '?'), c2 = (round.state === 'results' || round.state === 'over') && (gifters.has(key) || gifters.has('n:' + m.user)) && globe && findCountry(m.text);
@@ -734,7 +736,7 @@ function endLikeWait() {
   const cv = $('hud').querySelector('.cv'); if (cv) cv.style.transition = 'opacity 2.2s ease';      // the picture fades out slowly, the globe appears behind it
   round.holdUntil = performance.now() + 4000; round.showAt = performance.now() + 8000; hud.hideCover();
   const no = round.no;
-  setTimeout(() => { if (round.no !== no || likeWait) return; if (cv) cv.style.transition = ''; coverKind = ''; if (opts.x.autoStart !== true && !(window.api && window.api.testMode)) { standby(); return; } startRound(true); }, 2300);      // then a normal start with "LET'S GO"
+  setTimeout(() => { if (round.no !== no || likeWait) return; if (cv) cv.style.transition = ''; coverKind = ''; if (!(window.api && window.api.testMode)) { standby(); return; } startRound(true); }, 2300);      // then a normal start with "LET'S GO"
 }
 /** everything that is going on is stopped and the game starts from the very beginning: the title picture (and the wait for likes, when it is switched on) comes first */
 function restartGame() {
@@ -933,7 +935,7 @@ async function start() {
     fx.update(now);
   }
   requestAnimationFrame(frame);
-  try { api.kontoLoad().then(o => { for (const [k, v] of Object.entries(o || {})) if (v && Number.isFinite(+v.pts)) acct.set(k, { n: String(v.n || 'Viewer'), pts: Math.round(+v.pts), last: v.last || 0 }); kontoPush(); }).catch(() => {}); } catch (e) { /* optional */ }
+  try { api.kontoLoad().then(o => { let dropped = 0; for (const [k, v] of Object.entries(o || {})) if (v && Number.isFinite(+v.pts)) { if (!isRealKey(k)) { dropped++; continue; } acct.set(k, { n: String(v.n || 'Viewer'), pts: Math.round(+v.pts), last: v.last || 0 }); } if (dropped) kontoSaveSoon(); kontoPush(); }).catch(() => {}); } catch (e) { /* optional */ }
   api.ctl({ type: 'ready', load: Math.round(performance.timeOrigin) });      // (the number tells the settings window which load of the game page this is)
 }
 
@@ -970,6 +972,12 @@ function giftEvent(kind) {
 }
 async function onGiftInner(g) {
   if (g.uid && g.uid !== 'test') gifters.add(String(g.uid)); if (g.user) gifters.add('n:' + g.user);
+  if (g._summoned) {      // the gift was used up by calling the monster: no points for the account or a country, and a big banner says who called it
+    histEv({ k: 'cmd', u: String(g.user || ''), src: g.sim ? 'sim' : g.test ? srcOfKey(kKey(g.uid, g.user)) : 'real', kind: 'gift-monster:' + (g._kind || ''), cost: 0 });
+    if (hud) { const avatar = g.avatar ? await avatarFor({ avatar: g.avatar }) : null, coins = Math.max(1, (Number(g.diamonds) || 1) * Math.max(1, Number(g.count) || 1));
+      hud.banner({ kind: 'thanks', small: 'SUMMONED ' + String(MON_TITLE[g._kind] || 'THE MONSTER').toUpperCase(), text: String(g.user || 'Viewer').slice(0, Math.max(1, +opts.x.nameLenThanks || 16)), icon: { avatar, name: g.user }, gift: { emoji: giftEmoji(g.gift), tier: 5, line: g.gift + (g.count > 1 ? ' \u00D7' + g.count : '') + '  \u00B7  ' + coins.toLocaleString('en') + ' coins', pts: 'the gift called the monster' }, ms: 5200 }); }
+    return;
+  }
   const isRose = /rose/i.test(String(g.gift || ''));
   let roseTo = '';
   lastAward = null; if (opts.flags.roseBonus) roseTo = awardRose(g);      // (in every state: outside a running round the points go into the account for the next round)
@@ -1344,7 +1352,7 @@ async function runWarmupInner(auto) {
   if (ok) { say(STEPS.length, 'Fertig nach ' + secs + ' Sekunden', 100); if (!auto) await wait(1400); }
   hud.warmPanel(null); warmMode = false;
   if (auto) { hud.hideCover(); coverKind = ''; }
-  if (ok && auto && opts.x.autoStart !== true && !(window.api && window.api.testMode)) { skipTitleOnce = true; standby(); api.ctl({ type: 'warmDone', ms: Math.round(performance.now() - t0), auto: !!auto, secs: +secs, laps: lap, mons: monLap, cut: over() }); }      // (auto start is off: after the optimisation run the game waits for the first country name)
+  if (ok && auto && !(window.api && window.api.testMode)) { skipTitleOnce = true; standby(); api.ctl({ type: 'warmDone', ms: Math.round(performance.now() - t0), auto: !!auto, secs: +secs, laps: lap, mons: monLap, cut: over() }); }      // (auto start is off: after the optimisation run the game waits for the first country name)
   else if (ok) { skipTitleOnce = auto; startRound(); api.ctl({ type: 'warmDone', ms: Math.round(performance.now() - t0), auto: !!auto, secs: +secs, laps: lap, mons: monLap, cut: over() }); }
 }
 /** the user's own pictures for the wheel icons (DOOM tab) */

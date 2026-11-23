@@ -9,6 +9,12 @@ Quelle: `git log` (176 Commits, 16.11.2026 bis 22.11.2026), Branch `main`. Neues
 - Prüfberichte: `pruefung/Pruefbericht-2026-11-19.md`, `pruefbericht/Pruefbericht_2026-11-22.md`, `…_Behebung.md`.
 
 ## 23.11.2026
+- **Monster per Geschenk:** Ruft ein Geschenk (z. B. der Corgi) sofort ein Monster, bekommt der Spender dafür keine Punkte mehr (weder Konto noch Land). Ein großes Banner zeigt, wer das Monster gerufen hat. Hinweis „Monster = Geschenk“ und die rote Ansage „… is being summoned!“ waren bisher unsichtbar und sind jetzt zu sehen, etwas früher.
+- **Start immer im Wartemodus:** Der Schalter „Auto-Start“ ist weg. Das Spiel beginnt, wenn ein echter Zuschauer einen Ländernamen schreibt, über das Testfeld oder mit ▶ im Overlay. Bots, Simulation und Demo starten es nicht.
+- **Bot-, Simulations- und Testkonten** werden bei jedem Programmstart auf 0 gesetzt. Echte Zuschauer behalten ihre Punkte.
+- **Overlay:** schlanke Leiste ohne Titel, halb so hoch, „Viewer / Round / Playtime“, immer im Vordergrund. Doppelklick auf die Leiste verkleinert sie auf den Lampen-Bereich, ein weiterer Doppelklick stellt sie wieder her. Der Umschalter waagerecht/senkrecht und der Demo-Knopf sind entfernt.
+- **Krone im Duell-Balken** sitzt jetzt in der Mitte zwischen oberem und unterem Rand.
+- **Spielverlauf überarbeitet:** Es werden nur Spiele aufgezeichnet, in denen Geschenke gegeben wurden und die mindestens eine Minute liefen. Die Liste ist nach Tagen gruppiert (je Tag Summen), hat Suche und Filter „nur echte Zuschauer“ und ist auch im Reiter „Auswertung“ zu finden. Löschen: einzelnes Spiel, ganzer Tag, älter als N Tage, alles; Spiele älter als N Tage (Standard 7) werden von selbst gelöscht.
 - **Overlay: Spiel starten und Demo:** Zwei neue Knöpfe im Overlay: ▶ startet eine neue Runde (im Wartemodus also das Spiel), 🎭 schaltet die Demo-Zuschauer an und aus. Das Pause-Symbol ist grün, solange eine Runde läuft, grau im Wartemodus (noch keine Runde, auch keine Bots) und rot, wenn das Spiel angehalten ist.
 - **Knöpfe im Meldungs-Overlay (nur für dich):** Das Overlay hat vier runde Symbol-Knöpfe: Zuschauer-Simulation, Bots, Pause/Weiter und „Runde beenden“. Grün heißt an bzw. läuft, rot aus bzw. angehalten, jeder Klick wechselt. Das Overlay ist für Bildschirm- und Fensteraufnahmen unsichtbar (Inhaltsschutz), im Stream erscheinen die Knöpfe also nicht.
 - **Kleine Schalter im Einstellungsfenster:** Die großen Schiebeschalter sind jetzt kleine runde Symbole: grünes Häkchen = an, rotes Kreuz = aus. Ein Klick wechselt.

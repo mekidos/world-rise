@@ -1,6 +1,6 @@
 # World Rise – Aktuelle Übergabe
 
-- **Neu von Claude Code (Build 65).** Overlay-Knöpfe: Spiel starten, Demo, Simulation, Bots, Pause (drei Zustände), Runde beenden (overlay.html, main.js ov:act/ov:states, control.js). Build 65 liegt am gewohnten Pfad, Rückfälle: dist-sicherung-build64, -build63, -build62. dist-old ist weiter nicht verschiebbar (Zugriff verweigert), Spiel starten.cmd bricht deshalb ab: von Hand prüfen, mit Rückfrage beim Benutzer. Offen: Sichtprüfung im echten Spiel (Spielverlauf Build 63, Overlay-Knöpfe Build 64/65).
+- **Neu von Claude Code (Build 66).** Monster-Geschenk ohne Punkte plus Banner und sichtbare MON-Ansage, Start immer im Wartemodus (kein Auto-Start), Bot/Test-Konten beim Start auf 0, Krone im Duell mittig, schlankes Overlay (Doppelklick, Vordergrund), Spielverlauf nur mit Geschenken und ≥ 1 Minute, nach Tagen, Suche, Löschen, zweiter Block in Auswertung. Build 66 liegt am gewohnten Pfad, Rückfälle: dist-sicherung-build65, -64, -63, -62. dist-old ist weiter nicht verschiebbar (Zugriff verweigert), Spiel starten.cmd bricht deshalb ab. Offen: Sichtprüfung im echten Spiel (Wartemodus beim Start, Overlay, Monster-Banner, Verlauf), Vordergrund über Vollbild.
 
 Stand 23.11.2026 · Claude Code
 
