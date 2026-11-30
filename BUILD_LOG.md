@@ -24,7 +24,8 @@ den tatsächlichen Prüf- und Übernahmestand nachtragen.
   `WR_NOSTART=1`; die Sicherungsrotation lief diesmal ohne Fehler (nach dem Neustart
   des PCs ist `dist-old` wieder frei). Rückfall: `dist-old` = Build 106. Installiert:
   Build 107 (buildinfo.json und game.bundle.js aus dem app.asar geprüft). Das Spiel
-  wurde nicht gestartet.
+  wurde nicht gestartet. Danach auf Wunsch des Benutzers 31 alte Ordner
+  `dist-sicherung-*` gelöscht (rund 17 GB), die letzten zwei bleiben.
 
 ## 27.11.2026 · Windows Build 106
 
