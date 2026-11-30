@@ -914,15 +914,15 @@ async function start() {
 
   const hudClasses = $('hud').classList;
   let prev = performance.now();
-  let frameErrs = 0, lastDraw = 0, slowMs = 0, fastMs = 0, lite = false;
-  /** adaptive quality (optional): the frame rate stays under 40 for 3 seconds -> light mode (no clouds, no extra ground detail); over 55 for 10 seconds -> normal again */
+  let frameErrs = 0, lastDraw = 0, slowMs = 0, fastMs = 0, liteLvl = 0;
+  /** adaptive quality (optional), in two steps: the frame rate stays under 40 for 3 seconds -> step 1 (no clouds, no extra ground detail, 80 % resolution); still too slow for another 3 seconds -> step 2 (64 % resolution); over 55 for 10 seconds -> one step back */
   function adaptive(rawMs) {
-    if (!opts.x.adaptive) { if (lite) { lite = false; globe.setLite(false); } slowMs = fastMs = 0; return; }
+    if (!opts.x.adaptive) { if (liteLvl) { liteLvl = 0; globe.setLite(0); } slowMs = fastMs = 0; return; }
     if (rawMs > 1500) return;
     // (a single hitch only takes a little off the fast time, it does not start the 10 seconds over)
     if (rawMs > 25) { slowMs += rawMs; fastMs = Math.max(0, fastMs - rawMs * 3); } else if (rawMs < 18.2) { fastMs += rawMs; slowMs = Math.max(0, slowMs - rawMs); } else { slowMs = Math.max(0, slowMs - rawMs * 0.5); }
-    if (!lite && slowMs > 3000) { lite = true; globe.setLite(true); slowMs = 0; }
-    else if (lite && fastMs > 10000) { lite = false; globe.setLite(false); fastMs = 0; }
+    if (liteLvl < 2 && slowMs > 3000) { liteLvl++; globe.setLite(liteLvl); slowMs = 0; fastMs = 0; }
+    else if (liteLvl > 0 && fastMs > 10000) { liteLvl--; globe.setLite(liteLvl); fastMs = 0; slowMs = 0; }
   }
   // one failing frame must never stop the game for good: the next frame is always scheduled, and the error is reported (red entry in the settings protocol)
   let soundOnlyOn = false, soundOnlyNote = null;

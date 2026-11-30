@@ -1,5 +1,9 @@
 # CHANGELOG – World Rise
 
+## 30.11.2026 · Build 107
+- **Weniger Grafikspeicher bei der Siegerehrung:** Die großen Siegerflaggen bleiben nur noch für die letzten 6 Siegerländer im Speicher der Grafikkarte (vorher wuchs er mit jedem neuen Siegerland). In einer Messung mit 90 verschiedenen Siegern stieg die Zahl der Texturen vorher weiter an, jetzt bleibt sie flach.
+- **Adaptive Qualität in zwei Stufen (Schalter „adaptive“, weiter standardmäßig aus):** Wird das Spiel zu langsam, schaltet es zuerst Wolken und Bodendetail ab und senkt die Auflösung auf 80 %; bleibt es zu langsam, auf 64 %. Bei guter Bildrate geht es stufenweise zurück.
+
 ## 27.11.2026 · Build 106
 
 Der Sprachtest speichert fertige Abschnitte. Nach einem Fehler kann die Erzeugung beim fehlenden Abschnitt fortgesetzt werden, auch nach einem Neustart.

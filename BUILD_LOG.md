@@ -3,6 +3,29 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 30.11.2026 · Windows Build 107
+
+- **Bau und Änderungen:** Claude Code, auf Wunsch des Benutzers nach einem fremden
+  Leistungsbericht (Datei „WORLD RISE FEHLER.txt“, 10 Befunde, nachgeprüft). (1) Große
+  Siegerflaggen (1024 px, ca. 4 MB je Stück) werden auf die letzten 6 begrenzt; ältere
+  werden freigegeben (`src/globe.js: flagTexture`, `hiFlags`). (2) Adaptive Qualität
+  hat zwei Stufen: Stufe 1 wie bisher (ohne Wolken und Bodendetail, 80 % Auflösung),
+  Stufe 2 zusätzlich 64 %; Rückweg stufenweise (`src/globe.js: setLite(level)`,
+  `src/game.js: adaptive`, Text in `control.html`). Der Schalter „adaptive“ bleibt
+  standardmäßig aus. Weitere Befunde (Labels, Sterne, Wolken-Aufräumen,
+  GPU-Speicherabfrage) stimmen nicht oder sind erledigt und wurden nicht geändert.
+- **Geprüft (Testkopie, unsichtbar, stumm):** Messung mit 90 verschiedenen
+  Siegerflaggen nach dem Vorladen: vorher 200 auf 371 Texturen und weiter steigend,
+  nachher 185 auf 286 und flach. Stufen: 1080x1920 (0), 864x1536 (1), 691x1229 (2),
+  zurück stufenweise, `true/false` wie bisher. Nicht geprüft: das automatische Umschalten
+  durch echte niedrige Bildraten (nur die Stufen von Hand), echter GPU-Speicher (die
+  unsichtbare Testkopie meldet ihn nicht sinnvoll).
+- **Status:** am gewohnten EXE-Pfad übernommen mit `Spiel starten.cmd` und
+  `WR_NOSTART=1`; die Sicherungsrotation lief diesmal ohne Fehler (nach dem Neustart
+  des PCs ist `dist-old` wieder frei). Rückfall: `dist-old` = Build 106. Installiert:
+  Build 107 (buildinfo.json und game.bundle.js aus dem app.asar geprüft). Das Spiel
+  wurde nicht gestartet.
+
 ## 27.11.2026 · Windows Build 106
 
 Codex. Sprachtest speichert erfolgreich erzeugte Abschnitte und setzt bei Fehlern fort. Änderungen in voice.js, control.js und control.html. Isoliertes Paket dist-pruefung-build106 getestet: erzwungener Fehler bei Teil 16 nach drei Versuchen, 15 Teile dauerhaft gespeichert, kein unvollständiger Ton; nach Programmneustart nur Teile 16–20 erzeugt, Gesamtton und Replay an das Spiel übergeben. Test mit künstlichem Sprachserver und getrennten Daten; echter VibeVoice-Hörtest offen. Nach Schließen von World Rise am normalen EXE-Pfad installiert. Build 105 gesichert unter dist-sicherung-build105-vor106, Paket-Hash und installierte Buildnummer geprüft.

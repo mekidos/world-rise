@@ -328,6 +328,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
 
   const lightDir = { value: new THREE.Vector3(0, 0, 1) };
   const politic = { value: 0 }, satU = { value: 1 };
+  let liteLevel = 0;      // 0 = normal, 1 = light mode, 2 = lighter still (smaller picture)
   const timeU = { value: 0 }, liteU = { value: 0 };      // liteU: light mode (adaptive quality)
   const nightSun = { value: new THREE.Vector3(1, 0.25, 0).normalize() }, nightAmt = { value: 0 }, sparkleU = { value: 0 };
   const extras = { night: false, moon: false, sats: false, sun: false };
@@ -490,7 +491,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   const CITY_DEPTH = 0.07;
 
   /** flag of a country as a texture (drawn from the flag file; fun countries get an invented flag) */
-  const flagCache = new Map();
+  const flagCache = new Map(), hiFlags = [];      // hiFlags: the keys of the big (winner) flags in the order they were made
+  const HI_FLAGS_KEEP = 6;      // of the big flags (about 4 MB each) only the last ones stay; older ones are given back (the small flags of the globe stay)
   function flagTexture(c, w = 256) {
     const key = c.id + ':' + w;
     if (flagCache.has(key)) return flagCache.get(key);
@@ -513,6 +515,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       } else resolve(null);
     });
     flagCache.set(key, p);
+    if (w >= 1024) { hiFlags.push(key); while (hiFlags.length > HI_FLAGS_KEEP) { const old = hiFlags.shift(), pr = flagCache.get(old); flagCache.delete(old); if (pr) pr.then(t => { try { if (t) t.dispose(); } catch (e) { /* already gone */ } }); } }
     return p;
   }
   /** Fits the flag to where the land really is (not to the outer box), so every stripe gets a fair share of the country. */
@@ -2619,7 +2622,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     /** light mode: no clouds and no extra ground detail (switched on by the game when the frame rate drops) */
     setRenderScale(value, force = false) {
       selectedScale = +value === 75 ? 0.75 : 1;
-      const q = Q * selectedScale * (liteU.value ? 0.8 : 1);
+      const q = Q * selectedScale * (liteLevel === 2 ? 0.64 : liteLevel === 1 ? 0.8 : 1);      // adaptive quality: step 1 = 80 %, step 2 = 64 % of the chosen resolution
       const width = Math.round(RENDER_W * q), height = Math.round(RENDER_H * q);
       if (!force && width === RW && height === RH) return false;
       RW = width; RH = height;
@@ -2646,7 +2649,9 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       this.setRenderScale(selectedScale * 100, true);
     },
     setGolemSquash(value) { const n = Number(value); golemStrength = Number.isFinite(n) ? Math.max(0, Math.min(100, n)) / 100 : 0.5; },
-    setLite(on) { liteU.value = on ? 1 : 0; this.setRenderScale(selectedScale * 100); },
+    /** level: 0 / false = normal, 1 / true = light mode (no clouds, no extra ground detail, 80 % resolution), 2 = additionally 64 % resolution */
+    setLite(level) { liteLevel = level === true ? 1 : level === false ? 0 : Math.max(0, Math.min(2, (+level) | 0)); liteU.value = liteLevel > 0 ? 1 : 0; this.setRenderScale(selectedScale * 100); },
+    liteLevel: () => liteLevel,
     isLite: () => liteU.value === 1,
     /** loads the flags of all countries in the background (a little at a time, never during a flight), so the first approach to a country does not stutter */
     /** compiles the programs of all hidden objects (monsters, stations, explosion ...) and draws them once, so nothing has to be prepared when they appear for the first time */
