@@ -1,6 +1,6 @@
 // Speech output (experiment): talks to a local VibeVoice-Realtime server (ws://127.0.0.1:3000/stream, 24 kHz mono PCM16) and hands the sound to the game window.
 // Everything is kept in this one file; main.js only calls init() and greet().
-const fs = require('fs'), path = require('path'), cp = require('child_process'), safe = require('./safefile.js');
+const fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto'), safe = require('./safefile.js');
 let H = null;      // { cfg(), toGame(), send(), dir(name), countries() }
 const RATE = 24000, MAX_QUEUE = 6;
 function logLine(s) { try { const f = path.join(H.dir('stimme'), 'protokoll.txt'); try { fs.mkdirSync(path.dirname(f), { recursive: true }); } catch { /* exists */ } try { if (fs.statSync(f).size > 2e6) fs.renameSync(f, f + '.alt'); } catch { /* new file */ } fs.appendFileSync(f, new Date().toLocaleString('de-DE') + '  ' + s + '\n'); } catch { /* optional */ } }
@@ -12,7 +12,7 @@ let known = null, knownTimer = null;      // every name that ever played (kept i
 function cleanName(n, block) {
   let s = String(n || '').normalize('NFKC').replace(/_/g, ' ').replace(/[^A-Za-z0-9\u00C0-\u017F .'-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 20).trim();
   if (!/[A-Za-z\u00C0-\u017F]/.test(s)) return '';
-  const words = String(block || '').split(/[\n,;]+/).map(w => w.trim().toLowerCase()).filter(Boolean), low = s.toLowerCase();
+  const words = [], low = s.toLowerCase();
   if (words.some(w => low.includes(w))) return '';
   return s;
 }
@@ -36,22 +36,22 @@ function generate(text, tries = 2, key, ov) {
       const limit = Math.max(8, text.split(/\s+/).length * 1.2) * 48000;      // (a sentence much longer than it should be: the model ran away; it is thrown away and the server is told to stop)
       let got = 0;
       ws.onmessage = ev => { if (typeof ev.data !== 'string') { const b = Buffer.from(ev.data); got += b.length; parts.push(b); if (got > limit) { parts = []; H.send('voice-status', 'Satz verworfen: das Modell hat sich verlaufen (zu lang)'); end(null); } } };
-      ws.onerror = () => end(parts.length ? Buffer.concat(parts) : null);
-      ws.onclose = ev => { if (ev.code === 1013 && tries > 0 && !parts.length) { done = true; genActive = Math.max(0, genActive - 1); clearTimeout(timer); setTimeout(() => generate(text, tries - 1, key, ov).then(resolve), 1200); } else end(parts.length ? Buffer.concat(parts) : null); };
+      ws.onerror = () => end(ov && ov.strictClose ? null : (parts.length ? Buffer.concat(parts) : null));
+      ws.onclose = ev => { if (ev.code === 1013 && tries > 0 && !parts.length) { done = true; genActive = Math.max(0, genActive - 1); clearTimeout(timer); setTimeout(() => generate(text, tries - 1, key, ov).then(resolve), 1200); } else if (ov && ov.strictClose && ev.code !== 1000 && ev.code !== 1005) end(null); else end(parts.length ? Buffer.concat(parts) : null); };
     } catch { end(null); }
   });
 }
 const hash = s => { let h = 5381; for (const ch of String(s)) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0; return h.toString(36); };
-const tplA = () => String(opts().voiceGreetA || 'Hi there, {name}.'), tplB = () => String(opts().voiceGreetB || 'Great to see you, thank you for being here.');      // (the two halves of the greeting can be changed in the settings)
+const tplA = () => String('Hi there, {name}.'), tplB = () => String('Great to see you, thank you for being here.');      // (the two halves of the greeting can be changed in the settings)
 const gkey = n => 'g1-' + hash(n ? tplA() : 'nf') + '-' + (n ? n.toLowerCase().replace(/[^a-z0-9À-ſ]+/g, '_') : 'newfriend');      // (the first half is kept per name and wording: the same name is instant the next time)
 const slug = n => n.toLowerCase().replace(/[^a-z0-9\u00C0-\u017F]+/g, '_');
 const BACK_TPL = 'Welcome back, {name}!\nHey {name}, great to have you back!\n{name} is back, let us go!';
-const backList = () => { const l = String(opts().voiceBackTpl || BACK_TPL).split(/\r?\n/).map(x => x.trim()).filter(x => /\{name\}/i.test(x)); return l.length ? l : BACK_TPL.split('\n'); };
+const backList = () => { const l = String(BACK_TPL).split(/\r?\n/).map(x => x.trim()).filter(x => /\{name\}/i.test(x)); return l.length ? l : BACK_TPL.split('\n'); };
 const backKey = (tpl, n) => 'g3-' + hash(tpl) + '-' + slug(n);
 const backParts = (tpl, n) => [{ text: tpl.replace(/\{name\}/gi, n), key: backKey(tpl, n) }];
 const COUNTRY_TPL = 'And the country is {country}.';
 /** the sentences for a country name: one per line in the settings; the game takes one of them each time (a mixture) */
-const tplList = () => { const l = String(opts().voiceCountryTpl || '').split(/\r?\n/).map(x => x.trim()).filter(x => /\{country\}/i.test(x)); return l.length ? l : [COUNTRY_TPL]; };
+const tplList = () => { const l = String('').split(/\r?\n/).map(x => x.trim()).filter(x => /\{country\}/i.test(x)); return l.length ? l : [COUNTRY_TPL]; };
 const countryText = (name, tpl) => (tpl || tplList()[0]).replace(/\{country\}/gi, name);
 const countryKey = (id, tpl) => { const t = tpl || tplList()[0]; return t === COUNTRY_TPL ? 'c-' + id : 'c-' + hash(t) + '-' + id; };      // (with the standard sentence the sounds that already exist are used)
 const lastTpl = {};
@@ -61,7 +61,7 @@ const cacheFile = (key, test) => path.join(test ? testDir() : H.dir('stimme'), (
 const readCache = (key, test) => { try { const b = fs.readFileSync(cacheFile(key, test)); return b.length ? b : null; } catch { return null; } };
 const writeCache = (key, pcm, test) => { try { fs.mkdirSync(test ? testDir() : H.dir('stimme'), { recursive: true }); const f = cacheFile(key, test), tmp = f + '.tmp'; fs.writeFileSync(tmp, pcm); fs.renameSync(tmp, f); } catch { /* the saved sounds are optional */ } };      // (helper file + rename: a program that ends in the middle of writing leaves no cut-off sound that counts as finished)
 /** sound in the first 50 ms: speech starts later, this is the short music the model sometimes makes at the very beginning */
-const strictK = () => ({ strict: 1.0, normal: 1.25, loose: 1.8 }[opts().voiceStrict] || 1.8);      // (how much a sound may be disturbed before it counts as flawed: loose is the standard)
+const strictK = () => 1.25;      // (how much a sound may be disturbed before it counts as flawed: loose is the standard)
 function leadNoise(pcm) { const n = Math.min(1200, Math.floor(pcm.length / 2)); if (n < 600) return false; let s = 0; for (let i = 0; i < n; i++) { const v = pcm.readInt16LE(i * 2); s += v * v; } return Math.sqrt(s / n) > 400 * strictK(); }
 /** finds what does not belong in a speech sound: noise or music at the start, background noise between the words, a click or a cut-off at the end; returns the reason, or '' when it is clean */
 function badSound(pcm) {
@@ -225,7 +225,7 @@ function libList(kind, names) {
     const ch = readChoices(), bad = nameBad(), core = (Array.isArray(names) ? names : []).map(String), extra = readExtra().filter(x => !core.some(c => c.toLowerCase() === x.toLowerCase()));
     return core.concat(extra).map(n => { const nm = cleanName(n, opts().voiceBlock) || String(n), ms = [1, 2, 3].map(k => { const p = botVarRead(nm, k); return p ? msOf(p) : 0; }); return { id: String(n), text: String(n), use: true, chosen: ch[slug(nm)] || 0, ms, bad: [1, 2, 3].map(k => bad[slug(nm) + '_' + k] || ''), fixedText: !extra.includes(n), custom: extra.includes(n) }; });
   }
-  const idx = libRead(kind); return idx.rows.map(r => ({ id: r.id, text: r.text, use: !!r.use, chosen: r.chosen || 0, ms: libMs(kind, r.id), bad: [1, 2, 3].map(k => (r.bad && r.bad[k]) || '') }));
+  const idx = libRead(kind); return idx.rows.map(r => ({ id: r.id, text: r.text, use: !!r.use, chosen: r.chosen || 0, ms: libMs(kind, r.id), weight: Math.max(1, Math.min(100, Number(r.weight) || 100)), tour: !!r.tour, bad: [1, 2, 3].map(k => (r.bad && r.bad[k]) || '') }));
 }
 /** makes ONE variant of one row (k = 1..3); with a flaw after three tries the least bad one is kept and marked */
 async function libMakeOne(kind, id, k) {
@@ -241,7 +241,7 @@ async function libMakeOne(kind, id, k) {
     try { fs.mkdirSync(libDir(kind), { recursive: true }); fs.writeFileSync(libFile(kind, id, k), g.pcm); } catch { return { ok: false, msg: 'Konnte nicht speichern.' }; }
     const idx = libRead(kind), r = idx.rows.find(x => x.id === id); if (r) { r.bad = r.bad || {}; r.bad[k] = g.why || ''; if (!r.chosen) { r.chosen = k; r.use = true; } else if (r.chosen === k) r.chosen = k; libWrite(kind, idx); }
   }
-  libMem[kind] = null; return { ok: true, why: g.why || '', ms: msOf(g.pcm) };
+  clearLibMem(kind); return { ok: true, why: g.why || '', ms: msOf(g.pcm) };
 }
 async function libMissing(kind, names, only, badOnly) {
   const tok = ++libTok, rows = libList(kind, names).filter(r => String(r.text).trim() && (!only || r.id === only)), todo = []; for (const r of rows) for (let k = 1; k <= 3; k++) if (badOnly ? !!r.bad[k - 1] : !r.ms[k - 1]) todo.push([r.id, k]);
@@ -265,7 +265,51 @@ function libPlayRow(kind, id, k) {
 }
 function libChooseRow(kind, id, k) {
   if (kind === 'name') { const nm = cleanName(id, opts().voiceBlock) || String(id), p = botVarRead(nm, k); if (!p) return fail('Diese Variante gibt es nicht.'); writeCache(nameKey4(nm), p, true); writeChoice(nm, k); return { ok: true }; }
-  const idx = libRead(kind), r = idx.rows.find(x => x.id === id); if (!r || !libPcm(kind, id, k)) return fail('Diese Variante gibt es nicht.'); r.chosen = k; r.use = true; libWrite(kind, idx); libMem[kind] = null; return { ok: true };
+  const idx = libRead(kind), r = idx.rows.find(x => x.id === id); if (!r || !libPcm(kind, id, k)) return fail('Diese Variante gibt es nicht.'); r.chosen = k; r.use = true; libWrite(kind, idx); clearLibMem(kind); return { ok: true };
+}
+// Country-name variants are stored separately; existing standalone cn-* recordings remain usable as variant 1.
+const countryVariantDir = () => path.join(H.dir('stimme'), 'laender-varianten');
+const countryChoicesFile = () => path.join(countryVariantDir(), 'auswahl.json');
+const countryChoices = () => readObj(countryChoicesFile());
+const countryById = id => { try { return H.countries().find(c => String(c.id) === String(id)); } catch { return null; } };
+const countryVariantFile = (id, k) => path.join(countryVariantDir(), String(id).replace(/[^A-Za-z0-9_-]/g, '_') + '_' + k + '.pcm');
+function countryVariantPcm(id, k) {
+  if (!countryById(id) || ![1, 2, 3].includes(+k)) return null;
+  try { const b = fs.readFileSync(countryVariantFile(id, k)); if (b.length) return b; } catch { /* no variant file */ }
+  return +k === 1 ? readCache(countryNameKey(id)) : null;
+}
+function countrySelected(id) {
+  const ch = countryChoices()[String(id)];
+  return ch && countryVariantPcm(id, +ch) ? +ch : countryVariantPcm(id, 1) ? 1 : 0;
+}
+function countryVariantList() {
+  let countries = []; try { countries = H.countries(); } catch { /* no country data */ }
+  return countries.map(c => ({ id:String(c.id), name:String(c.name), chosen:countrySelected(c.id), ms:[1,2,3].map(k => { const pcm = countryVariantPcm(c.id, k); return pcm ? msOf(pcm) : 0; }) }));
+}
+function countryVariantChoose(id, k) {
+  if (!countryVariantPcm(id, k)) return fail('Diese Variante ist noch nicht vorhanden.');
+  const ch = countryChoices(); ch[String(id)] = +k;
+  try { fs.mkdirSync(countryVariantDir(), { recursive:true }); safe.writeJson(countryChoicesFile(), ch); } catch (e) { return fail('Auswahl konnte nicht gespeichert werden.'); }
+  return { ok:true };
+}
+async function countryVariantMake(id, k) {
+  const c = countryById(id); k = +k; if (!c || ![1,2,3].includes(k)) return fail('Land oder Variante ungültig.');
+  const result = await gen2(c.name + '.', countryNameKey(c.id), null, (a, why) => libSend({ countryMaking:{id:c.id,k}, attempt:a, why }));
+  if (!result.pcm || !result.pcm.length) return fail('Der Sprachserver hat keinen Ton geliefert.');
+  try { fs.mkdirSync(countryVariantDir(), { recursive:true }); const dest = countryVariantFile(c.id,k), tmp = dest + '.tmp'; fs.writeFileSync(tmp,result.pcm); fs.renameSync(tmp,dest); } catch (e) { return fail('Die Aufnahme konnte nicht gespeichert werden.'); }
+  if (!countrySelected(c.id)) { const saved = countryVariantChoose(c.id,k); if (!saved.ok) return saved; }
+  return { ok:true, ms:msOf(result.pcm), why:result.why || '' };
+}
+async function countryVariantsMissing() {
+  const token = ++libTok, rows = countryVariantList(), todo = [];
+  for (const r of rows) for (let k=1;k<=3;k++) if (!r.ms[k-1]) todo.push([r.id,k]);
+  if (!todo.length) return {ok:true,made:0};
+  if (!(await module.exports.check(8000)).ok) return fail('Der Sprachserver ist nicht erreichbar.');
+  pauseFill = true; let made = 0;
+  try { await waitFree(); for (let i=0;i<todo.length;i++) { if (token!==libTok) return {ok:true,made,cancelled:true};
+    libSend({countryProgress:{i:i+1,total:todo.length,id:todo[i][0],k:todo[i][1]}});
+    const r=await countryVariantMake(todo[i][0],todo[i][1]); if (!r.ok) return {ok:false,msg:r.msg,made}; made++;
+  } return {ok:true,made}; } finally { pauseFill=false; }
 }
 /** plays a random combination like the game: introduction + name + closing sentence */
 async function libCompose(names) {
@@ -333,13 +377,16 @@ async function work() {
   while (queue.length || bg.length) {
     const it = queue.length ? queue.shift() : bg.shift();
     if (it.kind === 'country' && Date.now() - it.at > 5000) continue;      // (a country name that is no longer on the screen is not spoken any more)      // it.parts: the pieces of one sentence; each is sent as soon as it is ready (the first one starts to play while the next is made)
+    const grouped = [];
     for (const p of it.parts) {
       let pcm = null; try { pcm = await partPcm(p, it.silent ? (+opts().voiceTakes || 3) : 1); } catch { pcm = null; }
       if (it.silent) continue;      // (only made in advance and saved)
       if (it.kind === 'country' && Date.now() - it.at > 6000) break;
-      if (pcm && pcm.length) { pcm = finishPcm(pcm); H.toGame('ctl', { type: 'voice', kind: it.kind || '', mark: p.mark || null, pcm, rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); H.send('voice-status', 'gesprochen: ' + p.text + (p.fromCache ? ' (aus dem Speicher)' : '')); }
+      if (pcm && pcm.length && (it.kind === 'botGreeting' || it.kind === 'botCountryParts' || it.kind === 'countryParts')) { grouped.push(finishPcm(pcm)); continue; }
+      if (pcm && pcm.length) { pcm = finishPcm(pcm); H.toGame('ctl', { type: 'voice', kind: it.kind || '', mark: p.mark || null, countryToken: it.countryToken, pcm, rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); H.send('voice-status', 'gesprochen: ' + p.text + (p.fromCache ? ' (aus dem Speicher)' : '')); }
       else { H.send('voice-status', 'Kein Ton vom Sprachserver (läuft er? Adresse stimmt?)'); break; }
     }
+    if ((it.kind === 'botGreeting' || it.kind === 'botCountryParts' || it.kind === 'countryParts') && grouped.length) H.toGame('ctl', { type: 'voice', kind: it.kind === 'botGreeting' ? 'botGreeting' : it.kind === 'countryParts' ? 'country' : 'botCountry', countryToken: it.countryToken, pcm: Buffer.concat(grouped), rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) });
   }
   busy = false;
 }
@@ -364,20 +411,15 @@ function noteName(raw) {
   return isNew;
 }
 /** a name of a bot or of the viewer simulation (a test of this speech system): once per name; the sound is made in advance (and spoken, when switched on) and kept in the folder stimme/test */
-const botSeen = new Set(), simSeen = new Set(); let lastSim = 0;
-function botName(raw) {
+const botSeen = new Set(), simSeen = new Set(), botThanksSeen = new Set(); let lastSim = 0;
+function botName(raw, isBot = false) {
   if (!H) return false; const o = opts();
+  if (isBot && !o.botsOn) return false;
   const n = cleanName(raw, o.voiceBlock), k = n.toLowerCase(); if (!n) return false;
-  // a brand new follower is simulated: the greeting is made LIVE (nothing is taken from the saved sounds, nothing is saved), at most every few seconds like real followers; this shows whether the game stutters meanwhile
-  if (o.voiceBotsFollow && !simSeen.has(k) && Date.now() - lastSim >= Math.max(3, +o.voiceBotsFollowSec || 15) * 1000) {
-    simSeen.add(k); lastSim = Date.now(); H.send('voice-status', 'Simulierter neuer Follower: ' + n);
-    H.send('voice-log', { kind: 'trigger', name: n });      // (the settings window writes it into the list with the time)
-    if (o.voiceBotsMark !== false) H.toGame('ctl', { type: 'voiceMark', kind: 'trigger', name: n });      // (a short tick in the game: the moment the bot wrote)
-    say(greetParts(n).map(p => (p.nameKey ? { text: p.text, key: null, live: true, mark: { sim: true, name: n } } : p)), 'greet');
-  }
+  if (isBot && o.voiceBotThanks && !botThanksSeen.has(k) && module.exports.followThanks(true, n)) { botThanksSeen.add(k); H.send('voice-status', 'Folgen-Dank für Bot: ' + n); }
   if (!o.voiceBots || botSeen.has(k)) return false; botSeen.add(k);
   const p = greetParts(n), pi = p.indexOf(nameOf(p)); p[pi] = { ...p[pi], test: true };
-  if (o.voiceBotsSpeak) return say(p, 'greet');
+  if (o.voiceBotsSpeak) return say(p, 'botGreeting');
   if (bg.length < 60 && !readCache(p[pi].key, true)) { bg.push({ parts: [p[pi]], silent: true }); work(); }
   return true;
 }
@@ -392,8 +434,8 @@ async function testClear(withVariants) {
   if (!withVariants) restoreChosen();
   return n;
 }
-let idle = false, filling = false, stopT = null;
-const voiceOn = () => { const o = opts(); return !!(o.voiceFollow || o.voiceCountries || o.voiceBots || o.voiceBotsFollow || o.voiceBack); };
+let idle = false, idleKnown = false, filling = false, stopT = null;
+const voiceOn = () => { const o = opts(); return !!(o.voiceFollow || o.voiceCountries || o.voiceThanksFollow || o.voiceBots || o.voiceBack); };
 /** a throw-away sentence: the first request after the start is slow (the model wakes up), so it is asked once beforehand */
 let pinged = 0;
 function ping() { if (!voiceOn() || Date.now() - pinged < 120000) return; pinged = Date.now(); generate('Hello there, how are you today?').then(p => H.send('voice-status', p ? 'Sprachserver aufgewärmt' : 'Sprachserver nicht erreichbar')); }
@@ -417,18 +459,19 @@ async function idleFill() {
     if (made) H.send('voice-status', 'Im Wartezustand vorab erzeugt: ' + made + ' Töne');
   } finally { filling = false; }
 }
-function say(parts, kind) {
+function say(parts, kind, countryToken) {
   const cachedAll = parts.every(p => p.pcm || (p.key && readCache(p.key, p.test)));
   if (queue.length >= MAX_QUEUE || (kind === 'country' && (queue.length >= (cachedAll ? 3 : 2) || (busy && !cachedAll)))) return false;      // (a country name that is already saved is cheap: it is not dropped only because the server is busy)      // (nothing piles up: when it is too much, the new one is dropped)
   { const fx = parts.find(p => p.fixed); if (kind === 'greet' && parts.length > 1 && fx && fx.key && !readCache(fx.key)) queue.push({ parts: [fx], silent: true }); }      // (the fixed half is not saved yet: it is made first, so there is no gap later)
-  queue.push({ parts, kind, at: Date.now() }); work(); return true;
+  queue.push({ parts, kind, countryToken, at: Date.now() }); work(); return true;
 }
 // ---- the sound library: rows of texts with three recorded variants each (introductions, closing sentences, country introductions; the bot names live in their own files) ----
-const LIB = { intro: { max: 30, key: 'g1-x' }, outro: { max: 10, key: 'g2-x' }, cintro: { max: 10, key: 'c-x' } };
+const LIB = { intro: { max: 30, key: 'g1-x' }, outro: { max: 10, key: 'g2-x' }, cintro: { max: 10, key: 'c-x' }, follow: { max: 10, key: 'f-x' } };
 const LIB_DEFAULTS = {
   intro: ['Hi there,', 'Hey there,', 'Welcome,', 'Hello and welcome,', 'Great to see you,', 'Hi friend,', 'Look who is here,', 'Welcome to the game,', 'Nice to meet you,', 'Hello,'],
   outro: ['Great to see you, thank you for being here.', 'Welcome to the game, have fun.', 'So glad you joined us today.', 'Thanks for being here, good luck.'],
-  cintro: ['And the country is', 'Now we are looking at', 'Here comes', 'Next stop is']
+  cintro: ['And the country is', 'Now we are looking at', 'Here comes', 'Next stop is'],
+  follow: ['Thank you for following the channel!', 'Thanks for the follow, welcome to the game!', 'Welcome aboard, and thanks for following!', 'Thanks for joining the channel!', 'Thank you for following and supporting the stream!']
 };
 const libDir = kind => path.join(H.dir('stimme'), 'bausteine', kind);
 const libIdx = kind => path.join(libDir(kind), 'index.json');
@@ -447,41 +490,59 @@ const libFile = (kind, id, k) => path.join(libDir(kind), id + '_' + k + '.pcm');
 const libPcm = (kind, id, k) => { try { const b = fs.readFileSync(libFile(kind, id, k)); return b.length ? b : null; } catch { return null; } };
 const libMs = (kind, id) => [1, 2, 3].map(k => { const p = libPcm(kind, id, k); return p ? msOf(p) : 0; });
 /** the sounds the game may use: rows that are switched on and have a chosen variant */
-function libChosen(kind) {
+function libChosen(kind, scene = 'points') {
   let idx; try { idx = libRead(kind); } catch { return []; } const out = [];
-  for (const r of idx.rows) { if (!r.use || !r.chosen) continue; const p = libPcm(kind, r.id, r.chosen); if (p) out.push({ id: r.id, label: r.text, pcm: p }); }
+  for (const r of idx.rows) { if (!(scene === 'tour' && kind === 'cintro' ? r.tour : r.use) || !r.chosen) continue; const p = libPcm(kind, r.id, r.chosen); if (p) out.push({ id: r.id, label: r.text, pcm: p, weight: Math.max(1, Math.min(100, Number(r.weight) || 100)) }); }
   return out;
 }
 const libMem = {};
-function libChosenCached(kind) { let st = null; try { st = fs.statSync(libIdx(kind)).mtimeMs; } catch { return []; } const m = libMem[kind]; if (m && m.st === st && Date.now() - m.at < 5000) return m.list; const list = libChosen(kind); libMem[kind] = { st, at: Date.now(), list }; return list; }
-const introLoad = kind => libChosenCached(kind === 'country' ? 'cintro' : 'intro');
+function libChosenCached(kind, scene = 'points') { const key = kind + ':' + scene; let st = null; try { st = fs.statSync(libIdx(kind)).mtimeMs; } catch { return []; } const m = libMem[key]; if (m && m.st === st && Date.now() - m.at < 5000) return m.list; const list = libChosen(kind, scene); libMem[key] = { st, at: Date.now(), list }; return list; }
+const clearLibMem = kind => { delete libMem[kind + ':points']; delete libMem[kind + ':tour']; };
+const introLoad = (kind, scene = 'points') => libChosenCached(kind === 'country' ? 'cintro' : 'intro', scene);
 const outroOn = () => opts().voiceIntroOn !== false && libChosenCached('outro').length > 0;
 const outroPick = () => { const l = libChosenCached('outro'); return l.length ? l[Math.floor(Math.random() * l.length)].pcm : null; };
 const tailPart = () => (outroOn() ? { text: '(Schlusssatz)', pcm: outroPick(), fixed: true } : tail());
-const introCount = kind => { try { return introLoad(kind).length; } catch { return 0; } };
-const introOn = kind => opts().voiceIntroOn !== false && introCount(kind) > 0;
-const introPick = kind => { const l = introLoad(kind); return l.length ? l[Math.floor(Math.random() * l.length)].pcm : null; };
+const introCount = (kind, scene) => { try { return introLoad(kind, scene).length; } catch { return 0; } };
+const introOn = (kind, scene) => opts().voiceIntroOn !== false && introCount(kind, scene) > 0;
+function weightedPick(rows, random = Math.random) { if (!rows.length) return null; let n = random() * rows.reduce((sum, r) => sum + r.weight, 0); for (const r of rows) { n -= r.weight; if (n < 0) return r; } return rows[rows.length - 1]; }
+const introPick = (kind, scene = 'points') => { const l = introLoad(kind, scene); if (!l.length) return null; const pick = kind === 'country' ? weightedPick(l) : l[Math.floor(Math.random() * l.length)]; return pick.pcm; };
 const nameKey4 = n => 'g4-' + slug(n);
 const countryNameKey = id => 'cn-' + id;
-const greetParts = n => (n && introOn('greet') ? [{ text: '(Einleitung)', pcm: introPick('greet') }, { text: n + '!', key: nameKey4(n), nameKey: true }, tailPart()] : n ? [{ text: tplA().replace(/\{name\}/gi, n), key: gkey(n), nameKey: true }, tailPart()] : [{ text: 'Hi friend, great to see you!', key: gkey('') }]);
+const greetParts = n => {
+  if (!n) return [{ text: 'Hi friend, great to see you!', key: gkey('') }];
+  const o = opts(), parts = [];
+  if (o.voicePartIntro !== false && introOn('greet')) parts.push({ text: '(Einleitung)', pcm: introPick('greet') });
+  const useName = o.voicePartIntro === false || introOn('greet');
+  parts.push(useName ? { text: n + '!', key: nameKey4(n), nameKey: true } : { text: tplA().replace(/\{name\}/gi, n), key: gkey(n), nameKey: true });
+  if (o.voicePartOutro !== false) parts.push(tailPart());
+  return parts;
+};
 const nameOf = ps => ps.find(p => p.nameKey) || ps[0];
 // ---- the speech server (a Python program of its own) can be started and stopped from the settings ----
-let srv = null, srvWatch = null;      // srv: the process that was started from here
+let srv = null, srvWatch = null;
+let srvState = { state: 'off', since: 0, message: '' };
+function reportSrv(state, message = '') { srvState = { state, since: state === 'starting' ? (srvState.state === 'starting' ? srvState.since : Date.now()) : 0, message }; if (H) H.send('voice-server-state', srvState); }
+// srv is the process that was started here.
 const serverDir = () => { const o = String(opts().voiceServerDir || '').trim(); return o || path.resolve(H.base(), '..', 'VibeVoice'); };
 async function serverUp() { return (await module.exports.check()).ok; }
-async function serverStart() {
-  if (await serverUp()) return { ok: true, msg: 'Der Sprachserver läuft schon.' };
+let serverStarting = null, serverGeneration = 0, autoRetryTimer = null, autoRetries = 0;
+function retryAutoServer() { clearTimeout(autoRetryTimer); if (!opts().voiceServerAuto || autoRetries >= 3) return; const gen=serverGeneration; autoRetryTimer=setTimeout(() => { if (gen !== serverGeneration || !opts().voiceServerAuto || srv) return; autoRetries++; serverStart().catch(()=>{}); }, 5000); }
+function serverStart() { if (serverStarting) return serverStarting; reportSrv('starting'); const gen = serverGeneration; serverStarting = serverStartImpl(gen).then(r => { if (!r.ok && gen === serverGeneration) reportSrv('error', r.msg); return r; }).catch(e => { if (gen === serverGeneration) reportSrv('error', e.message); throw e; }).finally(() => { serverStarting = null; }); return serverStarting; }
+async function serverStartImpl(gen) {
+  const up = await serverUp(); if (gen !== serverGeneration) return { ok: false, msg: 'Start abgebrochen.' };
+  if (up) { autoRetries = 0; reportSrv('on'); return { ok: true, msg: 'Der Sprachserver läuft schon.' }; }
   if (srv) return { ok: true, msg: 'Der Sprachserver wird gerade gestartet ...' };
   const dir = serverDir(), py = path.join(dir, '.venv', 'Scripts', 'python.exe'), script = path.join(dir, 'demo', 'vibevoice_realtime_demo.py');
   if (!fs.existsSync(py) || !fs.existsSync(script)) return { ok: false, msg: 'Server nicht gefunden in: ' + dir + ' (Ordner „VibeVoice“ mit .venv)' };
   let port = '3000'; try { port = new URL(base().replace(/^ws/, 'http')).port || '3000'; } catch { /* default */ }
   let out = 'ignore'; try { out = fs.openSync(path.join(dir, 'server.log'), 'w'); } catch { /* no log */ }
   srv = cp.spawn(py, [script, '--model_path', 'microsoft/VibeVoice-Realtime-0.5B', '--device', 'cuda', '--port', port], { cwd: dir, windowsHide: true, stdio: ['ignore', out, out] });
-  srv.on('exit', () => { srv = null; H.send('voice-status', 'Der Sprachserver wurde beendet'); });
-  srv.on('error', e => { srv = null; H.send('voice-status', 'Der Sprachserver ließ sich nicht starten: ' + (e && e.message || e)); });
+  const child = srv;
+  child.on('exit', () => { if (srv !== child) return; srv = null; if (srvState.state !== 'error') reportSrv('off', 'Der Sprachserver wurde beendet'); H.send('voice-status', 'Der Sprachserver wurde beendet'); retryAutoServer(); });
+  child.on('error', e => { if (srv !== child) return; srv = null; reportSrv('error', e && e.message || String(e)); H.send('voice-status', 'Der Sprachserver ließ sich nicht starten: ' + (e && e.message || e)); retryAutoServer(); });
   H.send('voice-status', 'Sprachserver startet, das Modell wird geladen (2 bis 3 Minuten beim ersten Mal) ...');
   clearInterval(srvWatch); let n = 0;
-  srvWatch = setInterval(async () => { n++; if (!srv) { clearInterval(srvWatch); return; } if (await serverUp()) { clearInterval(srvWatch); H.send('voice-status', 'Sprachserver läuft'); ping(); } else if (n > 100) { clearInterval(srvWatch); H.send('voice-status', 'Der Sprachserver antwortet nach 5 Minuten noch nicht (siehe VibeVoice\\server.log)'); } else if (n % 5 === 0) H.send('voice-status', 'Sprachserver startet ... (' + n * 3 + ' s)'); }, 3000);
+  srvWatch = setInterval(async () => { n++; if (!srv) { clearInterval(srvWatch); return; } if (await serverUp()) { clearInterval(srvWatch); autoRetries = 0; reportSrv('on'); H.send('voice-status', 'Sprachserver läuft'); ping(); } else if (n > 100) { clearInterval(srvWatch); reportSrv('error', 'Der Sprachserver antwortet nach 5 Minuten noch nicht'); H.send('voice-status', 'Der Sprachserver antwortet nach 5 Minuten noch nicht (siehe VibeVoice\\server.log)'); } else if (n % 5 === 0) H.send('voice-status', 'Sprachserver startet ... (' + n * 3 + ' s)'); }, 3000);
   return { ok: true, msg: 'Sprachserver wird gestartet ...' };
 }
 /** the python process that listens on the server port (also when the server was started by hand): only a python program is ever ended */
@@ -494,23 +555,71 @@ function pidOnPort(port) {
 }
 const serverPort = () => { try { return new URL(base().replace(/^ws/, 'http')).port || '3000'; } catch { return '3000'; } };
 function serverStop() {
-  clearInterval(srvWatch); let did = false;
+  serverGeneration++; clearTimeout(autoRetryTimer); autoRetries=0; reportSrv('off'); clearInterval(srvWatch); let did = false;
   if (srv && srv.pid) { try { cp.spawnSync('taskkill', ['/PID', String(srv.pid), '/T', '/F'], { windowsHide: true }); } catch { /* gone */ } srv = null; did = true; }
   const pid = pidOnPort(serverPort()); if (pid) { try { cp.spawnSync('taskkill', ['/PID', pid, '/T', '/F'], { windowsHide: true }); did = true; } catch { /* gone */ } }
   return did ? { ok: true, msg: 'Sprachserver beendet.' } : { ok: false, msg: 'Es läuft kein Sprachserver (auf Port ' + serverPort() + ').' };
 }
+let freeVoiceLast = null;
+const freeVoiceMemory = new Map();
+function freeVoiceCacheKey(text) {
+  const settings = opts();
+  return crypto.createHash('sha256').update(JSON.stringify({version:1, text, voice:settings.voiceName || '', quality:quality('free-text').name, server:base(), serverDir:settings.voiceServerDir || ''})).digest('hex');
+}
+function freeVoiceCacheFile(key) { return path.join(H.dir('stimme'), 'freitext-abschnitte', key + '.pcm'); }
+function freeVoiceCacheRead(key) {
+  const memory = freeVoiceMemory.get(key); if (memory) return memory;
+  try { const pcm = fs.readFileSync(freeVoiceCacheFile(key)); if (pcm.length >= 2 && pcm.length % 2 === 0) { freeVoiceMemory.set(key, pcm); return pcm; } } catch { /* no saved section */ }
+  return null;
+}
+function freeVoiceCacheWrite(key, pcm) {
+  freeVoiceMemory.set(key, pcm);
+  const file = freeVoiceCacheFile(key), temp = file + '.' + process.pid + '.tmp';
+  try {
+    fs.mkdirSync(path.dirname(file), {recursive:true});
+    if (fs.existsSync(file) && fs.statSync(file).size >= 2) return true;
+    fs.writeFileSync(temp, pcm);
+    fs.renameSync(temp, file);
+    return true;
+  } catch {
+    try { fs.unlinkSync(temp); } catch { /* no temporary file */ }
+    return false;
+  }
+}
+// Keep every word in order while limiting each synthesis request to a short utterance.
+function freeVoiceSegments(text) {
+  const sentences = [];
+  const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, {granularity:'sentence'}) : null;
+  for (const paragraph of text.split(/\r?\n+/)) {
+    const line = paragraph.trim(); if (!line) continue;
+    if (segmenter) sentences.push(...Array.from(segmenter.segment(line), item => item.segment.trim()).filter(Boolean));
+    else sentences.push(...(line.match(/[^.!?]+(?:[.!?]+|$)/g) || [line]).map(item => item.trim()).filter(Boolean));
+  }
+  const result = [];
+  for (const sentence of sentences) {
+    let current = '', count = 0;
+    for (const word of sentence.split(/\s+/).filter(Boolean)) {
+      if (word.length > 120) throw new Error('Ein Wort ist länger als 120 Zeichen. Bitte kürze es für die Sprachausgabe.');
+      if (current && (count >= 8 || current.length + word.length + 1 > 75)) { result.push(current); current = ''; count = 0; }
+      current += (current ? ' ' : '') + word; count++;
+    }
+    if (current) result.push(current);
+  }
+  return result;
+}
 module.exports = {
-  makeSound, score, analyze, serverStart, serverStop, serverStopQuiet() { try { if (srv || pidOnPort(serverPort())) serverStop(); } catch { /* quitting */ } }, serverStartedHere: () => !!srv,
+  makeSound, score, analyze, _weightedPick: weightedPick, serverStart, serverStop, serverState: () => ({ ...srvState }), serverStopQuiet() { try { if (srv || pidOnPort(serverPort())) serverStop(); } catch { /* quitting */ } }, serverStartedHere: () => !!srv,
   /** at the start of the program: the server is started when the speech output is on (switch in the settings) */
-  autoStart() { const o = opts(); if (o.voiceServerAuto && (o.voiceFollow || o.voiceCountries)) serverStart(); },
+  autoStart() { const o = opts(); if (o.voiceServerAuto) serverStart().then(r => { if (!r.ok) H.send('voice-status', r.msg); }).catch(e => H.send('voice-status', 'Sprachserver-Autostart fehlgeschlagen: ' + e.message)); },
   /** a line for the log file stimme/protokoll.txt (so a test can be evaluated afterwards) */
   note(text) { logLine(text); },
   init(h) { H = h; { const send0 = H.send; H.send = (c, d) => { try { if (c === 'voice-status') logLine(String(d)); else if (c === 'voice-log') logLine('[' + d.kind + '] ' + (d.name || d.text || '') + (d.sec ? '  ' + d.sec.toFixed(1) + ' s' : '')); } catch { /* the log is optional */ } return send0(c, d); }; logLine('=== Programmstart ==='); } setTimeout(() => { try { module.exports.autoStart(); } catch { /* optional */ } }, 4000); setTimeout(() => { try { ping(); warm(); } catch { /* optional */ } }, 8000); },
   /** the game says: nothing is going on (title picture, optimisation run, waiting for the first country name) or a game runs again */
   setIdle(on) {
     if (!on && idle) { gameStart = Date.now(); seenGame.clear(); backWait.clear(); }      // (the waiting state ends: a new game begins)
-    idle = !!on; const o = opts();
-    if (idle) { clearTimeout(stopT); if (o.voiceServerWaitingOnly && voiceOn()) serverStart(); try { ping(); } catch { /* optional */ } idleFill(); }
+    idle = !!on; idleKnown = true; const o = opts();
+    if (o.voiceServerAuto) { clearTimeout(stopT); if (!srv && !serverStarting) module.exports.autoStart(); }
+    else if (idle) { clearTimeout(stopT); if (o.voiceServerWaitingOnly && voiceOn()) serverStart().then(r => { if (!r.ok) H.send('voice-status', r.msg); }).catch(e => H.send('voice-status', 'Sprachserver konnte nicht starten: ' + e.message)); try { ping(); } catch { /* optional */ } idleFill(); }
     else if (o.voiceServerWaitingOnly) { clearTimeout(stopT); stopT = setTimeout(() => { if (!idle) { const r = serverStop(); if (r.ok) H.send('voice-status', 'Spiel läuft: der Sprachserver wurde beendet (gibt Grafikspeicher frei)'); } }, 6000); }
   },
   warm, noteName, botName, testInfo, testClear, _badSound: badSound, _analyze: analyze, _trim: trimSilence,
@@ -557,23 +666,79 @@ module.exports = {
     }
     return say(parts, 'greet');
   },
+  /** a real TikTok follow: speak one of the selected, saved thank-you variants */
+  followThanks(bot = false, name = '') {
+    const o = opts(); if ((!bot && o.voiceThanksFollow === false) || o.voiceIntroOn === false) return false;
+    const rows = libChosenCached('follow'); if (!rows.length) return false;
+    const pick = rows[Math.floor(Math.random() * rows.length)], parts = [];
+    if (bot && name) {
+      const n = cleanName(name, o.voiceBlock), choice = readChoices()[slug(n)], pcm = choice && botVarRead(n, choice);
+      if (pcm) parts.push({ text: n, pcm });
+      else H.send('voice-status', 'Kein ausgewählter Namens-Ton für Bot ' + n + '; Folgen-Dank wird ohne Namen abgespielt.');
+    }
+    parts.push({ text: pick.label, pcm: pick.pcm });
+    logLine('Follower-Dank' + (bot && name ? ' für ' + name : '') + ': ' + pick.label);
+    if (bot) return say([{ text: name + ': ' + pick.label, pcm: Buffer.concat(parts.map(p => finishPcm(p.pcm))) }], 'botThanks');
+    return say(parts, 'greet');
+  },
+  freeSpeak(text) {
+    const sentence = String(text || '').trim();
+    if (!sentence || sentence.length > 1000) return Promise.resolve({ok:false, message:'Bitte einen Text mit höchstens 1000 Zeichen eingeben.'});
+    return libRun(async () => {
+      pauseFill = true;
+      try {
+        let parts;
+        try { parts = freeVoiceSegments(sentence); } catch (error) { return {ok:false, message:error.message}; }
+        if (!parts.length) return {ok:false, message:'Bitte zuerst einen Text eingeben.'};
+        const keys = parts.map(freeVoiceCacheKey);
+        const cached = keys.map(freeVoiceCacheRead);
+        if (cached.some(pcm => !pcm)) {
+          const check = await module.exports.check(5000);
+          if (!check.ok) return {ok:false, resume:true, message:'Sprachserver nicht erreichbar. Bereits erzeugte Abschnitte bleiben erhalten. Bitte Server starten und weiter versuchen.'};
+          await waitFree();
+          if (genActive > 0) return {ok:false, resume:true, message:'Der Sprachserver ist noch beschäftigt. Bereits erzeugte Abschnitte bleiben erhalten. Bitte weiter versuchen.'};
+        }
+        const sounds = []; let unsaved = false, reused = 0;
+        for (let i = 0; i < parts.length; i++) {
+          if (freeVoiceCacheKey(parts[i]) !== keys[i]) return {ok:false, resume:true, message:'Stimme oder Server wurde geändert. Bitte erneut auf „Weiter erzeugen“ klicken.'};
+          let pcm = cached[i] || freeVoiceCacheRead(keys[i]);
+          if (pcm) { reused++; H.send('voice-free-progress', {current:i + 1, total:parts.length, cached:true}); }
+          else {
+            for (let attempt = 1; attempt <= 3 && !pcm; attempt++) {
+              H.send('voice-free-progress', {current:i + 1, total:parts.length, attempt});
+              pcm = await generate(parts[i], 2, 'free-text', {strictClose:true});
+              if (!pcm && attempt < 3) await new Promise(resolve => setTimeout(resolve, 1500));
+            }
+            if (freeVoiceCacheKey(parts[i]) !== keys[i]) return {ok:false, resume:true, message:'Stimme oder Server wurde geändert. Bitte erneut auf „Weiter erzeugen“ klicken.'};
+            if (!pcm || !pcm.length) return {ok:false, resume:true, message:'Teil ' + (i + 1) + ' von ' + parts.length + ' konnte auch nach drei Versuchen nicht erzeugt werden. Bereits erzeugte Abschnitte bleiben ' + (unsaved ? 'bis zum Schließen des Spiels' : 'gespeichert') + '. Klicke auf „Weiter erzeugen“.'};
+            if (!freeVoiceCacheWrite(keys[i], pcm)) unsaved = true;
+          }
+          if (sounds.length) sounds.push(Buffer.alloc(Math.round(RATE * 0.2) * 2));
+          sounds.push(trimSilence(pcm));
+        }
+        freeVoiceLast = Buffer.concat(sounds);
+        playPcm(freeVoiceLast);
+        return {ok:true, parts:parts.length, reused, unsaved};
+      } finally { pauseFill = false; }
+    });
+  },
+  freeReplay() {
+    if (!freeVoiceLast) return {ok:false, message:'Bitte zuerst einen Satz erzeugen.'};
+    playPcm(freeVoiceLast); return {ok:true};
+  },
   testGreet(name) { return say(greetParts(cleanName(name, opts().voiceBlock)), 'greet'); },
   /** a country name (fixed text: the sound is made once and kept in the folder "stimme") */
-  country(id, name) {
+  country(id, name, bot = false, countryToken, scene = 'points') {
     if (!opts().voiceCountries) return false;
-    if (introOn('country')) {      // a chosen introduction ("And the country is") + the name of the country made on its own
-      const intro = introPick('country'), key = countryNameKey(id), nm = readCache(key);
-      if (nm) { const vol = Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)); H.toGame('ctl', { type: 'voice', kind: 'country', mark: null, pcm: finishPcm(intro), rate: RATE, vol }); H.toGame('ctl', { type: 'voice', kind: 'country', mark: null, pcm: finishPcm(nm), rate: RATE, vol }); logLine('Land gesprochen (Einleitung + Name aus dem Speicher): ' + name); return true; }
-      return say([{ text: '(Einleitung)', pcm: intro }, { text: name + '.', key }], 'country');
-    }
-    const tpls = tplList(), have = tpls.filter(t => readCache(countryKey(id, t)));
-    if (have.length) {      // a saved sentence goes straight to the game (not twice the same one in a row)
-      const pool = have.length > 1 ? have.filter(t => t !== lastTpl[id]) : have, tpl = pool[Math.floor(Math.random() * pool.length)]; lastTpl[id] = tpl;
-      logLine('Land gesprochen (aus dem Speicher): ' + countryText(name, tpl));
-      H.toGame('ctl', { type: 'voice', kind: 'country', mark: null, pcm: trimSilence(readCache(countryKey(id, tpl))), rate: RATE, vol: Math.max(0, Math.min(1.5, (opts().voiceVol ?? 80) / 100)) }); return true;
-    }
-    const tpl = tpls[Math.floor(Math.random() * tpls.length)];
-    return say([{ text: countryText(name, tpl), key: countryKey(id, tpl) }], 'country');
+    const tour = scene === 'tour'; if (tour && (opts().voicePartCountry === false || !introOn('country', 'tour'))) return false;
+    const kind = bot ? 'botCountry' : 'country', chosen = countrySelected(id), namePcm = chosen && countryVariantPcm(id, chosen);
+    const prefix = opts().voicePartCountry !== false && introOn('country', tour ? 'tour' : 'points') ? introPick('country', tour ? 'tour' : 'points') : null;
+    if (namePcm) { const pcm = prefix ? Buffer.concat([finishPcm(prefix), finishPcm(namePcm)]) : namePcm; H.toGame('ctl', {type:'voice', kind, countryToken, pcm: prefix ? pcm : finishPcm(pcm), rate:RATE, vol:vol()}); return true; }
+    if (opts().voicePartCountry === false) return say([{text:name+'.',key:countryNameKey(id)}], kind, countryToken);
+    if (prefix) return say([{text:'(Ländereinleitung)',pcm:prefix},{text:name+'.',key:countryNameKey(id)}], bot ? 'botCountryParts' : 'countryParts', countryToken);
+    const tpls=tplList(), have=tpls.filter(t=>readCache(countryKey(id,t)));
+    if (have.length) { const pool=have.length>1?have.filter(t=>t!==lastTpl[id]):have, tpl=pool[Math.floor(Math.random()*pool.length)]; lastTpl[id]=tpl; return say([{text:countryText(name,tpl),pcm:readCache(countryKey(id,tpl))}],kind,countryToken); }
+    const tpl=tpls[Math.floor(Math.random()*tpls.length)]; return say([{text:countryText(name,tpl),key:countryKey(id,tpl)}],kind,countryToken);
   },
   takesTest(kind, name, text, mode) {
     const o = opts(), nm = cleanName(name, o.voiceBlock) || 'Anna', free = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200), m = ['quality', 'random', 'punct', 'cfg', 'voice'].includes(mode) ? mode : 'quality';
@@ -583,6 +748,11 @@ module.exports = {
   /** plays one version of the last listening test again */
   async intro(op, a, b, c, d) {
     if (op === 'botExport') return exportBotWav(Array.isArray(a) ? a : []);
+    if (op === 'countryList') return countryVariantList();
+    if (op === 'countryMake') return libRun(async () => { pauseFill = true; try { await waitFree(); return await countryVariantMake(a, b); } finally { pauseFill = false; } });
+    if (op === 'countryMissing') return libRun(countryVariantsMissing);
+    if (op === 'countryPlay') { const pcm = countryVariantPcm(a, +b); if (!pcm) return fail('Diese Variante ist noch nicht vorhanden.'); playPcm(pcm); return {ok:true,ms:msOf(pcm)}; }
+    if (op === 'countryChoose') return countryVariantChoose(a, +b);
     if (op === 'lib') return libList(a, b);
     if (op === 'libMake') return libRun(async () => { pauseFill = true; try { await waitFree(); const r = await libMakeOne(a, b, +c); return r; } finally { pauseFill = false; } });
     if (op === 'libMissing') return libRun(() => libMissing(a, b, c, false));
@@ -590,15 +760,17 @@ module.exports = {
     if (op === 'libCancel') { libTok++; return true; }
     if (op === 'libPlay') return libPlayRow(a, b, +c);
     if (op === 'libChoose') return libChooseRow(a, b, +c);
-    if (op === 'libUse') { const idx = libRead(a), r = idx.rows.find(x => x.id === b); if (r) { r.use = !!c; libWrite(a, idx); libMem[a] = null; } return { ok: true }; }
+    if (op === 'libTourUse' && a === 'cintro') { const idx = libRead(a), r = idx.rows.find(x => x.id === b); if (!r || (!!c && !(r.chosen && libPcm(a, r.id, r.chosen)))) return {ok:false}; r.tour = !!c; libWrite(a, idx); clearLibMem(a); return {ok:true}; }
+    if (op === 'libWeight' && a === 'cintro') { const idx = libRead(a), r = idx.rows.find(x => x.id === b); if (!r || !Number.isFinite(+c)) return { ok: false }; r.weight = Math.max(1, Math.min(100, Math.round(+c))); libWrite(a, idx); clearLibMem(a); return { ok: true }; }
+    if (op === 'libUse') { const idx = libRead(a), r = idx.rows.find(x => x.id === b); if (r) { r.use = !!c; libWrite(a, idx); clearLibMem(a); } return { ok: true }; }
     if (op === 'libRename') { const nn = cleanName(b, opts().voiceBlock); if (!nn) return fail('Der Name ist leer oder gesperrt (Sperrliste).'); dropNameFiles(a); return { ok: true, name: nn }; }
     if (op === 'summary') return summaryLib();
     if (op === 'libText' && a === 'name') { const nn = cleanName(c, opts().voiceBlock); if (!nn) return fail('Der Name ist leer oder gesperrt.'); const ex = readExtra(), i = ex.indexOf(String(b)); if (i < 0) return { ok: false }; if (ex.some((x, j) => j !== i && x.toLowerCase() === nn.toLowerCase())) return fail('Diesen Namen gibt es schon.'); dropNameFiles(b); ex[i] = nn; writeExtra(ex); return { ok: true, name: nn }; }
     if (op === 'libAdd' && a === 'name') { const ex = readExtra(); let t = cleanName(b, opts().voiceBlock) || 'Alex'; while (ex.some(x => x.toLowerCase() === t.toLowerCase())) t += 'a'; if (ex.length >= 30) return fail('Mehr Namen gehen nicht (höchstens 30 eigene).'); ex.push(t); writeExtra(ex); return { ok: true, id: t }; }
     if (op === 'libDel' && a === 'name') { dropNameFiles(b); writeExtra(readExtra().filter(x => x !== String(b))); return { ok: true }; }
-    if (op === 'libText') { const idx = libRead(a), r = idx.rows.find(x => x.id === b); if (!r) return { ok: false }; const t = String(c || '').slice(0, 200); if (t !== r.text) { r.text = t; r.use = false; r.chosen = 0; r.bad = {}; for (let k = 1; k <= 3; k++) { try { fs.unlinkSync(libFile(a, b, k)); } catch { /* none */ } } libWrite(a, idx); libMem[a] = null; } return { ok: true }; }
+    if (op === 'libText') { const idx = libRead(a), r = idx.rows.find(x => x.id === b); if (!r) return { ok: false }; const t = String(c || '').slice(0, 200); if (t !== r.text) { r.text = t; r.use = false; r.chosen = 0; r.bad = {}; for (let k = 1; k <= 3; k++) { try { fs.unlinkSync(libFile(a, b, k)); } catch { /* none */ } } libWrite(a, idx); clearLibMem(a); } return { ok: true }; }
     if (op === 'libAdd') { const idx = libRead(a); if (idx.rows.length >= (LIB[a] ? LIB[a].max : 10)) return fail('Mehr Zeilen gehen nicht (höchstens ' + LIB[a].max + ').'); idx.rows.push(newRow(String(b || ''))); libWrite(a, idx); return { ok: true }; }
-    if (op === 'libDel') { const idx = libRead(a); idx.rows = idx.rows.filter(x => x.id !== b); for (let k = 1; k <= 3; k++) { try { fs.unlinkSync(libFile(a, b, k)); } catch { /* none */ } } libWrite(a, idx); libMem[a] = null; return { ok: true }; }
+    if (op === 'libDel') { const idx = libRead(a); idx.rows = idx.rows.filter(x => x.id !== b); for (let k = 1; k <= 3; k++) { try { fs.unlinkSync(libFile(a, b, k)); } catch { /* none */ } } libWrite(a, idx); clearLibMem(a); return { ok: true }; }
     if (op === 'libDefaults') { const idx = libRead(a), have = new Set(idx.rows.map(r => r.text)); let add = 0; for (const t of (LIB_DEFAULTS[a] || [])) if (!have.has(t) && idx.rows.length < LIB[a].max) { idx.rows.push(newRow(t)); add++; } libWrite(a, idx); return { ok: true, added: add }; }
     if (op === 'compose') return libCompose(a);
     return null;
@@ -610,7 +782,7 @@ module.exports = {
   /** makes the sounds of every country, of the fixed half of the greeting and of the names in the list in advance (so nothing has to wait later) */
   async pregen(progress) {
     let list = []; try { list = H.countries(); } catch { /* none */ }
-    const names = [...new Set(String(opts().voiceNames || '').split(/[\n,;]+/).map(x => cleanName(x, opts().voiceBlock)).filter(Boolean).concat(Object.values(loadKnown()).map(v => v.n)))];      // (the names from the list and every name that ever played)
+    const names = [...new Set(Object.values(loadKnown()).map(v => v.n))];      // (the names from the list and every name that ever played)
     list = (outroOn() ? [] : [tail()]).concat([{ text: 'Hi friend, great to see you!', key: gkey('') }]).concat(names.map(x => { const np = nameOf(greetParts(x)); return { text: np.text, key: np.key }; }), introOn('country') ? list.map(c => ({ key: countryNameKey(c.id), text: c.name + '.' })) : [].concat(...tplList().map(tpl => list.map(c => ({ key: countryKey(c.id, tpl), text: countryText(c.name, tpl) })))));
     let n = 0, fail = 0;
     for (const c of list) {

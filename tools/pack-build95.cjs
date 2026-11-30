@@ -1,0 +1,2 @@
+const {packager}=require('@electron/packager');
+packager({dir:process.cwd(),name:'WorldRise',platform:'win32',arch:'x64',out:'dist-pruefung-build95',prune:true,asar:true,ignore:[/^\/(data-src|tools|src|dist|preview)/,/^\/(konto|spielverlauf|stats|export|messung|stimme|einstellungen|leistung|hoerproben|pruefbericht|pruefung|musik|toene|monsters|extras|[.]git)(\/|$)/,/[.](md|cmd)$/]}).then(p=>console.log('Paket erstellt:',p.join(', '))).catch(e=>{console.error(e);process.exitCode=1});

@@ -18,7 +18,9 @@ const cfgFile = () => {
   return nf;
 };
 
+let previousVoiceServerState = 'off';
 function send(ch, data) {
+  if (ch === 'voice-server-state') { const next = data && data.state; if (next === 'on' && previousVoiceServerState !== 'on' && readCfg().xopts?.voiceServerReadyTone !== false) toGame('ctl', {type:'sfxTest', name:'serverready'}); previousVoiceServerState = next || 'off'; }
   for (const w of [win, ctlWin]) if (w && !w.isDestroyed()) w.webContents.send(ch, data);
 }
 function toGame(ch, data) { if (win && !win.isDestroyed()) win.webContents.send(ch, data); }
@@ -79,7 +81,7 @@ function createWindows() {
   win.loadFile('game.html');
   win.webContents.once('did-finish-load', () => {
     const c = readCfg();
-    { const c = readCfg(); toGame('ctl', { type: 'vol', music: process.env.WR_MUTE ? 0 : (c.musicVol ?? 0.05), sfx: process.env.WR_MUTE ? 0 : (c.sfxVol ?? 0.05) }); }   // the settings window starts the music once the game is ready
+    { const c = readCfg(); toGame('ctl', { type: 'vol', music: process.env.WR_MUTE ? 0 : (c.musicVol ?? 0.05), sfx: process.env.WR_MUTE ? 0 : (c.sfxVol ?? 0.05) }); toGame('ctl', { type:'soundLevels', levels:c.soundLevels || {} }); }   // the settings window starts the music once the game is ready
   });
   win.on('close', () => { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.close(); });      // so the settings window stores its place as well
   win.on('closed', () => { win = null; app.quit(); });
@@ -189,7 +191,7 @@ app.on('quit', () => {
   try {
     if (!app.isPackaged) return;
     const live = path.dirname(process.execPath), root = path.resolve(live, '..', '..'), next = path.join(root, 'dist-next', 'WorldRise-win32-x64');
-    if (path.basename(live) !== 'WorldRise-win32-x64' || !fs.existsSync(path.join(next, 'WorldRise.exe'))) return;
+    if (path.basename(live) !== 'WorldRise-win32-x64' || path.basename(path.dirname(live)) !== 'dist' || !fs.existsSync(path.join(next, 'WorldRise.exe'))) return;
     const old = path.join(root, 'dist-old'), cmdFile = path.join(require('os').tmpdir(), 'worldrise-swap.cmd');
     fs.writeFileSync(cmdFile, ['@echo off', 'ping 127.0.0.1 -n 6 >nul', 'rmdir /s /q "' + old + '" 2>nul', 'move "' + live + '" "' + old + '" >nul', 'if errorlevel 1 exit /b', 'move "' + next + '" "' + live + '" >nul', 'if errorlevel 1 move "' + old + '" "' + live + '" >nul', 'rmdir /s /q "' + path.join(root, 'dist-next') + '" 2>nul', ''].join('\r\n'));
     require('child_process').spawn('cmd.exe', ['/c', cmdFile], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
@@ -198,14 +200,15 @@ app.on('quit', () => {
 
 // Messages between the two windows: game -> settings, settings -> game.
 // ---- the overlay window: a small bar with the most important messages while the game runs (lamp, viewers, round time, run time) ----
-let ovWin = null, gameStatus = null, roundSince = 0, lastRoundState = '', ovStates = {};
+let ovWin = null, ovPopup = null, ovPopupTimer = null, overlayFps = null, gameStatus = null, roundSince = 0, lastRoundState = '', ovStates = {};
 const appStart = Date.now();
-const OV_FULL = { w: 720, h: 34 }, OV_SMALL = { w: 130, h: 34 };      // the bar: full size, or only the lamp area (double click)
+const OV_FULL = { w: 920, h: 34 }, OV_SMALL = { w: 130, h: 34 };      // the bar: full size, or only the lamp area (double click)
 function ovCfg() { const c = readCfg(); return { on: !!ovWin && !ovWin.isDestroyed(), vertical: false, top: true, collapsed: !!c.overlayCollapsed }; }
 function ovPush() {
   if (!ovWin || ovWin.isDestroyed()) return;
   const running = !!gameStatus && ['play', 'results'].includes(gameStatus.round) && !gameStatus.paused;
-  ovWin.webContents.send('overlay', { running, viewers: chatLive ? lastViewers : null, roundSec: running ? (Date.now() - roundSince) / 1000 : 0, upSec: (Date.now() - appStart) / 1000, collapsed: !!readCfg().overlayCollapsed, states: ovStates, paused: !!(gameStatus && gameStatus.paused), waiting: !gameStatus || !['play', 'results'].includes(gameStatus.round) });
+  const cfg = readCfg();
+  ovWin.webContents.send('overlay', { running, viewers: chatLive ? lastViewers : null, roundSec: running ? (Date.now() - roundSince) / 1000 : 0, upSec: (Date.now() - appStart) / 1000, collapsed: !!cfg.overlayCollapsed, states: ovStates, fps: overlayFps, order: cfg.overlayOrder || [], duration: cfg.roundSec || 600, wheelReady: !!gameStatus?.wheelReady, paused: !!(gameStatus && gameStatus.paused), waiting: !gameStatus || !['play', 'results'].includes(gameStatus.round) });
 }
 function ovSize() { if (!ovWin || ovWin.isDestroyed()) return; const s = readCfg().overlayCollapsed ? OV_SMALL : OV_FULL; ovWin.setContentSize(s.w, s.h); }
 function ovTell() { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-state', ovCfg()); }
@@ -213,22 +216,68 @@ function ovOpen() {
   if (ovWin && !ovWin.isDestroyed()) { ovWin.show(); return; }
   const c = readCfg(), v = !!c.overlayVertical;
   const sz = c.overlayCollapsed ? OV_SMALL : OV_FULL;
-  ovWin = new BrowserWindow({ title: 'World Rise Overlay', frame: false, resizable: false, maximizable: false, minimizable: false, skipTaskbar: false, useContentSize: true, width: sz.w, height: sz.h, backgroundColor: '#0b0e1a', alwaysOnTop: true, autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false } });
+  ovWin = new BrowserWindow({ title: 'World Rise Overlay', frame: false, thickFrame: false, resizable: false, maximizable: false, minimizable: false, skipTaskbar: false, useContentSize: true, width: sz.w, height: sz.h, backgroundColor: '#0b0e1a', alwaysOnTop: true, autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false } });
   ovWin.setAlwaysOnTop(true, 'screen-saver');      // in front of all other windows (also of games and full-screen programs)
   const b = savedBounds('winOverlay'); if (b) ovWin.setPosition(b.x, b.y);
   rememberBounds(ovWin, 'winOverlay');
   try { ovWin.setContentProtection(true); } catch { /* optional */ }      // the overlay (with its buttons) is for the streamer only: it is left out of screen and window captures
   ovWin.setMenuBarVisibility(false); ovWin.on('page-title-updated', e => e.preventDefault());
   ovWin.loadFile('overlay.html'); ovWin.webContents.once('did-finish-load', ovPush);
-  ovWin.on('closed', () => { ovWin = null; writeCfg({ overlayOn: false }); ovTell(); });
+  toGame('ctl', { type: 'overlayFps', on: true });
+  ovWin.on('closed', () => { if (ovPopup && !ovPopup.isDestroyed()) ovPopup.close(); ovPopup = null; ovWin = null; overlayFps = null; toGame('ctl', { type: 'overlayFps', on: false }); writeCfg({ overlayOn: false }); ovTell(); });
   writeCfg({ overlayOn: true }); ovTell();
 }
 function ovClose() { if (ovWin && !ovWin.isDestroyed()) ovWin.close(); }
 setInterval(ovPush, 1000);
-let ovDragFrom = null;
-ipcMain.on('ov:drag', (_e, what, dx, dy) => { if (!ovWin || ovWin.isDestroyed()) return; if (what === 'start') ovDragFrom = ovWin.getPosition(); else if (ovDragFrom) ovWin.setPosition(Math.round(ovDragFrom[0] + (+dx || 0)), Math.round(ovDragFrom[1] + (+dy || 0))); });      // (the bar is moved by hand: a window drag area would swallow the double click)
-ipcMain.on('ov:states', (_e, s) => { ovStates = s && typeof s === 'object' ? s : {}; ovPush(); });
-ipcMain.on('ov:act', (_e, a) => { if (['sim', 'bots', 'pause', 'endRound', 'start', 'demo'].includes(a) && ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-act', a); });      // the settings window does the work (so that its switches and the saved settings stay in step)
+function schedulePopupClose() { clearTimeout(ovPopupTimer); ovPopupTimer = setTimeout(() => { if (ovPopup && !ovPopup.isDestroyed()) ovPopup.hide(); }, 500); }
+ipcMain.on('ov:popup', (e, action, data) => {
+  const fromBar = ovWin && !ovWin.isDestroyed() && e.sender === ovWin.webContents;
+  const fromPopup = ovPopup && !ovPopup.isDestroyed() && e.sender === ovPopup.webContents;
+  if (!fromBar && !fromPopup) return;
+  if (action === 'hold') { clearTimeout(ovPopupTimer); return; }
+  if (action === 'leave') { schedulePopupClose(); return; }
+  if (action === 'order' && fromBar && Array.isArray(data)) {
+    const allowed = ['aServer','aSound','aStart','aBots','aPause','aWheel','aMonster','aEnd'];
+    if (data.length === allowed.length && new Set(data).size === allowed.length && data.every(id => allowed.includes(id))) writeCfg({ overlayOrder: data });
+    return;
+  }
+  if (action === 'duration' && fromPopup && [180,300,480].includes(data)) {
+    if (ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-act', { type: 'duration', seconds: data });
+    if (ovPopup && !ovPopup.isDestroyed()) ovPopup.hide();
+    return;
+  }
+  if (action === 'chooseEvent' && fromPopup && data && typeof data === 'object') {
+    const monsters = ['kraken','golem','worm','maw','frost','meteor','station','hero','cat'];
+    const events = ['santa','ufo','astronaut','invaders','cows'];
+    if (gameStatus?.wheelReady && monsters.includes(data.kind) && data.type === 'monster') toGame('ctl', { type:'doom', kind:data.kind });
+    if (gameStatus?.wheelReady && events.includes(data.kind) && data.type === 'event') toGame('ctl', { type:'show', kind:data.kind });
+    if (ovPopup && !ovPopup.isDestroyed()) ovPopup.hide();
+    return;
+  }
+  if (fromPopup && (action === 'endRound' || (action === 'soundVolume' && data && ['music','sfx'].includes(data.kind) && Number.isFinite(data.value)))) { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-act', action === 'endRound' ? action : {type:'soundVolume',kind:data.kind,value:Math.max(0,Math.min(1,data.value))}); if (action === 'endRound') ovPopup.hide(); return; }
+  if (fromPopup && ['serverAuto','serverToggle'].includes(action)) { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-act', action); return; }
+  if (!['show','showMonster','showServer','showSound'].includes(action) || !fromBar) return;
+  const popupKind = action, monsterPopup = action === 'showMonster', serverPopup = action === 'showServer', soundPopup = action === 'showSound';
+  if (ovPopup && !ovPopup.isDestroyed() && ovPopup._popupKind !== popupKind) { const old = ovPopup; ovPopup = null; old.close(); }
+  clearTimeout(ovPopupTimer);
+  if (!ovPopup || ovPopup.isDestroyed()) {
+    ovPopup = new BrowserWindow({ parent: ovWin, show:false, frame:false, thickFrame:false, resizable:false, skipTaskbar:true, width:180, height:74, alwaysOnTop:true, backgroundColor:'#0b0e1a', webPreferences:{ preload:path.join(__dirname,'preload.js') } });
+    ovPopup.setAlwaysOnTop(true, 'screen-saver');
+    try { ovPopup.setContentProtection(true); } catch {}
+    ovPopup._popupKind = popupKind;
+    ovPopup.loadFile(soundPopup ? 'overlay-sound.html' : serverPopup ? 'overlay-server.html' : monsterPopup ? 'overlay-monster.html' : 'overlay-time.html');
+    ovPopup.webContents.once('did-finish-load', () => { if (ovPopup && !ovPopup.isDestroyed()) ovPopup.webContents.send('overlay', { duration: readCfg().roundSec || 600, states: ovStates }); });
+    const thisPopup = ovPopup; ovPopup.on('closed', () => { if (ovPopup === thisPopup) ovPopup = null; });
+  }
+  const parent = ovWin.getBounds(), display = screen.getDisplayMatching(parent).workArea;
+  const pw = monsterPopup ? 320 : serverPopup || soundPopup ? 220 : 180, ph = monsterPopup ? 176 : serverPopup || soundPopup ? 94 : 110; ovPopup.setSize(pw, ph);
+  const x = Math.max(display.x, Math.min(display.x + display.width - pw, parent.x + Math.round(Number(data) || 0) - pw / 2));
+  const below = parent.y + parent.height;
+  const y = below + ph <= display.y + display.height ? below : Math.max(display.y, parent.y - ph);
+  ovPopup.setPosition(x, y); if (!ovPopup.webContents.isLoading()) ovPopup.webContents.send('overlay', { duration: readCfg().roundSec || 600, states: ovStates }); ovPopup.showInactive();
+});
+ipcMain.on('ov:states', (_e, s) => { ovStates = s && typeof s === 'object' ? s : {}; ovPush(); if (ovPopup && !ovPopup.isDestroyed() && !ovPopup.webContents.isLoading()) ovPopup.webContents.send('overlay', { duration: readCfg().roundSec || 600, states: ovStates }); });
+ipcMain.on('ov:act', (e, a) => { if (!ovWin || ovWin.isDestroyed() || e.sender !== ovWin.webContents) return; if (a === 'soundToggle' && ctlWin && !ctlWin.isDestroyed()) { ctlWin.webContents.send('overlay-act', a); return; } if (a === 'serverToggle') { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-act', a); return; } if (a === 'wheelDoom') { toGame('ctl', { type: 'overlayWheel' }); return; } if (['bots', 'pause', 'endRound', 'start', 'demo'].includes(a) && ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-act', a); });      // the settings window does the work (so that its switches and the saved settings stay in step)
 ipcMain.handle('overlay:get', () => ovCfg());
 ipcMain.handle('overlay:set', (_e, o) => {
   o = o || {};
@@ -237,7 +286,10 @@ ipcMain.handle('overlay:set', (_e, o) => {
   ovTell(); return ovCfg();
 });
 ipcMain.on('ctl', (e, msg) => {
-  if (win && e.sender === win.webContents && msg && msg.type === 'status') { gameStatus = msg; if (msg.round !== lastRoundState) { if (msg.round === 'play') roundSince = Date.now(); lastRoundState = msg.round; } }
+  if (win && e.sender === win.webContents && msg && msg.type === 'fps') { overlayFps = { fps: msg.fps, state: msg.state }; if (ovWin && !ovWin.isDestroyed()) ovPush(); }
+  if (win && e.sender === win.webContents && msg && msg.type === 'ready' && ovWin && !ovWin.isDestroyed()) toGame('ctl', { type: 'overlayFps', on: true });
+  if (win && e.sender === win.webContents && msg && msg.type === 'status') { gameStatus = msg; if (msg.round !== lastRoundState) { if (msg.round === 'play') roundSince = Date.now(); lastRoundState = msg.round; } ovPush(); }
+  if (win && e.sender === win.webContents && msg?.type === 'layoutSettings' && ctlWin && !ctlWin.isDestroyed()) { if (ctlWin.isMinimized()) ctlWin.restore(); ctlWin.show(); ctlWin.focus(); }
   if (win && e.sender === win.webContents) { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('ctl', msg); }
   else toGame('ctl', msg);
 });
@@ -321,8 +373,8 @@ ipcMain.handle('sound:pick', async (_e, name) => {
     try {      // copied into the program's own folder "toene"
       const d = userDir('toene'); fs.mkdirSync(d, { recursive: true });
       const dest = path.join(d, String(name).replace(/[^a-z0-9]/gi, '') + '__' + path.basename(f).replace(/[^\w .()\-]/g, '_'));
-      fs.copyFileSync(f, dest); f = dest;
-    } catch { /* the original stays in use */ }
+      if (path.resolve(f).toLowerCase() !== path.resolve(dest).toLowerCase()) fs.copyFileSync(f, dest); f = dest;
+    } catch (e) { noticeUser('Die Tondatei konnte nicht in den Spieleordner kopiert werden. Der bisherige Ton bleibt erhalten: ' + (e.message || e)); return soundNames(); }
     writeCfg({ sounds: { ...(readCfg().sounds || {}), [name]: f } }); sendSound(name);
   }
   return soundNames();
@@ -333,7 +385,7 @@ ipcMain.handle('sound:setData', (_e, name, fname, bytes) => {      // a sound fi
     const d = userDir('toene'); fs.mkdirSync(d, { recursive: true });
     const dest = path.join(d, String(name).replace(/[^a-z0-9]/gi, '') + '__' + path.basename(String(fname)).replace(/[^\w .()\-]/g, '_'));
     fs.writeFileSync(dest, Buffer.from(bytes)); writeCfg({ sounds: { ...(readCfg().sounds || {}), [name]: dest } }); sendSound(name);
-  } catch { /* nothing changes */ }
+  } catch (e) { noticeUser('Die Tondatei konnte nicht gespeichert werden. Der bisherige Ton bleibt erhalten: ' + (e.message || e)); }
   return soundNames();
 });
 ipcMain.handle('sound:clear', (_e, name) => { const s = { ...(readCfg().sounds || {}) }; delete s[name]; writeCfg({ sounds: s }); sendSound(name); return soundNames(); });
@@ -362,7 +414,7 @@ ipcMain.handle('picsnd:remove', (_e, pic, id) => {
   if (e) { try { fs.unlinkSync(path.join(picSndDir(), e.file)); } catch { /* gone */ } toGame('ctl', { type: 'picSound', key: 'ps_' + e.id, data: null }); }
   sendPicSndMap(); return o;
 });
-ipcMain.handle('sound:load', () => { for (const k of Object.keys(readCfg().sounds || {})) sendSound(k); sendAllPicSnds(); return soundNames(); });
+ipcMain.handle('sound:load', () => { const cfg = readCfg(); if (!cfg.roseSoundMigrated) { const sounds = { ...(cfg.sounds || {}) }; if (sounds.point && !sounds.rose) sounds.rose = sounds.point; writeCfg({ sounds, roseSoundMigrated: true }); } for (const k of Object.keys(readCfg().sounds || {})) sendSound(k); sendAllPicSnds(); return soundNames(); });
 ipcMain.handle('music:state', () => { const c = readCfg(); return { musicVol: c.musicVol ?? 0.05, sfxVol: c.sfxVol ?? 0.05 }; });      // remembered; 5 % the first time
 ipcMain.on('vol', (_e, v) => { writeCfg({ musicVol: v.music, sfxVol: v.sfx }); toGame('ctl', { type: 'vol', music: process.env.WR_MUTE ? 0 : v.music, sfx: process.env.WR_MUTE ? 0 : v.sfx }); });
 
@@ -452,6 +504,28 @@ const putExtra = (name, bufIn, ext) => {
   for (const d of [dir, userDir('extras')]) for (const b of [L.base, name]) for (const e of EXT_ORDER) { try { fs.unlinkSync(path.join(d, b + '.' + e)); } catch { /* not there */ } }
   fs.writeFileSync(path.join(dir, L.base + '.' + ext), buf);
 };
+// Own persistent picture for the freely controlled information overlay.
+const sceneBandKey = side => side === 'top' ? 'sceneBandTopImage' : side === 'bottom' ? 'sceneBandBottomImage' : null;
+ipcMain.handle('sceneBand:get', (_event, side) => {
+  const key = sceneBandKey(side); if (!key) return null;
+  const file = readCfg()[key];
+  try { return file && fs.existsSync(file) ? {name:path.basename(file).replace(/^\d+__/, ''), url:dataUrl(file)} : null; } catch { return null; }
+});
+ipcMain.handle('sceneBand:pick', async (_event, side) => {
+  const key = sceneBandKey(side); if (!key) return null;
+  const result = await dialog.showOpenDialog(ctlWin, {title:'Bild für die Fläche wählen', filters:[{name:'Bilder',extensions:['png','jpg','jpeg','webp']}], properties:['openFile']});
+  if (result.canceled || !result.filePaths[0]) return null;
+  try {
+    const source = result.filePaths[0]; if (fs.statSync(source).size > 12000000) throw new Error('Das Bild ist größer als 12 MB.');
+    const folder = path.join(userDir('extras'), 'globusflaechen'); fs.mkdirSync(folder, {recursive:true});
+    const target = path.join(folder, Date.now() + '__' + path.basename(source).replace(/[^\w .()\-]/g,'_'));
+    fs.copyFileSync(source, target); writeCfg({[key]:target}); return true;
+  } catch (error) { noticeUser('Das Bild konnte nicht kopiert werden: ' + error.message); return null; }
+});
+ipcMain.handle('sceneBand:clear', (_event, side) => { const key = sceneBandKey(side); if (!key) return false; writeCfg({[key]:null}); return true; });
+ipcMain.handle('customInfo:get', () => { const f=readCfg().customInfoImage; try { return f && fs.existsSync(f) ? {name:path.basename(f).replace(/^\d+__/,''),url:dataUrl(f)} : null; } catch { return null; } });
+ipcMain.handle('customInfo:pick', async () => { const r=await dialog.showOpenDialog(ctlWin,{title:'Bild für eigene Einblendung wählen',filters:[{name:'Bilder',extensions:['png','jpg','jpeg','webp']}],properties:['openFile']}); if(r.canceled || !r.filePaths[0]) return null; try { const src=r.filePaths[0], stat=fs.statSync(src); if(stat.size>12000000) throw new Error('Das Bild ist größer als 12 MB.'); const d=path.join(userDir('extras'),'einblendungen'); fs.mkdirSync(d,{recursive:true}); const dest=path.join(d,Date.now()+'__'+path.basename(src).replace(/[^\w .()\-]/g,'_')); fs.copyFileSync(src,dest); writeCfg({customInfoImage:dest}); return {name:path.basename(src),url:dataUrl(dest)}; } catch(e) { noticeUser('Das Bild konnte nicht kopiert werden: '+e.message); return null; } });
+ipcMain.handle('customInfo:clear', () => { writeCfg({customInfoImage:null}); return true; });
 ipcMain.handle('extras:get', (_e, name) => { try { const f = extraFile(cleanName(name)); return f ? dataUrl(f) : null; } catch { return null; } });
 // ---- editor for the pictures and monster files (settings window) ----
 const EXTRA_NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'ufo_drop', 'cow', 'santa', 'satellite', 'hero', 'title', 'ending', 'w_kraken', 'w_golem', 'w_worm', 'w_maw', 'w_frost', 'w_meteor', 'w_station', 'w_hero', 'w_cat', 'cloud_heart', 'cloud_star', 'cloud_cat', 'cloud_rabbit', 'cloud_fish', 'cloud_smiley', 'cloud_moon', 'cloud_paw'];
@@ -463,7 +537,7 @@ const dataUrl = f => 'data:' + (MIME[path.extname(f).slice(1).toLowerCase()] || 
 const coverDir = kind => { const d = path.join(userDir('extras'), kind === 'ending' ? 'abschlussbilder' : 'titelbilder'); fs.mkdirSync(d, { recursive: true }); return d; };
 ipcMain.handle('covers:list', (_e, kind) => {
   try {
-    const out = [], std = extraFile(kind === 'ending' ? 'ending' : 'title'); if (std) out.push({ id: 'std', file: 'Standardbild', url: dataUrl(std) });
+    const out = [], std = extraFile(kind === 'ending' ? 'ending' : 'title'); if (std) out.push({ id: 'std', file: 'Standardbild', video: VID_EXT.test(std), url: dataUrl(std) });
     for (const f of fs.readdirSync(coverDir(kind)).filter(f => COVER_EXT.test(f) && !/^Standardbild\./i.test(f)).slice(0, 40)) out.push(VID_EXT.test(f) ? { id: f, file: f, video: true, url: null } : { id: f, file: f, url: dataUrl(path.join(coverDir(kind), f)) });      // (a film is not sent along: it would be too big for the list)
     return out;
   } catch { return []; }
@@ -479,7 +553,7 @@ ipcMain.handle('covers:addData', (_e, kind, file, bytes) => {
   if (VID_EXT.test(f)) { fs.writeFileSync(path.join(coverDir(kind), f), Buffer.from(bytes)); return true; }
   fs.writeFileSync(path.join(coverDir(kind), f), shrinkBuf(Buffer.from(bytes), path.extname(f).slice(1).toLowerCase(), 1920)); return true;
 });
-ipcMain.handle('covers:del', (_e, kind, file) => { try { fs.unlinkSync(path.join(coverDir(kind), path.basename(String(file)))); return true; } catch { return false; } });
+ipcMain.handle('covers:del', () => false); // Cover removal is handled as a reversible selection, never a filesystem deletion.
 // ---- the head of the maw: a film as a sheet of pictures (maw_head.webp + maw_head.json: n, cols, rows, fps); without it the game uses the one that comes with the program ----
 const MAW_CLIPS = { lauern: 'maw_head', fauchen: 'maw_fauchen', saugen: 'maw_saugen' };      // the three films of the maw's head
 const mawFiles = clip => { const n = MAW_CLIPS[clip] || MAW_CLIPS.lauern, d = path.join(userDir('extras'), 'schlund-filme'); fs.mkdirSync(d, { recursive: true }); return [path.join(d, n + '.webp'), path.join(d, n + '.json')]; };
@@ -614,10 +688,13 @@ function shownDay(key) {
   const day = readDay(key), mem = memDays.get(key) || [];
   return { date: key, sessions: [...day.sessions, ...mem].sort((a, b) => a.start - b.start) };
 }
-ipcMain.on('sim:viewers', (_e, n) => { if (!chatLive) lastViewers = Math.max(0, Math.round(+n || 0)); });      // the viewer simulation reports an invented number of viewers (only without a real LIVE)
 ipcMain.on('stats:testLive', (_e, on, withGift) => { if (!process.env.WR_DATADIR) return; chatLive = !!on; if (cur && on) cur.live = true; if (withGift) recordGift({ t: Date.now(), uid: '1111111', user: 'Echt', gift: 'Rose', giftId: '1', count: 1, diamonds: 1, test: false }); });      // (test hook: only with WR_DATADIR; pretends a real LIVE / a real gift)
 ipcMain.handle('stats:clearTest', () => { memDays.clear(); if (saved) saved.mem = null; return true; });      // (only the test part of the reference is reset: a late real gift still finds its round)
-ipcMain.on('stats:testGift', (_e, g) => recordGift({ t: Date.now(), uid: 'test', user: g?.user || 'Test-Zuschauer', gift: g?.gift || 'Rose', giftId: '0', count: g?.count || 1, diamonds: g?.diamonds ?? 1, test: true, sim: !!g?.sim }));
+ipcMain.on('stats:testGift', (_e, g) => {
+  const gift = { t: Date.now(), uid: 'test', user: g?.user || 'Test-Zuschauer', gift: g?.gift || 'Rose', giftId: '0', count: Math.max(1, Math.round(+g?.count || 1)), diamonds: g?.diamonds ?? 1, test: true };
+  recordGift(gift);
+  if (/rose/i.test(gift.gift)) toGame('ctl', { type: 'monGift', n: gift.count, user: gift.user, uid: gift.uid });
+});
 ipcMain.handle('stats:days', () => {
   const out = {};
   const keys = new Set(memDays.keys());
@@ -667,7 +744,7 @@ ipcMain.handle('stats:folder', () => statsDir());
 let perfFile = null;
 ipcMain.handle('perf:save', (_e, text, fresh) => {
   try {
-    const dir = userDir('leistung'); if (fresh || !perfFile) { const d = new Date(), p = n => String(n).padStart(2, '0'); perfFile = path.join(dir, 'leistung-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '.txt'); }
+    const dir = userDir('leistung'); if (fresh || !perfFile) { const d = new Date(), p = n => String(n).padStart(2, '0'); perfFile = path.join(dir, 'leistung-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '-' + String(d.getMilliseconds()).padStart(3, '0') + '.txt'); }
     fs.writeFileSync(perfFile, String(text || '')); return perfFile;
   } catch (e) { return ''; }
 });
@@ -697,15 +774,21 @@ ipcMain.handle('stats:deleteDay', (_e, key) => {
 
 // ---------- Speech output (experiment, see voice.js) ----------
 const voice = require('./voice.js');
-voice.init({ base: () => (app.isPackaged ? path.resolve(path.dirname(process.execPath), '..', '..') : __dirname), cfg: () => readCfg(), toGame: (c, d) => toGame(c, d), send: (c, d) => send(c, d), dir: n => userDir(n), countries: () => JSON.parse(fs.readFileSync(path.join(__dirname, 'assets', 'countries.min.json'), 'utf8')).map(c => ({ id: c.id, name: c.name })) });
-ipcMain.handle('voice:say', (_e, text, key, kind) => kind === 'country' ? voice.country(String(key || ''), String(text || '')) : voice.testGreet(String(text || '')));
+{ const c = readCfg(), o = c.xopts || {}; if (!c.voiceAutoAllV97 && o.voiceServerAuto) writeCfg({xopts:{...o,voiceServerWaitingOnly:false},voiceAutoAllV97:true}); }
+let voiceCountryCatalog;
+voice.init({ base: () => (app.isPackaged ? path.resolve(path.dirname(process.execPath), '..', '..') : __dirname), cfg: () => readCfg(), toGame: (c, d) => toGame(c, d), send: (c, d) => send(c, d), dir: n => userDir(n), countries: () => voiceCountryCatalog ||= JSON.parse(fs.readFileSync(path.join(__dirname, 'assets', 'countries.min.json'), 'utf8')).map(c => ({ id: c.id, name: c.name })) });
+ipcMain.handle('voice:say', (_e, text, key, kind, bot, token, scene) => kind === 'country' ? voice.country(String(key || ''), String(text || ''), !!bot, token, scene === 'tour' ? 'tour' : 'points') : voice.testGreet(String(text || '')));
+ipcMain.handle('voice:freeSpeak', (_e, text) => voice.freeSpeak(text));
+ipcMain.handle('voice:freeReplay', () => voice.freeReplay());
 ipcMain.handle('voice:testCountry', (_e, name) => voice.testCountry(String(name || 'Brazil')));
-ipcMain.handle('voice:bot', (_e, name) => voice.botName(String(name || '')));
+ipcMain.handle('voice:bot', (_e, name, bot) => voice.botName(String(name || ''), !!bot));
 ipcMain.handle('voice:testInfo', () => voice.testInfo());
 ipcMain.handle('voice:testClear', (_e, withVariants) => voice.testClear(!!withVariants));
 ipcMain.on('voice:idle', (_e, on) => { try { voice.setIdle(!!on); } catch { /* optional */ } });
 ipcMain.handle('voice:clearSaved', (_e, mode) => voice.clearSaved(mode));
 ipcMain.handle('voice:serverStart', () => voice.serverStart());
+ipcMain.handle('voice:serverState', () => voice.serverState());
+ipcMain.handle('voice:autoStart', () => voice.autoStart());
 ipcMain.handle('voice:serverStop', () => voice.serverStop());
 ipcMain.handle('voice:pickDir', async () => { const r = await dialog.showOpenDialog(ctlWin, { title: 'Ordner des Sprachservers (VibeVoice) wählen', properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0]; });
 app.on('before-quit', () => { try { if (!process.env.WR_HIDDEN) voice.serverStopQuiet(); } catch { /* quitting */ } });      // (a server that was started from here ends with the program)
@@ -811,7 +894,7 @@ async function startChat(username) {
     lastViewers = Number(d.total ?? d.viewerCount ?? 0);
     send('viewers', { count: lastViewers, visitors: Number(d.totalUser ?? 0) });
   });
-  on(WebcastEvent.FOLLOW, d => { /* the greeting now comes with the first valid country name of a player (voice.hello) */ });      // a new follower is greeted by voice
+  on(WebcastEvent.FOLLOW, d => { try { const u = d.user || {}; voice.followThanks(false); } catch { /* optional */ } });      // an actual follow triggers a selected thank-you sentence
   on(WebcastEvent.MEMBER, d => { try { const u = d.user || {}; voice.noteName(u.nickname || u.displayId || u.uniqueId || ''); } catch { /* optional */ } });      // someone enters the live room: the name is known before the first message
   on(WebcastEvent.LIKE, d => { toGame('ctl', { type: 'likes', add: Math.max(1, Number(d.likeCount) || 1), total: Number(d.totalLikeCount) || 0 }); });      // taps on the screen
   const roseStreaks = new Map();      // viewer + gift -> how many roses of the row were counted already

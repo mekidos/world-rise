@@ -6,54 +6,98 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   html, body { margin:0; height:100%; background:#0b0e1a; color:#fff; font-family:"Segoe UI", system-ui, sans-serif; overflow:hidden; -webkit-user-select:none; user-select:none; }
-  #bar { box-sizing:border-box; height:100%; display:flex; align-items:center; gap:14px; padding:2px 10px; cursor:move; border:1px solid #38406a; }
+  #bar { box-sizing:border-box; height:100%; display:flex; align-items:center; gap:14px; padding:2px 10px; cursor:move; -webkit-app-region:drag; border:1px solid #38406a; }
+  .first, .acts { -webkit-app-region:no-drag; }
+  .first { cursor:default; }
   .it { display:flex; align-items:center; gap:6px; white-space:nowrap; }
   .lbl { font-size:10px; letter-spacing:.06em; text-transform:uppercase; color:#8f98b8; }
   .val { font-size:16px; font-weight:800; font-variant-numeric:tabular-nums; }
   #lamp { width:14px; height:14px; border-radius:50%; background:#c4283c; box-shadow:0 0 8px #c4283c, inset 0 0 4px #ffffff66; transition:all .3s; flex:none; }
   #lamp.on { background:#2fe06a; box-shadow:0 0 10px #2fe06a, inset 0 0 4px #ffffff88; }
   #state { font-size:13px; font-weight:700; }
-  .acts { display:flex; gap:5px; align-items:center; margin-left:auto; cursor:default; }
+  .perf { min-width:0; width:190px; overflow:hidden; font-size:11px; color:#bec9e2; white-space:nowrap; } .perf b { color:#fff; font-size:13px; } .acts { flex:none; display:flex; gap:5px; align-items:center; margin-left:auto; cursor:default; }
   .ib { width:24px; height:24px; border-radius:50%; border:1.5px solid #ffffff44; color:#fff; font-size:12px; line-height:1; cursor:pointer; padding:0; display:flex; align-items:center; justify-content:center; background:#c2303c; box-shadow:0 0 0 0 #0000; transition:background .15s, box-shadow .15s, transform .1s; }
   .ib.on { background:#1fbf5b; box-shadow:0 0 7px #1fbf5b99; } .ib.act { background:#c27a1f; } .ib.act2 { background:#2a6fd6; } .ib.wait { background:#6a7088; box-shadow:none; }
-  .ib:hover { transform:scale(1.12); } .ib:active { transform:scale(.94); }
+  .ib.danger { background:#c51e32; border-color:#ff9aa5aa; box-shadow:0 0 7px #ed1c3588; }
+  .ib[aria-disabled="true"] { opacity:.62; cursor:default; position:relative; }
+  #aWheel[aria-disabled="true"]::after { content:''; position:absolute; width:29px; height:3px; border-radius:2px; background:#ff263d; border:1px solid #fff; transform:rotate(-48deg); box-shadow:0 0 4px #000; pointer-events:none; }
+  .ib:not(:disabled):not([aria-disabled="true"]):hover { transform:scale(1.12); } .ib:active { transform:scale(.94); }
   body.c .it:not(.first), body.c .acts { display:none; } body.c #bar { padding:2px 10px; }
-</style>
+#aBots {width:44px;border-radius:7px;font-weight:800;border:2px solid white;font-size:10px}</style>
 </head>
 <body>
-<div id="bar" title="Doppelklick: Leiste auf den Lampen-Bereich verkleinern und wieder vergrößern. Ziehen: Leiste verschieben">
-  <div class="it first"><div id="lamp"></div><span id="state">Kein Spiel</span></div>
+<div id="bar" title="Freie Leistenfläche ziehen, um das Overlay zu verschieben">
+  <div class="it first" title="Doppelklick: Leiste verkleinern oder vergrößern"><div id="lamp"></div><span id="state">Kein Spiel</span></div>
   <div class="it"><span class="lbl">Viewer</span><span class="val" id="viewers">-</span></div>
   <div class="it"><span class="lbl">Round</span><span class="val" id="round">00:00</span></div>
   <div class="it"><span class="lbl">Playtime</span><span class="val" id="up">0:00:00</span></div>
-  <div class="acts">
-    <button class="ib act2" id="aStart" title="Spiel starten: beginnt eine neue Runde (wie „Neue Runde starten“). Im Wartemodus startet das Spiel damit">&#9654;</button>
-    <button class="ib" id="aSim" title="Zuschauer-Simulation: grün = läuft, rot = aus (Klick wechselt)">&#128101;</button>
+  <div class="it perf" id="performance" title="Bilder pro Sekunde und aktuelle Tätigkeit"><b id="fps">-- FPS</b><span id="activity"> · wartet</span></div>
+  <div class="acts" id="acts">
+    <button class="ib" id="aServer" title="Sprachserver starten oder stoppen">🎙</button>
+    <button class="ib" id="aSound" title="Ton an/aus; darüberfahren für Lautstärke">🔊</button>
+    <button class="ib act2" id="aStart" title="Spiel starten: beginnt eine neue Runde (wie „Neue Runde starten“). Im Wartemodus startet das Spiel damit">⏭</button>
     <button class="ib" id="aBots" title="Bot-Spieler: grün = an, rot = aus (Klick wechselt)">&#129302;</button>
     <button class="ib" id="aPause" title="Pause: grün = Runde läuft, grau = Wartemodus (noch keine Runde), rot = angehalten (Klick wechselt Pause und Weiter)">&#10074;&#10074;</button>
-    <button class="ib act" id="aEnd" title="Runde jetzt beenden">&#9209;</button>
+    <button class="ib act" id="aWheel" aria-disabled="true" title="Glücksrad: Ein zufällig ausgewähltes Monster zerstört den Globus" aria-label="Glücksrad für zufälliges Monster starten">&#127905;</button>
+    <button class="ib act" id="aMonster" aria-disabled="true" title="Monster oder Ereignis auswählen">👾</button>
+    <button class="ib danger" id="aEnd" title="Runde jetzt beenden">&#9209;</button>
   </div>
 </div>
 <script>
   const $ = id => document.getElementById(id);
   const mmss = s => { s = Math.max(0, Math.floor(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
   const hms = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+  let orderApplied = false;
   window.api.onOverlay(d => {
     document.body.classList.toggle('c', !!d.collapsed);
-    $('lamp').classList.toggle('on', !!d.running); $('state').textContent = d.running ? 'Spiel läuft' : 'Kein Spiel';
+    $('lamp').classList.toggle('on', !!d.running); $('state').textContent = d.paused ? 'Spiel pausiert' : d.running ? 'Spiel läuft' : 'Kein Spiel';
     $('viewers').textContent = d.viewers == null ? '-' : String(d.viewers);
     $('round').textContent = d.running ? mmss(d.roundSec) : '--:--';
     $('up').textContent = hms(d.upSec);
-    const s = d.states || {}; $('aSim').classList.toggle('on', !!s.sim); $('aBots').classList.toggle('on', !!s.bots);
-    const pa = $('aPause'); pa.classList.remove('on', 'wait'); if (d.paused) { /* red: stopped */ } else if (d.waiting) pa.classList.add('wait'); else pa.classList.add('on');
+    $('aWheel').setAttribute('aria-disabled', String(!d.wheelReady)); $('aMonster').setAttribute('aria-disabled', String(!d.wheelReady));
+    $('fps').textContent = d.fps && Number.isFinite(d.fps.fps) ? Math.round(d.fps.fps) + ' FPS' : '-- FPS';
+    $('activity').textContent = ' · ' + (d.fps?.state || 'wird gemessen');
+    $('performance').title = d.fps?.state || 'FPS werden gemessen';
+    if (!orderApplied && Array.isArray(d.order)) { for (const id of d.order) { const b = $(id); if (b && b.parentElement === $('acts')) $('acts').appendChild(b); } orderApplied = true; }
+    const s = d.states || {}; const srv = $('aServer'); srv.classList.toggle('on', s.server === 'on'); srv.classList.toggle('act', s.server === 'starting'); srv.title = s.server === 'on' ? 'Sprachserver läuft – klicken zum Stoppen' : s.server === 'starting' ? 'Sprachserver startet – klicken zum Stoppen' : 'Sprachserver aus – klicken zum Starten'; $('aBots').classList.toggle('on', !!s.bots); $('aBots').textContent = s.bots ? 'BOT AN' : 'BOT AUS'; $('aBots').setAttribute('aria-pressed', String(!!s.bots)); $('aSound').classList.toggle('on', !!s.soundOn); $('aSound').textContent = s.soundOn ? '🔊' : '🔇';
+    const pa = $('aPause'); pa.classList.remove('on', 'wait'); pa.textContent = d.running ? '\u25B6' : '\u275A\u275A'; pa.title = d.running ? 'Spiel läuft (grün). Klicken, um zu pausieren.' : d.paused ? 'Spiel pausiert. Klicken, um fortzusetzen.' : 'Wartemodus. Klicken, um fortzusetzen.'; if (d.paused) { /* red: stopped */ } else if (d.waiting) pa.classList.add('wait'); else pa.classList.add('on');
   });
-  for (const [id, act] of [['aStart', 'start'], ['aSim', 'sim'], ['aBots', 'bots'], ['aPause', 'pause'], ['aEnd', 'endRound']]) $(id).onclick = () => window.api.overlayAct(act);
-  // the bar is moved by hand (a window drag area would swallow the double click)
-  let drag = null; const bar = $('bar');
-  bar.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; drag = { sx: e.screenX, sy: e.screenY }; try { bar.setPointerCapture(e.pointerId); } catch (x) { /* optional */ } window.api.overlayDrag('start', 0, 0); });
-  bar.addEventListener('pointermove', e => { if (drag) window.api.overlayDrag('move', e.screenX - drag.sx, e.screenY - drag.sy); });
-  const end = () => { drag = null; }; bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
-  bar.addEventListener('dblclick', e => { if (e.target.closest('button')) return; window.api.overlaySet({ collapse: 'toggle' }); });
+  for (const [id, act] of [['aServer', 'serverToggle'], ['aSound', 'soundToggle'], ['aStart', 'start'], ['aBots', 'bots'], ['aPause', 'pause'], ['aWheel', 'wheelDoom'], ['aEnd', 'endRound']]) $(id).onclick = () => { if ($(id).getAttribute('aria-disabled') !== 'true') window.api.overlayAct(act); };
+  const start = $('aStart'), acts = $('acts'), monster = $('aMonster');
+  const showMonster = () => { if (reorder || monster.getAttribute('aria-disabled') === 'true') return; const r = monster.getBoundingClientRect(); window.api.overlayPopup('showMonster', r.left + r.width / 2); };
+  monster.addEventListener('pointerenter', showMonster); monster.addEventListener('focus', showMonster); monster.addEventListener('click', showMonster); monster.addEventListener('pointerleave', () => window.api.overlayPopup('leave'));
+  let reorder = null, suppressClick = false;
+  const sndBtn = $('aSound'); sndBtn.addEventListener('pointerenter', () => { if (reorder) return; const r=sndBtn.getBoundingClientRect(); window.api.overlayPopup('showSound', r.left+r.width/2); }); sndBtn.addEventListener('pointerleave', () => window.api.overlayPopup('leave'));
+  const srvBtn = $('aServer'); srvBtn.addEventListener('pointerenter', () => { if (reorder) return; const r = srvBtn.getBoundingClientRect(); window.api.overlayPopup('showServer', r.left + r.width / 2); }); srvBtn.addEventListener('pointerleave', () => window.api.overlayPopup('leave'));
+  start.addEventListener('pointerenter', () => {
+    if (reorder) return;
+    const r = start.getBoundingClientRect();
+    window.api.overlayPopup('show', r.left + r.width / 2);
+  });
+  start.addEventListener('pointerleave', () => window.api.overlayPopup('leave'));
+  start.addEventListener('focus', () => { const r = start.getBoundingClientRect(); window.api.overlayPopup('show', r.left + r.width / 2); });
+  acts.addEventListener('pointerdown', e => {
+    const b = e.target.closest('button');
+    if (!b || e.button !== 0) return;
+    reorder = { b, x:e.clientX, y:e.clientY, id:e.pointerId, moved:false };
+    b.setPointerCapture(e.pointerId);
+  });
+  acts.addEventListener('pointermove', e => {
+    if (!reorder || reorder.id !== e.pointerId) return;
+    if (!reorder.moved && Math.hypot(e.clientX-reorder.x,e.clientY-reorder.y) < 7) return;
+    reorder.moved = true; window.api.overlayPopup('leave');
+    const other = [...acts.children].find(el => el !== reorder.b && e.clientX < el.getBoundingClientRect().left + el.getBoundingClientRect().width/2);
+    acts.insertBefore(reorder.b, other || null);
+  });
+  const endReorder = e => {
+    if (!reorder || reorder.id !== e.pointerId) return;
+    if (reorder.moved) { suppressClick = true; window.api.overlayPopup('order', [...acts.children].map(el => el.id)); setTimeout(() => { suppressClick = false; }, 100); }
+    reorder = null;
+  };
+  acts.addEventListener('pointerup', endReorder);
+  acts.addEventListener('pointercancel', endReorder);
+  acts.addEventListener('click', e => { if (suppressClick) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  document.querySelector('.first').addEventListener('dblclick', () => window.api.overlaySet({ collapse: 'toggle' }));
 </script>
 </body>
 </html>

@@ -309,7 +309,11 @@ const retrigger = t => RISE * (1 - Math.sqrt(1 - Math.min(1, pulseEnv(t))));
  */
 export async function createGlobe(canvas, countries, geo, frontCanvas) {
   // picture quality: 1 = full 1080 x 1920 (PC); the phone / tablet version renders smaller (window.WR_Q or ?q=0.6 in the address) and gets faster
-  const Q = Math.max(0.3, Math.min(1, +(window.WR_Q || new URLSearchParams(location.search).get('q')) || 1)), RW = Math.round(RENDER_W * Q), RH = Math.round(RENDER_H * Q);
+  const Q = Math.max(0.3, Math.min(1, +(window.WR_Q || new URLSearchParams(location.search).get('q')) || 1));
+  let selectedScale = 1;
+  let bandTop = 0, bandBottom = 0, bandShift = 0, smallRender = false;
+  let renderTop = 0, renderHeight = 1;
+  let RW = Math.round(RENDER_W * Q), RH = Math.round(RENDER_H * Q);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: Q > 0.85, alpha: true, powerPreference: 'high-performance' });
   frontCanvas.width = RW; frontCanvas.height = RH;
   const frontCtx = frontCanvas.getContext('2d');
@@ -318,8 +322,9 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   renderer.setSize(RW, RH, false);
   renderer.setClearColor(0x05060f, 1);
   const scene = new THREE.Scene();
+  scene.matrixAutoUpdate = false; // the world origin never moves
   const camera = new THREE.PerspectiveCamera(FOV, RENDER_W / RENDER_H, 0.012, 160);
-  camera.setViewOffset(RW, RH, 0, RH * SAFE_SHIFT, RW, RH);
+  camera.setViewOffset(RW, RH, 0, RH * (SAFE_SHIFT - bandShift), RW, RH);
 
   const lightDir = { value: new THREE.Vector3(0, 0, 1) };
   const politic = { value: 0 }, satU = { value: 1 };
@@ -404,7 +409,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     meteorMat.uniforms.power.value = Math.sin(Math.PI * Math.min(1, u * 1.15)) * 0.95;
   }
   // ocean
-  const globeRoot = new THREE.Group(); scene.add(globeRoot);      // everything that belongs to the planet itself (it can wobble alone)
+  const globeRoot = new THREE.Group(); globeRoot.matrixAutoUpdate = false; scene.add(globeRoot);      // everything that belongs to the planet itself (it can wobble alone)
   globeRoot.add(new THREE.Mesh(new THREE.SphereGeometry(OCEAN_R, 128, 96), new THREE.ShaderMaterial({
     uniforms: { coast: { value: coastTex }, seafloor: { value: floorTex }, time: timeU, lightDir, nightSun, nightAmt, sparkle: sparkleU }, vertexShader: VERT, fragmentShader: FRAG_OCEAN
   })));
@@ -543,6 +548,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   }
 
   const byId = new Map();
+  // Country meshes never move relative to their group. Keep their local matrices.
+  const fixedLocalMatrix = mesh => { mesh.updateMatrix(); mesh.matrixAutoUpdate = false; };
   const sub = (arr, [start, len]) => arr.slice(start, start + len);
 
   for (const c of countries) {
@@ -571,6 +578,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     line.scale.setScalar(0.99885); halo.scale.setScalar(0.99885);   // the border lies exactly on the land, so it never floats above small countries
     group.add(side, top, line, halo);
     let halo2 = null; if (baseGlowMat.opacity > 0) { halo2 = new LineSegments2(lg, baseGlowMat); halo2.scale.setScalar(0.99885); halo2.renderOrder = 1; halo2.frustumCulled = false; group.add(halo2); }      // (glow of the normal border, when switched on)
+    group.matrixAutoUpdate = false;
+    for (const mesh of group.children) fixedLocalMatrix(mesh);
     globeRoot.add(group);
     byId.set(c.id, {
       c, group, line, halo, halo2, top, side, uTop, uSide,
@@ -581,7 +590,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       focus: false, scale: 1, hot: false, flagFit: false,
       hi: null, hiIndex: g.hi || null, mk
     });
-    if (fun) { const e = byId.get(c.id); e.scale = 1 + e.base; group.scale.setScalar(e.scale); }
+    if (fun) { const e = byId.get(c.id); e.scale = 1 + e.base; group.scale.setScalar(e.scale); group.updateMatrix(); }
     if (c.id === 'XAT') {     // Atlantis is a sunken city, not a plate of land
       const e = byId.get(c.id);
       group.visible = false;
@@ -1532,11 +1541,34 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   }
   // ---------- the planet alone wobbles (not the stars, the moon or the monster) ----------
   let wobAmp = 0; const suckOff = new THREE.Vector3(); let suckScale = 1;
+  // Reversible squash-and-rebound: all globe layers share the same transform.
+  let golemStrength = 0.5, golemImpact = -1, golemApplied = false;
+  const impactAxis = new THREE.Vector3(), impactQuat = new THREE.Quaternion(), impactInv = new THREE.Quaternion();
+  const impactRot = new THREE.Matrix4(), impactScale = new THREE.Matrix4(), impactBack = new THREE.Matrix4();
+  function golemHit(sa, ca) { if (golemStrength <= 0) return; impactAxis.set(sa, ca, 0).applyQuaternion(camera.quaternion).normalize(); golemImpact = 0; }
   const wob = a => { wobAmp = Math.max(wobAmp, a); };
   function updateWobble(dt) {
+    const shaking = wobAmp > 0.0004;
+    if (!shaking && golemImpact < 0 && !golemApplied && globeRoot.position.equals(suckOff) && globeRoot.scale.x === suckScale && globeRoot.rotation.x === 0 && globeRoot.rotation.y === 0 && globeRoot.rotation.z === 0) { wobAmp = 0; return; }
     globeRoot.position.copy(suckOff); globeRoot.scale.setScalar(suckScale);
     if (wobAmp > 0.0004) { const a = wobAmp; globeRoot.position.x += (Math.random() - 0.5) * a * 2; globeRoot.position.y += (Math.random() - 0.5) * a * 2; globeRoot.position.z += (Math.random() - 0.5) * a; globeRoot.rotation.set((Math.random() - 0.5) * a * 1.4, (Math.random() - 0.5) * a * 1.4, (Math.random() - 0.5) * a * 1.4); wobAmp *= Math.exp(-dt * 7); }
     else { wobAmp = 0; globeRoot.rotation.set(0, 0, 0); }
+    globeRoot.updateMatrix();
+    golemApplied = false;
+    if (golemImpact >= 0) {
+      golemImpact += dt;
+      const t = golemImpact;
+      if (t >= 1.35 || golemStrength <= 0) golemImpact = -1;
+      else {
+        const press = Math.sin(t * 13) * Math.exp(-t * 3.2) * golemStrength * 0.15;
+        impactQuat.setFromUnitVectors(YAX, impactAxis); impactInv.copy(impactQuat).invert();
+        impactRot.makeRotationFromQuaternion(impactQuat);
+        impactBack.makeRotationFromQuaternion(impactInv);
+        impactScale.makeScale(1 + press * 0.5, 1 - press, 1 + press * 0.5);
+        globeRoot.matrix.multiply(impactRot).multiply(impactScale).multiply(impactBack);
+        globeRoot.matrixWorldNeedsUpdate = true; golemApplied = true;
+      }
+    }
   }
   // ---------- five big monsters: each comes, shows off, and (when nobody played) destroys the globe in its own way ----------
   // Everything is laid out in camera space (x right, y up, z towards the viewer); the globe's centre there is gL.
@@ -1818,7 +1850,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       F.copy(gL).add(tV3.set(sa * rho, ca * rho, rho < 0.999 ? Math.sqrt(1 - rho * rho) + 0.02 : 0));
       const u = Math.max(0, Math.min(1, (t - 0.2) / 0.7));                 // lands: falls from outside, faster and faster
       g.position.copy(F); g.position.x += sa * 0.95 * (1 - u * u); g.position.y += ca * 0.95 * (1 - u * u);
-      if (u >= 1 && !MON.land) { MON.land = true; wob(0.05); cue('punch'); hit.copy(F); flashAt(hit.set(F.x, F.y - 0.02, F.z + 0.05), 0.5); }
+      if (u >= 1 && !MON.land) { MON.land = true; wob(0.05); golemHit(sa, ca); cue('punch'); hit.copy(F); flashAt(hit.set(F.x, F.y - 0.02, F.z + 0.05), 0.5); }
       const sq = MON.land ? Math.exp(-(t - 0.9) * 8) : 0;                  // squashes a little when the feet touch
       rig.scale.set(1.0 * (1 + 0.1 * sq), 1.0 * (1 - 0.16 * sq), 1.0 * (1 + 0.1 * sq));
       let lean = 0, crouch = 0.5 * sq, H = [idle(-1, t), idle(1, t)];
@@ -1835,7 +1867,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
             for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; H[i] = lerp3(k === 0 ? idle(s, t) : raised(s), raised(s), up, new THREE.Vector3()); lerp3(H[i], strike(s), f, H[i]); }
             lean = -0.22 * up * (1 - f) + 0.55 * f; crouch = 0.35 * f;
             if (uu >= 0.18 && MON.hit !== k) {
-              MON.hit = k; cue('punch'); wob(0.06 + 0.02 * k); flashAt(hit.set(F.x, F.y - 0.01, F.z + 0.13), 0.9);
+              MON.hit = k; cue('punch'); wob(0.06 + 0.02 * k); golemHit(sa, ca); flashAt(hit.set(F.x, F.y - 0.01, F.z + 0.13), 0.9);
               if (k < 2) setCracks(0.35 + 0.33 * k); else { MON.done = true; setCracks(0); explode(); cue('boom'); MON.breakAt = t + 0.12; }
             }
             if (uu >= 0.18 && uu < 0.4 && k < 2) wob(0.03);
@@ -2087,6 +2119,15 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   // ----- 5. FROST CRYSTALS: five small crystals fly in from different sides and settle at different places of the globe; the ice spreads from them until the globe bursts -----
   monsters.frost = (() => {
     const g = new THREE.Group();
+    // A transparent 2D illustration, kept behind the globe while real 3D crystals fly forward.
+    const frostTexture = new THREE.TextureLoader().load('assets/frost-guardian.png');
+    frostTexture.colorSpace = THREE.SRGBColorSpace;
+    const frostSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: frostTexture, transparent: true, depthWrite: false, opacity: 0 }));
+    frostSprite.renderOrder = 3; g.add(frostSprite);
+    const mistBase = glowSprite(ctx => radial(ctx, 64, 64, 63, [[0,'rgba(210,245,255,.7)'],[.35,'rgba(120,210,255,.35)'],[1,'rgba(90,175,255,0)']]),128,128,false);
+    const mist = Array.from({length:5}, () => { const sp=mistBase.clone(); sp.material=mistBase.material.clone(); sp.visible=true; sp.renderOrder=4; g.add(sp); return sp; });
+    const sparkleBase = glowSprite(ctx => { radial(ctx,64,64,62,[[0,'rgba(255,255,255,1)'],[.12,'rgba(220,250,255,.9)'],[.5,'rgba(100,200,255,.25)'],[1,'rgba(0,100,255,0)']]); ctx.fillStyle='rgba(255,255,255,.9)'; ctx.fillRect(62,12,4,104); ctx.fillRect(12,62,104,4); },128,128);
+    const glints = Array.from({length:13}, () => { const sp=sparkleBase.clone(); sp.material=sparkleBase.material.clone(); sp.visible=true; sp.renderOrder=5; g.add(sp); return sp; });
     const crys = new THREE.MeshPhongMaterial({ color: 0xbfeaff, emissive: 0x1d5c7a, specular: 0xffffff, shininess: 110, flatShading: true, transparent: true, opacity: 0.92 });
     const N_ = [new THREE.Vector3(-0.55, 0.45, 0.7), new THREE.Vector3(0.55, 0.45, 0.7), new THREE.Vector3(0, 0.0, 1), new THREE.Vector3(-0.72, -0.45, 0.52), new THREE.Vector3(0.72, -0.45, 0.52)].map(v => v.normalize());
     const SRC = [[-1, 0.85], [1, 0.85], [0, 1.35], [-1, -0.7], [1, -0.7]];
@@ -2099,40 +2140,52 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       c.visible = false; return c;
     });
     const start = N_.map(() => new THREE.Vector3()), land = N_.map(() => new THREE.Vector3()), tmp = new THREE.Vector3(), qq = new THREE.Quaternion(), qs = new THREE.Quaternion();
-    let ready = false;
-    return { g, reset() { ready = false; g.visible = true; for (const c of cr) { c.visible = false; c.scale.setScalar(1); } }, update(t, dt, fire) {
+    let ready = false, startHeight = 0;
+    return { g, reset() { ready = false; startHeight = cam.h; frostSprite.material.opacity = 0; frostSprite.visible = true; g.visible = true; for (const c of cr) { c.visible = false; c.scale.setScalar(1); } }, update(t, dt, fire) {
       g.position.set(0, 0, 0);
+      const zoomIn = ease3(Math.min(1, t / 1.4));
+      const zoomOut = MON.done ? ease3(Math.min(1, Math.max(0, t - MON.breakAt) / 1.0)) : 0;
+      cam.h = startHeight + 2.4 * zoomIn * (1 - zoomOut);
+      const appear = ease3(Math.min(1, t / 1.1)), vanish = MON.done ? 1 - zoomOut : 1;
+      frostSprite.position.set(gL.x, gL.y + MON.hh * (1.05 + 0.012 * Math.sin(t * 2)), gL.z - 1.4);
+      const breathing = 1 + 0.012 * Math.sin(t * 2.7);
+      frostSprite.scale.set(MON.hw * 2.9 * appear * breathing, MON.hw * 1.63 * appear * breathing, 1);
+      frostSprite.material.opacity = appear * vanish;
+      frostSprite.material.rotation = 0.008 * Math.sin(t * 1.7) + (MON.done ? zoomOut * 0.25 : 0);
+      const fw=frostSprite.scale.x, fh=frostSprite.scale.y;
+      mist.forEach((sp,i)=>{ const u=(t*.075+i*.21)%1; sp.position.set(frostSprite.position.x+(u-.5)*fw*.95, frostSprite.position.y-fh*.30+Math.sin(t*.8+i)*fh*.05, frostSprite.position.z+.08); sp.scale.set(fw*.36,fh*.28,1); sp.material.opacity=appear*vanish*.18*(.65+.35*Math.sin(Math.PI*u)); });
+      glints.forEach((sp,i)=>{ const x=(((i*47)%97)/96-.5)*.76, y=(((i*37+13)%89)/88-.5)*.60, flash=Math.pow(Math.max(0,Math.sin(t*(1.4+(i%3)*.25)+i*2.2)),9); sp.position.set(frostSprite.position.x+x*fw,frostSprite.position.y+y*fh,frostSprite.position.z+.1); sp.scale.setScalar(fw*(.025+.025*flash)); sp.material.opacity=appear*vanish*flash*.9; });
+      if (!MON.c1 && t > .15) { MON.c1 = 1; cue('freeze'); }
       if (!ready) {
         ready = true;
-        N_.forEach((n, i) => { start[i].set(SRC[i][0] * (MON.hw + 0.8), SRC[i][1] * MON.hh, gL.z + 0.5); land[i].copy(n).multiplyScalar(fire ? 1.06 : 1.5).add(gL); });
+        N_.forEach((n, i) => { start[i].set(SRC[i][0] * MON.hw * 0.65, MON.hh * 0.35, gL.z + 0.5); land[i].copy(n).multiplyScalar(fire ? 1.06 : 1.5).add(gL); });
       }
       const fl = 1.3;
       cr.forEach((c, i) => {
+        if (fire) land[i].copy(N_[i]).multiplyScalar(1.06).add(gL);
         if (!fire) { const a = t * 1.3 + i * 1.256; land[i].set(Math.cos(a) * 1.5, 0.15 + Math.sin(a * 1.7 + i) * 0.4, Math.sin(a) * 1.3).add(gL); }      // harmless visit: the target is the moving place on its own orbit, so the way in runs into the orbit without a jump
-        const t0 = 0.2 + i * 0.12, f = Math.max(0, Math.min(1, (t - t0) / fl)), e = ease3(f); c.visible = t > t0;
+        const t0 = 1.5 + i * 0.18, f = Math.max(0, Math.min(1, (t - t0) / fl)), e = ease3(f); c.visible = t > t0;
         c.position.lerpVectors(start[i], land[i], e); c.position.y += 0.35 * Math.sin(Math.PI * f) * (1 - e);
         qs.setFromUnitVectors(YAX, tmp.copy(land[i]).sub(gL).normalize());                         // when it lands it stands on the globe
         if (f < 1) { qq.setFromAxisAngle(tV3.copy(land[i]).sub(start[i]).normalize(), t * 9 + i); c.quaternion.copy(qq).slerp(qs, e); } else c.quaternion.copy(qs);
         c.children[c.children.length - 1].material.opacity = 0.7 + 0.3 * Math.sin(t * 8 + i);
       });
-      const landed = 0.2 + 4 * 0.12 + fl;
+      const landed = 1.5 + 4 * 0.18 + fl;
       if (fire) {
-        if (t > 0.5 && !MON.c1) { MON.c1 = 1; cue('roar'); }
         if (t >= landed && !MON.split) {
-          MON.split = true; cue('freeze'); wob(0.03);
+          MON.split = true; wob(0.03);
           iceU.nd.value = N_.length; N_.forEach((n, i) => iceU.dirs.value[i].copy(n).transformDirection(camera.matrixWorld)); iceShell.visible = true;
         }
         if (MON.split && !MON.done) {
           iceU.amt.value = ease3((t - landed) / 2.4); iceU.crack.value = ease3((t - landed - 2.4) / 0.7);
           if (t > landed + 2.4 && !MON.c3) { MON.c3 = 1; cue('crack'); }
           if (t > landed + 2.4) wob(0.015 + 0.05 * iceU.crack.value);
-          if (t > landed + 3.1) { MON.done = true; iceShell.visible = false; g.visible = false; explode({ ice: true }); cue('boom'); cue('freeze'); }      // globe and crystals burst, no crystal is left
+          if (t > landed + 3.1) { MON.done = true; MON.breakAt = t; iceShell.visible = false; cr.forEach(c => c.visible = false); explode({ ice: true }); cue('boom'); }      // globe and crystals burst, no crystal is left
         }
         return false;
       }
       // harmless visit: the crystals circle above the globe, then they shatter
-      if (t > 1.9 && !MON.c2) { MON.c2 = 1; cue('freeze'); }
-      if (t > 4.2) { const e = (t - 4.2) / 1.5; cr.forEach(c => { c.position.x += MON.ex * e * e * (MON.hw + MON.hh) * 1.3; c.position.y += MON.ey * e * e * (MON.hw + MON.hh) * 1.3; }); return e >= 1; }      // they leave the picture
+      if (t > 4.2) { const e = (t - 4.2) / 1.5; frostSprite.material.opacity = Math.max(0, 1-e); cam.h = startHeight + 2.4 * (1-Math.min(1,e)); cr.forEach(c => { c.position.x += MON.ex * e * e * (MON.hw + MON.hh) * 1.3; c.position.y += MON.ey * e * e * (MON.hw + MON.hh) * 1.3; }); return e >= 1; }      // they leave the picture
     } };
   })();
 
@@ -2564,7 +2617,36 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     spin(v = 2.5) { spinBoost = v; },
     camHeight: () => cam.h,
     /** light mode: no clouds and no extra ground detail (switched on by the game when the frame rate drops) */
-    setLite(on) { liteU.value = on ? 1 : 0; },
+    setRenderScale(value, force = false) {
+      selectedScale = +value === 75 ? 0.75 : 1;
+      const q = Q * selectedScale * (liteU.value ? 0.8 : 1);
+      const width = Math.round(RENDER_W * q), height = Math.round(RENDER_H * q);
+      if (!force && width === RW && height === RH) return false;
+      RW = width; RH = height;
+      const cropTop = smallRender ? Math.round(RH * bandTop) : 0;
+      const cropBottom = smallRender ? Math.round(RH * bandBottom) : 0;
+      const cropHeight = RH - cropTop - cropBottom;
+      renderTop = cropTop / RH; renderHeight = cropHeight / RH;
+      renderer.setSize(RW, cropHeight, false);
+      canvas.style.position = smallRender ? 'absolute' : '';
+      canvas.style.top = smallRender ? (renderTop * 100) + '%' : '';
+      canvas.style.height = smallRender ? (renderHeight * 100) + '%' : '';
+      frontCanvas.width = RW; frontCanvas.height = RH; frontDirty = false;
+      res.set(RW, cropHeight);
+      camera.setViewOffset(RW, RH, 0, cropTop + RH * (SAFE_SHIFT - bandShift), RW, cropHeight);
+      return true;
+    },
+    setSceneBands(top, bottom, shift, smaller) {
+      const nextTop = Math.max(0, Math.min(0.35, Number(top) || 0));
+      const nextBottom = Math.max(0, Math.min(0.35, Number(bottom) || 0));
+      const nextShift = Math.max(-0.25, Math.min(0.25, Number(shift) || 0));
+      const nextSmall = !!smaller && nextTop + nextBottom > 0;
+      if (bandTop === nextTop && bandBottom === nextBottom && bandShift === nextShift && smallRender === nextSmall) return;
+      bandTop = nextTop; bandBottom = nextBottom; bandShift = nextShift; smallRender = nextSmall;
+      this.setRenderScale(selectedScale * 100, true);
+    },
+    setGolemSquash(value) { const n = Number(value); golemStrength = Number.isFinite(n) ? Math.max(0, Math.min(100, n)) / 100 : 0.5; },
+    setLite(on) { liteU.value = on ? 1 : 0; this.setRenderScale(selectedScale * 100); },
     isLite: () => liteU.value === 1,
     /** loads the flags of all countries in the background (a little at a time, never during a flight), so the first approach to a country does not stutter */
     /** compiles the programs of all hidden objects (monsters, stations, explosion ...) and draws them once, so nothing has to be prepared when they appear for the first time */
@@ -2608,7 +2690,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     project(lng, lat) {
       const d = unit(lng, lat), facing = tmp2.copy(camera.position).sub(d).normalize().dot(d);
       const q = d.project(camera);
-      return { x: (q.x + 1) / 2, y: (1 - q.y) / 2, visible: facing > 0.12 && Math.abs(q.x) < 0.95 && Math.abs(q.y) < 0.95 };
+      return { x: (q.x + 1) / 2, y: renderTop + renderHeight * (1 - q.y) / 2, visible: facing > 0.12 && Math.abs(q.x) < 0.95 && Math.abs(q.y) < 0.95 };
     },
     /** camera flies to the country and stays there (result screen: the winner leaves the globe from here) */
     showcase(id, dur = 1.1) {
@@ -2639,7 +2721,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       h = fitHeight(e.c, tilt);
       // small countries and islands: the camera stays farther away, the country itself grows (up to 3x), so the picture keeps its sharpness
       for (const o of byId.values()) o.boostT = 1;
-      const K = Math.max(1, Math.min(3, 0.55 / h)); e.boostT = K; h *= K;
+      const K = Math.max(1, Math.min(3, 0.55 / h)); e.boostT = K; e.settled = false; h *= K;
       if (mode === 'region') { h = Math.max(Math.min(1.9, h * 5.5), Math.min(4.2, h * 2.3)); tilt = tiltFor(h); }   // wider view; for small countries still close enough
       h = Math.min(OVERVIEW_H, h);
       flyToPoint(e.c.center[0], e.c.center[1], h, tilt, dur);
@@ -2655,13 +2737,13 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     /** 0 = natural landscape colours, 1 = one colour per country */
     setStyle(v) { politic.value = v; },
     /** lasting height above the surface (globe radius = 1) */
-    setRest(id, h) { const e = byId.get(id); if (e) e.rest = Math.max(0, h); },
-    resetHeights() { for (const e of byId.values()) e.rest = 0; },
+    setRest(id, h) { const e = byId.get(id); if (e) { const rest = Math.max(0, h); if (rest !== e.rest) { e.rest = rest; e.settled = false; } } },
+    resetHeights() { for (const e of byId.values()) if (e.rest !== 0) { e.rest = 0; e.settled = false; } },
     /** short rise + glowing border; punch = small camera zoom-in at the same time */
     pulse(id, amp = 0.03, punch = 0) {
       const e = byId.get(id); if (!e) return;
       ensureFlag(e);
-      e.pulseT = retrigger(e.pulseT); e.pulseAmp = amp;
+      e.pulseT = retrigger(e.pulseT); e.pulseAmp = amp; e.settled = false;
       if (punch) { punchT = retrigger(punchT); punchAmt = punch; }
     },
     /** the outer rim of a country flashes up a few times (a bright additive line along the border) */
@@ -2672,10 +2754,10 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -40;
         const l = new LineSegments2(e.halo.geometry, m); l.scale.setScalar(0.99885); l.renderOrder = 4; l.frustumCulled = false; e.group.add(l); e.blink = l;
       }
-      e.blinkT = 0; e.blink.visible = true;
+      e.blinkT = 0; e.blink.visible = true; e.settled = false;
     },
-    breathe(id) { const e = byId.get(id); if (e) e.breatheT = 0; },
-    focus(id) { for (const [k, e] of byId) e.focus = k === id; },
+    breathe(id) { const e = byId.get(id); if (e) { e.breatheT = 0; e.settled = false; } },
+    focus(id) { for (const [k, e] of byId) { const focus = k === id; if (focus !== e.focus) { e.focus = focus; e.settled = false; } } },
     /** short camera jolt (zoom in and back) */
     punch(amt = 0.08) { punchT = retrigger(punchT); punchAmt = amt; },
     showTrophy, hideTrophy, showFlag,
@@ -2692,7 +2774,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       const hh = LBL_H * (e.label ? Math.max(0.2, e.label.s) : 1), dist = camera.position.distanceTo(lbA);
       lbB.copy(lbA).addScaledVector(camera.up, hh * dist);
       lbA.project(camera); lbB.project(camera);
-      return { x: (lbA.x + 1) / 2, y: (1 - lbA.y) / 2, h: Math.abs(lbB.y - lbA.y) / 2, visible: facing > 0.2 && Math.abs(lbA.x) < 1.05 && Math.abs(lbA.y) < 1.05 };
+      return { x: (lbA.x + 1) / 2, y: renderTop + renderHeight * (1 - lbA.y) / 2, h: renderHeight * Math.abs(lbB.y - lbA.y) / 2, visible: facing > 0.2 && Math.abs(lbA.x) < 1.05 && Math.abs(lbA.y) < 1.05 };
     },
     /** n points on the outline of a country (camera side only): screen position 0..1 plus the direction that points away from the middle of the country */
     outline(id, n = 40) {
@@ -2704,7 +2786,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         tmp.set(at.getX(i), at.getY(i), at.getZ(i)).multiplyScalar(0.99885 * e.scale);
         if (tmp.dot(cp) / (tmp.length() * cl) < 0.12) continue;
         const p = tmp.project(camera), dx = p.x - cen.x, dy = cen.y - p.y, l = Math.hypot(dx, dy) || 1;
-        out.push({ x: (p.x + 1) / 2, y: (1 - p.y) / 2, ox: dx / l, oy: dy / l });
+        out.push({ x: (p.x + 1) / 2, y: renderTop + renderHeight * (1 - p.y) / 2, ox: dx / l, oy: dy / l });
       }
       return out;
     },
@@ -2718,9 +2800,9 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       const cdir = unit(e.c.center[0], e.c.center[1]);
       tmp.set(0, 1, 0).addScaledVector(cdir, -cdir.y).normalize();
       const topP = cdir.multiplyScalar(Math.cos(a)).addScaledVector(tmp, Math.sin(a)).multiplyScalar(e.scale * LAND_R).project(camera);
-      return { x: (p.x + 1) / 2, y: (1 - p.y) / 2, topY: (1 - topP.y) / 2, visible: facing > 0.05 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05 };
+      return { x: (p.x + 1) / 2, y: renderTop + renderHeight * (1 - p.y) / 2, topY: renderTop + renderHeight * (1 - topP.y) / 2, visible: facing > 0.05 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05 };
     },
-    update(dt) {
+    update(dt, draw = true) {
       timeU.value += dt;
       punchT += dt;
       if (fly) {
@@ -2745,6 +2827,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       updateLabels(dt);
       const k = 1 - Math.exp(-dt * 5);
       for (const e of byId.values()) {
+        if (e.settled) continue;
         e.pulseT += dt;
         const env = pulseEnv(e.pulseT);
         if (Math.abs(e.rest - e.restNow) > 1e-5) e.restNow += (e.rest - e.restNow) * k;
@@ -2753,13 +2836,14 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         if (Math.abs(s - e.scale) > 1e-6) {
           e.scale = s;
           e.group.scale.setScalar(s);
+          e.group.updateMatrix();
           e.uSide.topR.value = s * LAND_R;
         }
         if ((e.boostT || 1) !== 1 || (e.boost || 1) !== 1) {      // growing small country: magnified around its own centre
           const bt = e.boostT || 1; let bo = e.boost || 1; bo += (bt - bo) * k; if (Math.abs(bo - bt) < 0.003) bo = bt; e.boost = bo;
           const gq = e.group;
-          if (bo === 1) { gq.matrixAutoUpdate = true; gq.scale.setScalar(s); }
-          else { gq.matrixAutoUpdate = false; _bp.copy(e.dir).multiplyScalar(LAND_R * s); gq.matrix.makeTranslation(_bp.x, _bp.y, _bp.z).multiply(_bm.makeScale(bo, bo, bo)).multiply(_bm.makeTranslation(-_bp.x, -_bp.y, -_bp.z)).multiply(_bm.makeScale(s, s, s)); gq.matrixWorldNeedsUpdate = true; }
+          if (bo === 1) { gq.scale.setScalar(s); gq.updateMatrix(); }
+          else { _bp.copy(e.dir).multiplyScalar(LAND_R * s); gq.matrix.makeTranslation(_bp.x, _bp.y, _bp.z).multiply(_bm.makeScale(bo, bo, bo)).multiply(_bm.makeTranslation(-_bp.x, -_bp.y, -_bp.z)).multiply(_bm.makeScale(s, s, s)); gq.matrixWorldNeedsUpdate = true; }
         }
         if (e.city) {      // Atlantis rises out of the sea and sinks again
           const k = Math.min(1, env * 1.2), ks = k * k * (3 - 2 * k);
@@ -2783,6 +2867,9 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
           e.line.renderOrder = hot ? 2 : 0;
         }
         e.halo.visible = env > 0.02;
+        // Leave idle land alone until an input changes its height, focus or animation.
+        e.settled = e.pulseT >= PULSE_LEN && !e.focus && !(e.breatheT >= 0) && !(e.blinkT >= 0) &&
+          !(e.boostT > 1) && !(e.boost > 1) && Math.abs(e.rest - e.restNow) <= 1e-5;
         if (e.blinkT >= 0 && e.blink) {      // the rim flashes: three quick flashes that fade
           e.blinkT += dt; const u = e.blinkT / 1.7;
           if (u >= 1) { e.blink.visible = false; e.blinkT = -1; }
@@ -2796,14 +2883,27 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       lineMatGlow.linewidth = 8 + 3 * Math.sin(timeU.value * 9);
       leadMat.color.setHSL(0.122, 1, 0.5 + 0.1 * Math.sin(timeU.value * 4)); leadGlow.opacity = 0.45 + 0.2 * Math.sin(timeU.value * 4 + 1);      // gold shimmer
       updateTrophy(dt);
+      if (!draw) return;
       // winner model and flag are drawn first, alone, and copied to the canvas above the texts; then the normal picture follows
       if (trophy || winFlag) {
+        if (smallRender) renderer.setSize(RW, RH, false);
         renderer.setClearColor(0x000000, 0); renderer.render(front, ovCam);
         frontCtx.clearRect(0, 0, RW, RH); frontCtx.drawImage(renderer.domElement, 0, 0); frontDirty = true;
         renderer.setClearColor(0x05060f, 1);
+        if (smallRender) renderer.setSize(RW, Math.round(RH * renderHeight), false);
       } else if (frontDirty) { frontCtx.clearRect(0, 0, RW, RH); frontDirty = false; }
+      if (!smallRender && (bandTop || bandBottom)) {
+        const bottom = Math.round(RH * bandBottom), top = Math.round(RH * bandTop);
+        renderer.setScissor(0, bottom, RW, RH - bottom - top);
+        renderer.setScissorTest(true);
+      }
       renderer.render(scene, camera);
-      if (trophy) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(overlay, ovCam); renderer.autoClear = true; }
+      renderer.setScissorTest(false);
+      if (trophy) {
+        if (smallRender) ovCam.setViewOffset(RW, RH, 0, Math.round(RH * renderTop), RW, Math.round(RH * renderHeight));
+        renderer.autoClear = false; renderer.clearDepth(); renderer.render(overlay, ovCam); renderer.autoClear = true;
+        if (smallRender) ovCam.clearViewOffset();
+      }
     }
   };
   scene.traverse(o => { if (o.isLight || o.isPoints) o.layers.enable(1); });      // stars and light stay when the globe is gone

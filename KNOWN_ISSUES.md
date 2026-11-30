@@ -70,3 +70,12 @@ Im Programmcode (`main.js`, `voice.js`, `control.js`, `voicelib.js`, `konto.js`,
 - **Einzelner verlorener Klick:** In einem Testlauf ging ein Klick auf den Pause-Knopf in einer schnellen Folge nicht durch; bei Wiederholung stimmten alle Wechsel. Ursache offen.
 - **Demo und Bots sind zwei Dinge:** Die Demo-Zuschauer laufen im Einstellungsfenster (Reiter Test), die Bots im Spiel, die Simulation nutzt dieselben Namen wie die Bots, hat aber eigene Konten (`n:Name`) und keine Punktegrenze. Das kann verwirren.
 - **„Double Points“ dauerhaft sichtbar (gemeldet 23.11.2026):** nicht nachgestellt; abgesichert durch Zurücksetzen außerhalb einer Runde (Build 67). Ob die Ursache eine stehende Rundenuhr (Monster, Rad oder Pause) war, ist offen.
+
+## J. Leistungsmessung Build 70
+- Die Wirkung auf FPS hängt von Szene und PC-Last ab. TikTok LIVE Studio und Sprachserver liefen in der Vergleichsmessung nicht mit. Schwere Monster, das Rundenende und die tatsächliche Live-Ausgabe brauchen einen gesonderten Vergleich.
+
+- Der Overlay-Fix in Build 73 hält beim Ziehen Breite und Höhe fest. Eine praktische Prüfung mit physischer Maus über Monitore mit verschiedener Skalierung steht aus.
+
+- **Build 76:** Physische Mausbewegung vom ▶-Knopf in das Rundendauer-Popup und Monitorränder sowie Reihenfolge nach echtem Neustart noch nicht am normalen Benutzerfenster geprüft.
+
+- **Golem-Effekt Build 77:** Die Formänderung wirkt auf den gesamten Globus entlang der Aufprallachse; sie bildet keine lokal begrenzte Delle ab. Die optische Abstimmung muss der Benutzer im Spiel beurteilen.

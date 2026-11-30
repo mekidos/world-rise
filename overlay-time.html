@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Rundendauer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:8px;background:#161d30;color:white;font:13px "Segoe UI",sans-serif;border:1px solid #586589;border-radius:5px}p{margin:0 0 7px}div{display:flex;gap:5px}button{flex:1;padding:5px 2px;border:1px solid #60708e;background:#283a5a;color:white;border-radius:4px;cursor:pointer}button.on{background:#258c57;border-color:#7defad}button:hover,button:focus{background:#3768a1}
+</style></head><body><p>Nächste Runde</p><div><button data-sec="180">3 Min</button><button data-sec="300">5 Min</button><button data-sec="480">8 Min</button></div><button id="endRound" style="width:100%;margin-top:6px;background:#a52a3a">Laufende Runde beenden</button>
+<script>
+document.body.addEventListener('pointerenter',()=>api.overlayPopup('hold'));document.body.addEventListener('pointerleave',()=>api.overlayPopup('leave'));
+const mark = sec => document.querySelectorAll('button[data-sec]').forEach(b=>b.classList.toggle('on',+b.dataset.sec===+sec));
+api.loadConfig().then(c=>mark(c.roundSec)); api.onOverlay(d=>mark(d.duration));
+document.querySelectorAll('button[data-sec]').forEach(b=>b.onclick=()=>{document.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));api.overlayPopup('duration',+b.dataset.sec);});
+document.getElementById('endRound').onclick=()=>api.overlayPopup('endRound');
+</script></body></html>

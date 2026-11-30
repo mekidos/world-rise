@@ -13,15 +13,15 @@ const mkTab = (id, name, cols, top) => ({ id, name, cols: cols.map(b => ({ b, w:
 const DEFAULT_TABS = [
   mkTab('__gear', '\u2699', [['gear', 'overlay']]),
   mkTab('betrieb', 'Betrieb', [['chat', 'round'], ['layout']]),
-  mkTab('globus', 'Globus', [['borders', 'sat', 'landfx', 'hit'], ['avatar', 'texts']]),
+  mkTab('globus', 'Globus', [['sceneBands', 'borders', 'sat', 'landfx', 'hit'], ['avatar', 'texts']]),
   mkTab('anzeigen', 'Anzeigen', [['rknew', 'duel2', 'ideas'], ['details', 'globeev']]),
-  mkTab('monster', 'Monster und Rad', [['doom', 'wheelfx', 'monbar'], ['blackfx', 'wheelicons', 'giftev']]),
+  mkTab('monster', 'Monster und Rad', [['doom', 'wheelfx', 'monbar'], ['wheelicons']]),
   mkTab('titel', 'Titel und Abschluss', [['covers']]),
-  mkTab('tonsprache', 'Ton und Sprache', [['music', 'sounds', 'audioout'], ['voice']]),
-  mkTab('testbots', 'Test und Bots', [['test', 'showall', 'demoset'], ['bots', 'botsim', 'bottest']]),
+  mkTab('tonsprache', 'Ton und Sprache', [['music', 'sounds', 'audioout'], ['voice', 'voice_server', 'voice_wer', 'voice_hoertest', 'voice_bots', 'voice_aufraeumen']]),
+  mkTab('testbots', 'Test und Bots', [['test', 'showall', 'demoset'], ['bots', 'bottest']]),
   mkTab('auswertung', 'Auswertung', [['fps', 'livestats', 'roses'], ['chatlog', 'history2']]),
   mkTab('bilder', 'Bilder', [['cloudpics']], ['picedit']),
-  mkTab('new1', '1', [['giftmon', 'konto'], ['history', 'waitev']])      // everything that is new is first put into the tab called "1" (there it is easy to find)
+  mkTab('new1', '1', [['freeVoiceTest', 'custominfo', 'botvoices', 'countryvoices', 'golemelastic', 'giftmon', 'konto'], ['history', 'waitev']])      // everything that is new is first put into the tab called "1" (there it is easy to find)
 ];
 const folded = {};      // blocks the user folded up: { blockId: true }
 const HIDE = new Set((window.MOBILE && window.MOBILE.hide) || []);      // blocks that do not exist in the phone / tablet version
@@ -40,6 +40,9 @@ for (const [id, el] of blockEls) {      // header with a grip: the block is drag
     up.onclick = ev => { ev.stopPropagation(); moveTop(id); };
     dn.onclick = ev => { ev.stopPropagation(); moveBottom(id); };
     wd.onclick = ev => { ev.stopPropagation(); toggleWide(id); }; }
+  const rename = document.createElement('button'); rename.type='button'; rename.className='bt'; rename.textContent='✎'; rename.title='Block umbenennen'; rename.draggable=false;
+  rename.addEventListener('mousedown', e=>e.stopPropagation()); rename.onclick = e => { e.stopPropagation(); const title=h.querySelector('h2'); if (h.querySelector('.block-rename')) return; const input=document.createElement('input'); input.className='block-rename'; input.type='text'; input.maxLength=80; input.value=title.textContent; input.style.cssText='min-width:80px;max-width:200px'; title.replaceWith(input); let done=false; const finish=save=>{ if(done)return; done=true; const v=(save ? input.value.trim() : '') || el.dataset.title; const next=document.createElement('h2'); next.textContent=v; input.replaceWith(next); next.ondblclick=()=>h.lastChild.click(); if(save){ el.dataset.title=v; cfg.blockTitles={...(cfg.blockTitles||{}),[id]:v}; api.saveConfig({blockTitles:cfg.blockTitles}); exportTabs(false); } }; input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();finish(true)} else if(e.key==='Escape'){e.preventDefault();finish(false)}}); input.addEventListener('blur',()=>finish(true)); input.focus(); input.select(); };
+  h.insertBefore(rename,h.querySelector('.fz'));
   h.lastChild.draggable = false; h.children[1].ondblclick = () => h.lastChild.click();
   h.addEventListener('dragstart', e => { if (!h.draggable || e.target !== h) { e.preventDefault(); return; } e.dataTransfer.setData('text/plain', 'blk:' + id); e.dataTransfer.effectAllowed = 'move'; setTimeout(() => el.classList.add('dragging'), 0); document.body.classList.add('dragBlk'); });
   h.addEventListener('dragend', () => { el.classList.remove('dragging'); document.body.classList.remove('dragBlk'); clearDrop(); setTimeout(() => el.classList.remove('dragging'), 80); });
@@ -49,6 +52,7 @@ cfgReady.then(() => setTimeout(() => {      // the old standard sentences end wi
   fix('[data-xo="voiceGreetA"]', 'Hi there, {name}!', 'Hi there, {name}.'); fix('[data-xo="voiceGreetB"]', 'Great to see you, thank you for being here!', 'Great to see you, thank you for being here.');
   fix('[data-xo="voiceCountryTpl"]', 'And the country is {country}!\nNow we are looking at {country}!\nHere comes {country}, what a place!\nNext stop is {country}!', 'And the country is {country}.\nNow we are looking at {country}.\nHere comes {country}, what a place.\nNext stop is {country}.');
 }, 600));
+cfgReady.then(cf => { for (const [id, v] of Object.entries(cf.blockTitles || {})) { const el=blockEls.get(id); if(el && typeof v === 'string' && v.trim()){ el.dataset.title=v.trim().slice(0,80); el.querySelector('.bh h2').textContent=el.dataset.title; } } });
 cfgReady.then(cf => { for (const [id, v] of Object.entries(cf.folded || {})) if (v && blockEls.get(id)) { folded[id] = true; blockEls.get(id).classList.add('collapsed'); } });
 const blockZoom = {};      // font size of single blocks in per cent (missing = 100)
 let zoomT = null;
@@ -106,7 +110,8 @@ function normalize(saved) {
   }
   if (!t.find(x => x.id === '__gear')) t.unshift({ id: '__gear', name: '\u2699', cols: [], top: [], back: {} });
   for (const d of DEFAULT_TABS) for (const b of d.blocks) if (!seen.has(b) && !HIDE.has(b)) {      // new blocks go to the tab where they belong by default, or the first tab
-    const x = (['duel2', 'landfx', 'rknew', 'borders', 'sat', 'voice', 'fps', 'giftmon', 'konto'].includes(b) && t.find(q => q.name.trim() === '1')) || (['bots', 'botsim', 'bottest'].includes(b) && t.find(q => /bot/i.test(q.name))) || (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (['doom', 'wheelicons'].includes(b) && t.find(q => /^doom$/i.test(q.name))) || (b === 'covers' && t.find(q => /^aussehen$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
+    if (b === 'freeVoiceTest' || b === 'golemelastic' || b === 'countryvoices' || b === 'botvoices' || b === 'custominfo') { const tab = t.find(q => q.name.trim() === '1') || t.find(q => q.id === 'new1') || t[0]; if (!tab.cols.length) tab.cols.push({ b: [], w: null }); tab.cols[0].b.unshift(b); seen.add(b); continue; }
+    const x = (['duel2', 'landfx', 'rknew', 'borders', 'sat', 'fps', 'giftmon', 'konto'].includes(b) && t.find(q => q.name.trim() === '1')) || (['bots', 'bottest'].includes(b) && t.find(q => /bot/i.test(q.name))) || (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (['doom', 'wheelicons'].includes(b) && t.find(q => /^doom$/i.test(q.name))) || (b === 'covers' && t.find(q => /^aussehen$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
   }
   const gi = t.findIndex(x => x.id === '__gear'); if (gi > 0) t.unshift(...t.splice(gi, 1));
   t[0].name = '\u2699';
@@ -386,7 +391,7 @@ cfgReady.then(c => {
     const col = q.cols.find(c => c.b.includes('picedit')) || q.cols[q.cols.length - 1], ix = col.b.indexOf('picedit'); col.b.splice(ix >= 0 ? ix + 1 : col.b.length, 0, 'cloudpics'); setTimeout(saveTabs, 400);
   }
   { const dt = tabs.find(q => /^doom$/i.test(q.name));      // the block for the black screen of the wheel belongs to the DOOM tab (moved in once)
-    if (dt && !c.bfMoved) {
+    if (dt && !c.bfMoved && blockEls.has('blackfx')) {
       for (const q of tabs) if (q !== dt) for (const col of q.cols) col.b = col.b.filter(b => b !== 'blackfx');
       if (!dt.cols.length) dt.cols.push({ b: [], w: null });
       if (!dt.cols.some(col => col.b.includes('blackfx'))) { const wc = dt.cols.find(col => col.b.includes('wheelfx')) || dt.cols[0]; const ix = wc.b.indexOf('wheelfx'); wc.b.splice(ix >= 0 ? ix + 1 : wc.b.length, 0, 'blackfx'); }
@@ -596,12 +601,12 @@ cfgReady.then(() => setTimeout(drawDropdowns, 0));
   $('doomThree').onclick = () => { const l = boxes().sort(() => Math.random() - 0.5); l.forEach((b, i) => { b.checked = i < 3; }); l[0].dispatchEvent(new Event('change')); count(); };
   cfgReady.then(() => setTimeout(count, 200));
 }
-document.querySelectorAll('[data-ztest]').forEach(b => { b.onclick = () => api.ctl({ type: 'wheel', fx: 'drop', test: true, zoom: b.dataset.ztest === '1' ? 'on' : 'off' }); });
 document.querySelectorAll('[data-wxtest]').forEach(b => { b.onclick = () => api.ctl({ type: 'wheel', fx: 'drop', test: true, wx: b.dataset.wxtest }); });
 document.querySelectorAll('[data-bftest]').forEach(b => { b.onclick = () => api.ctl({ type: 'wheel', fx: 'drop', test: true, bf: b.dataset.bftest }); });
 document.querySelectorAll('[data-wtest]').forEach(b => { b.onclick = () => api.ctl({ type: 'wheel', fx: b.dataset.wtest }); });
 document.querySelectorAll('[data-monadd]').forEach(b => { b.onclick = () => api.ctl(b.dataset.monadd === 'full' ? { type: 'monAdd', full: true } : { type: 'monAdd', n: +b.dataset.monadd }); });
 $('monReset').onclick = () => api.ctl({ type: 'monReset' });
+$('monInsertRose').onclick = () => { const f=document.querySelector('[data-xo="monCaption"]'), a=f.selectionStart ?? f.value.length, b=f.selectionEnd ?? a; f.setRangeText('🌹',a,b,'end'); f.focus(); f.dispatchEvent(new Event('change',{bubbles:true})); };
 $('openExtras') && ($('openExtras').onclick = () => api.openFolder('extras'));
 let frozen = false;
 const showFrozen = () => { $('pauseBtn').textContent = frozen ? 'Spiel fortsetzen' : 'Spiel einfrieren'; $('hdrPause').innerHTML = frozen ? '&#9654; Play' : '&#10074;&#10074; Pause'; $('hdrPause').classList.toggle('on', frozen); };
@@ -723,12 +728,18 @@ function gameReady(m) {   // once per LOAD of the game page (also after the game
   const load = m && m.load; if (load && load === lastGameLoad) return; if (!load && musicStarted) return;
   lastGameLoad = load || lastGameLoad; musicStarted = true;
   api.soundLoad().then(drawSounds);
-  cfgReady.then(() => { sendOpts(); window.__xoPush && window.__xoPush(); window.__sendCovers && window.__sendCovers(); api.ctl({ type: 'layout', layout: layCur }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); api.ctl({ type: 'cloudOff', list: [...cloudOff] }); api.ctl({ type: 'reloadExtras' }); api.musicList().then(l => { music = l; drawPlaylist(); setTimeout(() => { if (!curScene) { curScene = 'game'; applyScene(); } }, 5000); }); });      // (the music waits for the game to say which picture is on: title or game; after 5 seconds without word the game music starts)
+  cfgReady.then(() => { sendOpts(); window.__xoPush && window.__xoPush(); window.__sendCovers && window.__sendCovers(); window.__sendRemovedEffects && window.__sendRemovedEffects(); window.__customInfoSync && window.__customInfoSync(); window.__sceneBandsSync && window.__sceneBandsSync(); api.ctl({ type: 'layout', layout: layCur }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); api.ctl({ type: 'cloudOff', list: [...cloudOff] }); api.ctl({ type: 'reloadExtras' }); api.musicList().then(l => { music = l; drawPlaylist(); setTimeout(() => { if (!curScene) { curScene = 'game'; applyScene(); } }, 5000); }); });      // (the music waits for the game to say which picture is on: title or game; after 5 seconds without word the game music starts)
 }
 api.onCtl(m => {
+  if (m.type === 'layoutSettings') {
+    const map = { head:['texts','[data-xo="hintTypeText"]'], headStop:['texts','[data-xo="hintStopText"]'], timer:['round','#roundMin'], timerNext:['round','#roundMin'], hurry:['round'], rank:['rknew'], x2:['ideas'], duel:['duel2'], howto:['ideas'], banner:['ideas'], fxName:['texts'], fxPill:['texts'], letsGo:['texts','[data-xo="letsGoText"]'], gameOver:['texts','[data-xo="gameOverText"]'], bnCombo:['ideas'], bnThanks:['ideas'], bnDouble:['ideas'], bnEvent:['ideas'], monbar:['monbar','[data-xo="monCaption"]'], whAlarm:['wheelfx'], whIntro:['wheelfx'], wheel:['wheelfx'], num:['round'], rsTitle:['round'], rsWinner:['round'], rsSub:['round'], rsList:['rknew'], pod:['round'], rsChamp:['round'], trophy:['round'], flag:['round'] };
+    const [id,selector] = map[m.key] || ['layout']; const t=tabOf(id), block=blockEls.get(id); if(t) showTab(t.id);
+    if(block){ if(block.classList.contains('collapsed')){block.classList.remove('collapsed'); delete folded[id]; api.saveConfig({folded});} setTimeout(()=>{block.scrollIntoView({block:'start',behavior:'smooth'}); const f=selector && block.querySelector(selector); if(f){f.focus({preventScroll:true}); if(f.select && f.type==='text')f.select();}},80); }
+    return;
+  }
   if (m.type === 'botStat') {
     const e = $('botMonitor'), t = $('btLive'), sc = m.secs || {}, tot = Object.values(sc).reduce((a, b) => a + b, 0) || 1, pc = k => Math.round((sc[k] || 0) / tot * 100) + ' %';
-    if (e) e.innerHTML = m.on ? '<b>Bots:</b> ' + m.state + ' &nbsp;|&nbsp; ' + m.sent + ' Bot-Nachrichten &nbsp;|&nbsp; echte Länder pro Minute: ' + m.cpm + (m.simOn ? ' &nbsp;|&nbsp; Simulation: ' + m.simSent + ' Nachrichten, ' + m.simGifts + ' Geschenke' : '') : 'Bot-Monitor: Bots sind aus' + (m.simOn ? ' &nbsp;|&nbsp; Simulation: ' + m.simSent + ' Nachrichten, ' + m.simGifts + ' Geschenke' : '');
+    if (e) e.textContent = m.on ? 'Bots: ' + m.state + ' | ' + m.sent + ' Bot-Nachrichten | echte Länder pro Minute: ' + m.cpm : 'Bot-Monitor: Bots sind aus';
     if (t && m.on) t.innerHTML = 'Zeitanteile der Bots: schreiben ' + pc('write') + ', Pause ' + pc('pause') + ', still wegen echter Zuschauer ' + pc('quiet') + ', still weil genug Länder genannt werden ' + pc('low') + ', Bremse ' + pc('brake') + ', Spiel wartet ' + pc('wait') + ', nicht im Einsatz ' + pc('scope') + '<br><small>Letzte Entscheidungen: ' + (m.log || []).slice(-8).join(' &rarr; ') + '</small>';
   }
   else if (m.type === 'likeWait') { $('likesStat').textContent = m.on ? 'wartet: ' + m.got + ' / ' + m.need + ' Likes' : ''; }
@@ -759,8 +770,17 @@ api.onCtl(m => {
   else if (m.type === 'warmDone') { window.__warmDone && window.__warmDone(m); }
   else if (m.type === 'wheelIcons') { WHEEL_PREV = m.icons || {}; drawWheelIcons(); }
   else if (m.type === 'coverPos') { window.__coverPos && window.__coverPos(m); }
-  else if (m.type === 'perfTick') { const e = $('perfLive'); e.textContent = m.fps + ' Bilder/s   schlechtester Frame: ' + m.worst + ' ms   Tätigkeit: ' + m.act; e.style.color = m.fps >= 55 ? '#4be08a' : m.fps >= 30 ? '#ffd84a' : '#ff6a74'; }
-  else if (m.type === 'perfReport') { api.perfSave(m.text, m.fresh).then(f => { if (f) $('perfLive').title = f; }); }
+  else if (m.type === 'benchStatus') {
+    if (m.error && !m.finished) { $('fpsRecordStatus').textContent = m.error; return; }
+    const active = !!m.active;
+    for (const id of ['fpsBenchFull','fpsBenchSmall','fpsRecordStart','fpsRecordStop']) $(id).disabled = active;
+    $('perfOn').disabled = active; $('perfOn').checked = active; $('perfT').textContent = active ? 'AN' : 'AUS';
+    if (m.error) $('fpsRecordStatus').textContent = m.error;
+    else if (active) $('fpsRecordStatus').textContent = 'Vergleichstest läuft · ' + m.remaining + ' Sekunden verbleiben';
+    else if (m.finished) $('fpsRecordStatus').textContent = 'Test beendet. Bericht wird gespeichert …';
+  }
+  else if (m.type === 'perfTick') { const r = $('fpsRecordStatus'); if (r) r.textContent = 'Aufzeichnung läuft · ' + m.fps + ' FPS · ' + m.act; const e = $('perfLive'); e.textContent = m.fps + ' Bilder/s   schlechtester Frame: ' + m.worst + ' ms   Tätigkeit: ' + m.act; e.style.color = m.fps >= 55 ? '#4be08a' : m.fps >= 30 ? '#ffd84a' : '#ff6a74'; }
+  else if (m.type === 'perfReport') { api.perfSave(m.text, m.fresh).then(f => { if (f) $('perfLive').title = f; if (m.final) $('fpsRecordStatus').textContent = f ? 'Test beendet und gespeichert: ' + f : 'Speichern fehlgeschlagen. Bitte erneut testen.'; }).catch(() => { if (m.final) $('fpsRecordStatus').textContent = 'Speichern fehlgeschlagen. Bitte erneut testen.'; }); }
   else if (m.type === 'shown') { for (const id of m.ids || []) { const chip = entries.get(id); if (chip) { dropEntry(chip.parentElement, 1200); entries.delete(id); } } }
   else if (m.type === 'roundEnded') { if ($('statsView').classList.contains('on')) setTimeout(refreshStats, 300); if (window.__histRefresh) setTimeout(() => window.__histRefresh(false), 1500); }
   else if (m.type === 'status') {
@@ -817,15 +837,31 @@ $('demoSpeed').oninput = () => { $('demoLbl').textContent = parseFloat($('demoSp
 // the same sound can stand in several groups (it is the same file): the groups only help to find it
 {
   const SND = {
-    'Allgemein': [['point', 'Punkt-Ton (Land bekommt Punkte)'], ['whoosh', 'Rauschen (Flüge, Wechsel)'], ['lead', 'Glanz (Führungswechsel, Gewinner)'], ['win', 'Rundenende'], ['cheer', 'Jubel im Endbild'], ['rebuild', 'Globus setzt sich zusammen']],
+    'Allgemein': [['point', 'Punkt-Ton (Land bekommt Punkte)'], ['rose', 'Rose (MON-Balken)'], ['whoosh', 'Rauschen (Flüge, Wechsel)'], ['lead', 'Glanz (Führungswechsel, Gewinner)'], ['gameover', 'GAME OVER (Einblendung)'], ['win', 'Rundenende'], ['cheer', 'Jubel im Endbild'], ['rebuild', 'Globus setzt sich zusammen']],
     'Glücksrad': [['tick', 'Tick (jeder Zacken des Rades)'], ['whoosh', 'Rad erscheint (Rauschen)'], ['charge', 'Alarm vorher (Aufladen)'], ['boom', 'Aufschlag des Rades'], ['lead', 'Rad bleibt stehen (Glanz)'], ['cheer', 'Fanfare beim Gewinner'], ['suck', 'Wirbel (Auftritt aus dem Portal)'], ['roar', 'Brüllen beim Symbol des Monsters']],
-    'Monster und Zerstörung': [['charge', 'Aufladen (Waffe)'], ['laser', 'Laserstrahl'], ['boom', 'Explosion des Globus'], ['monwarn', 'Unheimliches Ankündigungs-Geräusch (Kraken, Wurm, Schlund, Meteor, Station, Held, Katze)'], ['roar', 'Brüllen (Golem, Frost)'], ['punch', 'Faustschlag, Einschlag'], ['squeeze', 'Zerdrücken (Kraken)'], ['crack', 'Risse im Globus'], ['drill', 'Bohren (Wurm)'], ['suck', 'Einsaugen (Schlund, Wirbel)'], ['chomp', 'Schmatzen'], ['freeze', 'Einfrieren (Frost)'], ['beam', 'Wegbeamen'], ['kiss', 'Kuss (Schlund)'], ['wave', 'Schallwelle'], ['mawroar', 'Brüllen des Schlunds (vor der Schallwelle)'], ['stationsnd', 'Death Star: ganze Zerstörung als ein Ton'], ['cowsnd', 'Kühe-Abwurf mit Muh (Mutterschiff)'], ['santasnd', 'Weihnachtsmann (Schlitten, Glöckchen, Ho-Ho-Ho)'], ['ufofly', 'Mutterschiff fliegt ein'], ['gong', 'Gong (Katze)']]
+    'Monster und Zerstörung': [['charge', 'Aufladen (Waffe)'], ['laser', 'Laserstrahl'], ['boom', 'Explosion des Globus'], ['monwarn', 'Unheimliches Ankündigungs-Geräusch (Kraken, Wurm, Schlund, Meteor, Station, Held, Katze)'], ['punch', 'Faustschlag, Einschlag'], ['squeeze', 'Zerdrücken (Kraken)'], ['crack', 'Risse im Globus'], ['drill', 'Bohren (Wurm)'], ['suck', 'Einsaugen (Schlund, Wirbel)'], ['chomp', 'Schmatzen'], ['freeze', 'Eismonster: Auftritt und Frost'], ['beam', 'Wegbeamen'], ['kiss', 'Kuss (Schlund)'], ['wave', 'Schallwelle'], ['mawroar', 'Brüllen des Schlunds (vor der Schallwelle)'], ['stationsnd', 'Death Star: ganze Zerstörung als ein Ton'], ['cowsnd', 'Kühe-Abwurf mit Muh (Mutterschiff)'], ['santasnd', 'Weihnachtsmann (Schlitten, Glöckchen, Ho-Ho-Ho)'], ['ufofly', 'Mutterschiff fliegt ein'], ['gong', 'Gong (Katze)']]
   };
   for (const [grp, list] of Object.entries(SND)) {
     const det = document.createElement('details'); det.className = 'sg'; det.open = grp === 'Allgemein'; const sm = document.createElement('summary'); sm.textContent = grp + ' (' + list.length + ')'; det.appendChild(sm);
     for (const [k, t] of list) { const d = document.createElement('div'); d.className = 'snd'; d.dataset.snd = k; d.innerHTML = '<span></span><b>eingebaut</b><button class="sec">Datei...</button><button class="sec">Zurück</button><button class="sec" title="Diesen Ton jetzt abspielen">\u25B6</button>'; d.children[0].textContent = t; det.appendChild(d); }
     $('sndList').appendChild(det);
   }
+}
+// Individual levels apply to the same sound everywhere it appears.
+{
+  const controls = new Map(); let levels = {};
+  function attach(name, parent) {
+    if (!name || !parent) return;
+    const wrap = document.createElement('span'); wrap.className='sound-level'; wrap.style.cssText = 'display:inline-flex;align-items:center;gap:4px;white-space:nowrap;width:auto;flex:none';
+    const text = document.createElement('span'); text.textContent = 'Lautstärke'; text.style.width='auto'; const slider = document.createElement('input'); slider.type='range'; slider.min='0'; slider.max='200'; slider.step='1'; slider.value='100'; slider.style.width='95px'; slider.title='Lautstärke dieses Tons, 100 % ist unverändert';
+    const value = document.createElement('b'); value.textContent='100 %'; wrap.append(text,slider,value); parent.appendChild(wrap);
+    if (!controls.has(name)) controls.set(name, []); controls.get(name).push({slider,value});
+    slider.oninput = () => { levels[name] = +slider.value; for (const e of controls.get(name)) { e.slider.value=slider.value; e.value.textContent=slider.value+' %'; } api.ctl({type:'soundLevels',levels}); };
+    slider.onchange = () => api.saveConfig({soundLevels:{...levels}});
+  }
+  document.querySelectorAll('#sndList .snd').forEach(row => attach(row.dataset.snd, row));
+  document.querySelectorAll('#store [data-blk="sounds"] [data-sndplay]').forEach(b => attach(b.dataset.sndplay, b.parentElement));
+  cfgReady.then(c => { levels = c.soundLevels && typeof c.soundLevels === 'object' ? {...c.soundLevels} : {}; for (const [name, list] of controls) for (const e of list) { const n = Number.isFinite(+levels[name]) && levels[name] != null ? +levels[name] : 100; e.slider.value=n; e.value.textContent=n+' %'; } api.ctl({type:'soundLevels',levels}); });
 }
 function drawSounds(names) {
   window.__sndNames = names;
@@ -852,6 +888,11 @@ $('cowTest').onclick = () => api.ctl({ type: 'show', kind: 'cows' });
 $('stTest').onclick = () => api.ctl({ type: 'doom', kind: 'station' });
 $('mawTest').onclick = () => api.ctl({ type: 'doom', kind: 'maw' });
 document.querySelectorAll('.snd').forEach(row => {
+  const picker = row.children[2]; picker.title = 'Datei auswählen oder eine Audiodatei hierher ziehen';
+  const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  row.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); e.stopPropagation(); row.classList.add('musicDrop'); });
+  row.addEventListener('dragleave', e => { if (!row.contains(e.relatedTarget)) row.classList.remove('musicDrop'); });
+  row.addEventListener('drop', async e => { if (!hasFiles(e)) return; e.preventDefault(); e.stopPropagation(); row.classList.remove('musicDrop'); const f=[...e.dataTransfer.files].find(x=>/\.(mp3|wav|ogg|m4a|aac|flac|opus)$/i.test(x.name)); if (!f) { toast('Bitte eine Audiodatei ablegen.', true); return; } try { drawSounds(await api.soundSetData(row.dataset.snd, f.name, new Uint8Array(await f.arrayBuffer()))); } catch (err) { toast('Ton konnte nicht gespeichert werden: ' + err.message, true); } });
   row.children[2].onclick = async () => drawSounds(await api.soundPick(row.dataset.snd));
   row.children[3].onclick = async () => drawSounds(await api.soundClear(row.dataset.snd));
   row.children[4].onclick = () => api.ctl({ type: 'sfxTest', name: row.dataset.snd });
@@ -1014,6 +1055,7 @@ async function drawDay() {
 
 // ================= placement of the texts (presets) =================
 let layEditing = false, layCur = {}, layPresets = [];
+function migrateWordLayout(layout) { const out = JSON.parse(JSON.stringify(layout || {})); if (out.word) { if (!out.letsGo) out.letsGo = { ...out.word }; if (!out.gameOver) out.gameOver = { ...out.word }; delete out.word; } return out; }
 function layOn(on) {
   layEditing = on; $('layBtn').textContent = on ? 'Fertig' : 'Verschieben starten';
   api.ctl(editMsg(on));
@@ -1021,7 +1063,7 @@ function layOn(on) {
 function movList() { return LAY_ITEMS.filter(i => i[2] === lvScene && movSel[i[0]]).map(i => i[0]); }
 function editMsg(on) { return { type: 'layoutEdit', on, scene: $('layScene').value, only: movList() }; }
 $('layBtn').onclick = () => layOn(!layEditing);
-function useLayout(l, info) { layCur = JSON.parse(JSON.stringify(l || {})); api.saveConfig({ layout: layCur }); api.ctl({ type: 'layout', layout: layCur }); $('layInfo').textContent = info; if (layEditing) api.ctl(editMsg(true)); }
+function useLayout(l, info) { layCur = migrateWordLayout(l); api.saveConfig({ layout: layCur }); api.ctl({ type: 'layout', layout: layCur }); $('layInfo').textContent = info; if (layEditing) api.ctl(editMsg(true)); }
 $('layReset').onclick = () => { if (confirm('Alle Einblendungen an ihre ursprüngliche Stelle und Größe zurücksetzen?')) useLayout({}, 'Alles zurückgesetzt.'); };
 function drawPresets() {
   const box = $('layPresets'); box.textContent = '';
@@ -1042,14 +1084,14 @@ function drawPresets() {
     box.appendChild(row);
   }
 }
-cfgReady.then(c => { layCur = c.layout || {}; layPresets = Array.isArray(c.layoutPresets) ? c.layoutPresets : []; drawPresets(); });
+cfgReady.then(c => { layCur = migrateWordLayout(c.layout); layPresets = Array.isArray(c.layoutPresets) ? c.layoutPresets.map(p => p && ({ ...p, layout: migrateWordLayout(p.layout) })) : []; if (JSON.stringify(layCur) !== JSON.stringify(c.layout || {}) || JSON.stringify(layPresets) !== JSON.stringify(c.layoutPresets || [])) api.saveConfig({ layout: layCur, layoutPresets: layPresets }); api.ctl({ type: 'layout', layout: layCur }); drawPresets(); });
 
 
 // ================= which overlays are shown (mini tabs) =================
 const LAY_SCENES = [['play', 'Spielansicht'], ['events', 'Einblendungen'], ['results', 'Endbild']];
 const LAY_ITEMS = [
   ['head', 'Hinweis-Text: Ländername im Chat eintippen', 'play'], ['timer', 'Timer', 'play'], ['hurry', 'HURRY UP', 'play'], ['rank', 'Top Countries', 'play'], ['x2', 'Doppelte Punkte', 'play'], ['duel', 'Duell-Balken', 'play'],
-  ['howto', 'How to Play', 'play'], ['banner', 'Einblendung (New Leader u. a.)', 'play'], ['word', "LET'S GO / GAME OVER", 'play'],
+  ['howto', 'How to Play', 'play'], ['banner', 'Einblendung (New Leader u. a.)', 'play'], ['letsGo', "LET'S GO", 'play'], ['gameOver', 'GAME OVER', 'play'],
   ['bnCombo', 'Combo Breaker', 'events'], ['bnThanks', 'Dank für Geschenke', 'events'], ['bnDouble', 'Letzte 30 Sekunden', 'events'], ['monbar', 'MON-Balken', 'events'], ['wheel', 'Glücksrad', 'events'],
   ['timerNext', 'Timer nächste Runde', 'results'], ['num', 'Große Countdown-Zahl', 'results'], ['rsTitle', 'ROUND OVER', 'results'], ['rsWinner', 'Gewinner-Leiste', 'results'], ['rsSub', 'Überschrift der Liste', 'results'],
   ['rsList', 'Länderliste', 'results'], ['pod', 'Podest', 'results'], ['rsChamp', 'Sieger-Name unten', 'results'], ['trophy', '3D-Land', 'results'], ['flag', 'Flagge', 'results']
@@ -1073,7 +1115,7 @@ function drawLayVis() {
 }
 $('lvAll').onclick = () => { for (const i of LAY_ITEMS) if (i[2] === lvScene) movSel[i[0]] = true; if (layEditing) api.ctl(editMsg(true)); drawLayVis(); };
 $('lvNone').onclick = () => { for (const i of LAY_ITEMS) if (i[2] === lvScene) delete movSel[i[0]]; if (layEditing) api.ctl(editMsg(true)); drawLayVis(); };
-cfgReady.then(c => { layHidden = c.layHidden && typeof c.layHidden === 'object' ? c.layHidden : {}; drawLayVis(); });
+cfgReady.then(c => { layHidden = c.layHidden && typeof c.layHidden === 'object' ? { ...c.layHidden } : {}; if (Object.hasOwn(layHidden, 'word')) { const old = !!layHidden.word; if (!Object.hasOwn(layHidden, 'letsGo')) layHidden.letsGo = old; if (!Object.hasOwn(layHidden, 'gameOver')) layHidden.gameOver = old; delete layHidden.word; api.saveConfig({ layHidden }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); } drawLayVis(); });
 drawLayVis();
 
 // ================= editor for pictures and monster files =================
@@ -1342,7 +1384,19 @@ if ($('optQuality') && api.getQuality) {
   const sw = $('perfOn'), t = $('perfT');
   if (sw) {
     sw.checked = false; t.textContent = 'AUS';      // always starts OFF
-    sw.onchange = () => { t.textContent = sw.checked ? 'AN' : 'AUS'; api.ctl({ type: 'perf', on: sw.checked }); if (!sw.checked) { $('perfLive').textContent = 'Aus. Der letzte Bericht liegt im Ordner „leistung“.'; $('perfLive').style.color = ''; } else $('perfLive').textContent = 'Messung läuft ...'; };
+    const start = $('fpsRecordStart'), stop = $('fpsRecordStop'), status = $('fpsRecordStatus');
+    sw.onchange = () => {
+      t.textContent = sw.checked ? 'AN' : 'AUS';
+      start.disabled = sw.checked; stop.disabled = !sw.checked;
+      api.ctl({ type: 'perf', on: sw.checked });
+      if (!sw.checked) { $('perfLive').textContent = 'Aus. Bericht wird gespeichert.'; $('perfLive').style.color = ''; status.textContent = 'Test beendet. Bericht wird gespeichert …'; }
+      else { $('perfLive').textContent = 'Messung läuft ...'; status.textContent = 'Aufzeichnung läuft …'; }
+    };
+    start.onclick = () => { if (!sw.checked) { sw.checked = true; sw.onchange(); } };
+    stop.onclick = () => { if (sw.checked) { sw.checked = false; sw.onchange(); } };
+    $('fpsBenchFull').onclick = () => api.ctl({type:'benchStart', small:false});
+    $('fpsBenchSmall').onclick = () => api.ctl({type:'benchStart', small:true});
+    $('fpsRecordOpen').onclick = () => api.perfOpen();
     $('perfOpen').onclick = () => api.perfOpen();
   }
 }
@@ -1366,11 +1420,13 @@ if ($('optQuality') && api.getQuality) {
     api.onVoiceLog(m => { if (m.kind === 'trigger') { trig[m.name] = Date.now(); add('Bot „' + m.name + '“ hat geschrieben: Follow-Simulation ausgelöst', '#ffd84a'); } else if (m.kind === 'made') add('   Server hat live erzeugt in ' + m.sec.toFixed(1).replace('.', ',') + ' s: ' + m.text); });
     window.__voiceLogStart = name => { try { api.voiceNote('Stimme beginnt: ' + name + (trig[name] ? '   (' + ((Date.now() - trig[name]) / 1000).toFixed(1) + ' s nach dem Schreiben)' : '')); } catch (e) { /* optional */ } add('Stimme beginnt: „' + name + '“' + (trig[name] ? '   (' + ((Date.now() - trig[name]) / 1000).toFixed(1).replace('.', ',') + ' s nach dem Schreiben)' : ''), '#7dff6b'); }; }
   if ($('voiceSrvStart')) {
-    let startedAt = 0, lampBusy = false;      // the lamp shows what the (invisible) server does: off / starting / running
-    const lamp = async () => { if (lampBusy) return; lampBusy = true; try { const r = await api.voiceCheck(), e = $('voiceLamp'); if (!e) return; const starting = !r.ok && startedAt && Date.now() - startedAt < 6 * 60000;
-      e.style.background = r.ok ? '#1f9d55' : starting ? '#c98a00' : '#a52a3a'; e.textContent = r.ok ? '● Server läuft' : starting ? '● Server startet (' + Math.round((Date.now() - startedAt) / 1000) + ' s) ...' : '● Server aus'; if (r.ok) startedAt = 0; } finally { lampBusy = false; } };
+    let startedAt = 0, lampBusy = false;
+    const applyServerState = state => { if (!state) return; startedAt = state.state === 'starting' ? state.since || Date.now() : 0; window.__voiceServerState = state.state === 'error' ? 'off' : state.state; const e = $('voiceLamp'); if (!e) return; e.style.background = state.state === 'on' ? '#1f9d55' : state.state === 'starting' ? '#c98a00' : '#a52a3a'; e.textContent = state.state === 'on' ? '● Server läuft' : state.state === 'starting' ? '● Server startet (' + Math.round((Date.now()-startedAt)/1000) + ' s) ...' : state.state === 'error' ? '● Start fehlgeschlagen' : '● Server aus'; e.title = state.message || ''; };
+    const lamp = async () => { if (lampBusy) return; lampBusy = true; try { const [r, state] = await Promise.all([api.voiceCheck(), api.voiceServerState()]); if (r.ok) applyServerState({state:'on'}); else if (state.state === 'on') applyServerState({state:'off'}); else applyServerState(state); } finally { lampBusy = false; } };
+    api.onVoiceServerState(applyServerState); api.onVoiceStatus(t => { if (/Sprachserver startet/.test(t)) lamp(); });
     setInterval(lamp, 3000); lamp();
-    $('voiceSrvStart').onclick = async () => { st('wird gestartet ...'); startedAt = Date.now(); const r = await api.voiceServerStart(); st(r.msg); if (!r.ok) startedAt = 0; lamp(); };
+    $('voiceSrvStart').onclick = async () => { st('wird gestartet ...'); applyServerState({state:'starting', since:Date.now()}); const r = await api.voiceServerStart(); st(r.msg); lamp(); };
+    const auto = document.querySelector('[data-xo="voiceServerAuto"]'); if (auto) auto.addEventListener('change', () => { if (auto.checked) setTimeout(() => api.voiceAutoStart(), 150); });
     $('voiceSrvStop').onclick = async () => { const r = await api.voiceServerStop(); startedAt = 0; st(r.msg); lamp(); };
     if ($('voiceCheck2')) $('voiceCheck2').onclick = () => $('voiceCheck').click();
     if ($('voiceDirPick')) $('voiceDirPick').onclick = async () => { const d = await api.voicePickDir(); if (d) { const f = document.querySelector('[data-xo="voiceServerDir"]'); f.value = d; f.dispatchEvent(new Event('change', { bubbles: true })); } };
@@ -1466,9 +1522,34 @@ if ($('optQuality') && api.getQuality) {
     if (rs) rs.onclick = () => { for (const f of RKF) { if (f.type === 'checkbox') f.checked = RKDEF.get(f); else f.value = RKDEF.get(f); if (f.type === 'range') rv(f); } rkSaved = rkNow(); push(); msg.textContent = 'Zurückgesetzt auf die ursprünglichen Werte.'; setTimeout(() => { msg.textContent = ''; }, 4000); }; }
   { const twins = fields.filter(f => f.dataset.xo === 'kontoBots'); for (const f of twins) f.addEventListener('change', () => { for (const g of twins) g.checked = f.checked; }); }      // (the switch exists in two blocks: both always show the same value)
   for (const f of fields) f.addEventListener('change', push);
-  { let t = null; for (const f of fields) if (/^(rk|bd|landSat|avRing)/.test(f.dataset.xo) && (f.type === 'range' || f.type === 'color')) f.addEventListener('input', () => { clearTimeout(t); t = setTimeout(push, 60); }); }      // (the list is seen while a slider or a colour moves)
+  { let t = null; for (const f of fields) if (/^(rk|bd|landSat|avRing|golemSquash|sceneBand)/.test(f.dataset.xo) && (f.type === 'range' || f.type === 'color')) f.addEventListener('input', () => { clearTimeout(t); t = setTimeout(push, 60); }); }      // (the list is seen while a slider or a colour moves)
   window.__xoPush = () => api.ctl({ type: 'xopts', o: collect() });
-  cfgReady.then(c => { const o = c.xopts || {}; for (const f of fields) if (o[f.dataset.xo] !== undefined) { if (f.type === 'checkbox') f.checked = !!o[f.dataset.xo]; else f.value = o[f.dataset.xo]; if (f.type === 'range') rv(f); } rkSaved = rkNow(); window.__xoPush(); });
+  cfgReady.then(c => { const o = { ...(c.xopts || {}) }; if (!c.countryAlwaysV96) { o.voiceBotCountryMode = 'every'; api.saveConfig({ xopts: o, countryAlwaysV96: true }); } if (o.botScope === 'test') o.botScope = 'always'; for (const f of fields) if (o[f.dataset.xo] !== undefined) { if (f.type === 'checkbox') f.checked = !!o[f.dataset.xo]; else f.value = o[f.dataset.xo]; if (f.type === 'range') rv(f); } rkSaved = rkNow(); window.__xoPush(); });
+}
+
+// Explicitly resolve duplicate gift assignments without deleting either gift name.
+{
+ const box = $('giftOverlapNotice');
+ const field = key => document.querySelector('[data-xo="'+key+'"]');
+ function drawGiftConflicts() {
+  if (!box) return; box.replaceChildren(); const found=[];
+  for(let m=1;m<=3;m++) for(let e=1;e<=3;e++) { const mn=field('monGift'+m+'Name'), mk=field('monGift'+m+'Kind'), en=field('giftEv'+e+'Name'), ek=field('giftEv'+e+'Kind'); if(!mn||!mk||!en||!ek) continue; const a=mn.value.trim().toLowerCase(), b=en.value.trim().toLowerCase(); if(a&&b&&mk.value!=='off'&&ek.value!=='off'&&(a.includes(b)||b.includes(a))) found.push({mn,mk,en,ek}); }
+  if(!found.length){ box.textContent='Jedes Geschenk löst eine Aktion aus. Unterschiedliche Geschenke können Monster oder Ereignisse starten.'; box.style.color=''; return; }
+  box.style.color='#ffb56b'; for(const {mn,mk,en,ek} of found){const row=document.createElement('div'); row.style.margin='6px 0'; const t=document.createElement('span');t.textContent='Doppelt belegt: „'+mn.value+'“ / „'+en.value+'“. Bisher hat das Monster Vorrang. ';row.appendChild(t); for(const [label,disable] of [['Monster verwenden',ek],['Ereignis verwenden',mk]]){const b=document.createElement('button');b.type='button';b.className='sec';b.textContent=label;b.style.margin='2px';b.onclick=()=>{disable.value='off';disable.dispatchEvent(new Event('change',{bubbles:true}));drawGiftConflicts();};row.appendChild(b);}box.appendChild(row); }
+ }
+ for(const f of document.querySelectorAll('[data-xo^="monGift"], [data-xo^="giftEv"]')){f.addEventListener('change',drawGiftConflicts);f.addEventListener('input',drawGiftConflicts);} cfgReady.then(()=>setTimeout(drawGiftConflicts,500));
+}
+
+cfgReady.then(c => { if ((c.xopts || {}).wheelBackgroundMode === 'all') { const f=document.querySelector('[data-xo="wheelBackgroundMode"]'); if (f) { f.value='random'; f.dispatchEvent(new Event('change',{bubbles:true})); } } });
+
+// Effects removed by the user stay unavailable in this installation.
+{
+ let removed = new Set();
+ const send = () => api.ctl({type:'removedEffects',ids:[...removed]}); window.__sendRemovedEffects = send;
+ const targets = [...document.querySelectorAll('[data-blk="wheelfx"] input[data-flag^="bf_"]'), ...document.querySelectorAll('[data-blk="landfx"] input[data-xo^="lfx_"]')].filter(f => f.dataset.flag !== 'bf_pkg');
+ function removeRow(f) { f.checked=false; const row=f.closest('.wfx') || f.closest('label.sw'); if(row) row.style.display='none'; }
+ for (const f of targets) { const id=f.dataset.flag || f.dataset.xo, row=f.closest('.wfx') || f.closest('label.sw'); if(!row)continue; const b=document.createElement('button'); b.type='button'; b.className='sec'; b.textContent='✕'; b.title='Diesen Effekt dauerhaft entfernen'; b.style.marginLeft='6px'; if(row.tagName==='LABEL') row.insertAdjacentElement('afterend',b); else row.appendChild(b); b.onclick=e=>{e.preventDefault();e.stopPropagation(); removed.add(id); removeRow(f); b.remove(); f.dispatchEvent(new Event('change',{bubbles:true})); api.saveConfig({removedEffects:[...removed]}); send(); }; b.dataset.removeEffect=id; }
+ cfgReady.then(c=>{removed=new Set(Array.isArray(c.removedEffects)?c.removedEffects:[]);for(const f of targets){const id=f.dataset.flag||f.dataset.xo;if(removed.has(id)){removeRow(f);const b=document.querySelector('[data-remove-effect="'+id+'"]');if(b)b.remove();}}send();});
 }
 
 // ================= choice buttons (instead of pull-down menus): each group belongs to a hidden field with data-xo =================
@@ -1531,13 +1612,13 @@ if ($('cvEditT')) {
 // ================= optimisation run (header button) =================
 {
   let warming = false;
-  const b = $('hdrWarm'), upd = () => { b.textContent = 'OPT'; b.title = (warming ? 'Optimierung läuft' : 'Optimierungs-Lauf starten'); b.classList.toggle('on', warming); b.classList.toggle('off', !warming); };
+  const b = $('hdrWarm'), upd = () => { b.textContent = 'OPT'; b.title = (warming ? 'Optimization running' : 'Start optimization'); b.classList.toggle('on', warming); b.classList.toggle('off', !warming); };
   b.onclick = () => { warming = !warming; upd(); api.ctl({ type: 'warm', on: warming }); };
-  window.__warmDone = (m) => { warming = false; upd(); if (m && m.secs) { b.title = 'Letzter Lauf: ' + m.secs + ' Sekunden' + (m.auto ? ' (automatisch beim Start)' : '') + (m.cut ? ' - abgebrochen, weil es zu lange dauerte' : '') + '\n' + (m.laps || []).join('\n') + '\nMonster: ' + (m.mons || []).join(', '); window.__warmLast = m; console.log('Optimierung', m.secs, m.laps, m.mons); } };
+  window.__warmDone = (m) => { warming = false; upd(); if (m && m.secs) { b.title = 'Last run: ' + m.secs + ' seconds' + (m.auto ? ' (automatic startup)' : '') + (m.cut ? ' - time limit reached' : '') + '\n' + (m.laps || []).join('\n') + '\nMonster: ' + (m.mons || []).join(', '); window.__warmLast = m; console.log('Optimierung', m.secs, m.laps, m.mons); } };
   upd();
   // switch for the automatic optimisation at the start of the game (the same switch as in the settings block): green = on, red = off
   const ab = $('hdrAuto'), cb = document.querySelector('[data-xo="autoWarm"]');
-  const updA = () => { const on = !!cb.checked; ab.textContent = 'Start'; ab.title = 'Optimierung beim Start: ' + (on ? 'EIN (grün)' : 'AUS (rot)') + ' - Klick schaltet um'; ab.classList.toggle('on', on); ab.classList.toggle('off', !on); };
+  const updA = () => { const on = !!cb.checked; ab.textContent = 'Start'; ab.title = 'Optimize on startup: ' + (on ? 'ON' : 'OFF') + ' – click to toggle'; ab.classList.toggle('on', on); ab.classList.toggle('off', !on); };
   ab.onclick = () => { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); updA(); };
   cb.addEventListener('change', updA); updA(); cfgReady.then(() => setTimeout(updA, 0));
 }
@@ -1583,7 +1664,17 @@ if ($('cvEditT')) {
     else { const v = saved && (saved.m || saved.s) ? saved : { m: 0.05, s: 0.05 }; $('musicVol').value = v.m; $('sfxVol').value = v.s; }
     pctLbl(); sendVol(); upd(); if (window.__spkUpd) window.__spkUpd();
   };
-  $('musicVol').addEventListener('input', upd); $('sfxVol').addEventListener('input', upd);
+  const syncQuick = () => {
+    for (const [main, quick, label] of [['musicVol','quickMusic','quickMusicPct'],['sfxVol','quickSfx','quickSfxPct']]) {
+      $(quick).value = $(main).value; $(label).textContent = Math.round(100 * +$(main).value) + ' %';
+    }
+  };
+  for (const [main, quick] of [['musicVol','quickMusic'],['sfxVol','quickSfx']]) {
+    $(main).addEventListener('input', () => { upd(); syncQuick(); });
+    $(quick).addEventListener('input', () => { $(main).value = $(quick).value; $(main).dispatchEvent(new Event('input', { bubbles:true })); });
+  }
+  b.addEventListener('click', syncQuick);
+  cfgReady.then(() => setTimeout(syncQuick, 150)); api.musicState().then(() => setTimeout(syncQuick, 150)); syncQuick();
   cfgReady.then(c => { saved = c.volBeforeMute || null; }); api.musicState().then(() => setTimeout(upd, 50)); upd();
 }
 
@@ -1591,7 +1682,7 @@ if ($('cvEditT')) {
 {
   let t0 = null, iv = null, last = null;
   const fmt = ms => (ms / 1000).toFixed(1).replace('.', ',') + ' s';
-  const tick = () => { if (t0 == null) return; const t = fmt(Date.now() - t0); $('wbTime').textContent = t; $('warmLine').textContent = 'Optimierung ' + t + (last && last.detail ? ' \u00B7 ' + last.detail : ''); };
+  const tick = () => { if (t0 == null) return; const t = fmt(Date.now() - t0); $('wbTime').textContent = t; $('warmLine').textContent = 'Optimization ' + t + (last && last.detail ? ' \u00B7 ' + last.detail : ''); };
   window.__warmProg = m => {
     last = m; if (t0 == null) { t0 = Date.now() - (m.ms || 0); iv = setInterval(tick, 100); }
     const box = $('warmBox'); box.style.display = '';
@@ -1603,16 +1694,16 @@ if ($('cvEditT')) {
   window.__warmDone = m => {
     if (done) done(m);
     if (iv) { clearInterval(iv); iv = null; }
-    if (t0 != null) { const total = m && m.ms ? m.ms : Date.now() - t0; $('wbTime').textContent = fmt(total) + ' (fertig)'; $('warmLine').textContent = 'Optimierung fertig: ' + fmt(total); setTimeout(() => { if (t0 == null) $('warmLine').textContent = ''; }, 15000); }
+    if (t0 != null) { const total = m && m.ms ? m.ms : Date.now() - t0; $('wbTime').textContent = fmt(total) + ' (complete)'; $('warmLine').textContent = 'Optimization complete: ' + fmt(total); setTimeout(() => { if (t0 == null) $('warmLine').textContent = ''; }, 15000); }
     t0 = null; last = null;
   };
 }
 
 // ================= title and ending pictures: choose which ones are shown and in which order =================
 {
-  const sel = { title: ['std'], ending: ['std'] }, ord = { title: [], ending: [] }, no = { title: 0, ending: 0 };
+  const sel = { title: ['std'], ending: ['std'] }, ord = { title: [], ending: [] }, hidden = { title: [], ending: [] }, no = { title: 0, ending: 0 };
   const ordered = (kind, list) => list.slice().sort((p, q) => { const a = ord[kind].indexOf(p.id), b = ord[kind].indexOf(q.id); return (a < 0 ? 999 : a) - (b < 0 ? 999 : b); });
-  const save = () => api.saveConfig({ coverSel: { title: sel.title, ending: sel.ending }, coverOrd: { title: ord.title, ending: ord.ending } });
+  const save = () => api.saveConfig({ coverSel: { title: sel.title, ending: sel.ending }, coverOrd: { title: ord.title, ending: ord.ending }, coverHidden: { title: hidden.title, ending: hidden.ending } });
   const active = (kind, list) => { const ids = list.map(x => x.id), a = sel[kind].filter(id => ids.includes(id)); return a.length ? a : ['std']; };
   const sendSel = async () => {
     const m = { type: 'coverSel', no: { ...no } };
@@ -1624,14 +1715,14 @@ if ($('cvEditT')) {
   };
   const draw = async box => {
     const kind = box.dataset.kind; box.textContent = '';
-    const list = ordered(kind, await api.coversList(kind)), act = active(kind, list); ord[kind] = list.map(x => x.id);
+    const all = ordered(kind, await api.coversList(kind)), list = all.filter(x => !hidden[kind].includes(x.id)), act = active(kind, list); ord[kind] = all.map(x => x.id);
     list.forEach((it, idx) => {
       const on = act.includes(it.id), t = document.createElement('div'); t.className = 'cvt' + (on ? ' on' : ''); t.title = it.id === 'std' ? 'Das Standardbild (änderbar mit „Bild ersetzen“)' : it.file; t.draggable = true;
-      t.innerHTML = '<div class="im"></div><div class="ck"></div><span></span>'; if (it.video) { const im = t.querySelector('.im'); im.textContent = '\uD83C\uDFAC'; im.style.cssText += ';display:flex;align-items:center;justify-content:center;font-size:34px'; } else t.querySelector('.im').style.backgroundImage = 'url("' + it.url + '")'; t.querySelector('span').textContent = it.id === 'std' ? 'Standard' : it.file.replace(/\.[^.]+$/, '');
+      t.innerHTML = '<div class="im"></div><div class="ck"></div><span></span>'; if (it.video) { const im = t.querySelector('.im'), video = document.createElement('video'); if (it.url) video.src = it.url; video.muted = true; video.loop = true; video.preload = 'metadata'; video.playsInline = true; video.style.cssText = 'width:100%;height:100%;object-fit:cover'; im.appendChild(video); t.addEventListener('mouseenter', async () => { if (!video.src && it.id !== 'std') { const url = await api.coversGet(kind, it.id); if (url) video.src = url; } if (t.matches(':hover')) video.play().catch(() => {}); }); t.addEventListener('mouseleave', () => { video.pause(); video.currentTime = 0; }); } else t.querySelector('.im').style.backgroundImage = 'url("' + it.url + '")'; t.querySelector('span').textContent = it.id === 'std' ? 'Standard' : it.file.replace(/\.[^.]+$/, '');
       t.querySelector('.ck').textContent = on && act.length > 1 ? String(act.indexOf(it.id) + 1) : '\u2713';
       const move = d => { const j = idx + d; if (j < 0 || j >= list.length) return; const ids = list.map(x => x.id); ids.splice(j, 0, ids.splice(idx, 1)[0]); ord[kind] = ids; save(); draw(box); sendSel(); };
       for (const [cls, ch, d, tt] of [['ml', '\u25C0', -1, 'nach links'], ['mr', '\u25B6', 1, 'nach rechts']]) { const mv = document.createElement('div'); mv.className = 'mv ' + cls; mv.textContent = ch; mv.title = 'Bild ' + tt + ' verschieben'; mv.onclick = e => { e.stopPropagation(); move(d); }; t.appendChild(mv); }
-      if (it.id !== 'std') { const rm = document.createElement('div'); rm.className = 'rm'; rm.textContent = '\u2715'; rm.title = 'Dieses Bild entfernen'; rm.onclick = async e => { e.stopPropagation(); if (confirm('\u201E' + it.file + '\u201C aus dem Ordner entfernen?')) { await api.coversDel(kind, it.file); sel[kind] = sel[kind].filter(x => x !== it.id); ord[kind] = ord[kind].filter(x => x !== it.id); save(); draw(box); sendSel(); } }; t.appendChild(rm); }
+      if (it.id !== 'std') { const rm = document.createElement('div'); rm.className = 'rm'; rm.textContent = '✕'; rm.title = 'Aus dieser Auswahl ausblenden (Datei bleibt erhalten)'; rm.onclick = e => { e.stopPropagation(); if (!hidden[kind].includes(it.id)) hidden[kind].push(it.id); sel[kind] = sel[kind].filter(x => x !== it.id); save(); draw(box); sendSel(); }; t.appendChild(rm); }
       t.onclick = () => { const a = sel[kind].filter(x => list.some(l => l.id === x)); const i = a.indexOf(it.id); if (i >= 0) a.splice(i, 1); else a.push(it.id); sel[kind] = a.length ? a : ['std']; save(); draw(box); sendSel(); };
       t.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', 'cv:' + kind + ':' + it.id); e.dataTransfer.effectAllowed = 'move'; });
       t.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) return; e.preventDefault(); t.classList.add('ov'); }); t.addEventListener('dragleave', () => t.classList.remove('ov'));
@@ -1642,7 +1733,8 @@ if ($('cvEditT')) {
       });
       box.appendChild(t);
     });
-    const add = document.createElement('div'); add.className = 'cva'; add.innerHTML = '<b>+</b>Bild oder Film hinzufügen'; add.onclick = async () => { if (await api.coversAdd(kind)) { draw(box); } }; box.appendChild(add);
+    const add = document.createElement('div'); add.className = 'cva'; add.innerHTML = '<b>+</b>Bild oder Film hinzufügen'; add.onclick = async () => { if (await api.coversAdd(kind)) { hidden[kind] = []; save(); draw(box); } }; box.appendChild(add);
+    if (hidden[kind].length) { const restore = document.createElement('button'); restore.className='sec'; restore.textContent='Ausgeblendete Bilder wieder anzeigen ('+hidden[kind].length+')'; restore.onclick=()=>{ hidden[kind]=[]; save(); draw(box); }; box.appendChild(restore); }
   };
   const boxes = [...document.querySelectorAll('.cvg')];
   if (!api.coversList) boxes.forEach(b => { b.style.display = 'none'; });
@@ -1651,7 +1743,7 @@ if ($('cvEditT')) {
       b.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); b.classList.add('drop'); } }); b.addEventListener('dragleave', () => b.classList.remove('drop'));
       b.addEventListener('drop', async e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); e.stopPropagation(); b.classList.remove('drop'); let ok = 0; for (const f of [...e.dataTransfer.files]) { if (!/\.(svg|png|jpe?g|webp|mp4|webm)$/i.test(f.name)) continue; if (await api.coversAddData(b.dataset.kind, f.name, new Uint8Array(await f.arrayBuffer()))) ok++; } if (ok) { await draw(b); sendSel(); } });
     }
-    cfgReady.then(async c => { const o = c.coverSel || {}, od = c.coverOrd || {}; for (const k of ['title', 'ending']) { if (Array.isArray(o[k]) && o[k].length) sel[k] = o[k]; if (Array.isArray(od[k])) ord[k] = od[k]; no[k] = +((c.coverNo || {})[k]) || 0; } for (const b of boxes) await draw(b); sendSel(); });
+    cfgReady.then(async c => { const o = c.coverSel || {}, od = c.coverOrd || {}, hd = c.coverHidden || {}; for (const k of ['title', 'ending']) { if (Array.isArray(o[k]) && o[k].length) sel[k] = o[k]; if (Array.isArray(od[k])) ord[k] = od[k]; if (Array.isArray(hd[k])) hidden[k] = hd[k]; no[k] = +((c.coverNo || {})[k]) || 0; } for (const b of boxes) await draw(b); sendSel(); });
     window.__sendCovers = sendSel;
     window.__coverNoSave = m => { no[m.kind] = m.n; api.saveConfig({ coverNo: { ...no } }); };
   }
@@ -1659,7 +1751,7 @@ if ($('cvEditT')) {
 
 // ================= game history: the last games can be read afterwards (the same block stands in the tab "1" and in the tab "Auswertung") =================
 {
-  const SRC = { real: 'echt', bot: 'Bot', sim: 'Simulation', test: 'Test' };
+  const SRC = { real: 'echt', bot: 'Bot', sim: 'Test', test: 'Test' };
   const fmtT = t => new Date(t).toLocaleString('de-DE', { hour: '2-digit', minute: '2-digit' });
   const fmtDay = t => new Date(t).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
   const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -1694,7 +1786,7 @@ if ($('cvEditT')) {
       const del = mk('button', sm, 'Tag löschen', 'sec hsdel'); del.onclick = async ev => { ev.preventDefault(); ev.stopPropagation(); if (!confirm('Alle ' + arr.length + ' aufgezeichneten Spiele vom ' + fmtDay(arr[0].start) + ' endgültig löschen?')) return; await api.historyDelete(arr.map(s => s.id)); refresh(true); };
       for (const s of arr) {
         const row = mk('div', det, null, 'hsrow' + (s.id === curId ? ' on' : '')); mk('b', row, fmtT(s.start)); mk('span', row, dur(s.start, s.end) + (s.open ? ' (läuft / nicht regulär beendet)' : ''));
-        mk('small', row, s.rounds + ' Runden · ' + s.chat + ' Chat · ' + s.gifts + ' Geschenke · ' + num(s.coins) + ' Münzen' + (s.giftSrc.real ? ' · echt ' + num(s.giftSrc.real) : '') + (s.giftSrc.bot || s.giftSrc.sim || s.giftSrc.test ? ' · Bot/Sim/Test ' + num((s.giftSrc.bot || 0) + (s.giftSrc.sim || 0) + (s.giftSrc.test || 0)) : ''));
+        mk('small', row, s.rounds + ' Runden · ' + s.chat + ' Chat · ' + s.gifts + ' Geschenke · ' + num(s.coins) + ' Münzen' + (s.giftSrc.real ? ' · echt ' + num(s.giftSrc.real) : '') + (s.giftSrc.bot || s.giftSrc.sim || s.giftSrc.test ? ' · Bot/Test ' + num((s.giftSrc.bot || 0) + (s.giftSrc.sim || 0) + (s.giftSrc.test || 0)) : ''));
         const d1 = mk('button', row, '✕', 'sec'); d1.title = 'Dieses Spiel löschen'; d1.onclick = async ev => { ev.stopPropagation(); if (!confirm('Dieses aufgezeichnete Spiel (' + fmtDay(s.start) + ' ' + fmtT(s.start) + ') endgültig löschen?')) return; await api.historyDelete([s.id]); if (curId === s.id) curId = null; refresh(true); };
         row.onclick = () => { curId = s.id; for (const r of roots) { r.querySelectorAll('.hsrow').forEach(e => e.classList.remove('on')); } showGame(s); row.classList.add('on'); };
       }
@@ -1731,9 +1823,9 @@ if ($('cvEditT')) {
         if (!rounds.length) mk('p', d, 'Keine abgeschlossene Runde.', 'hint');
         for (const r of rounds) mk('p', d, 'Runde ' + r.no + ' (' + fmtS(r.t) + '): Sieger ' + (r.winner || '–') + ' (' + num(r.wpts) + ' m) · Länder: ' + (r.countries || []).slice(0, 5).map(c => c.n + ' ' + num(c.pts)).join(', ') + (r.top && r.top.length ? ' · Top-Spieler: ' + r.top.slice(0, 5).map(x => x.n + ' ' + num(x.pts)).join(', ') : ''), 'hint'); }
       { const d = mk('details', box); mk('summary', d, 'Chat (' + chats.length + ' Nachrichten)');
-        const sel = mk('select', d); for (const [v, t] of [['', 'alle Herkünfte'], ['real', 'nur echt'], ['bot', 'nur Bots'], ['sim', 'nur Simulation'], ['test', 'nur Test']]) { const o = mk('option', sel, t); o.value = v; }
+        const sel = mk('select', d); for (const [v, t] of [['', 'alle Herkünfte'], ['real', 'nur echt'], ['bot', 'nur Bots'], ['test', 'nur Test']]) { const o = mk('option', sel, t); o.value = v; }
         const qi = mk('input', d); qi.placeholder = 'Name oder Text suchen'; const lst = mk('div', d, null, 'hschat');
-        const draw = () => { lst.textContent = ''; const w = qi.value.trim().toLowerCase(); const rows = chats.filter(e => (!sel.value || e.src === sel.value) && (!w || (e.u + ' ' + e.text).toLowerCase().includes(w)));
+        const draw = () => { lst.textContent = ''; const w = qi.value.trim().toLowerCase(); const rows = chats.filter(e => (!sel.value || e.src === sel.value || (sel.value === 'test' && e.src === 'sim')) && (!w || (e.u + ' ' + e.text).toLowerCase().includes(w)));
           for (const e of rows.slice(-400)) { const r = mk('div', lst); mk('i', r, fmtS(e.t)); chip(r, e.src); r.append(e.u + ': ' + e.text); if (e.res) mk('em', r, e.res); }
           if (rows.length > 400) mk('p', lst, 'Es werden die letzten 400 von ' + rows.length + ' Treffern gezeigt.', 'hint'); if (!rows.length) mk('p', lst, 'Keine Treffer.', 'hint'); };
         sel.onchange = draw; qi.oninput = draw; draw(); }
@@ -1770,13 +1862,62 @@ if ($('cvEditT')) {
 // ================= buttons of the overlay window (only for the streamer): they act here, and the overlay shows the state =================
 {
   const sw = k => document.querySelector('[data-xo="' + k + '"]');
+  $('allBots').onclick = () => sw('botsOn').click();
   if (api.onOverlayAct) api.onOverlayAct(a => {
     if (a === 'pause') setFrozen(!frozen);
     else if (a === 'endRound') $('endRoundBtn').click();
     else if (a === 'start') $('newRoundBtn').click();
     else if (a === 'demo') $('demoBtn').click();
-    else if (a === 'bots' || a === 'sim') { const f = sw(a === 'bots' ? 'botsOn' : 'simOn'); if (f) { f.checked = !f.checked; f.dispatchEvent(new Event('change', { bubbles: true })); } }
+    else if (a === 'soundToggle') $('hdrMute').click();
+    else if (a && a.type === 'soundVolume' && ['music','sfx'].includes(a.kind)) { const f = $(a.kind === 'music' ? 'musicVol' : 'sfxVol'); f.value = a.value; f.dispatchEvent(new Event('input', {bubbles:true})); }
+    else if (a === 'serverToggle') { if (window.__voiceServerState === 'on' || window.__voiceServerState === 'starting') $('voiceSrvStop').click(); else $('voiceSrvStart').click(); }
+    else if (a === 'serverAuto') { const f = sw('voiceServerAuto'); if (f) { f.checked = !f.checked; f.dispatchEvent(new Event('change', { bubbles: true })); } }
+    else if (a && a.type === 'duration' && [180, 300, 480].includes(a.seconds)) { setRoundFields(a.seconds); saveOpts(); }
+    else if (a === 'bots') { const f = sw('botsOn'); if (f) { f.checked = !f.checked; f.dispatchEvent(new Event('change', { bubbles: true })); } }
   });
   let last = '';
-  setInterval(() => { const b = sw('botsOn'), s = sw('simOn'); const st = { bots: !!(b && b.checked), sim: !!(s && s.checked) }, j = JSON.stringify(st); if (j !== last) { last = j; try { api.overlayStates(st); } catch (e) { /* optional */ } } }, 500);
+  setInterval(() => { const b = sw('botsOn'); const music = +$('musicVol').value || 0, sfx = +$('sfxVol').value || 0; const st = { bots: !!(b && b.checked), music, sfx, soundOn: !!(music || sfx), server: window.__voiceServerState || 'off', serverAuto: !!sw('voiceServerAuto')?.checked }, j = JSON.stringify(st); if (j !== last) { last = j; const btn = $('allBots'); btn.textContent = st.bots ? 'Alle Bot-Aktivitäten: AN' : 'Alle Bot-Aktivitäten: AUS'; btn.setAttribute('aria-pressed', String(st.bots)); btn.style.background = st.bots ? '#187348' : '#a02e40'; try { api.overlayStates(st); } catch (e) { /* optional */ } } }, 500);
+}
+
+{
+  const sides = ['Top', 'Bottom'];
+  const sync = async side => {
+    const result = await api.sceneBandGet(side.toLowerCase());
+    document.getElementById('scene' + side + 'Name').textContent = result?.name || 'Kein Bild';
+    api.ctl({type:'sceneBandImage', side:side.toLowerCase(), url:result?.url || null});
+  };
+  window.__sceneBandsSync = () => sides.forEach(sync);
+  for (const side of sides) {
+    document.getElementById('scene' + side + 'Pick').onclick = async () => { if (await api.sceneBandPick(side.toLowerCase())) await sync(side); };
+    document.getElementById('scene' + side + 'Clear').onclick = async () => { await api.sceneBandClear(side.toLowerCase()); await sync(side); };
+  }
+  document.getElementById('sceneBandsReset').onclick = () => {
+    for (const [key, value] of [['sceneBandTop',10],['sceneBandBottom',10],['sceneBandShift',0]]) {
+      const field = document.querySelector('[data-xo="' + key + '"]'); field.value = value; field.dispatchEvent(new Event('input', {bubbles:true})); field.dispatchEvent(new Event('change', {bubbles:true}));
+    }
+  };
+  cfgReady.then(window.__sceneBandsSync);
+}
+
+{
+  const text = $('freeVoiceText'), speak = $('freeVoiceSpeak'), replay = $('freeVoiceReplay'), status = $('freeVoiceStatus');
+  let saveTimer;
+  api.onVoiceFreeProgress(progress => { status.textContent = 'Abschnitt ' + progress.current + ' von ' + progress.total + (progress.cached ? ' · bereits gespeichert' : progress.attempt > 1 ? ' · erneuter Versuch ' + progress.attempt + ' von 3' : ' · wird erzeugt') + ' …'; });
+  text.addEventListener('input', () => { if (!speak.disabled) speak.textContent = 'Satz erzeugen und abspielen'; clearTimeout(saveTimer); saveTimer = setTimeout(() => text.dispatchEvent(new Event('change', {bubbles:true})), 400); });
+  speak.onclick = async () => {
+    const sentence = text.value.trim();
+    if (!sentence) { status.textContent = 'Bitte zuerst einen Text eingeben.'; text.focus(); return; }
+    speak.disabled = true; replay.disabled = true; status.textContent = 'Der Satz wird erzeugt. Bitte warten …';
+    try {
+      const result = await api.voiceFreeSpeak(sentence);
+      status.textContent = result.ok ? 'Alle ' + result.parts + ' Abschnitte bereit' + (result.reused ? ' (' + result.reused + ' gespeichert)' : '') + ' und zur Wiedergabe gesendet.' + (result.unsaved ? ' Hinweis: Einige Abschnitte bleiben nur bis zum Schließen im Speicher.' : '') : result.message;
+      speak.textContent = result.resume ? 'Weiter erzeugen' : 'Satz erzeugen und abspielen';
+      replay.disabled = !result.ok;
+    } catch (error) { status.textContent = 'Fehler: ' + (error.message || error); }
+    finally { speak.disabled = false; }
+  };
+  replay.onclick = async () => {
+    const result = await api.voiceFreeReplay();
+    status.textContent = result.ok ? 'Ton erneut an das Spiel gesendet.' : result.message;
+  };
 }

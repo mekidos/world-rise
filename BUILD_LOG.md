@@ -3,6 +3,317 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 27.11.2026 · Windows Build 106
+
+Codex. Sprachtest speichert erfolgreich erzeugte Abschnitte und setzt bei Fehlern fort. Änderungen in voice.js, control.js und control.html. Isoliertes Paket dist-pruefung-build106 getestet: erzwungener Fehler bei Teil 16 nach drei Versuchen, 15 Teile dauerhaft gespeichert, kein unvollständiger Ton; nach Programmneustart nur Teile 16–20 erzeugt, Gesamtton und Replay an das Spiel übergeben. Test mit künstlichem Sprachserver und getrennten Daten; echter VibeVoice-Hörtest offen. Nach Schließen von World Rise am normalen EXE-Pfad installiert. Build 105 gesichert unter dist-sicherung-build105-vor106, Paket-Hash und installierte Buildnummer geprüft.
+
+## 27.11.2026 · Windows Build 105
+
+Codex. Eigene längere Texte werden in kurze Abschnitte geteilt und zusammenhängend wiedergegeben. Änderungen in voice.js, preload.js, control.js und control.html. Isoliertes Paket in dist-pruefung-build105 erfolgreich gebaut und mit getrennten Daten und simuliertem Sprachserver getestet. Sechs Sätze sowie der gespeicherte lange Text vollständig in 20 Abschnitten übertragen, Wiedergabe und Replay, Abbruch bei Fehler in Abschnitt 2 ohne unvollständige Wiedergabe und Server-aus-Meldung geprüft. Echter Sprachserver und akustischer Hörtest offen. Nach Schließen von World Rise am normalen EXE-Pfad installiert. Build 104 unter dist-sicherung-build104-vor105 gesichert. Installierten Paket-Hash und Buildnummer geprüft.
+
+## 27.11.2026 · Windows Build 104
+
+Codex. Neuer Block „Sprachausgabe: eigene Sätze testen“ in Tab 1, mit Textfeld, Erzeugung und erneutem Abspielen. Änderungen in control.html, control.js, preload.js, main.js und voice.js. Installiert am normalen EXE-Pfad; Build 103 gesichert unter dist-sicherung-build103-vor104. Paket-Hash und Buildnummer geprüft. Pakettest mit getrennten Daten und simuliertem Sprachserver: vollständiger Text über WebSocket, PCM im Spielfenster, erneute Wiedergabe, gespeicherter Text und Hinweis bei ausgeschaltetem Server. Kein Hörtest mit echtem Sprachserver oder TikTok LIVE.
+
+## 27.11.2026 · Windows Build 103
+
+Codex. Automatische Vergleichstests mit und ohne kleinere 3D-Zeichenfläche in control.html, control.js, src/game.js. Build 103 installiert am normalen EXE-Pfad. Build 102 gesichert unter dist-sicherung-build102-vor103. Installiertes Paket und Hash geprüft. Getrennter Paketcodetest: beide Grafikvarianten, Bot-Eingaben, Glücksrad und Golem, automatische Folgerunde und Wartemodus; kleiner Modus über UI ganze 180 Sekunden getestet, Bericht mit Dauer 180 und Sekundenverlauf gespeichert, Grafikpuffer danach zurückgestellt. Beschleunigte Vergleichsvariante ebenfalls durchgelaufen. In Testdaten keine Spieler-, Spielverlaufs- oder Statistikdateien erzeugt. Kein echter TikTok-LIVE-Test.
+
+## 26.11.2026 · Windows Build 102
+
+Codex. Umschaltbare kleinere 3D-Zeichenfläche in control.html, src/game.js und src/globe.js. Installiert am normalen EXE-Pfad, Build 101 unter dist-sicherung-build101-vor102 gesichert. Paket-Hash und installierte Buildnummer geprüft. Test mit getrennten Daten: 18 % oben, 12 % unten, Bild und Farben, Kamera an gleicher Stelle im Pausezustand, 3D-Puffer von 1920 auf 1344 Pixel und zurück. Kein LIVE-Studio-FPS-Vergleich; Sichtprüfung von Monster und Siegeransicht offen.
+
+## 25.11.2026 · Windows Build 101
+
+Codex. FPS-Aufzeichnung mit Start und Stopp in Auswertung, Sekundenverlauf und Bericht. Änderungen in control.html, control.js, main.js, src/game.js. Installiert am normalen EXE-Pfad, Build 100 gesichert unter dist-sicherung-build100-vor101, Paket-Hash und installierte Buildnummer geprüft. Pakettest mit getrennten Daten: Start, FPS-Status, Stop, Sekundenverlauf und zwei getrennte Dateien einschließlich eines kurzen Tests geprüft. Keine Prüfung während TikTok-LIVE.
+
+## 25.11.2026 · Windows Build 100
+
+Codex. Paketierung der Globusflächen gestartet. Änderungen in game.html, control.html, control.js, preload.js, main.js, src/game.js und src/globe.js. Installiert am gewohnten EXE-Pfad, Sicherung dist-sicherung-build99-vor100, installierte Buildnummer und Paket-Hash geprüft. Getrennter Test: Ein/Aus, 18 % oben, 12 % unten, Farben, 5 % Kameraverschiebung und Testbild im Spielfenster geprüft. Kein Dialogtest mit Benutzerbildern und keine FPS-Messung mit LIVE Studio.
+
+## 24.11.2026 · Windows Build 99
+
+Codex. Paketierung nach Build 98 mit englischen Optimierungshinweisen, gemeinsamer Konfigurationslesung pro Overlay-Aktualisierung, serverseitiger Bot-Sperre und FPS-Messung nach dem Bildlimit. Paket in getrenntem Profil getestet. Beide Bot-Schalter und Länder-PCM-Übertragung erfolgreich. 113,1 FPS im kurzen Offline-Test. Installiertes app.asar per SHA256 mit Testpaket verglichen, Build 99 aus installiertem Paket gelesen, Build 97 gesichert. Kein TikTok-Test.
+
+## 24.11.2026 · Windows Build 98
+
+Codex. Zwischenpaket in dist-next erfolgreich gebaut. Bot-Schalter, englische Testanzeige, adaptive 3D-Auflösung, weniger Warm-up-Zeichnungen und direkte Ausgabe aufgenommener Ländernamen. Beide Schalter in separater Paketinstanz erfolgreich getestet. 15-s-Test ohne LIVE Studio: 93,6 FPS, p95 20,8 ms, 11 Bilder über 50 ms. Durch Build 99 abgelöst.
+
+## 24.11.2026 · Windows Build 97
+
+- **Bauversuch:** Codex. Getrennte Prozentanzeige für Punkte und Kamerafahrten, MON-Hinweis ohne Zurückblenden, Autostart läuft auf Nutzerwunsch auch im Spiel, schaltbarer Server-Bereit-Ton, einzelne Sprachvarianten seriell warteschlangenfähig mit Feedback, eigener Text-/Bildblock in Tab 1. Betroffene Dateien: voice.js, main.js, preload.js, src/audio.js, src/round.js, src/game.js, control.html, control.js, voicelib.js, countryvoices.js, botvoices.js, custominfo.js.
+- **Vorprüfung:** Getrennter Quellstart: getrennte Prozentanzeige 100 %, MON-Hinweis bleibt während Ausblendung sichtbar, eigene Einblendung ein/aus und mit Testbild, drei nacheinander geklickte Varianten erzeugt und orange/lila markiert; künstlicher Server startet automatisch und bleibt beim Zustandswechsel an, Signalton ausgelöst.
+- **Status:** Build 97 mit getrennten Testdaten geprüft: getrennte Anteile zeigen bei einer Tour-Zeile 100 %; MON-Hinweis bleibt bis zum Ende des Ausblendens aktiv; Text/Bild-Einblendung und Dateierhalt geprüft; je drei Länder-, Botnamen- und Satzvarianten mit künstlichem Sprachserver nacheinander erzeugt (orange während Arbeit, lila nach Abschluss, Bot-Status synchron). Simulierter Autostart mit zuvor aktiviertem Nur-Wartezustand blieb auch im Spiel an; Signalton an und aus geprüft. Paket/Quelle verglichen, am normalen EXE-Pfad übernommen; Build 96 unter dist-sicherung-build96-20261124-141009 gesichert, Buildnummer geprüft. Kein Test mit echtem VibeVoice, TikTok oder Originalaufnahmen.
+
+## 24.11.2026 · Windows Build 96
+
+- **Bauversuch:** Codex. Botnamen-Übersicht mit Erzeugen, Auswählen und Abspielen aller Varianten; getrennte Länder-Einleitung für Kamerafahrt ohne Punkte; Punkte-Ansage für Bots standardmäßig bei jedem Punkte-Land; eigener GAME-OVER-Ton im Einblendungen-Block. Dateien: botvoices.js, control.html, control.js, voice.js, voicelib.js, preload.js, main.js, src/audio.js, src/game.js.
+- **Vorprüfung:** Getrennter Test: neue Bot-Variante über künstlichen Sprachserver erzeugt; Punkte/Tour mit unterschiedlichen künstlichen Aufnahmen und unabhängigem Haken; Länderansage bei Punktevergabe sowie Tour ohne zusätzliche Punkte; Führungswechsel zeigt NEW LEADER. UI, Syntax und Bundle geprüft.
+- **Status:** Build 96 im getrennten Datenordner geprüft: 20 Botzeilen mit je drei Aufnahme-/Auswahl-/Abspielmöglichkeiten, Punkt-/Tour-Schalter mit Erhalt inaktiver Zeile, automatischer Modus bei jedem Punkte-Land. Integrierter Test: Bot-Punkteansage und anschließende Tour-Ansage bei unverändertem Punktestand; künstlicher GAME-OVER-Ton startete bei der Einblendung. Künstlicher Sprachserver erzeugte eine Bot-Namensvariante; Test-Führungswechsel zeigte NEW LEADER. Paketdateien mit Quellstand verglichen und am normalen EXE-Pfad übernommen; Build 95 unter dist-sicherung-build95-20261124-123556 gesichert, installierte Buildnummer geprüft. Keine echten TikTok- oder Hörtests mit Nutzertönen.
+
+## 24.11.2026 · Windows Build 95 – zweiter Bauversuch
+
+- **Bauversuch:** Codex. Inhalt wie erster Versuch; Paketierung über Electron-Packager-API mit derselben Ignore-Regel. Das laufende Spiel bleibt unangetastet; Paket zunächst in dist-pruefung-build95, damit es nicht vor der Prüfung automatisch eingesetzt wird.
+- **Status:** Paket in dist-pruefung-build95 erstellt und mit getrennten Daten gestartet: zwei Modi geprüft (jedes Land: ohne Bot-Abstand; Intervall: jedes vierte, 30 Sekunden); zwei Testeinleitungen auf 70/20 gewichtet, Anzeige 77,8 %/22,2 %, Testaufnahmen erhalten. Deterministische 70/20/10-Grenzen und echte Auswahl mit künstlichen PCM-Daten geprüft. Paket mit Quellstand verglichen. Am normalen EXE-Pfad übernommen, Buildnummer 95 nachgeprüft; Build 94 unter dist-sicherung-build94-20261124-105932 gesichert. Keine echten TikTok- oder Originalton-Tests.
+
+## 24.11.2026 · Windows Build 95 – erster Bauversuch
+
+- **Bauversuch:** Codex. Gewichtete Länder-Einleitungen und wählbarer Bot-Ansagemodus; Dateien voice.js, voicelib.js, src/game.js, control.html. Vorbestehende Änderungen und Benutzerdaten erhalten.
+- **Vorprüfung:** Isolierte Tests für gewichtete Auswahl, Erhalt der PCM-Dateien und Umschaltung zwischen jeder Punktevergabe und Abstand erfolgreich.
+- **Status:** Paketierung fehlgeschlagen: Windows-CMD interpretierte die Zeichen der Ignore-Regel als Befehle. Kein Paket übernommen; erneuter Bau mit sicherer Argumentübergabe folgt.
+
+## 24.11.2026 · Windows Build 94
+
+- **Bauversuch:** Codex. Automatische Länderfahrt zeigt vorhandenen Punktestand unter dem Landesnamen; Bestätigen/Abbrechen beim Ändern von Sprachbausteinen korrigiert; Sprachserver-Autostart mit abfragbarem Startstatus und Statusanzeige verbunden. Dateien: src/game.js, voicelib.js, voice.js, control.js, preload.js, main.js. Vorbestehende Änderungen erhalten.
+- **Vorprüfung:** Quellstart mit getrennten Daten: bestätigter Text gespeichert und alte Testaufnahme entfernt; Abbrechen erhält Text und Aufnahme. Länderfahrt zeigte 10 m bei unveränderten 10 Punkten. Künstlicher Server: automatischer Start, Anzeige „Server startet“ und anschließend „Server läuft“, Testserver beendet. Syntax und Bundle erfolgreich.
+- **Status:** Build 94 im getrennten Datenordner geprüft: bestätigte Satzänderung gespeichert und alte Testaufnahme entfernt; Abbrechen erhält Satz und Aufnahme. Länderfahrt zeigte 10 m bei unverändertem Punktestand 10. Künstlicher lokaler Server startete automatisch; Anzeige wechselte von „Server startet“ zu „Server läuft“, Testserver gestoppt. Paketdateien mit Quellstand abgeglichen und am normalen EXE-Pfad übernommen; Build 93 unter dist-sicherung-build93-20261124-102541 gesichert, installierte Buildnummer geprüft. Kein Test mit echtem Sprachserver oder TikTok Live.
+
+## 24.11.2026 · Windows Build 93
+
+- **Bauversuch:** Codex. Statuszeilen berichtigt, Profilbilder in Sprachbausteine/Namen, MON-Text vergrößert, Frost-Nebel und Glitzern, vorhandener Frost-Ton beim Auftritt, Drag-and-drop in Tonliste und abgesicherter Dateiimport. Dateien: voicelib.js, control.html, control.js, main.js, src/round.js, src/globe.js, src/game.js. Vorbestehende Änderungen erhalten.
+- **Vorprüfung:** Isolierter Quellstart: 20 Bilder in der Namenstabelle, beide Statuszeilen an, Drag-and-drop ordnet Testdatei in getrenntem Tonordner zu, Frost-Auftritt löst freeze einmal aus. Syntax und Bundle erfolgreich.
+- **Status:** Build 93 mit getrenntem Datenordner gestartet: 20 Profilbilder in der Namensliste, beide eingeschalteten Statusmeldungen, synthetischer Drop auf Tonknopf mit bytegenau kopierter Testdatei und einmaliger Frost-Auftrittston-Auslöser geprüft. Frost-Auftritt im Screenshot geprüft, Paketdateien mit Quelle abgeglichen. Am normalen EXE-Pfad übernommen; Build 92 in dist-sicherung-build92-20261124-090020 gesichert, installierte Buildnummer geprüft. Kein hörbarer Test mit dem echten Frostton und kein TikTok-Live-Test.
+
+## 24.11.2026 · Windows Build 92
+
+- **Bauversuch:** Codex. Inhalt von Build 91, zusätzlich src/round.js: Rosenanimation auch beim unveränderten Standardtext initialisieren. Vorhandene Änderungen erhalten.
+- **Status:** Build 92 im getrennten Datenordner gestartet: 20 Botbilder, Simulation entfernt, MON mit acht Schädeln, führenden Leerzeichen sowie Rosen auch im Standardtext, Frost-Auftritt, Video-Hover mit tatsächlich abgespieltem MP4, Overlay-Popups und globaler Musikregler geprüft. Paketdateien mit Quelle verglichen. Am normalen EXE-Pfad übernommen, Buildnummer 92 verifiziert; Build 91 unter dist-sicherung-build91-20261124-082215 gesichert. Frost-Zerstörung bis Rundenende war zuvor an Build 91 geprüft; echter Sprachserver, echtes TikTok und Hörtest mit Originaltönen offen.
+
+## 24.11.2026 · Windows Build 91
+
+- **Bauversuch:** Codex. Inhalt von Build 90, control.html: Sicherheitsrichtlinie erlaubt lokale Videovorschauen aus hinzugefügten Dateien; Einstellungsfelder bleiben beim Umbruch lesbar. Vorhandene Änderungen erhalten.
+- **Status:** Paket isoliert geprüft: Testvideo spielte ab, Overlay-Lautstärke und Rundenauswahl sowie Frost-Zerstörung bis Rundenende getestet; am regulären EXE-Pfad übernommen. Anschließend Initialisierung der Rosenanimation beim unveränderten Standardtext korrigiert; wird durch Build 92 ersetzt. Kein echter Sprachserver, TikTok-Stream oder Hörtest mit Originaltönen.
+
+## 24.11.2026 · Windows Build 90
+
+- **Bauversuch:** Codex. Inhalt von Build 89, zusätzlich control.html/control.js: übrige Hinweise und Filter der entfernten Zuschauer-Simulation aus der Oberfläche entfernt, historische Simulationseinträge bleiben als Testdaten lesbar. Bestehende nicht committete Änderungen erhalten.
+- **Vorprüfung:** Build 89 isoliert: Videokarte, Overlay-Popups, Lautstärke und Frost-Zerstörung bis Rundenende; Syntax control.js.
+- **Status:** In dist-next erstellt und isoliert getestet. Videokarte und Overlay vorhanden, Video-Wiedergabe durch Content-Security-Policy blockiert; nicht übernommen, Fehler wird in Build 91 korrigiert. Kein echter Sprachserver, TikTok-Stream oder Hörtest mit Originaltönen.
+
+## 24.11.2026 · Windows Build 89
+
+- **Bauversuch:** Codex. Inhalt wie Build 88; zusätzlich main.js: Paketwechsel beim Beenden nur aus dem normalen dist-Verzeichnis, nicht aus dist-next. Quellstand enthält vorhandene nicht committete Änderungen.
+- **Vorprüfung:** Tests aus Build 88; Syntaxprüfung main.js.
+- **Status:** Getrennt getestet und am regulären EXE-Pfad übernommen; Build 87 unter dist-sicherung-build87-20261124-081409 gesichert. Anschließend verbliebene alte UI-Hinweise zur entfernten Zuschauer-Simulation entdeckt; Build 90 ersetzt diese Fassung. Kein echter Sprachserver, TikTok-Stream oder Hörtest mit Originaltönen.
+
+## 24.11.2026 · Windows Build 88
+
+- **Bauversuch:** Codex, Quellstand mit vorhandenen nicht committeten Änderungen; 2D-Frostwächter, Zuschauer-Simulation entfernt, Bot-Übersicht, MON-Rosenton und Darstellung, Videovorschau, Sprachserver und Overlay. Betroffene Dateien: src/game.js, src/globe.js, src/round.js, src/audio.js, main.js, preload.js, voice.js, voicelib.js, control.html, control.js, overlay.html, overlay-time.html, overlay-sound.html, botavatars.js, botvoices.js und assets/frost-guardian.png.
+- **Vorprüfung:** Getrennter Datenordner: 20 Bot-Profile, Simulation nicht sichtbar, acht Totenköpfe und Rosen/Leerzeichen; Frost-Zerstörung führt zum Rundenende; Lautstärke- und Runden-Popups, Testvideo-Karte; Autostart-Fehlerfall. Syntax und Bundle erfolgreich.
+- **Status:** Build in dist-next erstellt und isoliert gestartet; Oberfläche, Bot-Liste, MON und Frost-Auftritt geprüft. Nicht übernommen: Schutz gegen Paketwechsel aus dem Test-Build ergänzt; wird durch Build 89 ersetzt. Echter Sprachserver, echtes TikTok, Originaltöne und reale Videos nicht getestet.
+
+## 24.11.2026 · Windows Build 87
+
+- **Bauversuch:** Codex. Enthält Build 86 und Ergänzungen zur wirksamen Entfernung von Einzeleffekten auch im Show-Paket sowie zusätzliche Prüfung des aktuell gezeigten Landes. Dateien aus Build 86 sowie src/blackfx.js.
+- **Geprüft:** Isolierter Build 87: entfernte Optionen, editierter MON-Text mit eingefügter Rose, geänderter Hinweis und GAME OVER, Einstellungs-Sprungpunkt, Löschen und Fortbestand der entfernten Effekte nach Neuladen. Künstliche Audiodaten im gestarteten Spiel: veraltete Länderansage verworfen, aktuelle gestartet, bei Pause gestoppt und während Pause nicht gestartet. Gesonderter Test: im Show-Paket ausgelöschte Einzeleffekte ausgeschlossen; Länderaufnahme mit Token und Bot-Folgen-Dank. Paketdateien und installierte Buildnummer abgeglichen. Kein hörbarer Test mit echten Aufnahmen oder Live-TikTok.
+- **Status:** Build 87 am üblichen EXE-Pfad installiert; Build 85 in dist-sicherung-build85 gesichert.
+
+## 24.11.2026 · Windows Build 86
+
+- **Bauversuch:** Codex. Länderansagen an sichtbares Land und Pause gebunden; MON-Text und Rose, Hinweis-/Game-Over-Texte und Sprungpunkte im Pause-Layout, entfernbare Land- und Hintergrundeffekte, Radoptionen vereinfacht, Klangoption Golem/Frost entfernt. Dateien: control.html, control.js, src/game.js, src/audio.js, src/layout.js, src/round.js, voice.js, preload.js, main.js.
+- **Zwischenstand:** Isolierter Build 86: UI, MON-Text, Spielhinweise, Sprungpunkt und Länderstopp bei Pause geprüft. Nachgebessert: ein entfernter Hintergrundeffekt darf auch im Show-Paket nicht mehr erscheinen. Dieser Build wird ersetzt und nicht übernommen.
+- **Status:** Zwischenbau, nicht übernommen.
+
+## 24.11.2026 · Windows Build 85
+
+- **Bauversuch:** Codex. Sprachoberfläche vereinfacht, Störungsprüfung auf Normal festgelegt, Bot-Länderhäufigkeit, zusammengeführte Glücksrad- und Geschenkblöcke, Hintergrund-Modi, Blocknamen, individuelle Effektlautstärke und nicht löschendes Entfernen der Titel-/Abschlussbilder. Dateien: control.html, control.js, main.js, src/game.js, src/audio.js, voice.js, voicelib.js.
+- **Geprüft:** Isolierter Build 85: zusammengeführte Blöcke, Entfernen alter Felder, Doppelbelegung Corgi mit Auflösung auf Ereignis, Umbenennen mit Enter und Blur samt Speichern, Testbild ausblenden ohne Dateilöschung und Wiederherstellungsknopf, individueller Sound-Pegel 33 % und gespeicherter Wert 47 %. Gezielte Tests: jeder dritte Bot-Länderaufruf bei unbeeinflussten echten Zuschauern, drei Hintergrund-Modi, vorhandene Ländervarianten. JavaScript-Syntax und Paketabgleich. Kein echter TikTok-Stream, hörbarer Originalton oder Sichtprüfung der Radanimationen.
+- **Status:** Build 85 am normalen EXE-Pfad installiert; Build 84 in dist-sicherung-build84 gesichert.
+
+## 23.11.2026 · Windows Build 84
+
+- **Bauversuch:** Codex. Neuer Block „Ländernamen – Sprachvarianten“ in Tab 1: Suche, Buchstabenfilter, drei Varianten je Land, Anhören, Erzeugen und Auswahl fürs Spiel. Dateien: control.html, control.js, countryvoices.js, voice.js.
+- **Geprüft:** Syntax; künstliche Daten und simulierter Sprachserver: bestehende einzelne Länderaufnahme als Variante 1 erkannt, neue Variante erzeugt, ausgewählt und wiedergegeben, Auswahl im Spiel verwendet und Originaldatei erhalten. Bei den Nutzerdaten sind alle 244 Einzelaufnahmen für die aktuell eingestellte Stimme vorhanden.
+- **Paketprüfung:** Isolierter Build 84 gestartet: alle 244 Länder, Suche „Germany“, drei Variantenfelder und alphabetischer B-Filter; Paketdateien und installierte Buildnummer geprüft. Neuerzeugung und Auswahl mit künstlichen Tönen und simuliertem Sprachserver getestet. Keine echte Sprachserver-Neuerzeugung oder hörbarer Test mit Originalaufnahmen.
+- **Status:** Build 84 am gewohnten EXE-Pfad installiert; Build 83 in dist-sicherung-build83 gesichert.
+
+## 23.11.2026 · Windows Build 83
+
+- **Bauversuch:** Codex. Bot-Begrüßung und Bot-Länderansage mit eigenem Abstand; Schalter für Einleitung, Schlusssatz und Ländereinleitung; Serverzustand und Steuerung im Meldungs-Overlay. Dateien: control.html, control.js, src/game.js, voice.js, main.js, preload.js, overlay.html, overlay-server.html.
+- **Geprüft:** Syntax; isolierte Tests mit künstlichen Tönen für zusammenhängende Begrüßung, Schalter, getrennte Bot-Abstände und Vorrang anderer Sprache. Bau und Prüfung laufen.
+- **Paketprüfung:** Isolierter Build 83 gestartet: neue Schalter und Regler sichtbar, Server-Popup geöffnet und Autostart mit den Einstellungen synchronisiert, bestehendes Monster-Popup geprüft. Paketdateien und installierte Buildnummer abgeglichen. Kein echter Sprachserver-Start/Stopp, kein hörbarer End-to-End-Test mit Originaltönen und keine echte TikTok-Verbindung.
+- **Status:** Build 83 am gewohnten EXE-Pfad installiert; Build 82 in dist-sicherung-build82 gesichert.
+
+## 23.11.2026 · Windows Build 82
+
+- **Bauversuch:** Codex. Einstellbarer Abstand 10–120 Sekunden für Bot-Folgen-Dank; priorisierte übrige Sprache und separater echter Follow-Auslöser. Dateien: control.html, voice.js, src/game.js, main.js.
+- **Geprüft:** JavaScript-Syntax; künstliche Wiedergabe mit kontrollierter Zeit: Pause ab Satzende, andere Sprache dazwischen, Abschalten; getrennte Sprachprüfung: Name und Dank, einmaliger Bot-Follow und unabhängiger echter Follow-Schalter.
+- **Paketprüfung:** Isolierter Build 82 gestartet, Regler 10–120 Sekunden mit Standard 30 sichtbar, Paketdateien mit Quellcode abgeglichen. Keine hörbare Prüfung mit echten Aufnahmen und kein echter TikTok-Follow.
+- **Status:** Build 82 am normalen EXE-Pfad installiert; Build 81 in dist-sicherung-build81 gesichert.
+
+## 23.11.2026 · Windows Build 81
+
+- **Bauversuch:** Codex. Bot-Folgen-Dank setzt den ausgewählten gespeicherten Bot-Namen vor den gespeicherten Dankessatz (`voice.js`). Ein künstlicher Test mit getrenntem Datenordner prüfte Reihenfolge und einmalige Auslösung.
+- **Geprüft:** Syntaxprüfung; mit künstlichen PCM-Dateien in getrenntem Datenordner: ausgewählter Bot-Name vor Dankessatz und pro Bot einmalige Auslösung. Paketdatei mit Quellcode verglichen, isolierter Build 81 gestartet und Sprachsteuerung sichtbar; installierte Buildnummer 81 geprüft. Hörbare Ausgabe mit den echten Aufnahmen nicht geprüft.
+- **Status:** Build 81 am gewohnten EXE-Pfad installiert; Build 80 liegt als Rückfall in dist-sicherung-build80.
+
+## 23.11.2026 · Windows Build 80
+
+- **Bauversuch:** Codex, `npm run pack:next` gestartet. Sprachblöcke getrennt; Folgen-Dank für Bots, lila Markierung für neu erzeugte Varianten, Monster-/Ereignisauswahl im Overlay. Dateien: control.html, control.js, voice.js, voicelib.js, src/game.js, main.js, preload.js, overlay.html, overlay-monster.html.
+- **Geprüft:** JavaScript-Syntax und installierte Buildnummer; isolierte Windows-Testkopie mit sieben Sprachblöcken, Bot-Schalter, Overlay-Monsterknopf und Popup mit neun Monstern und fünf Ereignissen. Bestehende Prüfung für Pause, Rad, 55 Rosen und MON-Hinweis erfolgreich. Keine echte TikTok-Verbindung, hörbare Bot-Ausgabe, TTS-Neuerzeugung oder Auswahl einzelner Monster/Ereignisse praktisch geprüft.
+- **Status:** Build 80 am normalen EXE-Pfad installiert; Build 79 in dist-sicherung-build79 gesichert. Spiel nach Übernahme nicht gestartet.
+
+## 23.11.2026 · Windows Build 79
+
+- **Bau und Änderungen:** Codex. Enthält sämtliche Änderungen aus Build 78
+  sowie eine Korrektur, durch die sich das Meldungs-Overlay bei jedem neuen
+  Spielstatus sofort aktualisiert (Pausieren/Fortsetzen, Glücksrad-Sperre).
+  Dateien: main.js zusätzlich zu den Build-78-Dateien.
+- **Geprüft:** Syntaxprüfung der geänderten JavaScript-Dateien. Build 79 in einer isolierten Windows-Testkopie gestartet: Pause/Fortsetzen mit Status und Symbol, roter Knopf zum Rundenende, Sperrstrich am Glücksrad, Folgen-Dank-Reiter, getrennte Sichtbarkeit von LET’S GO/GAME OVER, Corgi-Hinweis, ausgeblendete MON-Leiste auch nach Ende des Hinweises sowie 55 Testrosen bis zum Glücksrad geprüft. Paket-Buildnummer 79 und installierte Buildnummer nach Übernahme abgeglichen.
+- **Status:** Build 79 am gewohnten EXE-Pfad installiert. Vorherige Build-77-Fassung liegt in dist-sicherung-build77. Das Spiel wurde nach der Übernahme nicht automatisch gestartet. Echter TikTok-LIVE-Follow und tatsächliche Sprachausgabe sind nicht geprüft.
+
+## 23.11.2026 · Windows Build 78
+
+- **Bau und Änderungen:** Codex. Testgeschenke „Rose“ zählen jetzt im
+  Test-ohne-TikTok-Feld in die MON-Leiste und können mit der eingestellten
+  Schwelle das Glücksrad auslösen. Nach dem Einblenden des Corgi-/Monster-
+  Geschenks bleibt die Totenkopf-MON-Leiste bis zur nächsten Runde
+  verborgen. Neue Sprachbaustein-Kategorie „Folgen-Dank“ mit fünf editierbaren
+  Sätzen und drei Varianten je Satz; echte TikTok-Follows können einen
+  aktivierten Dankessatz abspielen. „Zusammensetzen“ wurde aus der Oberfläche
+  entfernt. Overlay: pausierter Zustand, Play-/Pause-Symbol, roter Knopf zum
+  Rundenende und roter Sperrstrich beim deaktivierten Glücksrad. Gewinnerleiste:
+  bis zu fünf beitragende Profile (Bots eingeschlossen), bester Spieler größer
+  mit Krone, Punkte rechts. „LET’S GO“ und „GAME OVER“ lassen sich getrennt
+  ein-/ausblenden. Alte Layouts und Presets werden beim Laden übernommen.
+  Dateien: main.js, voice.js, voicelib.js, control.html, control.js,
+  overlay.html, src/game.js, src/round.js, src/layout.js.
+- **Bauversuch:** `npm run pack:next` erfolgreich; Build 78 wurde durch Build 79
+  ersetzt, weil die Statusanzeige des Overlays zusätzlich sofort aktualisiert
+  werden muss.
+- **Status:** Zwischenstand, nicht übernommen.
+
+## 23.11.2026 · Windows Build 77
+
+- **Bau und Änderungen:** Codex. „Nur Auftritt“ funktioniert auch im
+  Bereitschaftsmodus; Ereignisse starten in der Übersicht ohne unnötige
+  Kamerafahrt. Golem-Aufprall staucht den Globus federnd entlang der
+  Aufprallrichtung, bei Landung und Schlägen. Stufenloser Regler 0–100 %
+  im Block „Golem: Gummiball-Effekt“ ganz oben in Tab 1, Standard 50 %.
+  Dateien: src/game.js, src/globe.js, control.html, control.js.
+- **Geprüft:** Isolierte gestartete Windows-Testkopie: Regler 50 % im Tab 1,
+  manueller Golem-Auftritt im Bereitschaftsmodus und Ende des Auftritts,
+  Zerstörungsanimation bis zur Explosion. Berechnung separat geprüft:
+  0 % neutral, 100 % verändert die Matrix, Rückkehr zur Ausgangsform.
+  Paketdateien und installierte Buildnummer geprüft. Physisches Empfinden
+  der Wirkung und weitere Monster im Live-Betrieb noch offen.
+- **Status:** Build 77 am gewohnten EXE-Pfad installiert. Rückfall Build 76
+  in dist-sicherung-build76.
+
+
+## 23.11.2026 · Windows Build 76
+
+- **Bau und Änderungen:** Codex. Schnellregler unter dem Lautsprecherknopf
+  im Einstellungsfenster; FPS und Tätigkeit in der Meldungsleiste; frei
+  verschiebbare, gespeicherte Reihenfolge der Steuerknöpfe; Popup mit
+  3/5/8 Minuten für die nächste Runde. Dateien: control.html, control.js,
+  main.js, preload.js, overlay.html, overlay-time.html, src/game.js.
+- **Geprüft:** In isolierter Windows-Testkopie FPS mit Zustand, Musikregler
+  und bestehender Regler synchron (37 %), Maus-Ziehen eines Symbols und
+  gespeicherte Reihenfolge, Popup mit 3/5/8 Minuten, unveränderte laufende
+  Dauer und neue Runde mit gewählter Dauer. Syntaxprüfung, Paketabgleich,
+  Buildnummer und EXE nach Übernahme geprüft. Der Mausweg vom Startknopf
+  ins Popup, Effektregler, echter Neustart mit gespeicherter Reihenfolge und
+  Klangkontrolle wurden nicht separat praktisch getestet.
+- **Status:** Build 76 am gewohnten EXE-Pfad übernommen.
+  Rückfall: dist-sicherung-build73.
+
+
+## 23.11.2026 · Windows Build 75
+
+- **Bau und Änderungen:** Codex. Schnellsteuerung für Lautstärke und
+  nächste Rundendauer, FPS/Tätigkeit sowie umsortierbare Overlay-Symbole.
+- **Geprüft:** In isolierter Windows-Testkopie FPS, Lautstärke-Synchronisierung,
+  Dauer-Popup und Ablauf der aktuellen und nächsten Runde erfolgreich.
+- **Status:** Zwischenbau. Markierung der aktuellen Dauer und Verschieben
+  eines vorübergehend deaktivierten Symbols in Build 76 nachgebessert.
+
+
+## 23.11.2026 · Windows Build 74
+
+- **Bau:** Codex. Schnellsteuerung für Lautstärke, FPS und Rundendauer sowie
+  umsortierbare Overlay-Symbole. Während der Prüfung wurde die Abgrenzung
+  der laufenden Rundendauer nachgebessert.
+- **Status:** Zwischenbau, nicht installiert; durch Build 75 ersetzt.
+
+
+## 23.11.2026 · Windows Build 73
+
+- **Bau und Änderungen:** Codex, Basis 4607a60 mit weitergeführtem Build 70.
+  Windows übernimmt das Ziehen auf der freien Overlay-Fläche. Doppelklick
+  auf den Lampenbereich klappt ein oder aus. 🎡 startet in laufenden Runden
+  das echte Glücksrad und wählt zufällig unter den aktivierten
+  Zerstörungsmonstern. Dateien: overlay.html, main.js, src/game.js.
+- **Geprüft:** Paketabgleich und gestartete isolierte Windows-Fassung.
+  Kompakt- und Normalbreite wurden wieder erreicht (720 → 131 → 720
+  CSS-Pixel), die angezeigte Höhe variierte um einen Pixel und wuchs beim
+  Ausklappen nicht weiter. 🎡 im Wartemodus deaktiviert. In einer laufenden
+  Runde mit nur Meteor aktiv und globaler Rad-Anzeige aus startete 🎡
+  trotzdem das Rad und der Globus explodierte. Kandidatenfilter separat
+  geprüft. Das Ziehen per physischer Maus bleibt zur Sichtprüfung offen.
+- **Status:** Build 73 am normalen EXE-Pfad bestätigt. Rückfall:
+  dist-sicherung-build70. Normale Benutzerinstanz nicht gestartet.
+
+
+## 23.11.2026 · Windows Build 72
+
+- **Änderung:** Codex, zweiter Versuch für die Overlay-Größe. Fenstergrenzen
+  beim Doppelklick mit unveränderter Höhe an Electron übergeben.
+- **Geprüft:** Paketabgleich und simulierte Größenänderung bestanden. Im
+  gestarteten Paket wuchs die Anzeige beim Ausklappen trotzdem von 39 auf
+  42 CSS-Pixel. Aus diesem Grund native Bewegung in Build 73.
+- **Status:** Vergleichsbuild, nicht übernommen.
+
+
+## 23.11.2026 · Windows Build 71
+
+- **Bau und Änderungen:** Codex, Overlay-Ziehen mit fester Fenstergröße und
+  Glücksrad für Zerstörungsmonster (main.js, preload.js, overlay.html, src/game.js).
+- **Geprüft:** Paketabgleich, Monsterfilter und simuliertes Ziehen bestanden.
+  Im gestarteten Testfenster änderte sich beim Doppelklick die Anzeigehöhe
+  um einen CSS-Pixel. Deshalb setzt die nächste Fassung nur die Breite.
+- **Status:** Vergleichsbuild, durch Build 72 ersetzt.
+
+
+## 23.11.2026 · Windows Build 70
+
+- **Bau und Änderungen:** Codex, Basis 4607a60. Optimierungen aus Build 68
+  plus wählbare 3D-Auflösung im Zahnrad-Reiter (100 % oder 75 %).
+  75 % zeichnet 810 × 1440 statt 1080 × 1920 Pixel, bei gleicher Fenstergröße.
+  Dateien: src/globe.js, src/game.js, control.html, buildinfo.json.
+- **Geprüft:** Syntax und esbuild; Paketdateien gegen Quellstand abgeglichen.
+  In der gestarteten Windows-Testkopie über das Einstellungsfenster mehrfach
+  umgeschaltet. Beide Canvas-Auflösungen, unveränderte Anzeigegröße,
+  Speicherung sowie Rundenstart, Länderwertung (Germany), sichtbarer
+  Länderanflug und funktionierender WebGL-Kontext geprüft.
+- **FPS (kurze Messfenster im selben Prozess im Wartemodus):** 75,1 → 94,1
+  und 83,0 → 86,8 FPS bei 100 % → 75 %. 95. Perzentil der Framezeit:
+  19,8 → 14,1 ms und 17,6 → 16,8 ms. Bei 100 % ist kein verlässlicher
+  Gewinn gegenüber Build 67 nachgewiesen. Test ohne LIVE Studio, echte
+  Zuschauer und Sprachserver. Schwere Szenen brauchen getrennte Messungen.
+- **Status:** Build 70 am gewohnten EXE-Pfad übernommen und dort bestätigt.
+  Rückfall: dist-sicherung-build67. Die normale Benutzerinstanz wurde nicht geöffnet.
+
+
+## 23.11.2026 · Windows Build 69
+
+- **Bau und Änderungen:** Codex, Basis 4607a60. Optimierungen aus Build 68 plus
+  konservatives Auslassen ruhender Länder, die vollständig hinter dem Meer
+  liegen (src/globe.js). Auflösung und Bildrate-Limit wurden nicht geändert.
+- **Status:** Windows-Paket erstellt, geprüft und nicht übernommen. Rund 50–60 Zeichenaufrufe weniger in den verglichenen Szenen, aber in diesem Durchgang niedrigere FPS. Das Auslassen verdeckter Länder wurde in Build 70 wieder entfernt.
+
+## 23.11.2026 · Windows Build 68
+
+- **Bau und Änderungen:** Codex, Basis 4607a60. Ruhende Länder behalten ihren
+  Animationszustand, feste Landteile und Gruppen berechnen ihre Position nur
+  bei Änderungen, unveränderte HUD-Klassen werden nicht erneut gesetzt
+  (src/globe.js, src/game.js).
+- **Geprüft:** Start und WebGL im Paket, Wartemodus, Start einer Runde,
+  Eingabe Germany mit Wertung. Bei identischem Ablauf kein verlässlicher
+  Gewinn bei den durchschnittlichen FPS.
+- **Status:** Vergleichsbuild, nicht übernommen. Durch Build 69 ersetzt.
+
+
 ## 23.11.2026 · Windows Build 67
 
 - **Bau und Änderungen:** Claude Code. Wartemodus mit Ereignissen: nach dem Start

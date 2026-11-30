@@ -142,13 +142,13 @@ const CSS = `
   .monbar .mb-fill { height:100%; width:0; border-radius:2.2vw; background:linear-gradient(90deg,#7b2cbf,#ff8a1a 60%,#ff2d3d); transition:width .35s cubic-bezier(.2,.9,.3,1); box-shadow:0 0 2vw #ff8a1a99; }
   .monbar .mb-track em { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font:900 2.8vw "Segoe UI",sans-serif; font-style:normal; color:#fff; text-shadow:0 0.2vw 0.5vw #000; }
   .monbar.hot .mb-fill { animation:mbHot .5s ease-in-out infinite alternate; }
-  .monbar .mb-top b { font-size:2.5vw; letter-spacing:.02em; }
-  .monbar .mb-skulls { display:flex; justify-content:space-between; margin-top:0.8vw; }
+  .monbar .mb-top b { font-size:2.8vw; letter-spacing:.02em; white-space:pre-wrap; }
+  .monbar .mb-skulls { display:flex; justify-content:space-between; align-items:center; margin-top:0.8vw; gap:.3vw; } .monbar .mb-top .rose-icon { display:inline-block; font:inherit; color:inherit; letter-spacing:inherit; } .monbar.pulse .mb-top .rose-icon { animation:roseZoom .6s ease-out; } @keyframes roseZoom { 50% { transform:scale(1.45); } }
   .monbar .sk { position:relative; display:block; width:5.6vw; height:5.8vw; font-size:5vw; line-height:5.8vw; text-align:center; text-decoration:none; }
   .monbar .sk::before { content:"\\1F480"; filter:grayscale(1) brightness(.32); }
   .monbar .sk b { position:absolute; inset:0; clip-path:inset(0 calc(100% - var(--f, 0%)) 0 0); filter:drop-shadow(0 0 0.8vw #ff2d3d); }
   .monbar .sk b::before { content:"\\1F480"; }
-  .monbar .mb-n { display:block; text-align:center; font:900 2.4vw "Segoe UI",sans-serif; font-style:normal; color:#fff; margin-top:0.3vw; text-shadow:0 0.2vw 0.5vw #000; }
+  .monbar .mb-n { display:block; text-align:right; white-space:nowrap; font:900 2.8vw "Segoe UI",sans-serif; font-style:normal; color:#fff; margin-top:0.3vw; text-shadow:0 0.2vw 0.5vw #000; }
   .monbar.hot .sk b { animation:mbHot .5s ease-in-out infinite alternate; }
   .monbar.pulse { animation:mbPulse .6s ease-out; }
   .monbar .mb-hint, .monbar .mb-ann { display:none; }
@@ -273,7 +273,11 @@ const CSS = `
   .rs-winner .lbl { font:800 2.4vw "Segoe UI",sans-serif; letter-spacing:.12em; opacity:.75; text-align:left; line-height:1.1; }
   .rs-winner .wf { width:8vw; height:6vw; border-radius:0.7vw; background:center/cover no-repeat; box-shadow:0 0 0 0.25vw #2a1c0066; flex:none; display:flex; align-items:center; justify-content:center; font-size:4vw; }
   .rs-winner .wn { flex:1; text-align:left; font:900 5.2vw "Segoe UI",sans-serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .rs-winner .wp { font:900 4.6vw "Segoe UI",sans-serif; white-space:nowrap; }
+  .rs-winner .wavs { display:flex; align-items:center; flex:none; padding-left:0.6vw; }
+  .rs-winner .wav { position:relative; width:3.5vw; height:3.5vw; margin-left:-0.8vw; border:0.22vw solid #583b00; border-radius:50%; background:#5c4b22 center/cover no-repeat; box-shadow:0 0.2vw 0.45vw #0005; }
+  .rs-winner .wav:first-child { width:4.2vw; height:4.2vw; margin-left:0; border-color:#fff1a8; z-index:2; }
+  .rs-winner .wav:first-child::after { content:'👑'; position:absolute; top:-1.6vw; left:50%; transform:translateX(-50%); font:900 1.8vw/1 "Segoe UI Emoji","Segoe UI",sans-serif; filter:drop-shadow(0 0.1vw 0.15vw #0008); }
+  .rs-winner .wp { margin-left:auto; font:900 4.6vw "Segoe UI",sans-serif; white-space:nowrap; text-align:right; flex:none; }
   .rs-sub { position:absolute; left:0; right:0; top:24.8%; font:800 2.6vw "Segoe UI",sans-serif; letter-spacing:.2em; color:#9fc0ff; text-shadow:0 0.2vw 0.5vw #000; animation:rs-pop .5s both; }
   .rs-plist { position:absolute; left:5%; right:5%; top:26.5%; margin:0; padding:0; list-style:none; } .rs-plist li { height:4.1vw; margin-bottom:0.35vw; display:flex; align-items:center; gap:1.5vw; padding:0 2.2vw 0 1.2vw; border-radius:1.4vw; background:#0b1026e0; border:0.25vw solid #ffffff1f; font:700 2.8vw "Segoe UI",sans-serif; animation:rs-in .45s both; } .rs-plist li:nth-child(1) { background:linear-gradient(90deg,#6b4a00e6,#0b1026e0 70%); border-color:#ffd84a99; } .rs-plist .pn { width:4vw; font:900 2.9vw "Segoe UI",sans-serif; color:#ffd84a; flex:none; } .rs-plist .pa { width:3.3vw; height:3.3vw; border-radius:50%; background:#223 center/cover no-repeat; border:0.25vw solid #ffd84a; flex:none; } .rs-plist .pm { flex:1; min-width:0; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .rs-plist .pp { color:#fff27a; font-weight:800; white-space:nowrap; font-variant-numeric:tabular-nums; }
   .rs-list { position:absolute; left:5%; right:5%; top:26.5%; margin:0; padding:0; list-style:none; }
@@ -404,10 +408,11 @@ export function createRoundHud(hud) {
   const head = document.createElement('div'); head.className = 'rd-head';
   let n = 0;
   // the one hint text on top: "TYPE YOUR COUNTRY NOW!" (and "STOP TYPING!" when the game is over); a red arrow pointing down on each side blinks all the time
-  const HINTS = { type: [['\u25BC', 'ar'], [' TYPE YOUR ', false], ['COUNTRY', 'hl'], [' NOW! ', false], ['\u25BC', 'ar']], stop: [['\u25BC', 'ar'], [' ', false], ['STOP TYPING!', 'hl'], [' ', false], ['\u25BC', 'ar']] };
+  let hintMode = 'type', displayText = { hintTypeText:'TYPE YOUR COUNTRY NOW!', hintStopText:'STOP TYPING!', gameOverText:'GAME OVER', letsGoText:"LET'S GO!" };
   function setHint(mode) {
-    head.textContent = ''; let n = 0;
-    for (const [text, hl] of HINTS[mode] || HINTS.type) for (const ch of text) { const i = document.createElement('i'); i.textContent = ch; if (hl) i.className = hl; i.style.setProperty('--i', n++); head.appendChild(i); }
+    hintMode = mode === 'stop' ? 'stop' : 'type'; head.textContent = ''; let n = 0;
+    const message = hintMode === 'stop' ? displayText.hintStopText : displayText.hintTypeText;
+    for (const [text, hl] of [['\u25BC','ar'], [' '+message+' ',false], ['\u25BC','ar']]) for (const ch of text) { const i = document.createElement('i'); i.textContent = ch; if (hl) i.className = hl; i.style.setProperty('--i',n++); head.appendChild(i); }
   }
   setHint('type');
   const timerBox = document.createElement('div'); timerBox.className = 'rd-timer'; timerBox.innerHTML = '<small>NEXT ROUND STARTS IN</small><span>00:00</span>';
@@ -426,8 +431,8 @@ export function createRoundHud(hud) {
   duel.innerHTML = '<div class="b"></div><div class="a"></div><div class="mid"></div><div class="gp"></div><div class="t l"><span></span><em></em><i></i><div class="fans"></div></div><div class="t r"><div class="fans"></div><b class="bonus">x2</b><i></i><em></em><span></span></div>';
   duel.querySelectorAll('i').forEach(e => { e.style.fontStyle = 'normal'; });
   const monEl = document.createElement('div'); monEl.className = 'monbar';
-  const MON_HTML = '<div class="mb-top"><b>Send Roses \u{1F339} to summon the Wheel of DOOM</b></div><div class="mb-skulls">' + '<s class="sk"><b></b></s>'.repeat(10) + '</div><em class="mb-n">0 / 100</em><div class="mb-hint"></div><div class="mb-ann"></div>';
-  const paintMon = (p, txt) => { monEl.querySelectorAll('.sk b').forEach((q, i) => q.style.setProperty('--f', (Math.max(0, Math.min(1, p * 10 - i)) * 100) + '%')); monEl.querySelector('.mb-n').textContent = txt; };
+  const MON_HTML = '<div class="mb-top"><b>Send Roses \u{1F339} to summon the Wheel of DOOM</b></div><div class="mb-skulls">' + '<s class="sk"><b></b></s>'.repeat(8) + '<em class="mb-n">0 / 100</em></div><div class="mb-hint"></div><div class="mb-ann"></div>';
+  const paintMon = (p, txt) => { monEl.querySelectorAll('.sk b').forEach((q, i) => q.style.setProperty('--f', (Math.max(0, Math.min(1, p * 8 - i)) * 100) + '%')); monEl.querySelector('.mb-n').textContent = txt; };
   monEl.innerHTML = MON_HTML;
   hud.append(head, duel, timerBox, hurry, x2, monEl);
   let duelLead = '', duelIds = '', bannerEl = null, iconName = 'crown';
@@ -544,12 +549,12 @@ export function createRoundHud(hud) {
     /** out: one of GO_OUT or 'mix' */
     letsGo(out, onPop) {
       const f = document.createElement('div'); f.className = 'bg-flash'; hud.appendChild(f); setTimeout(() => f.remove(), 720);
-      glints(bigWord("LET'S GO!", '', 1.75, 7, pickOut(out, GO_OUT), { at: 0.285, step: 75, pop: 'rainbow' }, where(onPop)), 450, 1650);
+      glints(bigWord(displayText.letsGoText, 'lets-go', 1.75, 7, pickOut(out, GO_OUT), { at: 0.285, step: 75, pop: 'rainbow' }, where(onPop)), 450, 1650);
     },
     /** out: one of OVER_OUT or 'mix'; onPop(x, y, colour) with picture positions 0..1 is called when a letter throws sparks */
     gameOver(onPop, out) {
       hurry.classList.remove('on');
-      bigWord('GAME OVER', 'over', 1.3, 0, pickOut(out, OVER_OUT), { at: 0.2, burst: true, shatter: true, burn: '#ff8a1a' }, where(onPop));
+      bigWord(displayText.gameOverText, 'over', 1.3, 0, pickOut(out, OVER_OUT), { at: 0.2, burst: true, shatter: true, burn: '#ff8a1a' }, where(onPop));
     },
     /** kind: '' (gold), 'combo', 'event', 'thanks' or 'double'. icon: {id, iso2} of a country, {avatar} of a viewer, or an emoji */
     banner(o) {
@@ -605,7 +610,7 @@ export function createRoundHud(hud) {
     },
     /** the hint strip "monster = gift": items [{icon (picture or ''), emoji, gift}] in the place of the MON bar */
     monHint(items) {
-      if (!items) { if (monEl.classList.contains('hint')) monEl.classList.remove('on', 'hint'); return; }
+      if (!items) { if (monEl.classList.contains('hint')) { monEl.classList.remove('on'); setTimeout(() => { if (!monEl.classList.contains('on')) monEl.classList.remove('hint','hot'); }, 1000); } return; }
       monEl.classList.remove('ann');
       const box = monEl.querySelector('.mb-hint'); box.textContent = '';
       for (const it of items) {
@@ -617,7 +622,7 @@ export function createRoundHud(hud) {
     },
     /** the announcement in the place of the MON bar (red glowing edges); text = null: the bar is hidden */
     monAnn(text) {
-      if (text == null) { monEl.classList.remove('on', 'ann', 'hint', 'hot'); return; }
+      if (text == null) { monEl.classList.remove('on'); setTimeout(() => { if (!monEl.classList.contains('on')) monEl.classList.remove('ann','hint','hot'); }, 1000); return; }
       monEl.querySelector('.mb-ann').textContent = text; monEl.classList.remove('hint', 'hot'); monEl.classList.add('on', 'ann');
     },
     /** the ranking list steps forward (big, like the result table) */
@@ -678,6 +683,13 @@ export function createRoundHud(hud) {
     },
     /** name: one of HEADER_EFFECTS, or anything else for no effect */
     setHint,
+    setDisplayText(o) {
+      const changed = new Set();
+      for (const k of Object.keys(displayText)) if (typeof o[k] === 'string' && displayText[k] !== o[k].slice(0,70)) { displayText[k] = o[k].slice(0,70); changed.add(k); }
+      if (changed.has('hintTypeText') || changed.has('hintStopText')) setHint(hintMode);
+      if (typeof o.monCaption === 'string') { const title=monEl.querySelector('.mb-top b'), text=o.monCaption.slice(0,120); if (title && (title.textContent !== text || (text.includes('🌹') && !title.querySelector('.rose-icon')))) { title.replaceChildren(); for (const part of text.split(/(🌹)/u)) { if (part === '🌹') { const rose=document.createElement('span'); rose.className='rose-icon'; rose.textContent=part; title.appendChild(rose); } else title.appendChild(document.createTextNode(part)); } } }
+      for (const [cls,key] of [['over','gameOverText'],['lets-go','letsGoText']]) if (changed.has(key)) for (const el of hud.querySelectorAll('.bg-word.'+cls)) { el.textContent=''; [...displayText[key]].forEach((ch,i)=>{const span=document.createElement('i');span.textContent=ch;span.style.color=WORD_COLORS[i%WORD_COLORS.length];el.appendChild(span)}); }
+    },
     /** live display of the optimisation run: the list of steps (waiting / running / done), what is being done right now and a progress bar.
      *  inCover = on the title picture (what the viewers see); otherwise on a dark screen of its own. steps = null removes it. */
     warmPanel(steps, cur, detail, pct, inCover) {
@@ -685,7 +697,7 @@ export function createRoundHud(hud) {
       if (!steps) { if (e) e.remove(); const o = hud.querySelector('.warm'); if (o) o.remove(); return; }
       let host = hud;
       if (inCover) host = hud.querySelector('.cv') || hud; else { let w = hud.querySelector('.warm'); if (!w) { w = document.createElement('div'); w.className = 'warm'; hud.appendChild(w); } host = w; }
-      if (!e || e.parentNode !== host) { if (e) e.remove(); e = document.createElement('div'); e.className = 'wp' + (inCover ? ' incv' : ''); e.innerHTML = '<div class="wpt">OPTIMIERUNG</div><ul></ul><div class="wpd"></div><div class="bar"><i></i></div>'; host.appendChild(e); }
+      if (!e || e.parentNode !== host) { if (e) e.remove(); e = document.createElement('div'); e.className = 'wp' + (inCover ? ' incv' : ''); e.innerHTML = '<div class="wpt">OPTIMIZATION</div><ul></ul><div class="wpd"></div><div class="bar"><i></i></div>'; host.appendChild(e); }
       const ul = e.querySelector('ul'); if (ul.children.length !== steps.length) { ul.textContent = ''; for (const s of steps) { const li = document.createElement('li'); li.textContent = s; ul.appendChild(li); } }
       [...ul.children].forEach((li, i) => { li.className = i < cur ? 'done' : i === cur ? 'run' : ''; li.dataset.m = i < cur ? '\u2714' : i === cur ? '\u25B6' : '\u25CB'; });
       e.querySelector('.wpd').textContent = detail || ''; e.querySelector('.bar i').style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
@@ -757,6 +769,7 @@ export function createRoundHud(hud) {
         el('lbl', w).innerHTML = 'WINNING<br>COUNTRY';
         setFlag(el('wf', w), res.winner);
         const wn = el('wn', w, res.winner.name); if (res.winner.name.length > 14) wn.style.fontSize = (res.winner.name.length > 22 ? 3.0 : 3.9) + 'vw';
+        const wavs = el('wavs', w); (res.winner.top || []).slice(0, 5).forEach((u, i) => { const a = el('wav', wavs); a.style.backgroundImage = `url("${u.avatar || placeholderAvatar(u.name)}")`; a.title = u.name + ' · ' + fmt(u.pts) + ' m' + (i === 0 ? ' · bester Spieler' : ''); a.setAttribute('aria-label', a.title); });
         el('wp', w, fmt(res.winner.pts) + ' m');
         el('rs-sub', r, 'TOP COUNTRIES AND THEIR BEST PLAYERS').style.animationDelay = (wait - 0.15) + 's';
       }
@@ -837,7 +850,7 @@ export function createRoundHud(hud) {
         mk('bn', '<div><small>NEW LEADER</small>Germany</div>', 'transform:translate(-50%,-50%)');
         mk('fx-pill country', '<span>Germany</span><small>DE</small><b>1,250 m</b>', 'left:50%;top:40%;transform:translate(-50%,-50%)');
         mk('fx-name', 'GERMANY', 'left:50%;top:60%;transform:translate(-50%,-50%);opacity:1');
-        mk('bg-word', [..."LET'S GO!"].map((ch, i) => `<i style="color:${WORD_COLORS[i % WORD_COLORS.length]}">${ch}</i>`).join(''), 'transform:translateY(-50%)');
+        mk('bg-word lets-go', [..."LET'S GO!"].map((ch, i) => `<i style="color:${WORD_COLORS[i % WORD_COLORS.length]}">${ch}</i>`).join(''), 'transform:translateY(-50%)');
       }
       if (scene === 'events' || scene === 'all') {
         const av = n => `<i style="background-image:url('${placeholderAvatar(n)}')"></i>`;

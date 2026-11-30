@@ -176,6 +176,11 @@ const buffers = {
   tick: render(0.06, t => Math.sin(TAU * 1400 * t) * Math.exp(-t * 70) * 0.4)
 };
 
+// The rose has an independent sound slot, initially using the same built-in point sound.
+buffers.rose = buffers.point;
+buffers.serverready = render(0.23, t => 0.12 * Math.sin(2 * Math.PI * 240 * t) * Math.min(1,t*25) * Math.min(1,(0.23-t)*12));
+buffers.gameover = render(0.05, () => 0);
+
 // own sound files (chosen in the settings window) replace the built-in sounds
 const builtIn = { ...buffers };
 for (const [nm, file] of [['mawroar', 'maw_roar'], ['stationsnd', 'station'], ['monwarn', 'monwarn'], ['cowsnd', 'cows'], ['ufofly', 'ufofly'], ['santasnd', 'santa'], ['catsnd', 'miau'], ['cheer', 'cheer']]) { const x = new XMLHttpRequest(); x.open('GET', 'assets/sounds/' + file + '.mp3'); x.responseType = 'arraybuffer';
@@ -194,6 +199,8 @@ export async function setExtraSound(key, bytes) {
   try { buffers[key] = await actx.decodeAudioData(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)); } catch (e) { console.error('Extra sound decode failed', e); }
 }
 
+let soundLevels = {};
+export function setSoundLevels(levels) { soundLevels = levels && typeof levels === 'object' ? { ...levels } : {}; }
 let activeVoices = 0; const lastPlayed = {};
 const MAX_VOICES = 12;
 const MIN_GAP = { chomp: 0.15, point: 0.05, whoosh: 0.25, lead: 0.8, tick: 0.2 };
@@ -208,21 +215,23 @@ export function sfx(name, rate = 1) {
   if (!buffers[name] || activeVoices >= MAX_VOICES || now - (lastPlayed[name] ?? -9) < (MIN_GAP[name] ?? 0.02)) return;
   lastPlayed[name] = now;
   bus.duck(DUCK[name] ?? 0.25, 0.09, 0.25);
-  const src = actx.createBufferSource(); src.buffer = buffers[name]; src.playbackRate.value = rate; const g = actx.createGain(); src.connect(g); g.connect(bus.sfxGain);
+  const src = actx.createBufferSource(); src.buffer = buffers[name]; src.playbackRate.value = rate; const g = actx.createGain(); const level = Number(soundLevels[name]); g.gain.value = Number.isFinite(level) ? Math.max(0, Math.min(2, level / 100)) : 1; src.connect(g); g.connect(bus.sfxGain);
   activeVoices++; src.onended = () => { activeVoices--; const l = livePlays[name]; if (l) { const i = l.findIndex(x => x.src === src); if (i >= 0) l.splice(i, 1); } };
   if (name === 'santasnd' || name === 'cowsnd' || name === 'ufofly') (livePlays[name] || (livePlays[name] = [])).push({ src, g });
   src.start();
 }
 
 /** the voice: a block of PCM16 mono (little-endian) is played through the effects bus (the music gets quieter meanwhile); resolves when it has ended */
-export function playPcm(bytes, rate = 24000, vol = 0.8) {
+const activePcm = new Map();
+export function stopPcm(tag) { const src = activePcm.get(tag); if (src) { activePcm.delete(tag); try { src.stop(); } catch {} } }
+export function playPcm(bytes, rate = 24000, vol = 0.8, tag = '') {
   return new Promise(res => {
     try {
       const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), n = Math.floor(u8.byteLength / 2), dv = new DataView(u8.buffer, u8.byteOffset, n * 2);
       const buf = actx.createBuffer(1, n, rate), ch = buf.getChannelData(0); for (let i = 0; i < n; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
       const g = actx.createGain(); g.gain.value = vol; bus.duck(0.3, 0.09, buf.duration + 0.2);
       if (actx.state === 'suspended') actx.resume();
-      const src = actx.createBufferSource(); src.buffer = buf; src.connect(g); g.connect(bus.sfxGain); let done = false; const fin = () => { if (!done) { done = true; res(); } }; src.onended = fin; src.start();
+      const src = actx.createBufferSource(); src.buffer = buf; src.connect(g); g.connect(bus.sfxGain); if (tag) activePcm.set(tag, src); let done = false; const fin = () => { if (!done) { done = true; if (tag && activePcm.get(tag) === src) activePcm.delete(tag); res(); } }; src.onended = fin; src.start();
       setTimeout(fin, buf.duration * 1000 + 3000);      // (never hang: when 'ended' does not come, the next sentence goes on)
     } catch { res(); }
   });

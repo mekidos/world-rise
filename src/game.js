@@ -11,7 +11,7 @@ import { createLayout, LAYOUT_ITEMS } from './layout.js';
 import { createWheel, WHEEL_ITEMS, setWheelIcons, drawnIconURL } from './wheel.js';
 import { giftEmoji, giftTier, isKnownGift } from './giftart.js';
 import { blackfx, BF_LIST } from './blackfx.js';
-import { sfx, playPcm, setExtraSound, setMusic, toggleMusic, setVolumes, currentLevel, audioState, setCustomSound, setKeepAlive, stopSfx } from './audio.js';
+import { sfx, playPcm, setExtraSound, setMusic, toggleMusic, setVolumes, currentLevel, audioState, setCustomSound, setKeepAlive, stopSfx, setSoundLevels, stopPcm } from './audio.js';
 
 const api = window.api;
 const $ = id => document.getElementById(id);
@@ -47,7 +47,7 @@ const opts = {
     kraken: true, golem: true, worm: true, maw: true, frost: true, mypic: true,
     roseBonus: true, wfx_pop: false, monBar: true, monReset: true, wfx_alarm: true, wfx_drop: true, wfx_roll: true, wfx_portal: true, wfx_avatars: true, wfx_intro: true },
   coinPts: 1,      // points per coin of a gift
-  x: { botBigOnly: true, botMinArea: 300, landFx: 'off', lfx_rim: true, botScope: 'always', botLow: true, botLowN: 6, botQueue: 1, botPauseOn: true, botMonCapOn: true, botMonCap: 70, simOn: false, simPreset: 'low', simViewers: 20, simGifts: true, botsOn: false, botSpeed: 6, botMon: false, botMonPct: 10, botFill: true, botQuiet: 10, botBalance: true, botActive: 40, botPause: 15, botWave: false, botWaveMin: 5, botCountries: '', endOn: false, endBy: 'minutes', endMinutes: 60, endCustom: 5, giftEv1Name: 'Corgi', giftEv1Kind: 'santa', giftEv2Name: '', giftEv2Kind: 'off', giftEv3Name: '', giftEv3Kind: 'off', santaAt: 0, cowsAt: 2.0, titleLikes: false, titleLikesNeed: 100, dustStyle: '1', monRoar: true, stationOld: true, mawLead: 0.4, stationDelay: 0, thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
+  x: { botBigOnly: true, botMinArea: 300, landFx: 'off', lfx_rim: true, botScope: 'always', botLow: true, botLowN: 6, botQueue: 1, botPauseOn: true, botMonCapOn: true, botMonCap: 70, botsOn: false, botSpeed: 6, botMon: false, botMonPct: 10, botFill: true, botQuiet: 10, botBalance: true, botActive: 40, botPause: 15, botWave: false, botWaveMin: 5, botCountries: '', endOn: false, endBy: 'minutes', endMinutes: 60, endCustom: 5, giftEv1Name: 'Corgi', giftEv1Kind: 'santa', giftEv2Name: '', giftEv2Kind: 'off', giftEv3Name: '', giftEv3Kind: 'off', santaAt: 0, cowsAt: 2.0, titleLikes: false, titleLikesNeed: 100, dustStyle: '1', monRoar: true, stationOld: true, mawLead: 0.4, stationDelay: 0, thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
   rosePts: 50,
   doomSec: 3,      // seconds between the bursting of the globe and its rebuilding (then the result screen follows)
   mon: { need: 100, gap: 0 },      // the MON bar: how many times the word must be typed, and the pause (seconds) one viewer has to keep
@@ -58,6 +58,7 @@ const CLOUD_KINDS = { off: 0, shapes: 0, veil: 1, heap: 2, storm: 3, mix: 4, vei
 const NAME_FIX = { CN: 'China' };     // the map data calls it "People's Republic of China"
 const TEST_BOOST = 5;    // a name typed into the test field of the settings window counts five times and is shown next
 // ---- frame rate measurement (switch in the settings, gear tab): which activity costs how much time ----
+const benchmark = { active:false, finishing:false, small:false, deadline:0, timer:null, nextBot:0, botIndex:0, roundNo:0, wheelAt:0, wheelDone:false };
 const perf = { on: false, start: 0, tot: null, acts: new Map(), sec: { t0: 0, n: 0, ms: 0, worst: 0 }, slow: [], lastRep: 0 };
 function perfActivity() {
   if (wheel && wheel.isBusy()) return 'GlÃ¼cksrad';
@@ -70,8 +71,9 @@ function perfActivity() {
 }
 const perfNew = () => ({ n: 0, ms: 0, worst: 0, slow: 0, bad: 0 });
 function perfStart() {
-  perf.on = true; perf.start = performance.now(); perf.tot = perfNew(); perf.acts = new Map(); perf.slow = []; perf.sec = { t0: perf.start, n: 0, ms: 0, worst: 0 }; perf.lastRep = perf.start; perf.fresh = true;
+  perf.on = true; perf.start = performance.now(); perf.tot = perfNew(); perf.acts = new Map(); perf.slow = []; perf.samples = []; perf.sec = { t0: perf.start, n: 0, ms: 0, worst: 0 }; perf.lastRep = perf.start; perf.fresh = true;
   const gl = (() => { try { const c = document.getElementById('globe'), x = c.getContext('webgl2') || c.getContext('webgl'), e = x.getExtension('WEBGL_debug_renderer_info'); return e ? x.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unbekannt'; } catch (e) { return 'unbekannt'; } })();
+  perf.benchmarkInfo = benchmark.active ? (benchmark.small ? 'kleine 3D-Zeichenfläche' : 'normale 3D-Zeichenfläche') + ', Golem, 180 Sekunden, Flächen oben/unten: ' + (opts.x.sceneBandTop ?? 10) + '/' + (opts.x.sceneBandBottom ?? 10) + ' %' : '';
   perf.sys = { gpu: gl, window: innerWidth + 'x' + innerHeight, dpr: devicePixelRatio, quality: window.WR_Q || new URLSearchParams(location.search).get('q') || '1', cores: navigator.hardwareConcurrency, mem: navigator.deviceMemory || '?' };
 }
 function perfFrame(raw, now) {
@@ -81,7 +83,9 @@ function perfFrame(raw, now) {
   if (raw > 50 && perf.slow.length < 60) perf.slow.push({ t: Math.round((now - perf.start) / 1000), ms: Math.round(raw), act: a, parts: hitFx ? hitFx.count() : 0, q: queue.length });
   const c = perf.sec; c.n++; c.ms += raw; if (raw > c.worst) c.worst = raw;
   if (now - c.t0 >= 1000) {
-    api.ctl({ type: 'perfTick', fps: Math.round(c.n * 1000 / (now - c.t0)), worst: Math.round(c.worst), act: a });
+    const fps = Math.round(c.n * 1000 / (now - c.t0));
+    perf.samples.push({ t: Math.round((now - perf.start) / 1000), fps, worst: Math.round(c.worst), act: a });
+    api.ctl({ type: 'perfTick', fps, worst: Math.round(c.worst), act: a });
     perf.sec = { t0: now, n: 0, ms: 0, worst: 0 };
   }
   if (now - perf.lastRep >= 5000) { perf.lastRep = now; api.ctl({ type: 'perfReport', text: perfText(now), fresh: !!perf.fresh }); perf.fresh = false; }
@@ -90,8 +94,8 @@ function perfText(now) {
   const T = perf.tot, dur = Math.round((now - perf.start) / 1000), f = x => x.n ? (x.n * 1000 / x.ms).toFixed(1) : '-';
   const rows = [...perf.acts].sort((a, b) => b[1].ms - a[1].ms).map(([k, x]) => `${k.padEnd(28)} ${String(Math.round(x.ms / 1000)).padStart(5)} s   ${f(x).padStart(6)} fps   schlechtester Frame ${String(Math.round(x.worst)).padStart(4)} ms   unter 30 fps: ${x.slow} Frames, ueber 50 ms: ${x.bad}`);
   return ['WORLD RISE LEISTUNGSMESSUNG', 'Dauer: ' + dur + ' s   Gesamt: ' + f(T) + ' fps (Durchschnitt)   schlechtester Frame: ' + Math.round(T.worst) + ' ms   Frames unter 30 fps: ' + T.slow + ' von ' + T.n + ' (' + (T.n ? (T.slow * 100 / T.n).toFixed(1) : 0) + ' %)',
-    'System: ' + JSON.stringify(perf.sys), 'Runde: ' + round.state + ', Nachrichten dieser Runde: ' + round.msgs + ', Warteschlange: ' + queue.length, '',
-    'Nach TÃ¤tigkeit:', ...rows, '', 'Langsamste Momente (Frame Ã¼ber 50 ms): Sekunde / ms / TÃ¤tigkeit / Partikel / Warteschlange', ...perf.slow.map(s => `${s.t} s   ${s.ms} ms   ${s.act}   ${s.parts}   ${s.q}`)].join('\r\n');
+    'Vergleichstest: ' + (perf.benchmarkInfo || 'nein'), 'System: ' + JSON.stringify(perf.sys), 'Runde: ' + round.state + ', Nachrichten dieser Runde: ' + round.msgs + ', Warteschlange: ' + queue.length, '',
+    'Nach TÃ¤tigkeit:', ...rows, '', 'Langsamste Momente (Frame Ã¼ber 50 ms): Sekunde / ms / TÃ¤tigkeit / Partikel / Warteschlange', ...perf.slow.map(s => `${s.t} s   ${s.ms} ms   ${s.act}   ${s.parts}   ${s.q}`), '', 'Verlauf pro Sekunde: Sekunde / FPS / schlechtestes Bild in ms / Tätigkeit', ...perf.samples.map(s => `${s.t} s   ${s.fps} FPS   ${s.worst} ms   ${s.act}`)].join('\r\n');
 }
 function applyLook() {
   if (!globe) return;
@@ -103,13 +107,14 @@ function applyLook() {
 }
 const mon = { n: 0, seen: new Map(), who: new Map() };      // who: viewers that typed MON (uid -> {name, avatar, real})      // the MON bar: how often the word was typed, and when each viewer typed it last
 let monUntil = 0;      // the MON bar is only there for 2 s: when somebody types MON, and once a minute as a reminder
+let monGiftOverlayDone = false;      // after the Corgi/monster gift hint appears, the skull bar stays hidden for this whole round
 let summoning = false, doomHoldUntil = 0;      // doomHoldUntil: from the first moment a monster is called until it really appears nothing may release the round (no camera trip to a country)
 function holdDoom(ms) { doomHoldUntil = Math.max(doomHoldUntil, performance.now() + ms); }      // a gift calls a monster: the MON bar is controlled by that sequence
-function monShow() { if (!hud || summoning) return; if (opts.flags.monBar && round.state === 'play' && !editing && !round.doomed && performance.now() < monUntil) hud.setMon(mon.n, opts.mon.need); else hud.setMon(null); }
+function monShow() { if (!hud || summoning) return; if (!monGiftOverlayDone && opts.flags.monBar && round.state === 'play' && !editing && !round.doomed && performance.now() < monUntil) hud.setMon(mon.n, opts.mon.need); else hud.setMon(null); }
 let monHintT = 0, monHintOff = 0;
 function monFlash() { monUntil = performance.now() + 2800; monShow(); setTimeout(monShow, 2850); clearTimeout(monHintT); monHintT = setTimeout(monHintShow, 2800); }      // (the same bar switches to the hint "monster = gift" for 2 s, then it fades out)
 function monHintShow() {
-  if (!hud || !opts.flags.monBar || round.state !== 'play' || editing || round.doomed || (wheel && wheel.isBusy()) || performance.now() < monUntil - 30) return;
+  if (!hud || monGiftOverlayDone || !opts.flags.monBar || round.state !== 'play' || editing || round.doomed || (wheel && wheel.isBusy()) || performance.now() < monUntil - 30) return;
   const items = [];
   for (let i = 1; i <= 3; i++) {
     const name = String(opts.x['monGift' + i + 'Name'] || '').trim(), kind = opts.x['monGift' + i + 'Kind']; if (!name || !kind || kind === 'off') continue;
@@ -126,7 +131,7 @@ function monAdd(k = 1, uid = null) {
   const now = performance.now();
   if (uid != null && opts.mon.gap > 0 && now - (mon.seen.get(uid) || -1e9) < opts.mon.gap * 1000) return false;
   if (uid != null) mon.seen.set(uid, now);
-  mon.n = Math.min(opts.mon.need, mon.n + k); monFlash(); hud.monPulse(); sfx('point'); monSync();
+  mon.n = Math.min(opts.mon.need, mon.n + k); monFlash(); hud.monPulse(); sfx('rose'); monSync();
   if (mon.n >= opts.mon.need) { setTimeout(() => { mon.n = 0; mon.seen.clear(); monShow(); monSync(); }, 1200); startWheel(); }
   return true;
 }
@@ -158,7 +163,7 @@ function summonMonster(kind, giftName) {
   let icon = ''; try { icon = drawnIconURL(kind) || ''; } catch (e) { /* emoji instead */ }
   summoning = true;
   if (hud && opts.flags.monBar) hud.setMon(mon.n, opts.mon.need);      // 1: the MON bar
-  if (giftName !== null) setTimeout(() => { if (same() && hud) hud.monHint([{ icon, emoji: '\u{1F47E}', gift: giftEmoji(giftName || '') }]); }, 1100);      // 2: the gift with the monster (not when it was bought with points)
+  if (giftName !== null) setTimeout(() => { if (same() && hud) { monGiftOverlayDone = true; hud.monHint([{ icon, emoji: '\u{1F47E}', gift: giftEmoji(giftName || '') }]); } }, 1100);      // the gift/monster hint replaces the bar; keep skulls hidden for the rest of the round
   setTimeout(() => { if (same() && hud) hud.monAnn((MON_TITLE[kind] || 'The monster') + ' is being summoned!'); sfx('point'); }, 2600);      // 3: the announcement
   setTimeout(() => { summoning = false; if (hud) hud.monAnn(null); }, 5300);
   setTimeout(() => { if (same()) doom(kind); }, 5500);
@@ -194,11 +199,11 @@ function histFlush(sync) {
   histCheck(); if (!hist.id || !hist.live || !hist.buf.length) return; const b = hist.buf; hist.buf = [];
   try { if (sync && api.historyAppendSync) api.historyAppendSync(hist.id, b); else if (api.historyAppend) api.historyAppend(hist.id, b); } catch (e) { /* optional */ }
 }
-function histBegin() { if (hist.id) return; hist.id = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19); hist.buf = []; hist.byMsg.clear(); hist.t0 = Date.now(); hist.gifts = 0; hist.live = false; histEv({ k: 'start' }); }
+function histBegin() { if (benchmark.active || benchmark.finishing || hist.id) return; hist.id = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19); hist.buf = []; hist.byMsg.clear(); hist.t0 = Date.now(); hist.gifts = 0; hist.live = false; histEv({ k: 'start' }); }
 function histEnd() { if (!hist.id) return; histEv({ k: 'end' }); histFlush(true); hist.id = null; hist.buf = []; hist.live = false; }
 setInterval(() => histFlush(false), 5000);
 try { window.addEventListener('beforeunload', () => histFlush(true)); window.addEventListener('pagehide', () => histFlush(true)); } catch (e) { /* no window */ }
-const kOn = () => opts.x.kontoOn !== false;
+const kOn = () => !benchmark.active && !benchmark.finishing && opts.x.kontoOn !== false;
 const kNum = (k, d) => { const v = Number(opts.x[k]); return Number.isFinite(v) ? v : d; };
 const kKey = (uid, name) => (uid && (/^\d{5,}$/.test(String(uid)) || /^bot-\d+$/.test(String(uid))) ? String(uid) : 'n:' + String(name || 'Viewer'));      // (a real TikTok id or a bot id; everything else (tests, typed names) counts by name)
 function kontoSnapshot() { const o = {}; for (const [k, a] of acct) o[k] = { n: a.n, pts: a.pts, last: a.last || 0 }; return o; }
@@ -263,6 +268,27 @@ let gameT0 = 0;      // start of the real game (for "the game ends after N minut
 let lastMawHide = false, likeWait = false, likesGot = 0, likesDone = false;      // likesDone: the waiting for likes happened already in this run of the game
 const WARN_KINDS = ['kraken', 'worm', 'maw', 'meteor'];      // the eerie announcement sound belongs to these (and to the battle station, the hero and the cat); golem and frost keep the old roar
 const warnSfx = () => { if (opts.x.monRoar !== false) sfx('monwarn'); };
+const sceneBandImages = {top:null, bottom:null};
+function updateSceneBands() {
+  const x = opts.x, enabled = benchmark.active || x.sceneBandsOn === true;
+  const number = (value, fallback, min, max) => Math.min(max, Math.max(min, Number.isFinite(Number(value)) && value !== '' && value != null ? Number(value) : fallback));
+  const top = enabled ? number(x.sceneBandTop, 10, 0, 35) : 0;
+  const bottom = enabled ? number(x.sceneBandBottom, 10, 0, 35) : 0;
+  const shift = enabled ? number(x.sceneBandShift, 0, -25, 25) : 0;
+  for (const [side, height, color] of [['top',top,x.sceneBandTopColor], ['bottom',bottom,x.sceneBandBottomColor]]) {
+    const band = document.getElementById('scene-band-' + side);
+    if (!band) continue;
+    band.style.height = height + '%';
+    band.style.backgroundColor = /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#000000';
+    band.style.backgroundImage = sceneBandImages[side] ? 'url("' + sceneBandImages[side] + '")' : 'none';
+  }
+  if (globe) globe.setSceneBands(top / 100, bottom / 100, shift / 100, enabled && (benchmark.active ? benchmark.small : x.sceneBandSmallRender === true));
+}
+let customInfoEl = null, customInfoImage = null;
+function updateCustomInfo() {
+  if (!customInfoEl) { const box=document.createElement('div'); box.id='custom-info-overlay'; box.style.cssText='position:fixed;z-index:1000;pointer-events:none;display:none;transform:translate(-50%,-50%);text-align:center;'; const img=document.createElement('img');img.style.cssText='display:block;max-width:100%;max-height:55vh;object-fit:contain;margin:0 auto'; const text=document.createElement('div');text.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;font-family:Segoe UI,sans-serif;font-weight:800;text-shadow:0 2px 7px #000,0 0 5px #000';box.append(img,text);document.body.appendChild(box);customInfoEl=box; }
+  const x=opts.x, img=customInfoEl.children[0], text=customInfoEl.children[1]; customInfoEl.style.display=x.customInfoOn===true?'block':'none';customInfoEl.style.left=Math.max(0,Math.min(100,Number(x.customInfoX??50)))+'%';customInfoEl.style.top=Math.max(0,Math.min(100,Number(x.customInfoY??35)))+'%';customInfoEl.style.width=Math.max(15,Math.min(100,Number(x.customInfoWidth??60)))+'%';text.style.fontSize=Math.max(2,Math.min(12,Number(x.customInfoFont??4)))+'vw';text.style.color=/^#[0-9a-f]{6}$/i.test(x.customInfoColor||'')?x.customInfoColor:'#ffffff';text.textContent=String(x.customInfoText||'').slice(0,500);img.style.display=customInfoImage?'block':'none';if(customInfoImage && img.src!==customInfoImage)img.src=customInfoImage; if(!customInfoImage)img.removeAttribute('src');
+}
 let globe = null, fx = null, hud = null, hitFx = null, focusId = null, lastActive = 0, viewH = 1, touring = false, idleRef = 0;
 let rankDirty = false, rankAt = 0;
 function rankTopPlayers() {      // per country of the big list: the five players who gave it the most points
@@ -352,6 +378,7 @@ async function avatarFor(m) {
 const queue = [];
 let busy = false;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+let countryVoiceToken = 0, countryVoiceShown = false, countryVoiceId = null;
 let playingNow = false, lastDm = false, lastAward = null, monShowUntil = 0;      // monShowUntil: end of the appearance of a monster or the hero (the countries wait for it)
 async function pump() {
   if (busy) return;
@@ -371,25 +398,38 @@ async function pump() {
   }
   busy = false;
 }
+// Score shown only during the automatic tour, anchored below the actual country label.
+let tourScoreId = null, tourScoreEl = null;
+function drawTourScore() {
+  if (!tourScoreEl) { tourScoreEl = document.createElement('div'); tourScoreEl.className = 'tour-score'; tourScoreEl.style.cssText = 'position:absolute;left:0;top:0;z-index:9;pointer-events:none;white-space:nowrap;color:#fff;font:900 3vw Segoe UI,sans-serif;text-shadow:0 2px 5px #000,0 0 5px #000;display:none'; $('hud').appendChild(tourScoreEl); }
+  const score = tourScoreId && scores.get(tourScoreId), box = score && globe.labelBox(tourScoreId);
+  if (!score || !box || !box.visible || busy || round.state !== 'play' || round.doomed || editing || warmMode) { tourScoreEl.style.display = 'none'; return; }
+  tourScoreEl.textContent = score.pts.toLocaleString('en-US') + ' m';
+  tourScoreEl.style.display = 'block'; tourScoreEl.style.transform = `translate(${(box.x * $('hud').clientWidth).toFixed(1)}px,${((box.y + box.h * .6) * $('hud').clientHeight).toFixed(1)}px) translate(-50%,0)`;
+}
 /** nobody has typed for 10 seconds: the camera flies to the best countries of the ranking one after the other (only a view: no points, no lifting), then back to the whole globe */
 async function idleTour() {
-  touring = true; const no = round.no;
+  touring = true; const no = round.no; let tourVoiceToken = null;
   const stop = () => busy || queue.length || round.state !== 'play' || round.doomed || round.no !== no || isPaused() || editing || warmMode;
   try {
     const top = [...scores.values()].sort((a, b) => b.pts - a.pts || a.at - b.at).slice(0, 3);
     for (const s of top) {
       if (stop()) break;
-      focusId = s.c.id; globe.focus(s.c.id); viewH = globe.flyTo(s.c.id, opts.cam) || 1; sfx('whoosh');
+      if (tourVoiceToken !== null && countryVoiceToken === tourVoiceToken) { countryVoiceToken++; countryVoiceShown = false; countryVoiceId = null; stopPcm('country'); stopPcm('botCountry'); tourVoiceToken = null; }
+      tourScoreId = s.c.id; focusId = s.c.id; globe.focus(s.c.id); viewH = globe.flyTo(s.c.id, opts.cam) || 1; sfx('whoosh');
       while (globe.isFlying() && !stop()) await sleep(40);
+      if (!stop() && opts.x.voiceCountries === true && (!(window.api && window.api.testMode) || window.__wrVoiceTest === true)) { tourVoiceToken = ++countryVoiceToken; countryVoiceShown = true; countryVoiceId = s.c.id; try { window.api.voiceSay(s.c.name, s.c.id, 'country', false, tourVoiceToken, 'tour'); } catch {} }
       for (let t = 0; t < 26 && !stop(); t++) await sleep(100);
+      for (let t = 0; t < 80 && !stop() && tourVoiceToken !== null && countryVoiceToken === tourVoiceToken && voiceBusy; t++) await sleep(100);
     }
   } finally {
-    touring = false; idleRef = performance.now();
+    if (tourVoiceToken !== null && countryVoiceToken === tourVoiceToken) { countryVoiceToken++; countryVoiceShown = false; countryVoiceId = null; stopPcm('country'); stopPcm('botCountry'); }
+    tourScoreId = null; if (tourScoreEl) tourScoreEl.style.display = 'none'; touring = false; idleRef = performance.now();
     if (!stop() && focusId) { focusId = null; globe.focus(null); globe.overview(); round.showAt = performance.now() + 3200; }
   }
 }
 async function play(ev, backlog) {
-  const c = ev.c, hurry = backlog > 2, rush = backlog > 6;
+  const c = ev.c, hurry = backlog > 2, rush = backlog > 6, voiceToken = ++countryVoiceToken; countryVoiceShown = false; countryVoiceId = null; stopPcm('country'); stopPcm('botCountry');
   if (focusId !== c.id) {
     focusId = c.id;
     globe.focus(c.id);
@@ -409,11 +449,15 @@ async function play(ev, backlog) {
     onCoin: i => sfx('point', 0.9 + i * 0.07),
     onFirst: () => {
       refreshRest();
-      if (opts.x.voiceCountries === true && !(window.api && window.api.testMode)) try { window.api.voiceSay(c.name, c.id, 'country'); } catch (e) { /* only decoration */ }
+      if (voiceToken !== countryVoiceToken || focusId !== c.id || isPaused()) return;
+      countryVoiceShown = true; countryVoiceId = c.id;
+      if (!isPaused() && opts.x.voiceCountries === true && (!(window.api && window.api.testMode) || window.__wrVoiceTest === true)) {
+        if (!ev.isBot || botCountryShouldSpeak()) try { window.api.voiceSay(c.name, c.id, 'country', !!ev.isBot, voiceToken); } catch (e) { /* optional */ }
+      }
       { const x = opts.x, id = c.id; try {      // the extra optical actions on the country that rises (each can be switched on and off)
-        if (x.lfx_rim === true) globe.rimBlink(id);
-        if (x.lfx_breathe === true) globe.breathe(id);
-        for (const k of ['flash', 'wave', 'beam']) if (x['lfx_' + k] === true) hitFx.landFx(id, k);
+        if (!removedEffects.has('lfx_rim') && x.lfx_rim === true) globe.rimBlink(id);
+        if (!removedEffects.has('lfx_breathe') && x.lfx_breathe === true) globe.breathe(id);
+        for (const k of ['flash', 'wave', 'beam']) if (!removedEffects.has('lfx_'+k) && x['lfx_' + k] === true) hitFx.landFx(id, k);
       } catch (e) { /* only decoration */ } }
       // rise in proportion to how close the camera is, so small countries do not shoot out of the picture
       const hm = opts.height === 'mix' ? HEIGHT_MODES[heightIx++ % HEIGHT_MODES.length] : opts.height === 'stay' ? 'pulse' : opts.height;
@@ -425,6 +469,7 @@ async function play(ev, backlog) {
   });
   fx.pin({ countryId: c.id, uid: ev.uid, name: ev.user, avatar: ev.avatarUrl, iso2: c.iso2 });
   await sleep(rush ? 2100 : hurry ? 2500 : 4300);
+  if (countryVoiceToken === voiceToken) { countryVoiceShown = false; countryVoiceId = null; ++countryVoiceToken; stopPcm('country'); stopPcm('botCountry'); }
 }
 /** the player who gave a country the most points wears a crown (only when the country has several players) */
 function isCaptain(uid, id) {
@@ -437,13 +482,17 @@ function isCaptain(uid, id) {
 function leaderId() { let best = null; for (const s of scores.values()) if (!best || s.pts > best.pts || (s.pts === best.pts && s.at < best.at)) best = s; return best ? best.c.id : null; }
 
 const roseBank = new Map();      // the points account of every viewer (gifts not yet used for a country): key -> points. It stays over the rounds until it is used, or until the game is started anew
-let botVoicedAt = 0;
+let botVoicedAt = 0, botCountryVoiceCount = 0;
+function botCountryShouldSpeak() { const every = opts.x.voiceBotCountryMode === 'every' ? 1 : Math.max(1, Math.min(100, Math.round(Number(opts.x.voiceBotCountryEvery) || 1))); return ++botCountryVoiceCount % every === 0; }
+function botCountryGap(x) { return x.voiceBotCountryMode === 'every' ? 0 : Math.max(10, Math.min(120, Number(x.voiceBotCountrySec) || 30)) * 1000; }
 async function handleMessage(m, real = false) {
-  if ((m.bot || m.sim || m.demo) && (opts.x.voiceBots === true || opts.x.voiceBotsFollow === true) && m.user && performance.now() - botVoicedAt > 2500) { botVoicedAt = performance.now(); try { window.api.voiceBot(m.user); } catch (e) { /* optional */ } }      // (test of the speech output with the names of the bots)
+  if (benchmark.active && !m.bot) return;
+  if (m.bot && !opts.x.botsOn && !benchmark.active) return;
+  if (!benchmark.active && m.user && ((m.bot && opts.x.voiceBotThanks === true) || ((m.bot || m.demo) && (opts.x.voiceBots === true) && performance.now() - botVoicedAt > 2500))) { botVoicedAt = performance.now(); try { window.api.voiceBot(m.user, !!m.bot); } catch (e) { /* optional */ } }      // (test of the speech output with the names of the bots)
   if (hist.id && m.text != null) { const e = histEv({ k: 'chat', u: String(m.user || ''), src: srcOfMsg(m), text: String(m.text).slice(0, 200) }); if (m.id) { hist.byMsg.set(m.id, e); if (hist.byMsg.size > 300) hist.byMsg.delete(hist.byMsg.keys().next().value); } }
-  if (real || m.boost || m.sim) bot.noteReal();      // a real viewer (or the test field, or the viewer simulation) writes: the bots step back
+  if (real || m.boost) bot.noteReal();      // a real viewer (or the test field, or the viewer simulation) writes: the bots step back
   if (isPaused() || editing || warmMode) { report(m.id, 'paused'); return; }
-  if (standbyOn && (real || m.boost) && !m.bot && !m.sim && !m.demo && globe && findCountry(m.text)) { carry.push({ ...m, uid: String(m.uid || m.user || '?') }); startRound(true); return; }      // waiting for the start: the first valid country name (chat, test field or demo) starts the game and counts as the first point
+  if (standbyOn && (real || m.boost) && !m.bot && !m.demo && globe && findCountry(m.text)) { carry.push({ ...m, uid: String(m.uid || m.user || '?') }); startRound(true); return; }      // waiting for the start: the first valid country name (chat, test field or demo) starts the game and counts as the first point
   if (round.state !== 'play' || round.doomed) {
     // result screen: plain names do not count, but a viewer who gave a gift gets the country shown at the start of the next round
     const key = String(m.uid || m.user || '?'), c2 = (round.state === 'results' || round.state === 'over') && (gifters.has(key) || gifters.has('n:' + m.user)) && globe && findCountry(m.text);
@@ -453,7 +502,7 @@ async function handleMessage(m, real = false) {
   }
   { const kc = kontoCommand(m); if (kc) { report(m.id, kc); return; } }
   if (/^\s*mon\s*$/i.test(String(m.text || ''))) {      // the word MON does not fill the bar any more: only roses do. The invented viewers (bots, simulation, demo) send a rose this way.
-    if (opts.flags.monBar && (m.bot || m.sim || m.demo)) { const ok = monGiftAdd(1, m.user, m.uid, null); report(m.id, ok ? 'accepted:rose ' + mon.n + ' / ' + opts.mon.need : 'cooldown'); return; }
+    if (opts.flags.monBar && (m.bot || m.demo)) { const ok = monGiftAdd(1, m.user, m.uid, null); report(m.id, ok ? 'accepted:rose ' + mon.n + ' / ' + opts.mon.need : 'cooldown'); return; }
     report(m.id, 'ignored'); return;
   }
   const c = globe && findCountry(m.text);
@@ -510,9 +559,9 @@ async function handleMessage(m, real = false) {
     pump(); return;
   }
   // (while the how-to card stands, the viewer who typed first keeps the place and the picture)
-  if (waiting) { waiting.gain += gain; waiting.total = s.pts; waiting.ids.push(m.id); if (!waiting.held) { waiting.user = u.name; waiting.uid = uid; waiting.avatarUrl = u.avatar; } return; }
+  if (waiting) { waiting.gain += gain; waiting.total = s.pts; waiting.ids.push(m.id); if (!waiting.held) { waiting.user = u.name; waiting.uid = uid; waiting.avatarUrl = u.avatar; waiting.isBot = !!m.bot; } return; }
   if (queue.length >= 60) { api.ctl({ type: 'shown', ids: [m.id] }); return; }
-  queue.push({ c, uid, user: u.name, avatarUrl: u.avatar, gain, bonus, total: s.pts, ids: [m.id], held: now < round.holdUntil });
+  queue.push({ c, uid, isBot: !!m.bot, user: u.name, avatarUrl: u.avatar, gain, bonus, total: s.pts, ids: [m.id], held: now < round.holdUntil });
   pump();
 }
 
@@ -530,9 +579,10 @@ const isBigEnough = c => { const x = opts.x, min = x.botBigOnly === false ? 0 : 
 let rkKey = '', bdKey = '';
 // ---- FPS display (switch in the settings, tab 1): how fast the picture really runs, the worst single frame and what lives in the graphics memory ----
 let fpsAcc = { n: 0, sum: 0, min: 1e9, worst: 0, t0: 0 };
+let overlayFpsOn = false;
 let fpsLast = 0, fpsFrames = 0, fpsWorst = 0, fpsT0 = 0, fpsGpu = '', fpsGpuAt = 0;
 function fpsTick(t) {
-  if (!opts.x.fpsOn) { fpsLast = 0; return; }
+  if (!opts.x.fpsOn && !overlayFpsOn) { fpsLast = 0; fpsT0 = 0; return; }
   if (!fpsT0) { fpsT0 = t; fpsFrames = 0; fpsWorst = 0; }
   if (fpsLast) { const d = t - fpsLast; fpsFrames++; if (d > fpsWorst) fpsWorst = d; } fpsLast = t;
   if (t - fpsT0 >= 500) {
@@ -540,33 +590,62 @@ function fpsTick(t) {
     const mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0;
     const state = (standbyOn ? 'Warten' : round.state) + (globe.monsterActive() ? ', Monster' : '') + (focusId ? ', Land' : ', Globus') + (voiceBusy ? ', Stimme' : '');
     try { api.ctl({ type: 'fps', fps, worst: fpsWorst, calls: s.calls, tris: s.tris, tex: s.tex, geo: s.geo, js: mem, gpu: fpsGpu, state }); } catch (e) { /* optional */ }
-    fpsAcc.n++; fpsAcc.sum += fps; fpsAcc.min = Math.min(fpsAcc.min, fps); fpsAcc.worst = Math.max(fpsAcc.worst, fpsWorst); if (!fpsAcc.t0) fpsAcc.t0 = t;
+    if (opts.x.fpsOn) { fpsAcc.n++; fpsAcc.sum += fps; fpsAcc.min = Math.min(fpsAcc.min, fps); fpsAcc.worst = Math.max(fpsAcc.worst, fpsWorst); if (!fpsAcc.t0) fpsAcc.t0 = t;
     if (t - fpsAcc.t0 >= 10000) {      // every 10 seconds one line for the log file (messung/spiel_<date>.log)
       try { window.api.fpsLog('FPS Ø ' + (fpsAcc.sum / fpsAcc.n).toFixed(0) + ' / min ' + fpsAcc.min.toFixed(0) + ' / schlechtestes Bild ' + fpsAcc.worst.toFixed(0) + ' ms | Texturen ' + s.tex + ' Geometrien ' + s.geo + ' | ' + state); } catch (e) { /* optional */ }
       fpsAcc = { n: 0, sum: 0, min: 1e9, worst: 0, t0: t };
-    }
+    } }
     fpsT0 = t; fpsFrames = 0; fpsWorst = 0;
     if (t - fpsGpuAt > 2000) { fpsGpuAt = t; try { window.api.gpuMem().then(v => { fpsGpu = v || ''; }).catch(() => {}); } catch (e) { /* optional */ } }
   }
 }
-const voiceQ = []; let voiceBusy = false;
+const voiceQ = [], botVoiceQueues = { botThanks: [], botGreeting: [], botCountry: [] };
+const botVoiceEnd = { botThanks: 0, botGreeting: 0, botCountry: 0 };
+let voiceBusy = false, botThanksTimer = null;
+function pumpVoice() {
+  if (voiceBusy) return;
+  clearTimeout(botThanksTimer); botThanksTimer = null;
+  const x = opts.x;
+  if (x.voiceBotThanks !== true) botVoiceQueues.botThanks.length = 0;
+  if (x.voiceBotsSpeak !== true) botVoiceQueues.botGreeting.length = 0;
+  if (x.voiceCountries !== true) botVoiceQueues.botCountry.length = 0;
+  let v = voiceQ.shift(), soonest = Infinity;
+  if (!v) for (const [kind, key] of [['botThanks','voiceBotThanksSec'], ['botGreeting','voiceBotGreetSec'], ['botCountry','voiceBotCountrySec']]) {
+    const q = botVoiceQueues[kind]; if (!q.length) continue;
+    const gap = kind === 'botCountry' ? botCountryGap(x) : Math.max(10, Math.min(120, Number(x[key]) || 30)) * 1000;
+    const wait = botVoiceEnd[kind] ? botVoiceEnd[kind] + gap - performance.now() : 0;
+    if (wait <= 0) { v = q.shift(); break; }
+    soonest = Math.min(soonest, wait);
+  }
+  if (!v) { if (Number.isFinite(soonest)) botThanksTimer = setTimeout(pumpVoice, soonest); return; }
+  if ((v.kind === 'country' || v.kind === 'botCountry') && (!countryVoiceShown || focusId !== countryVoiceId || round.state !== 'play' || round.doomed || v.countryToken !== countryVoiceToken || isPaused())) { pumpVoice(); return; }
+  voiceBusy = true;
+  (async () => {
+    try {
+      if (v.mark && v.mark.ticks) { for (let k = 0; k < v.mark.ticks; k++) { sfx('tick'); await sleep(240); } await sleep(380); }
+      if (v.mark && v.mark.name) { if (opts.x.voiceBotsMark !== false) { try { hud.banner({ kind: 'event', small: 'NEW FOLLOWER (TEST)', text: v.mark.name, ms: 2600 }); } catch (e) { /* decoration */ } } api.ctl({ type: 'voiceLog', kind: 'start', name: v.mark.name }); }
+      if (!opts.x.botsOn && v.kind in botVoiceQueues) return;
+      await playPcm(v.pcm, v.rate, v.vol, v.kind === 'country' ? 'country' : v.kind === 'botCountry' ? 'botCountry' : v.kind in botVoiceQueues ? 'bot' : '');
+    } finally { if (v.kind in botVoiceEnd) botVoiceEnd[v.kind] = performance.now(); voiceBusy = false; pumpVoice(); }
+  })();
+}
 // ---- extra sounds of the pictures (settings: picture editor): each starts some seconds after the appearance of its picture began ----
 let picSnd = {};      // { pictureName: [{ key, delay }] }
 const KIND_PICS = { astronaut: ['astronaut'], cat: ['cat_head', 'cat_paw'], invaders: ['alien', 'invader'], ufo: ['ufo'], cows: ['ufo_drop', 'cow'], santa: ['santa'], hero: ['hero'] };
 function picSoundsFor(pics) { const no = round.no; for (const p of pics || []) for (const e of picSnd[p] || []) setTimeout(() => { if (round.no === no && round.state !== 'results') sfx(e.key, 1); }, Math.max(0, +e.delay || 0) * 1000); }
 { const x = new XMLHttpRequest(); x.open('GET', 'buildinfo.json'); x.responseType = 'json';      // the version number stands in the corner for the first seconds after the start only (the picture goes to the viewers)
   x.onload = () => { const b = x.response; if (!b) return; const e = document.createElement('div'); e.textContent = 'Version ' + b.build + '  ' + b.time; e.style.cssText = 'position:fixed;left:1vw;bottom:0.8vw;z-index:99;font:700 2.4vw "Segoe UI",sans-serif;color:#fff;background:#000a;padding:0.3vw 1.2vw;border-radius:1vw;pointer-events:none;transition:opacity 1.5s'; document.body.appendChild(e); setTimeout(() => { e.style.opacity = '0'; }, 8000); setTimeout(() => e.remove(), 10000); }; x.send(); }
-if (window.api && window.api.testMode) window.__wr = { waitReset: () => { waitEv.next = 0; }, waitDbg: () => ({ standbyOn, coverKind, kinds: waitKinds(), fly: globe.isFlying(), mon: globe.monsterActive(), paused: isPaused(), likeWait, titleWait, editing, warmMode, state: round.state, opt: opts.x.waitEvents, last: waitEv.last, next: Math.round(waitEv.next - performance.now()) }), standby: () => standby(), kontoAdd: (u, n, p) => kontoAdd(u, n, p), stats: () => globe.stats(), doom: k => doom(k), timeUp: () => timeUp(), round, acct, queue: () => queue.length, focus: () => focusId, summon: k => summonMonster(k, null), handleMessage, scores: () => scores, bonus: () => duelBonus };      // (only in test copies: lets the tests feed the game)
+if (window.api && window.api.testMode) window.__wr = { waitReset: () => { waitEv.next = 0; }, testTour: () => idleTour(), testCountryMode: () => ({ allowed: botCountryShouldSpeak(), gap: botCountryGap(opts.x) }), testMonHint: on => hud.monHint(on ? [{gift:'🐕',emoji:'👾'}] : null), testCountryVoice: () => ({ token: countryVoiceToken, shown: countryVoiceShown, id: countryVoiceId, voiceBusy }), testTourInfo: () => ({ busy, touring, queued: queue.length, focusId, tourScoreId }), waitDbg: () => ({ standbyOn, coverKind, kinds: waitKinds(), fly: globe.isFlying(), mon: globe.monsterActive(), paused: isPaused(), likeWait, titleWait, editing, warmMode, state: round.state, opt: opts.x.waitEvents, last: waitEv.last, next: Math.round(waitEv.next - performance.now()) }), standby: () => standby(), kontoAdd: (u, n, p) => kontoAdd(u, n, p), stats: () => globe.stats(), doom: k => doom(k), frostTest: fire => { window.__frostCues = []; return globe.monster('frost', fire ? 'fire' : 'charge', n => { window.__frostCues.push(n); sfx(n); }); }, timeUp: () => timeUp(), round, acct, queue: () => queue.length, focus: () => focusId, summon: k => summonMonster(k, null), handleMessage, scores: () => scores, bonus: () => duelBonus };      // (only in test copies: lets the tests feed the game)
 let duelBonus = null, duelBonusCool = 0;      // the comeback bonus of the duel: { id, until }
 setInterval(() => { if (duelBonus && performance.now() > duelBonus.until) { duelBonus = null; rankDirty = true; } else if (duelBonus) rankDirty = true; }, 1000);
 const BOT_STATES = { aus: 'aus', write: 'schreiben', pause: 'Pause (kleine Ereignisse)', quiet: 'still: echte Zuschauer schreiben', brake: 'Bremse: Länder warten auf ihre Anzeige', low: 'still: genug Länder werden genannt', wait: 'Spiel wartet / Rundenstart', scope: 'aus: nicht im gewählten Einsatz (Live / Test)' };
 const bot = {
   order: [], pos: 0, last: -1, n: 0, sent: 0, nextAt: 0, cycleStart: 0, inPause: false, wave: null, waveAt: 0, lastReal: -1e9, realTimes: [], countryTimes: [], statAt: 0, live: false,
-  state: 'aus', log: [], t0: 0, lastTick: 0, secs: { write: 0, pause: 0, quiet: 0, brake: 0, low: 0, wait: 0, scope: 0 }, simSent: 0, simGifts: 0,
+  state: 'aus', log: [], t0: 0, lastTick: 0, secs: { write: 0, pause: 0, quiet: 0, brake: 0, low: 0, wait: 0, scope: 0 },
   noteReal() { const t = performance.now(); this.lastReal = t; this.realTimes.push(t); if (this.realTimes.length > 60) this.realTimes.shift(); },
   noteCountry() { const t = performance.now(); this.countryTimes.push(t); if (this.countryTimes.length > 400) this.countryTimes.shift(); },      // a country named by a real viewer (or the simulation)
   cpm() { const t = performance.now(); return this.countryTimes.filter(q => t - q < 60000).length; },
-  reset() { this.sent = 0; this.simSent = 0; this.simGifts = 0; for (const k of Object.keys(this.secs)) this.secs[k] = 0; this.log = []; this.t0 = performance.now(); this.countryTimes = []; },
+  reset() { this.sent = 0; for (const k of Object.keys(this.secs)) this.secs[k] = 0; this.log = []; this.t0 = performance.now(); this.countryTimes = []; },
   setState(s, now) { if (s === this.state) return; this.state = s; if (!this.t0) this.t0 = now; this.log.push(Math.round((now - this.t0) / 1000) + ' s: ' + BOT_STATES[s]); if (this.log.length > 14) this.log.shift(); },
   next() {      // all 100 take turns in a mixed order; when all are through, the next mixed round starts (the same bot never writes twice in a row)
     if (this.pos >= this.order.length) {
@@ -585,10 +664,11 @@ const bot = {
     return best;
   },
   send(text, idx = this.next()) { this.lastText = text; handleMessage({ id: 'bot' + (++this.n), user: BOT_NAMES[idx], uid: 'bot-' + idx, text, avatar: BOT_AVATARS[idx % BOT_AVATARS.length], demo: true, bot: true }); this.sent++; },
-  allowedHere() { const sc = opts.x.botScope || 'always'; return sc === 'always' || (sc === 'live' && this.live) || (sc === 'test' && !!opts.x.simOn); },      // "live" = a real TikTok LIVE is connected, "test" = the viewer simulation runs
+  allowedHere() { const sc = opts.x.botScope || 'always'; return sc !== 'live' || this.live; },      // "live" = a real TikTok LIVE is connected, "test" = the viewer simulation runs
   tick() {
     const x = opts.x, now = performance.now(), dt = this.lastTick ? Math.min(1, (now - this.lastTick) / 1000) : 0.25; this.lastTick = now;
-    if (now - this.statAt > 1000) { this.statAt = now; api.ctl({ type: 'botStat', on: !!x.botsOn, sent: this.sent, simSent: this.simSent, simGifts: this.simGifts, cpm: this.cpm(), state: BOT_STATES[this.state], secs: this.secs, log: this.log, simOn: !!x.simOn }); }
+    if (now - this.statAt > 1000) { this.statAt = now; api.ctl({ type: 'botStat', on: !!x.botsOn, sent: this.sent, cpm: this.cpm(), state: BOT_STATES[this.state], secs: this.secs, log: this.log }); }
+    if (benchmark.active || benchmark.finishing) return;
     if (!x.botsOn) { this.state = 'aus'; return; }
     const stay = s => { this.setState(s, now); if (this.secs[s] !== undefined) this.secs[s] += dt; };
     if (!this.allowedHere()) { stay('scope'); return; }
@@ -622,57 +702,13 @@ const bot = {
 };
 setInterval(() => { try { bot.tick(); } catch (e) { console.error(e); } }, 250);
 
-// ---- viewer simulation ("super bots"): invented viewers who behave like real ones (for tests): irregular timing, a trending country, short codes, typos, repeats, chatter, MON and gifts of different prices ----
-const SIM_GIFTS = [['Rose', 1, 35], ['TikTok', 1, 15], ['Heart', 1, 12], ['Finger Heart', 5, 12], ['Perfume', 20, 8], ['Doughnut', 30, 6], ['Hand Heart', 100, 5], ['Corgi', 299, 2.5], ['Money Gun', 500, 1.5], ['Swan', 699, 1]];
-const SIM_CHAT = ['hello', 'lol', 'first!', '\u{1F525}\u{1F525}', 'nice', 'wow', 'where is my country', 'haha', 'gg', 'hi from Germany'];
-const sim = { nextGift: 0, trend: [], trendAt: 0, last: new Map(), n: 0, viewersAt: 0, phaseT0: 0, wasOn: false,
-  name(i) { return BOT_NAMES[(i * 7 + 3) % BOT_NAMES.length]; },      // (the viewer simulation uses the 20 bots too)
-  rate(N) {      // messages per second of the whole crowd
-    const k = N / 20, p = opts.x.simPreset || 'low', now = performance.now();
-    if (p === 'empty') return 0; if (p === 'full') return Math.min(10, 1.8 * k); if (p === 'wave') { const ph = ((now - (this.phaseT0 || (this.phaseT0 = now))) / 1000) % 120; return ph < 60 ? Math.min(10, 1.8 * k) : 0; }
-    return 0.12 * k;      // "low": about one message every ten seconds for 20 viewers
-  },
-  text(i) {
-    const now = performance.now();
-    if (now - this.trendAt > 40000) { this.trendAt = now; this.trend = [0, 1, 2].map(() => bigPick()); }
-    const r = Math.random();
-    if (r < 0.05) return 'MON';
-    if (r < 0.15) return SIM_CHAT[Math.floor(Math.random() * SIM_CHAT.length)];
-    let c = this.last.has(i) && Math.random() < 0.15 ? this.last.get(i) : Math.random() < 0.4 ? this.trend[Math.floor(Math.random() * 3)] : bigPick();
-    if (!c) return 'hello';
-    this.last.set(i, c);
-    const f = Math.random();
-    if (f < 0.15 && c.iso3) return c.iso3.toLowerCase();      // short code
-    if (f < 0.25) return c.name.toLowerCase();
-    if (f < 0.30 && c.name.length > 4) return c.name.slice(0, 2) + c.name.slice(3);      // a typo
-    return c.name;
-  },
-  tick() {
-    const x = opts.x;
-    if (!x.simOn) { if (this.wasOn) { this.wasOn = false; api.simViewers(0); } return; }
-    this.wasOn = true; const now = performance.now(), N = Math.min(100, Math.max(1, +x.simViewers || 20));
-    if (now - this.viewersAt > 2000) { this.viewersAt = now; api.simViewers(Math.round(N * (0.9 + Math.random() * 0.2))); }
-    if (!globe || isPaused() || editing || warmMode || likeWait || titleWait || round.state !== 'play' || round.doomed) return;
-    const rate = this.rate(N);
-    if (rate > 0 && Math.random() < rate * 0.25) for (let k = 0, m = Math.random() < 0.2 ? 2 : 1; k < m; k++) {      // sometimes two at once (a burst)
-      const i = Math.floor(Math.random() * N);
-      handleMessage({ id: 'sim' + (++this.n), user: this.name(i), uid: 'sim-' + i, text: this.text(i), avatar: BOT_AVATARS[(i * 3 + 1) % BOT_AVATARS.length], sim: true }); bot.simSent++;
-    }
-    if (x.simGifts !== false && rate > 0 && now > this.nextGift) {
-      this.nextGift = now + (12000 + Math.random() * 26000) / Math.max(0.5, Math.sqrt(N / 20));
-      let r = Math.random() * SIM_GIFTS.reduce((a, g) => a + g[2], 0), g = SIM_GIFTS[0]; for (const q of SIM_GIFTS) { r -= q[2]; if (r <= 0) { g = q; break; } }
-      const i = Math.floor(Math.random() * N); api.testGift({ sim: true, user: this.name(i), gift: g[0], diamonds: g[1], count: g[1] <= 5 && Math.random() < 0.35 ? 2 + Math.floor(Math.random() * 12) : 1 }); bot.simGifts++;
-    }
-  }
-};
-setInterval(() => { try { sim.tick(); } catch (e) { console.error(e); } }, 250);
 
 // ---- rounds ----
 function startRound(forceLets) {
   standbyOn = false; hud.setSpecial(false); clearTimeout(specT); if (hud) hud.rankBig(false); roseQ = 0;
   const fromResults = round.state === 'results' || forceLets === true; if (hitFx) hitFx.reloadExtras();      // (forceLets: after the wait for likes the round starts like after a result screen, with "LET'S GO")
   hud.hideTimerBox(false); round.lastRound = false;
-  roundSeq++; try { localStorage.setItem('roundSeq', String(roundSeq)); } catch { /* storage not available */ }
+  if (!benchmark.active) roundSeq++; try { if (!benchmark.active) localStorage.setItem('roundSeq', String(roundSeq)); } catch { /* storage not available */ }
   histBegin(); histEv({ k: 'roundStart', no: roundSeq });
   scores.clear(); users.clear(); kontoRound.clear(); flushQueue(); hud.setHint('type');
   // after a result screen: everything leaves with an animation and "LET'S GO!" starts the round
@@ -692,7 +728,8 @@ function startRound(forceLets) {
   const titleHold = !likeGate && showTitle && !(window.api && window.api.testMode); titleHoldSec = titleSec;
   if (showTitle || likeGate) showCover('title', (likeGate || titleHold) ? 0 : titleSec, roundsRun === 1);      // (the very first one without fading in)
   const hold = (likeGate || titleHold) ? 0 : Math.max(opts.flags.howTo ? HOLD_MS : 0, showTitle ? titleSec * 1000 + 600 : 0);
-  round.state = 'play'; round.endsAt = performance.now() + hold + opts.roundSec * 1000; round.lastTick = -1;
+  monGiftOverlayDone = false; clearTimeout(monHintOff);
+  round.durationSec = opts.roundSec; round.state = 'play'; round.endsAt = performance.now() + hold + round.durationSec * 1000; round.lastTick = -1;
   round.startedAt = performance.now(); round.msgs = 0; round.realMsgs = 0;
   round.double = false; round.leader = null; fx.leader = null; round.wheelDoom = false; hud.setDouble(false); hud.setDuel(); combo = { id: null, uids: new Set() };
   if (opts.flags.monReset) { mon.n = 0; mon.seen.clear(); mon.who.clear(); } monShow();
@@ -702,7 +739,7 @@ function startRound(forceLets) {
   // countries typed by gift givers during the result screen come first
   const kept = carry; carry = []; gifters.clear();
   for (const m of kept) handleMessage(m, true);
-  api.statsRoundStart();
+  if (!benchmark.active) api.statsRoundStart();
   api.ctl({ type: 'roundStarted' });
   applyHeaderFx(opts.headerFx === 'round');
 }
@@ -768,14 +805,17 @@ function results() {
   stars = new Set(opts.flags.podium ? best.map(e => e[0]) : []);
   const podium = opts.flags.podium ? best.map(([k, u]) => ({ name: String(u.name).slice(0, Math.max(1, +opts.x.nameLenPodium || 8)), avatar: u.avatar, pts: u.pts, acct: roseBank.get(k) || roseBank.get('n:' + u.name) || 0 })) : null;      // acct: the unused gift points (account) of this player
 
-  return { konto: kontoResults(), nameLen: Math.max(1, +opts.x.nameLenPodium || 8), winner: w ? { id: w.c.id, name: w.c.name, iso2: w.c.iso2, capital: String(w.c.capital || '').replace(/\s+/g, ' '), pts: w.pts, players: w.pl.size, winsToday: winsToday(w.c.id)[w.c.id] } : null, users: top, countries, podium };
+  const winnerTop = w ? [...users.entries()].filter(([k, u]) => w.pl.has(k) && (u.by.get(w.c.id) || 0) > 0)
+    .sort((a, b) => b[1].by.get(w.c.id) - a[1].by.get(w.c.id))
+    .slice(0, 5).map(([, u]) => ({ name: u.name, avatar: u.avatar, pts: u.by.get(w.c.id) })) : [];
+  return { konto: kontoResults(), nameLen: Math.max(1, +opts.x.nameLenPodium || 8), winner: w ? { id: w.c.id, name: w.c.name, iso2: w.c.iso2, capital: String(w.c.capital || '').replace(/\s+/g, ' '), pts: w.pts, players: w.pl.size, winsToday: winsToday(w.c.id)[w.c.id], top: winnerTop } : null, users: top, countries, podium };
 }
 /** the clock has run out: "GAME OVER" stands on the screen for a moment, then the result screen comes */
 function timeUp() {
   if (round.state !== 'play') return;
   round.state = 'over'; flushQueue(); hud.setHint('stop');
   hud.setTimer(0); hud.setDouble(false);
-  hud.gameOver((x, y, col) => hitFx.pop(x, y, col, 9), opts.overOut);      // some of the ways the letters leave throw sparks
+  hud.gameOver((x, y, col) => hitFx.pop(x, y, col, 9), opts.overOut); if (opts.x.gameOverSound !== false) sfx('gameover');      // some of the ways the letters leave throw sparks
   sfx('lead');      // no second tremor here: the globe shakes only when it bursts
   const no = round.no;
   if (scores.size) { setTimeout(() => { if (round.state === 'over' && round.no === no) hud.rankBig(true, rankTopPlayers()); }, 900); setTimeout(() => { if (round.state === 'over' && round.no === no) endRound(); }, 4300); }      // (the list of top countries steps forward, big like the result table, and stands there for at least 3 s)
@@ -807,7 +847,7 @@ function endRound() {
     };
     setTimeout(go, 900);
   }
-  api.statsRoundEnd({ lengthSec: Math.round((performance.now() - round.startedAt) / 1000), players: users.size, messages: round.msgs, countries: scores.size,
+  if (!benchmark.active) api.statsRoundEnd({ lengthSec: Math.round((performance.now() - round.startedAt) / 1000), players: users.size, messages: round.msgs, countries: scores.size,
     realPlayers: [...users.values()].filter(u => u.real).length, realMessages: round.realMsgs,
     winner: res.winner ? res.winner.name : '', winnerPts: res.winner ? res.winner.pts : 0,
     playerIds: [...users.entries()].filter(([, u]) => u.real).map(([id]) => String(id)).slice(0, 3000),
@@ -854,10 +894,14 @@ async function start() {
     getExtraScale: n => hitFx.getScale(n),
     onExtraScale: (n, s, done) => { hitFx.setScale(n, s); if (isPaused()) hitFx.update(0); if (done) api.ctl({ type: 'extraScaleChanged', name: n, scale: Math.round(s * 100) }); },
     onExtra: name => api.ctl({ type: 'pickExtra', name }),
+    onSettings: key => api.ctl({ type: 'layoutSettings', key: key === 'head' && round.state !== 'play' ? 'headStop' : key }),
     move3d(k) { if (k === 'trophy') { const t = trophyAt(); globe.moveTrophy(t.x, t.y, t.size); } else { const f = flagAt(); globe.moveFlag(f.x, f.y, f.w); } },
     changed: l => api.ctl({ type: 'layoutChanged', layout: l })
   });
   applyLook();
+  globe.setRenderScale(opts.x.renderScale);
+  updateSceneBands();
+  globe.setGolemSquash(opts.x.golemSquash);
   $('loading').remove();
   const loadMs = Math.round(performance.now() - t0);
   window.WR = {   // for tests
@@ -868,6 +912,7 @@ async function start() {
   startRound();
   setTimeout(() => globe.preloadFlags(), 6000);      // the flags of all countries are loaded quietly in the background
 
+  const hudClasses = $('hud').classList;
   let prev = performance.now();
   let frameErrs = 0, lastDraw = 0, slowMs = 0, fastMs = 0, lite = false;
   /** adaptive quality (optional): the frame rate stays under 40 for 3 seconds -> light mode (no clouds, no extra ground detail); over 55 for 10 seconds -> normal again */
@@ -888,8 +933,8 @@ async function start() {
       return;
     } else if (soundOnlyOn) { soundOnlyOn = false; if (soundOnlyNote) soundOnlyNote.style.display = 'none'; prev = performance.now(); lastDraw = 0; }
     const cap = +opts.x.fpsCap || 0, t = performance.now();
-    fpsTick(t);
     if (cap > 0 && t - lastDraw < 1000 / cap - 2) return;      // frame rate limit (phone version: saves power and gives the stream program room)
+    fpsTick(t);
     if (lastDraw) adaptive(t - lastDraw); lastDraw = t;
     try { frameBody(); } catch (e) { console.error(e); if (frameErrs++ < 3) api.ctl({ type: 'giftWarn', text: 'Interner Fehler im Spiel: ' + (e && e.message || e) + ' (' + String(e && e.stack || '').split(String.fromCharCode(10))[1] + ')' }); }
   }
@@ -904,27 +949,30 @@ async function start() {
     } else round.idleSince = 0;
     const dm = round.doomed && round.state !== 'results';
     if (dm !== lastDm) { lastDm = dm; if (!cleanMode) globe.setLabels(dm ? false : opts.labels); }      // the country names go away too while the globe is destroyed
-    $('hud').classList.toggle('doomed', dm);      // every destruction (wheel, monster, hero, station, cat): the texts go away
-    $('hud').classList.toggle('monster', dm && round.state === 'play');      // and everything but the thank-you banner (and GAME OVER) is hidden while it happens
+    if (hudClasses.contains('doomed') !== dm) hudClasses.toggle('doomed', dm);      // every destruction (wheel, monster, hero, station, cat): the texts go away
+    const monsterHud = dm && round.state === 'play';
+    if (hudClasses.contains('monster') !== monsterHud) hudClasses.toggle('monster', monsterHud);      // and everything but the thank-you banner (and GAME OVER) is hidden while it happens
     stats.frames++; stats.ms += dt * 1000; stats.worst = Math.max(stats.worst, dt * 1000);
     if (round.state === 'play') {
       if (likeWait) { round.endsAt += dt * 1000; round.holdUntil = now + 1500; }      // the title picture waits for likes: the round has not really started yet
       if (round.doomed) round.endsAt += dt * 1000;      // wheel, monster and globe explosion: the clock stands still, the round ends only with GAME OVER
       const left = (round.endsAt - now) / 1000;
-      hud.setTimer(Math.min(left, opts.roundSec));
+      hud.setTimer(Math.min(left, round.durationSec));
       const sec = Math.ceil(left);
       if (sec <= 10 && sec > 0 && sec !== round.lastTick) { round.lastTick = sec; sfx('tick'); }
       if (opts.headerFx === 'cycle' && now - fxChangedAt > 15000) applyHeaderFx(true);
       playExtras(now, left);
       if (left <= 0) timeUp();
       else if (focusId && !busy && !touring && now - lastActive > 6000) { focusId = null; globe.focus(null); globe.overview(); round.showAt = now + 3200; idleRef = now; }
-      else if (!focusId && !touring && !busy && !queue.length && !round.doomed && !editing && !warmMode && scores.size && left > 8 && now - Math.max(lastActive, idleRef, round.endsAt - opts.roundSec * 1000) > 10000) idleTour();      // nobody types for 10 seconds: the camera visits the countries of the ranking
+      else if (!focusId && !touring && !busy && !queue.length && !round.doomed && !editing && !warmMode && scores.size && left > 8 && now - Math.max(lastActive, idleRef, round.endsAt - round.durationSec * 1000) > 10000) idleTour();      // nobody types for 10 seconds: the camera visits the countries of the ranking
     } else if (round.state === 'results') {
-      const left = (round.resultsUntil - now) / 1000;
+      const left = benchmark.active ? Math.min(1, (round.resultsUntil - now) / 1000) : (round.resultsUntil - now) / 1000;
+      if (benchmark.active && !benchmark.resultAt) benchmark.resultAt = now;
+      if (benchmark.active && now - benchmark.resultAt >= 1000) { benchmark.resultAt = 0; startRound(); return; }
       if (!round.lastRound) hud.setNext(left);
       const sec = Math.ceil(left);      // the last five seconds are counted down in huge numbers
       if (!round.lastRound && sec <= 5 && sec >= 1 && sec !== round.lastTick) { round.lastTick = sec; hud.bigNumber(sec); sfx('tick'); }
-      if (left <= 0) { if (shouldEnd()) endGame(); else startRound(); }
+      if (left <= 0) { if (!benchmark.active && shouldEnd()) endGame(); else startRound(); }
     }
     if (round.double && round.state !== 'play' && !editing) { round.double = false; hud.setDouble(false); }      // (the sign only belongs to a running round)
     if (rankDirty && now - rankAt > 220 && round.state === 'play') drawRanking();
@@ -932,6 +980,7 @@ async function start() {
     { const mawOn = globe.monsterKind() === 'maw'; if (mawOn !== lastMawHide) { lastMawHide = mawOn; hitFx.setHidden(mawOn); } }      // the maw is always the top layer: nothing flies over its head
     hitFx.setSpeed(globe.monsterKind() === 'hero' ? globe.spinNow() : 0);      // the speed streaks while the hero makes the globe spin faster
     globe.update(dt);
+    drawTourScore();
     hitFx.update(dt);
     fx.update(now);
   }
@@ -1099,15 +1148,21 @@ let wheel = null;
 /** the black veil between the globe and the wheel: fades in / out softly (sec) */
 function black(on, sec) { const el = document.getElementById('blackout'); if (!el) return; el.style.transitionDuration = (sec || 0.9) + 's'; el.style.opacity = on ? '1' : '0'; }
 let wheelEntNo = -1;
-function startWheel(only = null, pick = null, test = false, bf = null, wx = null, zoom = null) {
-  if (!wheel || wheel.isBusy() || round.state !== 'play' || round.doomed) return;
-  let kinds = [...MONSTERS, 'hero', 'cat'].filter(k => (k === pick || (opts.flags[k] !== false && opts.flags['wh_' + k] !== false)) && WHEEL_ITEMS[k]);      // (wh_xxx: the switch of the DOOM tab: may the wheel choose it?)
-  if (kinds.length < 2) {      // fewer than two monsters switched on for the wheel: it would never start (and the MON counter would be used up for nothing), so all monsters that are allowed at all are taken
+const overlayWheelKinds = () => MONSTERS.filter(k => opts.flags[k] !== false && opts.flags['wh_' + k] !== false && WHEEL_ITEMS[k]);
+const overlayWheelReady = () => !!wheel && round.state === 'play' && !round.doomed && !wheel.isBusy() && !isPaused() && !editing && !warmMode && !standbyOn && !cleanMode && overlayWheelKinds().length > 0;
+let wheelBackgroundNo = 0, lastWheelBackground = '', removedEffects = new Set();
+function startWheel(only = null, pick = null, test = false, bf = null, wx = null, zoom = null, overlay = false) {
+  if (!wheel || wheel.isBusy() || round.doomed) return;
+  if (test && standbyOn && round.state === 'ended' && pick) { testShow(pick); return; }
+  if (round.state !== 'play') return;
+  if (overlay && !overlayWheelReady()) return;
+  let kinds = benchmark.active ? ['golem','kraken'] : overlay ? overlayWheelKinds() : [...MONSTERS, 'hero', 'cat'].filter(k => (k === pick || (opts.flags[k] !== false && opts.flags['wh_' + k] !== false)) && WHEEL_ITEMS[k]);      // (wh_xxx: the switch of the DOOM tab: may the wheel choose it?)
+  if (!overlay && kinds.length < 2) {      // fewer than two monsters switched on for the wheel: it would never start (and the MON counter would be used up for nothing), so all monsters that are allowed at all are taken
     kinds = [...MONSTERS, 'hero', 'cat'].filter(k => opts.flags[k] !== false && WHEEL_ITEMS[k]);
     if (kinds.length < 2) return;
   }
   // how the wheel appears: every switched-on extra is used; of the three entrances (falls, rolls, portal) one is picked. `only` = test of a single one
-  if (!only && opts.flags.wheelShow === false) {      // the wheel is switched off: the chosen monster (or a random one of the allowed ones) comes at once, without a wheel
+  if (!benchmark.active && !overlay && !only && opts.flags.wheelShow === false) {      // the wheel is switched off: the chosen monster (or a random one of the allowed ones) comes at once, without a wheel
     const kind = pick || kinds[Math.floor(Math.random() * kinds.length)]; hud.setMon(null);
     if (test) { testShow(kind); return; }
     const no0 = round.no; round.doomed = true; queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8);
@@ -1116,8 +1171,7 @@ function startWheel(only = null, pick = null, test = false, bf = null, wx = null
   const on = k => only ? only === k : opts.flags['wfx_' + k] !== false;
   const ALLE = ['drop', 'roll', 'portal', 'pop'], on2 = k => only ? only === k : k === 'pop' ? opts.flags.wfx_pop === true : opts.flags['wfx_' + k] !== false;      // pop (jumps up) is only used when it is switched on
   let ents = ALLE.filter(on2); if (!ents.length && !only) ents = ['drop', 'roll', 'portal'];      // (all switched off: the normal ones come)
-  if (!only && opts.flags.wfx_seq && ents.length > 1) ents = [ents[(wheelEntNo = (wheelEntNo + 1) % ents.length)]];      // one after the other instead of by chance
-  const fx = { zoomIcon: zoom ? zoom === 'on' : opts.flags.wfx_zoom !== false, dur: opts.x.wheelSpin, extras: wx ? [wx] : ['ring', 'stars', 'sparks', 'skulls', 'fireworks', 'nova', 'coins', 'pillars', 'rainbow'].filter(k => opts.flags['wx_' + k]), alarm: on('alarm'), spot: false, intro: true, entrance: ents.length ? ents[Math.floor(Math.random() * ents.length)] : 'pop' };
+  const fx = { zoomIcon: zoom ? zoom === 'on' : true, dur: opts.x.wheelSpin, extras: wx ? [wx] : ['ring', 'stars', 'sparks', 'skulls', 'fireworks', 'nova', 'coins', 'pillars', 'rainbow'].filter(k => opts.flags['wx_' + k]), alarm: on('alarm'), spot: false, intro: true, entrance: benchmark.active ? 'pop' : ents.length ? ents[Math.floor(Math.random() * ents.length)] : 'pop' };
   if (on('avatars')) {
     const FACES = ['\u{1F600}', '\u{1F60E}', '\u{1F929}', '\u{1F973}', '\u{1F47B}', '\u{1F984}', '\u{1F431}', '\u{1F436}', '\u{1F98A}', '\u{1F43C}', '\u{1F438}', '\u{1F435}'];
     const face = (u, i) => u.real || u.avatar ? { name: u.name, avatar: u.avatar } : { name: u.name, avatar: null, emoji: FACES[i % FACES.length] };      // only demo viewers and tests get invented faces
@@ -1128,7 +1182,12 @@ function startWheel(only = null, pick = null, test = false, bf = null, wx = null
   round.showAt = performance.now() + 1e9;      // no other show while the wheel is there
   round.doomed = true; holdDoom(9000); round.wheelDoom = !only && !test; focusId = null; globe.focus(null); globe.overview(0.8); queue.length = 0; hud.setMon(null);
   const no = round.no, win = pick && kinds.includes(pick) ? kinds.indexOf(pick) : Math.floor(Math.random() * kinds.length);
-  { const list = bf ? [bf] : [...BF_LIST.map(x => x[0]).filter(k => opts.flags['bf_' + k] === true), ...(opts.flags.bf_pkg !== false ? ['pkg'] : [])]; blackfx.start(list, { names: [...mon.who.values()].map(u => u.name).filter(Boolean).slice(0, 16), spin: +opts.x.wheelSpin || 5 }); }      // the effects on the black screen (settings: DOOM tab)
+  { let list = bf ? (removedEffects.has('bf_'+bf) ? [] : [bf]) : [...BF_LIST.map(x => x[0]).filter(k => !removedEffects.has('bf_'+k) && opts.flags['bf_' + k] === true), ...(opts.flags.bf_pkg !== false ? ['pkg'] : [])];
+    if (!bf && list.length > 1) {
+      if (opts.x.wheelBackgroundMode === 'sequence') { list = [list[wheelBackgroundNo++ % list.length]]; }
+      else { let choices = list.length > 1 ? list.filter(x => x !== lastWheelBackground) : list; const selected = choices[Math.floor(Math.random() * choices.length)]; lastWheelBackground = selected; list = [selected]; }
+    }
+    blackfx.start(list, { names: [...mon.who.values()].map(u => u.name).filter(Boolean).slice(0, 16), spin: +opts.x.wheelSpin || 5, removed: [...removedEffects] }); }      // the effects on the black screen (settings: DOOM tab)
   black(true, 1.2);      // the picture fades to black for the wheel (for every wheel, so nobody can guess the monster); the icon of the winner fades it back in
   if (kinds[win] === 'maw') setTimeout(() => { if (round.no === no && round.doomed) globe.clearStage(true); }, 1900);      // the winner is the maw: while the screen is black, planes, satellites and the moon disappear
   const cue = name => { if (name === 'alarm') { sfx('charge'); globe.shake(0.02, 1.8); } else if (name === 'impact') { sfx('boom'); globe.shake(0.05, 0.6); } else if (name === 'portal') sfx('suck'); else if (name === 'fanfare') sfx('cheer'); else if (name === 'intro') { black(false, 1.4); blackfx.end(1.4); sfx('roar', 0.8); globe.shake(0.03, 0.8); } };
@@ -1202,9 +1261,10 @@ function runShow0(kind) {
 let showHoldUntil = 0;
 function testShow(kind) {
   const now = performance.now(); showHoldUntil = now + (SHOWS[kind] || 9000) + 5000; round.showAt = showHoldUntil + 3000;
-  focusId = null; globe.focus(null); globe.overview(0.8);
+  focusId = null; globe.focus(null); if (globe.isFlying() || globe.camHeight() < 5.8) globe.overview(0.8);
+  const no = round.no, startedInStandby = standbyOn;
   const t0 = now, go = () => {
-    if (round.state !== 'play' || round.doomed) return;
+    if (round.no !== no || round.doomed || (startedInStandby ? !standbyOn || round.state !== 'ended' : round.state !== 'play')) return;
     if ((!playingNow && !globe.isFlying() && globe.camHeight() > 5.8) || performance.now() - t0 > 12000) { if (!runShow(kind)) round.showAt = performance.now() + 400; } else setTimeout(go, 150);
   };
   setTimeout(go, 400);
@@ -1223,7 +1283,7 @@ function waitEventTick() {
   if (!waitEv.bag.some(k => pool.includes(k))) { waitEv.bag = [...pool]; for (let i = waitEv.bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [waitEv.bag[i], waitEv.bag[j]] = [waitEv.bag[j], waitEv.bag[i]]; } }
   const at = waitEv.bag.findIndex(k => pool.includes(k)), kind = waitEv.bag.splice(at, 1)[0];
   waitEv.last = kind; waitEv.next = now + 30000;      // (30 seconds from start to start; the longest event lasts less than 12 seconds)
-  focusId = null; globe.focus(null); globe.overview(0.8);
+  focusId = null; globe.focus(null); if (globe.isFlying() || globe.camHeight() < 5.8) globe.overview(0.8);
   whenOverview(() => { if (!standbyOn || round.state !== 'ended') return; if (!runShow(kind)) waitEv.next = performance.now() + 2000; }, 4000);
 }
 setInterval(() => { try { waitEventTick(); } catch (e) { console.error(e); } }, 500);
@@ -1290,7 +1350,7 @@ function shouldEnd() {
 }
 function endGame() {
   histEnd(); round.state = 'ended'; hud.hideResults(true); globe.setLeader(null); globe.hideTrophy(true); hud.setRanking([]); hud.setTimer(0); hud.hideTimerBox(true); hud.setHint('type');
-  hud.gameOver((x, y, col) => hitFx.pop(x, y, col, 9), opts.overOut); sfx('lead');      // GAME OVER once more, then the closing picture
+  hud.gameOver((x, y, col) => hitFx.pop(x, y, col, 9), opts.overOut); if (opts.x.gameOverSound !== false) sfx('gameover'); sfx('lead');      // GAME OVER once more, then the closing picture
   const no = round.no;
   setTimeout(() => { if (round.state === 'ended' && round.no === no) showCover('ending', Math.max(0, +opts.x.endSec || 0)); }, 3400);      // endSec 0 = the closing picture stays for good
 }
@@ -1302,7 +1362,7 @@ let skipTitleOnce = false, xoSeen = false;
 async function runWarmup(auto) {
   try { await runWarmupInner(auto); }
   catch (e) {
-    console.error(e); api.ctl({ type: 'giftWarn', text: 'Fehler im Optimierungs-Lauf: ' + (e && e.message || e) });
+    console.error(e); api.ctl({ type: 'giftWarn', text: 'Optimization failed: ' + (e && e.message || e) });
     if (warmMode) { warmMode = false; hud.warmPanel(null); hitFx.clear(); fx.clear(); if (auto) { hud.hideCover(); coverKind = ''; } globe.restore(); globe.overview(0.3); skipTitleOnce = !!auto; startRound(); api.ctl({ type: 'warmDone', ms: 0, auto: !!auto, error: true }); }
   }
 }
@@ -1311,16 +1371,16 @@ async function runWarmupInner(auto) {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   warmMode = true; fx.clear(); hitFx.clear(); queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.2);
   if (auto) await showCover('title', 0); else { hud.hideCover(); coverKind = ''; }
-  const STEPS = ['Shader vorbereiten', 'Flaggen laden', 'Kamera-FlÃ¼ge', 'Bilder und Symbole', 'Treffer-Effekte', 'Monster-Proben', 'GlÃ¼cksrad-Probe'];
+  const STEPS = ['Prepare shaders', 'Load flags', 'Camera flights', 'Images and icons', 'Hit effects', 'Monster previews', 'Wheel preview'];
   // the live display: always in the settings window (only the user sees it); in the game picture only for a run the user started by hand (never for the viewers at the automatic start)
   const lap = []; let lapStep = -1, lapT = t0, lastSay = -1, lastSayT = 0;      // how long each step took (shown in the settings: where did the time go?)
   const say = (step, detail, p) => { if (!alive()) return; if (step !== lapStep) { const now = performance.now(); if (lapStep >= 0) lap.push(STEPS[lapStep] + ' ' + ((now - lapT) / 1000).toFixed(1) + ' s'); lapStep = step; lapT = now; }
     // (not for every one of the 250 flags: each message makes the settings window redraw its list, that alone cost seconds)
     const nowT = performance.now(); if (step === lastSay && p < 99 && nowT - lastSayT < 160) return; lastSay = step; lastSayT = nowT; api.ctl({ type: 'warmProg', steps: STEPS, cur: step, detail, pct: p, ms: Math.round(performance.now() - t0), auto: !!auto }); if (!auto) hud.warmPanel(STEPS, step, detail, p, false); };
   const ovw = async () => { for (let k = 0; k < 150 && alive() && (globe.isFlying() || globe.camHeight() < 5.8); k++) await wait(40); };
-  say(0, 'Programme fÃ¼r Monster, Kampfstation und Explosion werden Ã¼bersetzt ...', 2); await wait(300);
+  say(0, 'Compiling monster and explosion shaders', 2); await wait(300);
   if (alive()) globe.warmShaders(); await wait(150);
-  say(1, 'Flaggen aller LÃ¤nder werden geladen ...', 6);
+  say(1, 'Loading country flags', 6);
   // the flags load while the camera tour runs (both took about 8 seconds, one after the other)
   let flagsDone = false; const flagsP = alive() ? globe.preloadFlagsNow((i, n) => { if (i === n) flagsDone = true; }) : Promise.resolve();
   // the 12 countries that won most rounds in the last 7 days (the stream's own favourites), filled up with well-known ones
@@ -1328,16 +1388,16 @@ async function runWarmupInner(auto) {
   const tour = [], all = [...byIso2.values()]; for (const n of names) { const c = all.find(x => x.name === n); if (c && !tour.includes(c)) tour.push(c); }
   for (const k of ['US', 'BR', 'DE', 'JP', 'AU', 'IN', 'EG', 'IS', 'MN', 'ZA', 'FR', 'NZ']) { const c = byIso2.get(k); if (c && tour.length < 12 && !tour.includes(c)) tour.push(c); }
   for (let i = 0; i < tour.length && alive() && !over(); i++) {      // a quick tour of close-ups: country, name, ground and light are used once
-    say(2, 'Flug nach ' + tour[i].name + '  (' + (i + 1) + ' von ' + tour.length + ')  Â· Flaggen laden nebenbei', 8 + 50 * i / tour.length);
+    say(2, 'Flying to ' + tour[i].name + ' (' + (i + 1) + ' of ' + tour.length + ')', 8 + 50 * i / tour.length);
     focusId = tour[i].id; globe.focus(tour[i].id); globe.flyTo(tour[i].id, 'country', 0.45); await wait(120);
     for (let k = 0; k < 120 && alive() && globe.isFlying(); k++) await wait(40);
     if (alive()) { globe.setPulseMode('pulse'); globe.pulse(tour[i].id, 0.02, 0.08); await wait(160); }
   }
   focusId = null; globe.focus(null); globe.overview(0.3);
-  if (!flagsDone && alive()) { say(2, 'Flaggen werden fertig geladen ...', 58); await flagsP; }
-  say(3, 'Eigene Bilder, Rad-Symbole, Titel- und Abschlussbild ...', 58);
+  if (!flagsDone && alive()) { say(2, 'Finishing flag loading', 58); await flagsP; }
+  say(3, 'Loading images, wheel icons and covers', 58);
   if (alive()) { hitFx.reloadExtras(); await loadWheelIcons(); await coverImage('title', true); await coverImage('ending', true); }
-  say(4, 'Treffer-Effekte werden einmal ausgelÃ¶st ...', 62);
+  say(4, 'Preparing hit effects', 62);
   if (alive() && tour[0]) { for (const k of HIT_EFFECTS) { if (!alive()) break; try { hitFx.play(k, tour[0].id); } catch (e) { /* next */ } await wait(60); } }
   hitFx.clear();
   // every monster destroys the globe once, in fast motion (the pictures behind it are used once, so nothing has to be prepared later)
@@ -1345,21 +1405,21 @@ async function runWarmupInner(auto) {
   for (const k of [...MONSTERS, 'hero']) {
     if (!alive() || over()) break;
     const monT = performance.now();
-    say(5, 'Monster-Probe: ' + ({ kraken: 'Auge mit Tentakeln', golem: 'Golem', worm: 'Riesenwurm', maw: 'Schlund', frost: 'Frost-Kristallwesen', meteor: 'Meteor', station: 'Kampfstation (Death Star)', hero: 'Superheld' }[k] || k), 66 + 26 * ([...MONSTERS, 'hero'].indexOf(k)) / (MONSTERS.length + 1));
+    say(5, 'Monster preview: ' + k, 66 + 26 * ([...MONSTERS, 'hero'].indexOf(k)) / (MONSTERS.length + 1));
     await ovw(); if (!alive()) break;
     const tOvw = performance.now() - monT;
     let started = true; globe.setMawLead(opts.x.mawLead ?? 0.4); if (k === 'hero') globe.hero(true); else started = globe.monster(k, 'fire', () => {});
     if (started === false) continue;
     const tm = performance.now(); let tSim = 0;
     let after = -1;      // (when the globe has burst, a few more steps follow, then the run goes on: the globe is put together again by rebuild)
-    for (let n = 0; n < 500 && alive() && performance.now() - tm < 7000; n++) { for (let j = 0; j < 12; j++) globe.update(0.05); await wait(16); if (n > 3 && !globe.monsterActive() && !globe.exploding()) break; if (globe.exploding()) { if (after < 0) after = 0; if (++after > 6) break; } }
+    for (let n = 0; n < 500 && alive() && performance.now() - tm < 7000; n++) { for (let j = 0; j < 12; j++) globe.update(0.05, j === 11); await wait(16); if (n > 3 && !globe.monsterActive() && !globe.exploding()) break; if (globe.exploding()) { if (after < 0) after = 0; if (++after > 6) break; } }
     tSim = performance.now() - tm;
-    if (globe.rebuild()) for (let n = 0; n < 200 && alive() && globe.exploding(); n++) { for (let j = 0; j < 8; j++) globe.update(0.05); await wait(16); }
-    globe.restore(); globe.overview(0.01); hitFx.clear(); monLap.push(k + ' ' + ((performance.now() - monT) / 1000).toFixed(1) + ' s (Kamera ' + (tOvw / 1000).toFixed(1) + ', Szene ' + (tSim / 1000).toFixed(1) + ')');
+    if (globe.rebuild()) for (let n = 0; n < 200 && alive() && globe.exploding(); n++) { for (let j = 0; j < 8; j++) globe.update(0.05, j === 7); await wait(16); }
+    globe.restore(); globe.overview(0.01); hitFx.clear(); monLap.push(k + ' ' + ((performance.now() - monT) / 1000).toFixed(1) + ' s (camera ' + (tOvw / 1000).toFixed(1) + ', scene ' + (tSim / 1000).toFixed(1) + ')');
   }
   // the wheel once, quick (its pictures are drawn once)
   if (alive() && !over() && wheel) {
-    say(6, 'Das GlÃ¼cksrad dreht einmal', 94);
+    say(6, 'Spinning the wheel', 94);
     const kinds = [...MONSTERS, 'hero', 'cat'].filter(k => WHEEL_ITEMS[k]);
     try { wheel.spin(kinds, 0, { onTick() {}, onStop() {}, onGone() {}, onCue() {} }, { dur: 2, entrance: 'pop', alarm: false, extras: [], avatars: null, intro: true }); } catch (e) { /* only a rehearsal */ }
     for (let k = 0; k < 400 && alive() && wheel.isBusy() && !over() && k < 85; k++) await wait(40);      // (once the winner is announced, everything has been drawn: the rest of the roll-out is not needed)
@@ -1368,7 +1428,7 @@ async function runWarmupInner(auto) {
   globe.overview(0.3);
   const ok = alive(), secs = ((performance.now() - t0) / 1000).toFixed(1);
   hitFx.clear(); fx.clear();
-  if (ok) { say(STEPS.length, 'Fertig nach ' + secs + ' Sekunden', 100); if (!auto) await wait(1400); }
+  if (ok) { say(STEPS.length, 'Completed in ' + secs + ' seconds', 100); if (!auto) await wait(1400); }
   hud.warmPanel(null); warmMode = false;
   if (auto) { hud.hideCover(); coverKind = ''; }
   if (ok && auto && !(window.api && window.api.testMode)) { skipTitleOnce = true; standby(); api.ctl({ type: 'warmDone', ms: Math.round(performance.now() - t0), auto: !!auto, secs: +secs, laps: lap, mons: monLap, cut: over() }); }      // (auto start is off: after the optimisation run the game waits for the first country name)
@@ -1410,7 +1470,7 @@ function doom(kind = 'station') {
   const afterBoom = () => {      // the globe bursts: GAME OVER stands there for about two seconds, after doomSec seconds the globe puts itself together again and the result screen follows
     if (round.no !== no || round.state !== 'play') return;
     round.state = 'over'; flushQueue(); hud.setHint('stop'); hud.setTimer(0); hud.setDouble(false); hud.setMon(null); clearTimeout(monHintT); hud.monHint(null); roseQ = 0;
-    hud.gameOver((x, y, col) => hitFx.pop(x, y, col, 9), opts.overOut); sfx('lead');
+    hud.gameOver((x, y, col) => hitFx.pop(x, y, col, 9), opts.overOut); if (opts.x.gameOverSound !== false) sfx('gameover'); sfx('lead');
     if (scores.size === 0) { setTimeout(() => { if (round.no === no && round.state === 'over') startRound(); }, 5000); return; }      // nobody scored: no ranking and no podium, the next game starts 5 seconds after the burst (the pieces fly together again in startRound)
     setTimeout(() => { if (round.no === no && round.state === 'over') hud.rankBig(true, rankTopPlayers()); }, 1200);      // the list of top countries steps forward, big like the result table
     setTimeout(() => {
@@ -1454,26 +1514,75 @@ function doom(kind = 'station') {
 function playExtras(now, left) {
   const f = opts.flags;
   // the last 30 seconds count double (short test rounds: the last 15 seconds)
-  const span = opts.roundSec >= 60 ? 30 : opts.roundSec >= 30 ? 15 : 0;
+  const span = round.durationSec >= 60 ? 30 : round.durationSec >= 30 ? 15 : 0;
   if (f.lastMinute && span && left <= span && left > 1 && !round.double) {
     round.double = true; hud.setDouble(true); sfx('lead');
     hud.banner({ kind: 'double', text: 'FINAL ' + span + ' SECONDS!', big: 'DOUBLE POINTS', ms: 4500 });
   }
   // in every round another destroyer has its turn (of those switched on)
   const dk = ['hero', ...MONSTERS].filter(k => f[k]), dkind = dk[round.no % (dk.length || 1)], dat = dkind === 'hero' ? 6.9 : dkind === 'station' ? 7.6 : dkind === 'maw' ? 8.2 : dkind === 'worm' ? 7.6 : MONSTERS.includes(dkind) ? 6.8 : 5.2;
-  if (dkind && !round.doomed && round.msgs === 0 && left <= dat && left > dat - 1.2 && opts.roundSec >= 20) { doom(dkind); return; }
+  if (dkind && !round.doomed && round.msgs === 0 && left <= dat && left > dat - 1.2 && round.durationSec >= 20) { doom(dkind); return; }
   // the whole globe is in view and nobody is typing: show something
   if (!round.doomed && !focusId && !busy && !queue.length && now > round.showAt && now > round.holdUntil - 2500 && left > 12 && !globe.isFlying()) nextShow(now);
 }
+function startBenchmark(small, testSeconds) {
+  if (benchmark.active || benchmark.finishing || perf.on || bot.live || !globe || editing || warmMode) {
+    api.ctl({type:'benchStatus', active:false, error:'Test nicht gestartet. Bitte LIVE-Verbindung, laufende Messung oder Bearbeitungsmodus zuerst beenden.'});
+    return;
+  }
+  histEnd();
+  benchmark.previousGate = gateArmed;
+  benchmark.active = true; benchmark.small = !!small; benchmark.testFast = !!window.api.testMode && Number(testSeconds) > 0;
+  benchmark.deadline = Date.now() + (benchmark.testFast ? Math.min(180, Math.max(10, Number(testSeconds))) * 1000 : 180000);
+  benchmark.nextBot = Date.now() + 6000; benchmark.botIndex = 0; benchmark.roundNo = 0; benchmark.wheelDone = false; benchmark.resultAt = 0;
+  gateArmed = false; likeWait = false; titleWait = false; setPaused(false); skipTitleOnce = true;
+  if (coverKind) { hud.hideCover(); coverKind = ''; }
+  updateSceneBands(); perfStart(); startRound(true);
+  api.ctl({type:'benchStatus', active:true, remaining:Math.ceil((benchmark.deadline - Date.now()) / 1000)});
+  benchmark.timer = setInterval(benchmarkTick, 250);
+}
+function benchmarkTick() {
+  if (!benchmark.active) return;
+  const now = Date.now(), remaining = Math.max(0, Math.ceil((benchmark.deadline - now) / 1000));
+  if (remaining <= 0 || bot.live) { finishBenchmark(!!bot.live); return; }
+  if (round.no !== benchmark.roundNo && round.state === 'play') {
+    benchmark.roundNo = round.no; benchmark.wheelDone = false; benchmark.wheelAt = now + (benchmark.testFast ? 6000 : 30000); benchmark.nextBot = now + 5500;
+    round.endsAt = performance.now() + 180000; round.durationSec = 180; round.showAt = performance.now() + 1e9;
+  }
+  if (round.state === 'play' && !round.doomed && !benchmark.wheelDone && now >= benchmark.wheelAt) {
+    benchmark.wheelDone = true; startWheel(null, 'golem', false, 'pkg', 'ring', 'on');
+  }
+  if (round.state === 'play' && !round.doomed && now >= benchmark.nextBot && performance.now() >= round.holdUntil) {
+    const countries = ['Germany','Japan','Brazil','France','India','Canada','Australia','Italy','Mexico','Spain'];
+    const i = benchmark.botIndex++; bot.send(countries[i % countries.length], i % BOT_NAMES.length); benchmark.nextBot = now + 1000;
+  }
+  if (benchmark.lastRemaining !== remaining) { benchmark.lastRemaining = remaining; api.ctl({type:'benchStatus', active:true, remaining}); }
+}
+function finishBenchmark(interrupted) {
+  clearInterval(benchmark.timer); benchmark.timer = null;
+  benchmark.active = false; benchmark.finishing = true; gateArmed = benchmark.previousGate;
+  if (perf.on) { api.ctl({type:'perfReport', text:perfText(performance.now()), fresh:!!perf.fresh, final:true}); perf.on = false; perf.fresh = false; }
+  round.no++; wheel.clear(); blackfx.off(); black(false, 0.1); globe.clearStage(false); globe.restore(); flushQueue(); fx.clear(); hitFx.clear();
+  round.doomed = false; round.state = 'ended'; updateSceneBands();
+  hud.gameOver((x,y,col) => hitFx.pop(x,y,col,9), opts.overOut); if (opts.x.gameOverSound !== false) sfx('gameover');
+  api.ctl({type:'benchStatus', active:false, finished:true, error:interrupted ? 'Vergleichstest wegen LIVE-Verbindung beendet; Bericht wurde gespeichert.' : ''});
+  setTimeout(() => { benchmark.finishing = false; standby(); }, 3000);
+}
+
 api.onCtl(m => {
   if (cleanMode && ['show', 'doom', 'monAdd', 'monReset', 'wheel', 'wheelTest', 'testShow', 'gift'].includes(m.type)) return;      // the clean globe view: no actions from outside
-  if (m.type === 'command') handleMessage(m);
-  else if (m.type === 'voiceMark') { if (m.kind === 'trigger') sfx('tick'); }      // (test of the speech output: the bot has just written)
-  else if (m.type === 'voice') {      // speech output: a country name always goes first (a greeting waits); only the newest country name is kept, one that has waited too long is skipped
-    if (m.kind === 'country') { for (let i = voiceQ.length - 1; i >= 0; i--) if (voiceQ[i].kind === 'country') voiceQ.splice(i, 1); m.at = performance.now(); voiceQ.unshift(m); }
+  if (m.type === 'benchStart') startBenchmark(m.small, m.testSeconds);
+  else if (m.type === 'command') handleMessage(m);
+  else if (m.type === 'voiceMark') { if (opts.x.botsOn && m.kind === 'trigger') sfx('tick'); }      // (test of the speech output: the bot has just written)
+  else if (m.type === 'voice') {
+    if (!opts.x.botsOn && m.kind in botVoiceQueues) return;
+    if ((m.kind === 'country' || m.kind === 'botCountry') && (!countryVoiceShown || focusId !== countryVoiceId || round.state !== 'play' || round.doomed || m.countryToken !== countryVoiceToken || isPaused())) return;
+    if (m.kind === 'botCountry') { const gap = botCountryGap(opts.x); if (botVoiceEnd.botCountry && performance.now() - botVoiceEnd.botCountry < gap) return; botVoiceQueues.botCountry.length = 0; botVoiceQueues.botCountry.push(m); }
+    else if (m.kind in botVoiceQueues) { botVoiceQueues[m.kind].push(m); }
+    else if (m.kind === 'country') { for (let i = voiceQ.length - 1; i >= 0; i--) if (voiceQ[i].kind === 'country') voiceQ.splice(i, 1); m.at = performance.now(); voiceQ.unshift(m); }
     else { voiceQ.push(m); if (voiceQ.length > 6) voiceQ.shift(); }
-    if (!voiceBusy) { voiceBusy = true; (async () => { while (voiceQ.length) { const v = voiceQ.shift(); if (v.kind === 'country' && performance.now() - v.at > 4000) continue; if (v.mark && v.mark.ticks) { for (let k = 0; k < v.mark.ticks; k++) { sfx('tick'); await sleep(240); } await sleep(380); }      // (listening test: as many ticks as the number of the version)
- if (v.mark && v.mark.name) { if (opts.x.voiceBotsMark !== false) { try { hud.banner({ kind: 'event', small: 'NEW FOLLOWER (TEST)', text: v.mark.name, ms: 2600 }); } catch (e) { /* only decoration */ } } api.ctl({ type: 'voiceLog', kind: 'start', name: v.mark.name }); } await playPcm(v.pcm, v.rate, v.vol); } voiceBusy = false; })(); } }
+    pumpVoice();
+  }
   else if (m.type === 'music') setMusic(m.data, m.loop !== false, () => api.ctl({ type: 'musicEnded' }));
   else if (m.type === 'musicToggle') api.ctl({ type: 'musicState', on: toggleMusic() });
   else if (m.type === 'vol') setVolumes(m.music, m.sfx);
@@ -1503,21 +1612,35 @@ api.onCtl(m => {
     if (m.headerFx && m.headerFx !== opts.headerFx) { opts.headerFx = m.headerFx; applyHeaderFx(false); }
     if (globe) { refreshRest(); if (focusId) globe.flyTo(focusId, opts.cam); }
   }
+  else if (m.type === 'removedEffects') { removedEffects = new Set(Array.isArray(m.ids) ? m.ids.filter(x => typeof x === 'string') : []); }
+  else if (m.type === 'soundLevels') setSoundLevels(m.levels);
   else if (m.type === 'sound') setCustomSound(m.name, m.data);
   else if (m.type === 'sfxTest') sfx(m.name, 1);
   else if (m.type === 'picSound') setExtraSound(m.key, m.data);
   else if (m.type === 'picSoundMap') picSnd = m.map || {};
-  else if (m.type === 'pause') { if ((likeWait || titleWait) && !m.on) return; setPaused(m.on); if (layout && !editing) { if (m.on) layout.startLive(); else layout.stop(); } }      // the music plays on; while paused every visible text can be moved
+  else if (m.type === 'pause') { if ((likeWait || titleWait) && !m.on) return; if (m.on) { ++countryVoiceToken; countryVoiceShown = false; countryVoiceId = null; botVoiceQueues.botCountry.length = 0; for (let i=voiceQ.length-1;i>=0;i--) if (voiceQ[i].kind === 'country') voiceQ.splice(i,1); stopPcm('country'); stopPcm('botCountry'); } setPaused(m.on); if (!m.on) pumpVoice(); if (layout && !editing) { if (m.on) layout.startLive(); else layout.stop(); } }      // the music plays on; while paused every visible text can be moved
   else if (!globe) return;
   else if (m.type === 'layout') layout.set(m.layout || {});
   else if (m.type === 'layoutHidden') { lastHidden = m.hidden || {}; if (!previewing) layout.setHidden(lastHidden); }
   else if (m.type === 'reloadExtras') { if (hitFx && globe) { hitFx.reloadExtras(); loadWheelIcons(); globe.reloadSat && globe.reloadSat(); } }
   else if (m.type === 'liveEdit') { if (!editing) { if (m.on === false || (m.on == null && layout.isLive())) layout.stop(); else layout.startLive(); } }
-  else if (m.type === 'perf') { if (m.on && !perf.on) perfStart(); else if (!m.on && perf.on) { api.ctl({ type: 'perfReport', text: perfText(performance.now()), fresh: false }); perf.on = false; } }
+  else if (m.type === 'perf') { if (m.on && !perf.on) perfStart(); else if (!m.on && perf.on) { api.ctl({ type: 'perfReport', text: perfText(performance.now()), fresh: !!perf.fresh, final: true }); perf.fresh = false; perf.on = false; } }
   else if (m.type === 'cover') { if (m.kind === 'hide') { setCoverEdit(false); } else showCover(m.kind, m.kind === 'title' ? Math.max(1, +opts.x.titleSec || 6) : Math.max(0, +opts.x.endSec || 0)); }
   else if (m.type === 'coverEdit') setCoverEdit(m.on, m.kind);
   else if (m.type === 'warm') { if (m.on) runWarmup(); else if (warmMode) { warmToken++; warmMode = false; hud.warmPanel(null); hitFx.clear(); startRound(); api.ctl({ type: 'warmDone', ms: 0, cancelled: true }); } }
-  else if (m.type === 'xopts') { Object.assign(opts.x, m.o || {}); try { setKeepAlive(opts.x.keepAlive === true); } catch (e) { /* optional */ } if (!xoSeen) { xoSeen = true; if (opts.x.autoWarm && !warmMode && round.state === 'play') runWarmup(true); else if (gateArmed && opts.x.titleLikes === true && !(window.api && window.api.testMode)) restartGame(); }
+  else if (m.type === 'sceneBandImage') { if (m.side === 'top' || m.side === 'bottom') { sceneBandImages[m.side] = typeof m.url === 'string' && /^data:image\/(png|jpeg|webp);base64,/i.test(m.url) ? m.url : null; updateSceneBands(); } }
+  else if (m.type === 'customInfoImage') { customInfoImage = typeof m.url === 'string' && /^data:image\/(png|jpeg|webp);base64,/i.test(m.url) ? m.url : null; updateCustomInfo(); }
+  else if (m.type === 'xopts') { Object.assign(opts.x, m.o || {});
+    if (!opts.x.botsOn) {
+      for (const q of Object.values(botVoiceQueues)) q.length = 0;
+      for (let i = queue.length - 1; i >= 0; i--) if (queue[i].isBot) queue.splice(i, 1);
+      bot.wave = null;
+      stopPcm('bot');
+      stopPcm('botCountry');
+    }
+    updateSceneBands(); updateCustomInfo(); if (hud && hud.setDisplayText) hud.setDisplayText(opts.x); pumpVoice();
+    if (globe) globe.setGolemSquash(opts.x.golemSquash);
+    if (globe && globe.setRenderScale(opts.x.renderScale) && isPaused()) globe.update(0); try { setKeepAlive(opts.x.keepAlive === true); } catch (e) { /* optional */ } if (!xoSeen) { xoSeen = true; if (opts.x.autoWarm && !warmMode && round.state === 'play') runWarmup(true); else if (gateArmed && opts.x.titleLikes === true && !(window.api && window.api.testMode)) restartGame(); }
     if (titleWait) { titleHoldSec = Math.max(1, +opts.x.titleSec || 6); if (opts.x.titleOn === false) { titleWait = false; setPaused(false); hud.hideCover(); coverKind = ''; round.holdUntil = performance.now() + HOLD_MS; hud.howTo(); } }      // (the title picture is switched off in the settings: the first start did not know that yet)
     if (hud) { const key = ['rkStyle', 'rkX', 'rkY', 'rkZ', 'rkPersp', 'rkScale', 'rkSpin', 'rkSpinAxis', 'rkBgOn', 'rkBg1', 'rkBg2', 'rkBgA', 'rkFrameOn', 'rkFrameColor', 'rkFrameW', 'rkFrameGlow'].map(k => opts.x[k]).join('|'); if (key !== rkKey) { rkKey = key; hud.setRankStyle(opts.x); } }      // (the new version of the Top Countries list)
     { const r = document.documentElement.style, x = opts.x, n = (v, d) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v); r.setProperty('--abw', n(x.avRingW, 0.9) + 'vw'); r.setProperty('--ac', x.avRingColor || '#ff8a00'); r.setProperty('--ag', String(n(x.avRingGlow, 100) / 100)); }      // (ring round the profile picture)
@@ -1530,6 +1653,8 @@ api.onCtl(m => {
   else if (m.type === 'layoutEdit') setEditing(m.on, m.scene === 'results' || m.scene === 'events' ? m.scene : 'play', m.only);
   else if (editing) return;      // no new round etc. while the texts are being moved
   else if (m.type === 'newRound') startRound(standbyOn ? true : undefined);
+  else if (m.type === 'overlayFps') { overlayFpsOn = !!m.on; }
+  else if (m.type === 'overlayWheel') startWheel(null, null, false, null, null, null, true);
   else if (m.type === 'wheel') startWheel(m.fx && m.fx !== 'all' ? m.fx : null, m.pick || null, !!m.test, m.bf || null, m.wx || null, m.zoom || null);
   else if (m.type === 'monAdd') { if (m.full) monAdd(opts.mon.need); else monAdd(+m.n || 1); }
   else if (m.type === 'monReset') { mon.n = 0; mon.seen.clear(); monShow(); monSync(); }
@@ -1562,7 +1687,7 @@ api.onCtl(m => {
 setInterval(() => {
   const now = performance.now();
   api.ctl({
-    type: 'status', paused: isPaused(), level: currentLevel(), audio: audioState(), queue: queue.length, ready: !!globe, round: round.state === 'over' ? 'play' : round.state,
+    type: 'status', wheelReady: overlayWheelReady(), paused: isPaused(), level: currentLevel(), audio: audioState(), queue: queue.length, ready: !!globe, round: round.state === 'over' ? 'play' : round.state,
     left: round.state === 'play' ? (round.endsAt - now) / 1000 : round.state === 'results' ? (round.resultsUntil - now) / 1000 : 0,
     players: users.size, countries: scores.size, ms: frameMs, parts: hitFx ? hitFx.count() : 0
   });

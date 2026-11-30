@@ -175,7 +175,7 @@ function frame(now) {
 export const blackfx = {
   start(list, o = {}) {
     if (!cv) { cv = document.getElementById('bfx'); if (!cv) return; cx = cv.getContext('2d'); }
-    active = new Set(); pkg = false; for (const n of list || []) { if (n === 'pkg') { pkg = true; ['rays', 'warp', 'lights'].forEach(k => active.add(k)); } else if (FX[n]) active.add(n); }
+    active = new Set(); pkg = false; for (const n of list || []) { if (n === 'pkg') { pkg = true; ['rays', 'warp', 'lights'].filter(k => !(o.removed || []).includes('bf_' + k)).forEach(k => active.add(k)); } else if (FX[n]) active.add(n); }
     if (!active.size) return;
     names = o.names || []; spinDur = o.spin || 5; stoppedAt = -1; pegs = []; rings = []; stars = []; embers = []; floaters = []; bolts = []; flashA = 0; spinK = 0.5; rayAng = 0; chase = 0; nextBolt = 1.2;
     meteors = []; arcs = []; glit = null; tunnelPh = 0; size(); cv.style.transitionDuration = '0.9s'; cv.style.opacity = '1'; on = true; T0 = last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);

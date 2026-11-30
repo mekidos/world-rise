@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT – World Rise
 
-Stand: 22.11.2026, letzter Commit `cd18cc1` (Branch `main`, 176 Commits seit 16.11.2026), Build-Zähler `buildinfo.json` = 55.
+Stand: 23.11.2026, Basis für Build 73: 4607a60 auf main. Aktueller Paket- und Teststand in HANDOFF.md und BUILD_LOG.md.
 Kennzeichnung der Sicherheit: **[gemessen]** = wirklich ausgeführt/beobachtet, **[Code]** = aus dem Code gelesen, nicht ausgelöst, **[unbekannt]** = nicht prüfbar, **ANNAHME** / **OFFEN** = nicht belegt.
 
 ## Kurzbeschreibung

@@ -94,6 +94,8 @@ Stand: Commit `cd18cc1`, 22.11.2026. Sicherheit der Angaben: **[gemessen]**, **[
 - **Eingabe:** nur Chat (und Testfeld/Demo im Einstellungsfenster); ein Mausklick auf das Spielbild zählt als Like, solange das Titelbild auf Likes wartet. [Code]
 - **Ton:** `src/audio.js`, Effekt-Bus mit Begrenzer; Sprache läuft über den Effekte-Regler (Regler 0 = stumm, auch für die Stimme) [gemessen: Schnellstart-Prüfzeile]; „Spielrauschen“ (`keepAlive`, Standard aus) hält das Programm für LIVE Studio als Tonquelle sichtbar.
 
+- **Grafikschleife ab Build 68:** Ruhende Länder behalten ihren letzten Animationszustand. Höhenänderungen, Fokus, Blinken, Puls und Vergrößerung aktivieren die Berechnung wieder. Die lokalen Matrizen der festen Landteile bleiben erhalten, die Weltmatrizen werden bei Änderungen der Landgruppe oder des Globus (etwa beim Schütteln) nachgeführt. Die HUD-Klassen für Monster und Zerstörung werden nur bei Zustandsänderung gesetzt. Die optionale 3D-Auflösung 75 % (Build 70) ändert nur die Zeichenpuffer des Globus und der vorderen 3D-Ebene. Die CSS-Größe und das übrige HUD bleiben gleich.
+
 ## 8. Datenmodell (Dateien; keine Datenbank)
 Basis: `userDir(name)` in `main.js` = Programmordner (bei gepackter exe: zwei Ebenen über der exe, also der Projektordner; sonst `__dirname`; `WR_DATADIR` überschreibt). [Code, gemessen in Testkopie]
 | Pfad | Format/Inhalt |
@@ -136,3 +138,9 @@ Hauptprozess: `setInterval(applyOverride, 2000)`, `snapSoon` (1,5 s nach Speiche
 - Namen werden für die Stimme bereinigt (`cleanName`: nur lateinische Buchstaben, höchstens 20 Zeichen, Sperrliste `voiceBlock`).
 - Das Spiel ignoriert `ctl`-Nachrichten, bis `globe/hud/fx/hitFx` existieren; Einstellungen kommen nach „ready“ erneut.
 - Beschädigte Dateien: siehe `safefile.js` (Abschnitt 3).
+
+**Overlay ab Build 73:** Electron reicht das Ziehen auf der freien Leistenfläche als native Fensterbewegung an Windows weiter. Lampenbereich und Knöpfe sind davon ausgenommen. Der Doppelklick auf die Lampe klappt die Leiste ein oder aus. Der neue Befehl overlayWheel geht über den Hauptprozess direkt ans Spiel. Nur aktive Zerstörungsmonster können dabei gewählt werden.
+
+**Schnellsteuerung ab Build 76:** Ein separates, inhaltsgeschütztes Overlay-Fenster für die Rundendauer erhält Position und Auswahl über den Hauptprozess. Das Einstellungsfenster aktualisiert die vorhandene Rundendauer. Der Spielprozess speichert die Dauer der laufenden Runde separat. FPS-Nachrichten versorgen die Meldungsleiste, solange sie offen ist. Die Reihenfolge ihrer Knöpfe liegt als overlayOrder in config.json.
+
+**Golem-Effekt ab Build 77:** Ein zeitlich gedämpfter, kameraorientierter Stauchungs-Transform des gesamten globeRoot wird bei Golem-Landung und Schlägen mit dem bestehenden Wackeln kombiniert. Die Intensität wird über xopts.golemSquash gesteuert. Manuelle Show im Bereitschaftsmodus nutzt testShow mit Zustands- und Rundenschutz.

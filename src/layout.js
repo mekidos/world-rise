@@ -14,7 +14,8 @@ export const LAYOUT_ITEMS = [
   ['banner', '.bn', 'Einblendung (New Leader, Combo, Dank)', 'play'],
   ['fxName', '.fx-name', 'Ländername beim Anflug', 'play'],
   ['fxPill', '.fx-pill.country', 'Land-Schild mit Punkten', 'play'],
-  ['word', '.bg-word', "LET'S GO / GAME OVER", 'play'],
+  ['letsGo', '.bg-word.lets-go', "LET'S GO", 'play'],
+  ['gameOver', '.bg-word.over', 'GAME OVER', 'play'],
   ['bnCombo', '.bn.combo', 'Combo Breaker', 'events'],
   ['bnThanks', '.bn.thanks', 'Dank für Geschenke', 'events'],
   ['bnDouble', '.bn.double', 'Letzte 30 Sekunden', 'events'],
@@ -41,6 +42,7 @@ const CSS = `
   .lay-box.sel { border-style:solid; box-shadow:0 0 0 0.35vw #fff7, 0 0 1.6vw #38ff5e; }
   .lay-box:hover, .lay-box.drag { background:#38ff5e30; border-style:solid; }
   .lay-box b { position:absolute; left:0; top:-3.2vw; font:700 2vw "Segoe UI",sans-serif; color:#04170a; background:#38ff5e; padding:0.2vw 0.9vw; border-radius:0.5vw; white-space:nowrap; pointer-events:none; }
+  .lay-settings { position:absolute; right:-1vw; top:-1vw; width:2vw; height:2vw; border-radius:50%; background:#ffc83a; border:.25vw solid #312600; color:#312600; cursor:pointer; padding:0; z-index:2; }
   .lay-box i { position:absolute; right:-1.3vw; bottom:-1.3vw; width:2.6vw; height:2.6vw; background:#38ff5e; border:0.3vw solid #04170a; border-radius:50%; cursor:nwse-resize; }
   .lay-xbox { position:absolute; border:0.4vw solid #ff2d3d; border-radius:0.6vw; box-shadow:0 0 1.4vw #ff2d3d99; background:#ff2d3d14; cursor:pointer; box-sizing:border-box; }
   .lay-xbox i { position:absolute; right:-1.3vw; bottom:-1.3vw; width:2.6vw; height:2.6vw; background:#ff2d3d; border:0.3vw solid #2a0004; border-radius:50%; cursor:nwse-resize; }
@@ -93,7 +95,7 @@ export function createLayout(hud, o) {
     if (!edit) return;
     for (const [k, sel, , sc] of LAYOUT_ITEMS) {
       const box = edit.boxes[k], r = (edit.live ? !!sel || (o.has3d && o.has3d(k)) : sc === scene) && (!onlyKeys || onlyKeys.includes(k)) ? rectOf(k, sel) : null;
-      box.style.display = r ? '' : 'none';
+      box.style.display = r ? '' : 'none'; const settings = box.querySelector('.lay-settings'); if (settings) settings.style.display = edit.live ? '' : 'none';
       if (r) Object.assign(box.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
     }
     if (edit.live && o.extraBoxes) {      // special pictures (astronaut, cat, UFO ...): a red frame, double click = find it in the settings
@@ -131,6 +133,7 @@ export function createLayout(hud, o) {
     for (const [k, , name] of LAYOUT_ITEMS) {
       const box = document.createElement('div'); box.className = 'lay-box';
       box.innerHTML = '<b></b><i></i>'; box.firstChild.textContent = name;
+      const dot=document.createElement('button'); dot.type='button'; dot.className='lay-settings'; dot.title='Passende Einstellung öffnen'; dot.setAttribute('aria-label', 'Einstellungen für '+name); dot.textContent='•'; dot.addEventListener('pointerdown',e=>e.stopPropagation()); dot.addEventListener('dblclick',e=>e.stopPropagation()); dot.addEventListener('click',e=>{e.preventDefault();e.stopPropagation(); if(o.onSettings) o.onSettings(k);}); box.appendChild(dot);
       box.addEventListener('pointerdown', ev => {
         ev.preventDefault(); box.setPointerCapture(ev.pointerId); box.classList.add('drag'); selectBox(k);      // (the picked one can be moved on with the arrow keys)
         const H = hud.getBoundingClientRect(), v0 = { ...get(k) }, x0 = ev.clientX, y0 = ev.clientY, sizing = ev.target.tagName === 'I';

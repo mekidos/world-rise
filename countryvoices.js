@@ -1,0 +1,21 @@
+// Country voice variants: independent block in tab 1.
+(function () {
+  const list=document.getElementById('countryVoiceList'); if(!list || !window.api) return;
+  const $=id=>document.getElementById(id), op=(...args)=>api.voiceIntro(...args), search=$('countryVoiceSearch'), letter=$('countryVoiceLetter'), status=$('countryVoiceStatus');
+  let rows=[], working=false; const fresh=new Set(), pending=new Set(); let active="";
+  const text=(s,bad=false)=>{status.textContent=s;status.style.color=bad?'#ff8b94':'';};
+  const button=(label,title,fn)=>{const b=document.createElement('button');b.className='sec';b.type='button';b.textContent=label;b.title=title;b.style.padding='2px 8px';b.onclick=fn;return b;};
+  for(const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){const o=document.createElement('option');o.value=ch;o.textContent=ch;letter.appendChild(o);}
+  async function refresh(){const data=await op('countryList');if(!Array.isArray(data)){text('Länderliste konnte nicht geladen werden.',true);return;}rows=data.sort((a,b)=>a.name.localeCompare(b.name,'de',{sensitivity:'base'}));draw();}
+  function draw(){const q=search.value.trim().toLocaleLowerCase('de'), l=letter.value;list.replaceChildren();const filtered=rows.filter(r=>(!l||r.name.toLocaleUpperCase('de').startsWith(l))&&(!q||r.name.toLocaleLowerCase('de').includes(q)||r.id.toLocaleLowerCase('de').includes(q)));
+    text(filtered.length+' von '+rows.length+' Ländern · '+rows.filter(r=>r.chosen).length+' mit gewählter Aufnahme');
+    for(const r of filtered){const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:4px 0;border-bottom:1px solid #ffffff14';const name=document.createElement('b');name.textContent=r.name+' ('+r.id+')';name.style.cssText='flex:1;min-width:145px';row.appendChild(name);
+      for(let k=1;k<=3;k++){const wrap=document.createElement('span');wrap.style.cssText='display:inline-flex;align-items:center;gap:3px;border-radius:6px;padding:2px;'+(pending.has(r.id+'|'+k)?'outline:2px solid #ff9a1a;animation:voiceGenPulse .8s infinite alternate;':fresh.has(r.id+'|'+k)?'outline:2px solid #c36aff;':'');const pick=document.createElement('input');pick.type='radio';pick.name='country_'+r.id;pick.checked=r.chosen===k;pick.disabled=!r.ms[k-1];pick.title='Variante '+k+' im Spiel verwenden';pick.onchange=async()=>{const x=await op('countryChoose',r.id,k);if(!x?.ok)text(x?.msg||'Auswahl fehlgeschlagen',true);else await refresh();};const play=button('▶','Variante '+k+' anhören',async()=>{const x=await op('countryPlay',r.id,k);if(!x?.ok)text(x?.msg||'Abspielen fehlgeschlagen',true);});play.disabled=!r.ms[k-1];const gen=button(String(k),'Variante '+k+' erzeugen oder neu erzeugen',async()=>{const key=r.id+'|'+k;if(pending.has(key))return;pending.add(key);draw();text(r.name+': Variante '+k+' wartet oder wird erzeugt …');try{const x=await op('countryMake',r.id,k);pending.delete(key);if(!x?.ok)text(x?.msg||'Erzeugen fehlgeschlagen',true);else{fresh.add(key);await refresh();if(x.why)text('Erzeugt, aber prüfen: '+x.why,true);}}catch(e){pending.delete(key);text('Fehler: '+e.message,true)}finally{const note=status.textContent, bad=status.style.color;draw();if(bad){status.textContent=note;status.style.color=bad;}}});wrap.append(pick,play,gen);row.appendChild(wrap);}
+      list.appendChild(row);
+    }if(!filtered.length){const e=document.createElement('p');e.textContent='Kein Land gefunden.';list.appendChild(e);}}
+  search.addEventListener('input',draw);letter.addEventListener('change',draw);$('countryVoiceRefresh').onclick=refresh;
+  $('countryVoiceMissing').onclick=async()=>{if(working)return;working=true;text('Fehlende Varianten werden erzeugt …');try{const x=await op('countryMissing');await refresh();text(x?.ok?(x.cancelled?'Abgebrochen: ':'Fertig: ')+(x.made||0)+' Varianten erzeugt':x?.msg||'Erzeugen fehlgeschlagen',!x?.ok);}catch(e){text('Fehler: '+e.message,true)}finally{working=false;}};
+  $('countryVoiceCancel').onclick=()=>op('libCancel');
+  api.onVoiceLib(m=>{if(m.countryProgress)text('Erzeuge '+m.countryProgress.i+' / '+m.countryProgress.total+' · '+m.countryProgress.id+' · Variante '+m.countryProgress.k);});
+  refresh();
+})();

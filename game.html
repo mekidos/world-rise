@@ -8,6 +8,9 @@
   html, body { margin:0; height:100%; background:#05060f; overflow:hidden; }
   #stage { position:relative; width:100vw; height:100vh; }
   canvas#globe { display:block; width:100%; height:100%; }
+  .scene-band { position:absolute; left:0; width:100%; pointer-events:none; background:#000 center/cover no-repeat; }
+  #scene-band-top { top:0; }
+  #scene-band-bottom { bottom:0; }
   #front { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
   #blackout { position:absolute; inset:0; background:#000; opacity:0; pointer-events:none; transition:opacity 1.2s ease-in-out; }
   #bfx { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; opacity:0; transition:opacity .9s ease-in-out; }
@@ -18,6 +21,8 @@
 <body>
 <div id="stage">
   <canvas id="globe"></canvas>
+  <div id="scene-band-top" class="scene-band"></div>
+  <div id="scene-band-bottom" class="scene-band"></div>
   <div id="blackout"></div>
   <canvas id="bfx"></canvas>
   <div id="hud"></div>

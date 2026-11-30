@@ -1,14 +1,128 @@
 # CHANGELOG – World Rise
 
-Quelle: `git log` (176 Commits, 16.11.2026 bis 22.11.2026), Branch `main`. Neueste zuerst, nach Tagen gruppiert, mit Commit-Kürzel. Es gibt **keine Versionsnummern-Pflege**: `package.json` steht durchgehend auf `0.1.0`; sichtbar ist nur der Build-Zähler `buildinfo.json` (`tools/stamp.js`, zählt bei jedem `npm run pack`/`pack:next`), im Fenster als „Version N · gebaut TT.MM. HH:MM“. Der Zähler steht jetzt bei **55** (22.11. 22:53). Der Zähler ist nicht an Commits gekoppelt (nur der Commit `7c108bc` „Build 7“ nennt eine Nummer), die Historie der Nummern ist darum **lückenhaft/nicht rekonstruierbar**. Die Commit-Texte sind anfangs deutsch/englisch gemischt, ab 20.11. überwiegend englisch, ab 22.11. wieder deutsch.
+## 27.11.2026 · Build 106
 
-## Aktueller Zustand (Startpunkt)
-- **Letzter Commit:** `cd18cc1` (22.11.2026, „Pruefung: sicheres Schreiben …“), Arbeitsbaum zu Beginn der Dokumentation sauber und mit `origin/main` gleich (`git status -sb`).
-- **Build:** Zähler 55; `dist\WorldRise-win32-x64\WorldRise.exe` am 22.11. 22:54 gebaut [gemessen].
-- **Teststand:** keine automatischen Tests im Repository. Letzter Gesamtlauf in der Testkopie (22.11.): Chat, Geschenke, alle Sonderereignisse, Monster, Sprachbausteine (Ersatz-Server), Begrüßung, Layout, Rundenende → 0 Fehler in beiden Fenstern; Syntaxprüfung aller Dateien fehlerfrei [gemessen]. Nicht geprüft: echte Stimme, echte TikTok-Verbindung, Android (siehe KNOWN_ISSUES.md).
-- Prüfberichte: `pruefung/Pruefbericht-2026-11-19.md`, `pruefbericht/Pruefbericht_2026-11-22.md`, `…_Behebung.md`.
+Der Sprachtest speichert fertige Abschnitte. Nach einem Fehler kann die Erzeugung beim fehlenden Abschnitt fortgesetzt werden, auch nach einem Neustart.
+
+## 27.11.2026 · Build 105
+
+Längere Texte im Sprachtest werden in kurze Abschnitte aufgeteilt und nach vollständiger Erzeugung in der richtigen Reihenfolge abgespielt. Eine Anzeige zeigt den Fortschritt.
+
+## 27.11.2026 · Build 104
+
+In Tab 1 lassen sich eigene ganze Sätze eingeben und mit der eingestellten Stimme erzeugen, abspielen und erneut anhören.
+
+## 27.11.2026 · Build 103
+
+Zwei automatische dreiminütige FPS-Vergleichstests mit und ohne kleinere 3D-Zeichenfläche. Bots, Glücksrad und Golem laufen in einem festen Testablauf, anschließend wird der Bericht gespeichert und das Spiel kehrt in den Wartemodus zurück.
+
+## 26.11.2026 · Build 102
+
+Die Globusflächen bieten eine zuschaltbare kleinere 3D-Zeichenfläche. Die bisherige Darstellung bleibt auswählbar, sodass sich beide Varianten mit der FPS-Aufzeichnung vergleichen lassen.
+
+## 25.11.2026 · Build 101
+
+Im Block Bildrate (FPS) lässt sich eine Leistungsaufzeichnung starten und beenden. Der Bericht speichert die FPS je Sekunde und zeigt die Tätigkeiten bei Einbrüchen.
+
+## 25.11.2026 · Build 100
+
+Obere und untere Fläche am Globus getrennt einstellbar: Höhe, Farbe oder eigenes Bild sowie vertikale Globusverschiebung. Die 3D-Zeichnung wird auf den verbleibenden Bereich begrenzt.
+
+## 24.11.2026 · Build 99
+
+Bot-Spieler lassen sich oben im Zahnrad und mit BOT AN/AUS im Overlay schalten. Englische Optimierungsanzeige, automatische Verringerung der 3D-Auflösung bei langsamen Bildern, effizientere Monsterproben und direktere Wiedergabe gespeicherter Ländernamen.
+
+## 24.11.2026 – Build 97
+
+- Länder-Einleitungen zeigen ihre Häufigkeit für Punkte und für reine Kamerafahrten getrennt.
+- Die MON-Leiste blendet den Geschenk-/Monsterhinweis aus, ohne währenddessen erneut die Totenköpfe zu zeigen.
+- Der Sprachserver bleibt bei Auto-Start auch während einer Runde aktiv. Ein leiser Signalton beim Bereitwerden lässt sich unter Zahnrad ausschalten.
+- Mehrere Sprachvarianten lassen sich nacheinander zur Erzeugung vormerken; orange zeigt die laufende oder wartende Arbeit, lila den Abschluss.
+- Tab 1 bietet eine eigene dauerhafte Einblendung für Text und/oder Bild mit Größe, Farbe und Position.
+
+
+## 24.11.2026 – Build 96
+
+- Die Bot-Namensliste in Tab 1 bietet je drei Sprachvarianten zum Erzeugen, Anhören und Auswählen sowie Suche und alphabetischen Filter.
+- Für reine Kamerafahrten ohne neue Punkte lassen sich eigene Länder-Einleitungssätze auswählen. Die Bot-Punkteansage steht zunächst auf „Bei jedem Punkte-Land“.
+- GAME OVER bietet einen eigenen austauschbaren Ton direkt im Block der Einblendungen.
+
+
+## 24.11.2026 – Build 95
+
+- Aktive Länder-Einleitungen lassen sich nach Häufigkeit gewichten; ihr relativer Prozentanteil wird angezeigt.
+- Für Bot-Länderansagen kann zwischen einstellbarem Abstand und Ansage bei jedem Punkte-Land gewählt werden.
+
+
+## 24.11.2026 – Build 94
+
+- Bei automatischen Kamerafahrten zu Ländern erscheint deren aktueller Punktestand unter dem Namen.
+- Änderungen an eingesprochenen Satzbausteinen werden nach Bestätigung gespeichert; Abbrechen erhält die bisherigen Texte und Aufnahmen.
+- Beim automatischen Start des Sprachservers zeigt die Anzeige den Startvorgang und anschließend den tatsächlichen Serverstatus.
+
+
+## 24.11.2026 – Build 93
+
+- Das Eismonster erscheint mit Eisnebel und glitzernden Kristallen; der ausgewählte Frostton beginnt beim Auftritt.
+- Die Bot-Profilbilder stehen in der Namenstabelle der Sprachbausteine, und die Schnellstart-Anzeige zeigt für Live-Namensgenerierung und Länderansagen den tatsächlichen Zustand.
+- Der Text im MON-Balken ist etwas größer. Eigene Töne lassen sich auch auf die Datei-Knöpfe ziehen; ein Kopierfehler wird gemeldet und behält die bisherige Auswahl.
+
+
+## 24.11.2026 – Build 92
+
+- Ein animiertes zweidimensionales Eismonster erscheint hinter dem weiter herausgezoomten Globus und schießt die bekannten Eissplitter ab.
+- Die eigenständige Zuschauer-Simulation wurde entfernt; die normalen Bots und ihre Sprachfunktionen bleiben. Tab 1 zeigt die Botnamen, Profilbilder und Namensaufnahmen.
+- Der Sprachserver-Autostart und seine Statusanzeige wurden überarbeitet.
+- Der MON-Balken hat acht Totenköpfe, den Zähler rechts, animierte Rosen und einen unabhängig austauschbaren Rosenton. Führende Leerzeichen im Text bleiben erhalten.
+- Titel- und Abschlussvideos spielen beim Darüberfahren als Vorschau; Ausblenden löscht keine Mediendatei. Einstellungen sind besser lesbar.
+- Das Meldungs-Overlay bietet globale Tonsteuerung sowie das Beenden einer Runde im Menü für die nächste Runde.
+
+
+Die Einträge dokumentieren die sichtbaren Spieländerungen. Die Git-Historie und die ältere Bestandsübersicht folgen darunter; neue Bau-Einträge werden oben ergänzt.
+
+## 24.11.2026 · Build 87
+- Länderansagen gelten nur für die momentan sichtbare Länderanzeige. Beim Pausieren stoppt ein laufender Ländername; veraltete Ansagen werden verworfen und der Bot-Abstand folgt der pausierbaren Spielzeit.
+- Der Text des MON-Balkens ist einstellbar; ein Knopf fügt Rosen in das Textfeld ein. Hinweistexte zwischen den Pfeilen sowie GAME OVER und LET’S GO sind unter „Texte und Kamera“ editierbar.
+- Kleine Punkte an Elementen im Pause-Bearbeitungsmodus öffnen deren zugehörige Einstellungen.
+- Radoptionen aus dem Auftrag entfernt; Hintergrundeffekte werden einzeln oder als Show-Paket gewählt. Einzelne Hintergrund- und Landeffekte lassen sich per X dauerhaft aus der Auswahl und dem Spiel ausschließen. Die Tonoption „Brüllen (Golem, Frost)“ ist aus der Liste entfernt.
+
+## 24.11.2026 · Build 85
+- Sprachausgabe-Einstellungen um die nicht mehr benötigten Textfelder und den alten Live-Follower-Belastungstest bereinigt; Störungsprüfung fest auf Normal. Bei Bot-Länderansagen lässt sich zusätzlich zu ihrem Abstand jedes n-te Land wählen.
+- Glücksrad-Auftritt und schwarzer Hintergrund sind in einem Block; Hintergründe können zufällig, der Reihe nach oder gleichzeitig erscheinen. Geschenkzuordnungen stehen in einem Block und melden Konflikte mit Knöpfen zur Auflösung.
+- Blocküberschriften lassen sich mit dem Stift umbenennen. Einzelne Spieltöne haben eigene Lautstärkeregler.
+- Titel- und Abschlussbilder können aus der Auswahl ausgeblendet und wieder angezeigt werden; die Datei bleibt erhalten.
+
+## 23.11.2026 · Build 84
+- In Tab 1 zeigt „Ländernamen – Sprachvarianten“ alle Länder alphabetisch mit Suche und Buchstabenfilter. Pro Land können drei Aufnahmen erzeugt, angehört und für das Spiel gewählt werden. Bisherige Einzelaufnahmen erscheinen als Variante 1.
+
+## 23.11.2026 · Build 83
+- Bei den Sprachbausteinen lassen sich Einleitung, Schlusssatz und Ländereinleitung einzeln schalten. Getrennte Abstände regeln ganze Bot-Begrüßungen, Bot-Länderansagen und Bot-Folgen-Dank; echte Zuschauer behalten ihre Auslöser.
+- Im Meldungs-Overlay zeigt ein Mikrofon den Sprachserver rot, orange oder grün. Klick startet oder stoppt den Server; beim Darüberfahren sind Start/Stopp und Autostart erreichbar.
+
+## 23.11.2026 · Build 82
+- Ein Regler direkt beim Bot-Folgen-Schalter bestimmt 10–120 Sekunden Pause nach einer Bot-Danksagung (Standard 30). Andere Sprache kann dazwischen laufen. Echte TikTok-Follows bleiben ein eigener Auslöser.
+
+## 23.11.2026 · Build 81
+- Bei virtuellem Folgen eines Bots spielt das Spiel zuerst dessen ausgewählten gespeicherten Namen und danach einen aktivierten Folgen-Dank-Satz ab. Ist keine Namensaufnahme vorhanden, wird der Dankessatz ohne Namen abgespielt.
+
+## 23.11.2026 · Build 80
+- Im Meldungs-Overlay öffnet das Monster-Symbol eine Auswahl für Monster mit Zerstörung und Ereignisse.
+- Die Sprachsteuerung ist in einzelne verschiebbare Blöcke aufgeteilt. Bei den Sprachbausteinen kann man Folgen-Dank für Bots einschalten; jeder Bot löst ihn einmal pro Programmstart aus.
+- Nach der einzelnen Neugenerierung erhält die erzeugte Variante eine lila Umrandung für die laufende Sitzung.
+
+## 23.11.2026 · Build 79
+- Test-Rosen aus „Test ohne TikTok“ zählen jetzt bis zur MON-Schwelle und lösen das Wheel of Doom aus.
+- Nach dem Corgi-/Monster-Hinweis bleibt die normale MON-Leiste bis zur nächsten Runde verborgen.
+- Neue Sprachbaustein-Kategorie „Folgen-Dank“ mit fünf bearbeitbaren Sätzen und drei Varianten; die bisherige Kategorie „Zusammensetzen“ entfällt.
+- Das Meldungs-Overlay zeigt Pause und laufendes Spiel mit passenden Texten und Symbolen. „Runde beenden“ ist rot, ein gesperrtes Glücksrad wird zusätzlich durchgestrichen; Statusänderungen erscheinen sofort.
+- Die Siegeranzeige kann bis zu fünf beitragende Profile einschließlich Bots zeigen. Der beste Beitrag ist größer und trägt eine Krone; die Punkte stehen rechts.
+- „LET’S GO“ und „GAME OVER“ lassen sich unabhängig voneinander ein- und ausblenden.
 
 ## 23.11.2026
+- **Bereitschaft und Golem (Build 77):** Manuelle Monster-Auftritte funktionieren auch beim Warten. Ereignisse halten den Globus in der Übersicht nicht mehr für eine unnötige Kamerafahrt an. Der neue Block „Golem: Gummiball-Effekt“ oben in Tab 1 regelt das federnde Nachgeben bei Golem-Aufprallen von 0 bis 100 %.
+- **Schnellsteuerung (Build 76):** Beim Lautsprecherknopf öffnen sich Musik- und Effektregler. Das Meldungs-Overlay zeigt FPS und Tätigkeit. Seine Knöpfe lassen sich durch Ziehen in der Reihe sortieren. Am Startknopf stehen per Darüberfahren 3, 5 oder 8 Minuten für die nächste Runde bereit.
+- **Overlay (Build 73):** Die Leiste behält beim Ziehen ihre Größe. Ein Doppelklick auf den Lampenbereich wechselt zwischen kompakter und voller Ansicht. Der neue 🎡-Knopf startet während einer Runde das Glücksrad mit den dafür aktivierten Zerstörungsmonstern.
+- **Grafikleistung (Build 70):** Der Globus berechnet ruhende Länder nur bei Änderungen neu. Im Zahnrad-Reiter steht unter „3D-Auflösung“ zusätzlich „75 % – weniger Grafiklast“ zur Wahl. Standard bleibt 100 %. Die Einstellung wirkt direkt und lässt sich jederzeit zurückstellen.
 - **Wartemodus mit Ereignissen:** Solange das Spiel auf den ersten Ländernamen oder auf ▶ wartet, zeigt es alle 30 Sekunden ein anderes Ereignis: Weihnachtsmann, Ufo, Kühe, Astronaut, Eindringlinge, Held, Katze und die Monster (nie dasselbe zweimal hintereinander, das erste nach etwa 8 Sekunden). Die Monster folgen denselben Schaltern wie das Glücksrad. Es wird kein Land angezeigt und nichts gewertet; sobald das Spiel startet, enden die Ereignisse. Ein Schalter im Reiter „1“ (Block „Wartemodus: Ereignisse“) schaltet das ab.
 - **„Double Points“** wird außerhalb einer laufenden Runde immer zurückgesetzt und kann nicht mehr hängen bleiben.
 - **Monster per Geschenk:** Ruft ein Geschenk (z. B. der Corgi) sofort ein Monster, bekommt der Spender dafür keine Punkte mehr (weder Konto noch Land). Ein großes Banner zeigt, wer das Monster gerufen hat. Hinweis „Monster = Geschenk“ und die rote Ansage „… is being summoned!“ waren bisher unsichtbar und sind jetzt zu sehen, etwas früher.
