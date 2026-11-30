@@ -25,7 +25,8 @@ den tatsächlichen Prüf- und Übernahmestand nachtragen.
   des PCs ist `dist-old` wieder frei). Rückfall: `dist-old` = Build 106. Installiert:
   Build 107 (buildinfo.json und game.bundle.js aus dem app.asar geprüft). Das Spiel
   wurde nicht gestartet. Danach auf Wunsch des Benutzers 31 alte Ordner
-  `dist-sicherung-*` gelöscht (rund 17 GB), die letzten zwei bleiben.
+  `dist-sicherung-*` gelöscht (rund 17 GB), die letzten zwei bleiben. Ebenso die vier Testpakete
+  `dist-pruefung-*` (Builds 95, 96, 105, 106).
 
 ## 27.11.2026 · Windows Build 106
 
