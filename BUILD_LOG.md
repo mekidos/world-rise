@@ -3,6 +3,27 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 01.12.2026 · Windows Build 108
+
+- **Bau und Änderungen:** Claude Code, auf Wunsch des Benutzers. Neues Ereignis „Hauptstadt“ im Wartemodus
+  (`src/game.js: cityShow`, in `SHOWS` als `city`): die Kamera fliegt zu einem zufälligen Land, eine Karte
+  (vorhandenes Banner `hud.banner`, Art „event“) zeigt „CAPITAL OF <Land> · <Einwohnerzahl>“, den Namen der
+  Hauptstadt und die Flagge; danach zurück auf den ganzen Globus. Ohne Bilder (kein zusätzlicher Speicher);
+  jedes Land kommt einmal, bevor sich eines wiederholt (gemischter Beutel). Keine Punkte, kein Land in der
+  Wertung. Schalter `waitCity` (Reiter 1, Block „Wartemodus: Ereignisse“, `control.html`), Standard an;
+  wirkt nur zusammen mit dem Schalter „Im Wartemodus automatisch Ereignisse zeigen“ (`waitEvents`).
+- **Geprüft (Testkopie, unsichtbar, stumm, eigener Datenordner):** Wartemodus erzwungen, Ereignis dreimal
+  ausgelöst: Flug, Karte mit richtigem Text (z. B. „CAPITAL OF ICELAND · 361 THOUSAND PEOPLE“ / Reykjavík)
+  und Flagge (flag-icons-SVG), nach etwa 5,6 s zurück auf Höhe 6,4 (ganzer Globus), Karte weg. Das
+  Ereignis kommt auch im automatischen Wartemodus-Ablauf (`waitKinds` enthält `city`). Nicht geprüft:
+  Aussehen im echten Spiel (nur Text und Zustände gelesen, kein Bild angesehen), Lesbarkeit bei langen
+  Ländernamen auf dem Handy-Format, Verhalten bei laufender Sprachausgabe.
+- **Status:** am gewohnten EXE-Pfad übernommen mit `Spiel starten.cmd` und `WR_NOSTART=1`; installiert:
+  Build 108 (buildinfo.json aus dem app.asar geprüft). Rückfall: `dist-old` = Build 107. Das Spiel wurde
+  nicht gestartet.
+- **Nächster Schritt:** Hauptstadt-Karte im laufenden Spiel ansehen; danach ein paar Länder mit KI-Bildern
+  testen (Entscheidung des Benutzers); die Einwohnerzahl ist die des Landes, nicht der Stadt.
+
 ## 30.11.2026 · Windows Build 107
 
 - **Bau und Änderungen:** Claude Code, auf Wunsch des Benutzers nach einem fremden

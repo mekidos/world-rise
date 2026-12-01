@@ -1226,7 +1226,7 @@ const PLACES = {
 };
 // Entertainment for the wide view: whenever the whole globe is in the picture and nobody is typing, one of the
 // events switched on in the settings plays, then the next one. [name, how long it takes in ms]
-const SHOWS = { mypic: 9000, ufo: 4200, astronaut: 11500, station: 8200, hero: 7600, santa: 7000, cat: 4800, invaders: 8500, cows: 6500, kraken: 7600, golem: 6200, worm: 6400, maw: 6600, frost: 6600, meteor: 8800 };
+const SHOWS = { mypic: 9000, ufo: 4200, astronaut: 11500, station: 8200, hero: 7600, santa: 7000, cat: 4800, invaders: 8500, cows: 6500, kraken: 7600, golem: 6200, worm: 6400, maw: 6600, frost: 6600, meteor: 8800, city: 9000 };
 const MONSTERS = ['kraken', 'golem', 'worm', 'maw', 'frost', 'meteor', 'station'];
 const THREATS = [...MONSTERS, 'hero', 'cat'];      // they come when the whole globe is in view, but not in the first 15 seconds of a round
 let showBag = [];
@@ -1240,7 +1240,25 @@ function specialBegin(kind) {
   specT = setTimeout(() => { hud.setSpecial(false); if (kind === 'santa') stopSfx('santasnd', 0.3); if (kind === 'ufo' || kind === 'cows') { stopSfx('ufofly', 0.3); stopSfx('cowsnd', 0.3); } }, ms);
   showHoldUntil = Math.min(showHoldUntil, performance.now() + ms + 400);
 }
-function runShow(kind) { const ok = runShow0(kind); if (ok && kind !== 'mypic') { picSoundsFor(KIND_PICS[kind]); specialBegin(kind); } return ok; }
+/** wait mode: the camera flies to a country, a card shows the capital, the flag and the number of people, then back to the whole globe (no points, nothing scores) */
+let cityBag = [];
+function cityShow() {
+  if (!globe || !hud || !standbyOn || round.state !== 'ended') return false;
+  if (!cityBag.length) { cityBag = [...byIso2.values()].filter(c => c.capital && c.iso2 && !c.fun); for (let i = cityBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cityBag[i], cityBag[j]] = [cityBag[j], cityBag[i]]; } }
+  const c = cityBag.pop(); if (!c) return false;
+  const no = round.no, gone = () => round.no !== no || !standbyOn || round.state !== 'ended';
+  (async () => {
+    focusId = c.id; globe.focus(c.id); globe.flyTo(c.id, opts.cam, 1.2); sfx('whoosh');
+    const t0 = performance.now(); while (globe.isFlying() && !gone() && performance.now() - t0 < 6000) await sleep(60);
+    if (gone()) return;
+    const pop = c.pop >= 1e6 ? (c.pop / 1e6).toFixed(c.pop >= 1e7 ? 0 : 1) + ' million people' : c.pop ? Math.round(c.pop / 1000) + ' thousand people' : '';
+    hud.banner({ kind: 'event', icon: c, small: 'CAPITAL OF ' + String(c.name).toUpperCase() + (pop ? '  \u00b7  ' + pop.toUpperCase() : ''), text: String(c.capital).replace(/\s+/g, ' '), ms: 5200 });
+    const t1 = performance.now(); while (performance.now() - t1 < 5600 && !gone()) await sleep(100);
+    if (!gone() && focusId === c.id) { focusId = null; globe.focus(null); globe.overview(0.8); }
+  })().catch(e => console.error(e));
+  return true;
+}
+function runShow(kind) { if (kind === 'city') return cityShow(); const ok = runShow0(kind); if (ok && kind !== 'mypic') { picSoundsFor(KIND_PICS[kind]); specialBegin(kind); } return ok; }
 function runShow0(kind) {
   if (kind === 'mypic' && !hitFx.hasCustom()) return false;
   if (kind === 'hero') { globe.hero(false); heroSounds(7); warnSfx(); }
@@ -1273,7 +1291,7 @@ function testShow(kind) {
 // ---- waiting mode: the globe waits for the first country name or for the start button. Meanwhile one of the events (Santa, UFO, astronaut, aliens, monsters ...) shows up, every 30 seconds another one. No country is shown, nothing scores.
 // The monsters follow the same switches as the wheel (events tab + "wh_" switch), the other events the switches of their picture effects.
 const waitEv = { next: 0, last: '', bag: [] };
-function waitKinds() { const f = opts.flags; return Object.keys(SHOWS).filter(k => f[k] && (!THREATS.includes(k) || f['wh_' + k] !== false) && !(k === 'mypic' && !(hitFx && hitFx.hasCustom()))); }
+function waitKinds() { const f = opts.flags; return Object.keys(SHOWS).filter(k => (k === 'city' ? opts.x.waitCity !== false : f[k]) && (!THREATS.includes(k) || f['wh_' + k] !== false) && !(k === 'mypic' && !(hitFx && hitFx.hasCustom()))); }
 function waitEventTick() {
   if (!standbyOn || !globe || !hud || !hitFx || isPaused() || editing || warmMode || likeWait || titleWait || coverKind || round.state !== 'ended' || opts.x.waitEvents === false) return;
   const now = performance.now(); if (now < waitEv.next) return;
