@@ -885,6 +885,7 @@ document.querySelectorAll('[data-sndpick]').forEach(b => {      // a sound file 
 if ($('sndOpenDir')) $('sndOpenDir').onclick = () => api.openFolder('toene');
 $('santaTest').onclick = () => api.ctl({ type: 'show', kind: 'santa' });
 $('cowTest').onclick = () => api.ctl({ type: 'show', kind: 'cows' });
+$('cityTest').onclick = () => api.ctl({ type: 'show', kind: 'city', iso: 'DE' });
 $('stTest').onclick = () => api.ctl({ type: 'doom', kind: 'station' });
 $('mawTest').onclick = () => api.ctl({ type: 'doom', kind: 'maw' });
 document.querySelectorAll('.snd').forEach(row => {

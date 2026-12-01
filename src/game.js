@@ -878,6 +878,7 @@ async function start() {
   for (const [n, id] of Object.entries(CODE3_EXTRA)) if (ids.has(id) && !byCode3.has(n)) byCode3.set(n, ids.get(id));
   for (const [id, n] of Object.entries(NAME_FIX)) if (ids.has(id)) { ids.get(id).name = n; byName.set(norm(n), ids.get(id)); }
   const cities = await load('assets/cities.json', 'json').catch(() => []);
+  load('assets/capitals/list.json', 'json').then(l => { capPics = new Set((Array.isArray(l) ? l : []).map(s => String(s).toUpperCase())); }).catch(() => {});
   globe = await createGlobe($('globe'), countries, { index, f32: new Float32Array(f32), u32: new Uint32Array(u32), cities }, $('front'));
   hitFx = createHitFx($('hud'), globe);
   fx = createFx($('hud'), globe);
@@ -1241,10 +1242,12 @@ function specialBegin(kind) {
   showHoldUntil = Math.min(showHoldUntil, performance.now() + ms + 400);
 }
 /** wait mode: the camera flies to a country, a card shows the capital, the flag and the number of people, then back to the whole globe (no points, nothing scores) */
-let cityBag = [];
-function cityShow() {
+let cityBag = [], capPics = new Set();      // capPics: the countries (ISO2) that have a picture of their capital in assets/capitals (list.json); it is loaded only for its card and given back with it
+function cityShow(iso) {
   if (!globe || !hud || !standbyOn || round.state !== 'ended') return false;
-  if (!cityBag.length) { cityBag = [...byIso2.values()].filter(c => c.capital && c.iso2 && !c.fun); for (let i = cityBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cityBag[i], cityBag[j]] = [cityBag[j], cityBag[i]]; } }
+  const want = iso && byIso2.get(String(iso).toUpperCase());      // (test button: this country now)
+  if (want) cityBag.push(want);
+  else if (!cityBag.length) { cityBag = [...byIso2.values()].filter(c => c.capital && c.iso2 && !c.fun); for (let i = cityBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cityBag[i], cityBag[j]] = [cityBag[j], cityBag[i]]; } }
   const c = cityBag.pop(); if (!c) return false;
   const no = round.no, gone = () => round.no !== no || !standbyOn || round.state !== 'ended';
   (async () => {
@@ -1252,7 +1255,7 @@ function cityShow() {
     const t0 = performance.now(); while (globe.isFlying() && !gone() && performance.now() - t0 < 6000) await sleep(60);
     if (gone()) return;
     const pop = c.pop >= 1e6 ? (c.pop / 1e6).toFixed(c.pop >= 1e7 ? 0 : 1) + ' million people' : c.pop ? Math.round(c.pop / 1000) + ' thousand people' : '';
-    hud.banner({ kind: 'event', icon: c, small: 'CAPITAL OF ' + String(c.name).toUpperCase() + (pop ? '  \u00b7  ' + pop.toUpperCase() : ''), text: String(c.capital).replace(/\s+/g, ' '), ms: 5200 });
+    hud.banner({ kind: 'event', icon: c, small: 'CAPITAL OF ' + String(c.name).toUpperCase() + (pop ? '  \u00b7  ' + pop.toUpperCase() : ''), text: String(c.capital).replace(/\s+/g, ' '), ms: 5200, pic: capPics.has(c.iso2.toUpperCase()) ? 'assets/capitals/' + c.iso2.toLowerCase() + '.webp' : '' });
     const t1 = performance.now(); while (performance.now() - t1 < 5600 && !gone()) await sleep(100);
     if (!gone() && focusId === c.id) { focusId = null; globe.focus(null); globe.overview(0.8); }
   })().catch(e => console.error(e));
@@ -1699,7 +1702,7 @@ api.onCtl(m => {
   else if (m.type === 'live') bot.live = !!m.on;
   else if (m.type === 'botReset') bot.reset();
   else if (m.type === 'restartGame') restartGame();
-  else if (m.type === 'show') { if (round.state === 'play' && !round.doomed) testShow(m.kind); }      // test button in the settings window
+  else if (m.type === 'show') { if (m.kind === 'city') { if (standbyOn && round.state === 'ended') { focusId = null; cityShow(m.iso); } } else if (round.state === 'play' && !round.doomed) testShow(m.kind); }      // test button in the settings window
   else if (m.type === 'endRound') endRound();
 });
 setInterval(() => {

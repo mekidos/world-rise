@@ -3,6 +3,23 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 01.12.2026 · Windows Build 109
+
+- **Bau und Änderungen:** Claude Code, auf Wunsch des Benutzers. Erstes Hauptstadt-Bild: Brandenburger Tor
+  (KI-Bild aus Magnific, kostenloser Tageskontingent-Zugang, Variante 2 „blaue Stunde“), verkleinert auf
+  640x360 WebP, 22 KB: `assets/capitals/de.webp`. Liste der Länder mit Bild: `assets/capitals/list.json`
+  (`["DE"]`). Die Hauptstadt-Karte zeigt das Bild über dem Banner (`src/round.js: banner` mit `o.pic`, CSS
+  `.bn .cpic`, 30 % der Fensterbreite); geladen erst mit der Karte, entfernt mit ihr (kein dauerhafter
+  Grafikspeicher). Länder ohne Bild unverändert. Neuer Knopf „Probe: Hauptstadt-Karte Deutschland“
+  (Reiter 1, Block „Wartemodus: Ereignisse“, `control.html`/`control.js`; nur im Wartemodus) und
+  `cityShow(iso)` in `src/game.js`.
+- **Geprüft (Testkopie, unsichtbar, stumm, eigener Datenordner):** Knopf im Einstellungsfenster gedrückt:
+  Flug nach Deutschland, Karte „CAPITAL OF GERMANY · 83 MILLION PEOPLE / Berlin“, Bild geladen (640x360),
+  Bildschirmfoto angesehen (Bild über dem Banner, unterhalb des Ländernamens). Frankreich ohne Bild: Karte
+  wie bisher. Danach Karte und Bild entfernt. Nicht geprüft: im echten Spiel und im Stream.
+- **Status:** am gewohnten EXE-Pfad übernommen (`Spiel starten.cmd`, `WR_NOSTART=1`); installiert Build 109
+  (buildinfo.json und `assets/capitals` im app.asar geprüft). Rückfall `dist-old` = Build 108. Spiel nicht gestartet.
+
 ## 01.12.2026 · Windows Build 108
 
 - **Bau und Änderungen:** Claude Code, auf Wunsch des Benutzers. Neues Ereignis „Hauptstadt“ im Wartemodus

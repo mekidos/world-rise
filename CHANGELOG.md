@@ -1,5 +1,8 @@
 # CHANGELOG – World Rise
 
+## 01.12.2026 · Build 109
+- **Hauptstadt-Karte mit Bild (erster Test: Deutschland):** Bei Deutschland erscheint über der Karte ein Bild vom Brandenburger Tor. Andere Länder zeigen die Karte wie bisher. Zum Ausprobieren gibt es im Reiter 1, Block „Wartemodus: Ereignisse“, den Knopf „Probe: Hauptstadt-Karte Deutschland“ (nur im Wartemodus).
+
 ## 01.12.2026 · Build 108
 - **Neu im Wartemodus: Hauptstadt-Karte.** Ohne Bots und ohne dass jemand schreibt: die Kamera fliegt zu einem Land, eine Karte zeigt die Hauptstadt, die Flagge und die Einwohnerzahl des Landes, dann geht es zurück auf den Globus. Jedes Land kommt einmal, bevor sich eines wiederholt. Schalter im Reiter 1, Block „Wartemodus: Ereignisse“ (Standard an; gilt zusammen mit „Im Wartemodus automatisch Ereignisse zeigen“).
 
