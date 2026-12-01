@@ -3,6 +3,36 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 02.12.2026 · Windows Build 110
+
+- **Bau und Änderungen:** Claude Code, auf Wunsch des Benutzers (Vorgabe „AI-Moderator mit Inworld TTS-2 Flash“).
+  (1) Hauptstadt-Bild Berlin größer: 1024x576 WebP, 48 KB (`assets/capitals/de.webp`), Anzeige 50 % der
+  Fensterbreite (`src/round.js`, `.bn .cpic`). (2) AI Moderator: neue Dateien `inworld.js` (Hauptprozess: Aufruf
+  `POST https://api.inworld.ai/tts/v1/voice:stream`, Modell `inworld-tts-2-flash`, MP3 24 kHz, Antwort zeilenweise
+  JSON mit Base64-Ton, 15 s Zeitlimit; Schlüssel aus config.json `inworldApiKey`; Tagesbudget 500.000 Zeichen in
+  `einstellungen/moderator-usage.json`; Stimmenprüfung über `GET /voices/v1/voices`), `src/moderator.js`
+  (englische Sätze, Warteschlange: höchstens ein Satz alle 3 s, je Art nur der neueste, Vorrang Geschenke >
+  Begrüßung > Spielereignisse > Ruhe, Ruhe-Satz nach 30–60 s), `moderator-ui.js` (Einstellungsblock).
+  Geänderte Dateien: `main.js` (IPC `mod:*`, MEMBER-Ereignis an das Spiel, `config:load` gibt den Schlüssel
+  nicht heraus), `preload.js`, `src/audio.js` (`playMp3`, eigener Kanal mit eigener Lautstärke, Musik wird
+  abgesenkt, laute Effekte senken die Stimme kurz), `src/game.js` (Ereignisse, alter Sprachassistent stumm
+  wenn an, Hinweis „AI Moderator“ unten rechts), `control.html`/`control.js` (Block „AI Moderator“ in Reiter 1).
+  Abweichungen von der Vorgabe: kein `tools/control_body.html` und kein `npm test` im Projekt (Block steht in
+  `control.html`); `moderator-ui.js` liegt im Hauptordner wie die anderen Skripte des Einstellungsfensters.
+- **Geprüft (Testkopie, unsichtbar, stumm, eigener Datenordner, nachgebauter Inworld-Server, kein echter
+  Schlüssel):** ohne Schlüssel Warnung und „kein Schlüssel“; Schlüssel speichern (Feld danach leer, nur die
+  letzten 4 Zeichen sichtbar, `config:load` enthält ihn nicht); Anfrage mit `Basic`-Kopf, Stimme, Modell, MP3,
+  24000 Hz; Test-Knopf: 3 Sätze im Abstand von etwa 3 s, alle 3 MP3 im Spiel dekodiert und abgespielt;
+  Begrüßung (doppelter Name nur einmal, Emoji entfernt), Punkte echter Zuschauer, Rundenende; Serverfehler 500:
+  Anzeige „Fehler“, Spiel läuft weiter, stumm; Tagesgrenze: stumm mit Warnung; Stimmenprüfung; Hinweis „AI
+  Moderator“ an/aus; Anzeige des aktiven Systems. Nicht geprüft: echte Inworld-Verbindung (ob das Modell
+  `inworld-tts-2-flash` am Streaming-Endpunkt angenommen wird und ob es die 8 Stimmennamen gibt), Klang,
+  das Stummschalten des alten Sprachassistenten zur Laufzeit (nur im Code), Geschenk-, Führungswechsel- und
+  „fast gewonnen“-Sätze zur Laufzeit, echtes TikTok.
+- **Status:** am gewohnten EXE-Pfad übernommen (`Spiel starten.cmd`, `WR_NOSTART=1`); installiert Build 110
+  (buildinfo.json, `inworld.js`, `moderator-ui.js`, `assets/capitals/de.webp` im app.asar geprüft). Rückfall
+  `dist-old` = Build 109. Spiel nicht gestartet.
+
 ## 01.12.2026 · Windows Build 109
 
 - **Bau und Änderungen:** Claude Code, auf Wunsch des Benutzers. Erstes Hauptstadt-Bild: Brandenburger Tor

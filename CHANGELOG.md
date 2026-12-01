@@ -1,5 +1,9 @@
 # CHANGELOG – World Rise
 
+## 02.12.2026 · Build 110
+- **Berlin-Bild größer:** Das Bild über der Hauptstadt-Karte ist jetzt halb so breit wie das Spielfenster und schärfer.
+- **Neu: AI Moderator (Test, Reiter 1, Block „AI Moderator“):** Eine englische KI-Stimme von Inworld begrüßt neue Zuschauer, kommentiert Punkte echter Zuschauer, Führungswechsel, Rundenstart und -ende, bedankt sich für Geschenke und lädt in ruhigen Phasen zum Mitspielen ein. Schalter „Enable AI Moderator“; ist er an, schweigt der alte Sprachassistent (er bleibt eingestellt). Dazu Stimme, Lautstärke, Test-Knopf mit drei Beispielsätzen, Verbindungsanzeige und Tagesverbrauch (Grenze 500.000 Zeichen pro Tag). Im Spiel steht unten rechts „AI Moderator“, solange er an ist. Braucht einen eigenen Inworld-API-Schlüssel; ohne Schlüssel, bei Fehlern oder am Tageslimit bleibt er stumm.
+
 ## 01.12.2026 · Build 109
 - **Hauptstadt-Karte mit Bild (erster Test: Deutschland):** Bei Deutschland erscheint über der Karte ein Bild vom Brandenburger Tor. Andere Länder zeigen die Karte wie bisher. Zum Ausprobieren gibt es im Reiter 1, Block „Wartemodus: Ereignisse“, den Knopf „Probe: Hauptstadt-Karte Deutschland“ (nur im Wartemodus).
 

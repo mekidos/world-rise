@@ -658,6 +658,17 @@
       <label class="sw"><input type="checkbox" data-xo="waitCity" checked><span class="tr"><i></i></span><em>Dazu: Hauptstadt-Karte (die Kamera fliegt zu einem Land, Karte mit Hauptstadt, Flagge und Einwohnerzahl)</em></label>
       <p class="row"><button class="sec" id="cityTest">Probe: Hauptstadt-Karte Deutschland</button> <span class="hint">nur im Wartemodus; Länder mit eigenem Bild: assets/capitals/list.json</span></p>
 </div></section>
+<section class="blk " data-blk="moderator" data-title="AI Moderator (Inworld-Stimme)"><div class="bb">
+      <p class="hint">Eine KI-Stimme (Inworld TTS-2 Flash) kommentiert auf Englisch: Begrüßung neuer Zuschauer, Punkte echter Zuschauer, Führungswechsel, Rundenstart und -ende, Geschenke und ruhige Phasen. Höchstens ein Satz alle 3 Sekunden, Geschenke zuerst. Ist der Moderator an, bleibt der alte Sprachassistent stumm (er bleibt eingestellt und läuft wieder, sobald du den Moderator ausschaltest). Unten rechts im Spiel steht dann „AI Moderator“. Kosten laut Inworld: etwa 15 US-Dollar pro 1 Million Zeichen; Grenze hier: 500.000 Zeichen pro Tag.</p>
+      <p class="row" id="modActive" style="font-weight:700"></p>
+      <label class="sw"><input type="checkbox" data-xo="modOn"><span class="tr"><i></i></span><em>Enable AI Moderator (statt des alten Sprachassistenten)</em></label>
+      <div class="row" style="flex-wrap:wrap"><span>Inworld-API-Schlüssel</span><input type="password" id="modKey" autocomplete="off" placeholder="Base64-Schlüssel aus dem Inworld-Portal" style="width:320px"><button class="sec" id="modKeySave">Speichern</button><button class="sec" id="modKeyDel">Löschen</button><span id="modKeyHint"></span></div>
+      <div class="row"><span>Stimme</span><select data-xo="modVoice" style="width:auto"><option value="Trevor">Trevor (Commentator, sportlich)</option><option value="Piper">Piper (Friend, locker)</option><option value="Chloe">Chloe (Companion, warm)</option><option value="Edward">Edward (Fitness coach, motivierend)</option><option value="Theodore">Theodore (Storyteller, erzählend)</option><option value="Victor">Victor (Narrator, seriös)</option><option value="Oliver">Oliver (Language tutor, deutlich)</option><option value="Serena">Serena (Wellness guide, ruhig)</option></select><button class="sec" id="modVoiceCheck">Stimmen bei Inworld prüfen</button><span id="modVoiceMsg"></span></div>
+      <div class="row"><span>Lautstärke Moderator</span><input type="range" data-xo="modVol" min="0" max="100" step="1" value="80" style="width:180px"><span class="rv"></span><span>%</span></div>
+      <div class="row"><button class="sec" id="modTest">Test Moderator (3 Beispielsätze)</button><span id="modLast"></span></div>
+      <p class="row" id="modStatus"></p>
+      <p class="row" id="modWarn" style="color:#ff8a5a;font-weight:600"></p>
+</div></section>
 <section class="blk " data-blk="history" data-title="Spielverlauf (letzte Spiele nachlesen)"><div class="bb hsroot">
       <p class="hint">Aufgezeichnet werden nur Spiele, in denen Geschenke gegeben wurden und die mindestens eine Minute liefen, mit Chat, Geschenken, Punkte-Buchungen und Runden, auch von Bots und Tests (markiert: echt, Bot, Test). Die Dateien liegen im Ordner „spielverlauf“ neben dem Programm (nicht im Paket) und brauchen nur wenige KB je Spiel. Dieselbe Liste steht im Reiter „1“ und im Reiter „Auswertung“.</p>
       <div class="row"><button class="sec" data-hs="refresh">Aktualisieren</button><button class="sec" data-hs="folder">Ordner öffnen</button><button class="sec" data-hs="kontoReset" title="Löscht alle gesammelten Punkte der Spielerkonten (Bots, Test und echte)">Spielerkonten zurücksetzen</button></div>
@@ -1017,6 +1028,7 @@
 <script src="botvoices.js"></script>
 <script src="custominfo.js"></script>
 <script src="konto.js"></script>
+<script src="moderator-ui.js"></script>
 <div id="doneToast"></div>
 </body>
 </html>

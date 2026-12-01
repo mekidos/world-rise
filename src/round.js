@@ -111,7 +111,7 @@ const CSS = `
     text-shadow:0 0 2.5vw #00e5ff, 0 0.5vw 0 #003b4d; animation:cb-pump .36s ease-in-out infinite alternate; transform-origin:50% 60%; }
   .bn.combo .cbt span { display:block; margin-top:0.4vw; font:800 3.6vw "Segoe UI",sans-serif; color:#04323f; }
   @keyframes cb-pump { from { transform:scale(1) rotate(-2deg); } to { transform:scale(1.2) rotate(2deg); } }
-  .bn .cpic { position:absolute; left:50%; bottom:calc(100% + 1.4vw); transform:translateX(-50%); width:30vw; aspect-ratio:16/9; object-fit:cover; border-radius:1.4vw; border:0.4vw solid #fff; box-shadow:0 0 3vw #b04dff, 0 0.8vw 1.6vw #000a; }
+  .bn .cpic { position:absolute; left:50%; bottom:calc(100% + 1.4vw); transform:translateX(-50%); width:50vw; aspect-ratio:16/9; object-fit:cover; border-radius:1.4vw; border:0.4vw solid #fff; box-shadow:0 0 3vw #b04dff, 0 0.8vw 1.6vw #000a; }
   .bn.event { background:linear-gradient(90deg,#7a2cff,#e3c8ff 50%,#ff5ad0); box-shadow:0 0 4vw #b04dff, 0 0.8vw 1.6vw #000a; }
   .bn.thanks { background:linear-gradient(90deg,#ff5a8a,#ffe0ea 50%,#ff9d5a); box-shadow:0 0 4vw #ff5a8a, 0 0.8vw 1.6vw #000a; top:72%; }
   .bn .gi { position:relative; width:9vw; height:9vw; flex:none; border-radius:50%; display:flex; align-items:center; justify-content:center; background:radial-gradient(circle at 40% 35%,#4a3d73,#1a1230 75%); border:0.45vw solid var(--gc,#ffd84a); box-shadow:0 0 2vw var(--gc,#ffd84a), inset 0 0 1.6vw #000a; }

@@ -23,7 +23,7 @@ function buildBus(c) {
     g.setTargetAtTime(1 - depth, t, 0.008);
     g.setTargetAtTime(1, t + hold, release / 3);
   }
-  return { musicGain, sfxGain, out: shaper, duck };
+  return { musicGain, sfxGain, master, out: shaper, duck };
 }
 
 const bus = buildBus(actx);
@@ -214,7 +214,7 @@ export function sfx(name, rate = 1) {
   const now = actx.currentTime;
   if (!buffers[name] || activeVoices >= MAX_VOICES || now - (lastPlayed[name] ?? -9) < (MIN_GAP[name] ?? 0.02)) return;
   lastPlayed[name] = now;
-  bus.duck(DUCK[name] ?? 0.25, 0.09, 0.25);
+  bus.duck(DUCK[name] ?? 0.25, 0.09, 0.25); if (modSrc && (DUCK[name] ?? 0.25) >= 0.4) modDuck(0.3, 0.35);      // (a loud effect while the moderator talks: his voice gets a little quieter for a moment)
   const src = actx.createBufferSource(); src.buffer = buffers[name]; src.playbackRate.value = rate; const g = actx.createGain(); const level = Number(soundLevels[name]); g.gain.value = Number.isFinite(level) ? Math.max(0, Math.min(2, level / 100)) : 1; src.connect(g); g.connect(bus.sfxGain);
   activeVoices++; src.onended = () => { activeVoices--; const l = livePlays[name]; if (l) { const i = l.findIndex(x => x.src === src); if (i >= 0) l.splice(i, 1); } };
   if (name === 'santasnd' || name === 'cowsnd' || name === 'ufofly') (livePlays[name] || (livePlays[name] = [])).push({ src, g });
@@ -235,6 +235,25 @@ export function playPcm(bytes, rate = 24000, vol = 0.8, tag = '') {
       setTimeout(fin, buf.duration * 1000 + 3000);      // (never hang: when 'ended' does not come, the next sentence goes on)
     } catch { res(); }
   });
+}
+
+// ---- AI moderator: its own channel with its own volume (not the effects volume). Its speech ducks the music; loud effects during
+// its speech duck it a little (modDuck), so the voice and the effects do not fight. Resolves when the sentence has ended.
+const modGain = actx.createGain(), modDuckG = actx.createGain(); modGain.connect(modDuckG); modDuckG.connect(bus.master);
+let modSrc = null;
+export function modDuck(depth = 0.35, hold = 0.3) { const g = modDuckG.gain, t = actx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(1 - depth, t, 0.01); g.setTargetAtTime(1, t + hold, 0.15); }
+export function stopMod() { if (modSrc) { try { modSrc.stop(); } catch {} modSrc = null; } }
+export async function playMp3(bytes, vol = 0.8) {
+  try {
+    const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    const buf = await actx.decodeAudioData(u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength));
+    if (actx.state === 'suspended') actx.resume();
+    stopMod(); modGain.gain.value = Math.max(0, Math.min(1.5, +vol || 0));
+    bus.duck(0.45, 0.09, buf.duration + 0.25);
+    const src = actx.createBufferSource(); src.buffer = buf; src.connect(modGain); modSrc = src;
+    await new Promise(res => { let done = false; const fin = () => { if (!done) { done = true; if (modSrc === src) modSrc = null; res(); } }; src.onended = fin; src.start(); setTimeout(fin, buf.duration * 1000 + 2000); });
+    return true;
+  } catch (e) { console.error('[moderator] audio', e); return false; }
 }
 
 // ---- Music (real pause: continues where it stopped) ----

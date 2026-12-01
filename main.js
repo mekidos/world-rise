@@ -294,7 +294,7 @@ ipcMain.on('ctl', (e, msg) => {
   else toGame('ctl', msg);
 });
 
-ipcMain.handle('config:load', () => readCfg());
+ipcMain.handle('config:load', () => { const c = readCfg(); delete c.inworldApiKey; return c; });      // (the Inworld key never leaves the main process)
 ipcMain.handle('tabs:export', (_e, text) => { try { const f = path.join(userDir('export'), 'tabs-anordnung.txt'); fs.writeFileSync(f, '﻿' + String(text || ''), 'utf8'); return f; } catch { return null; } });
 ipcMain.handle('config:save', (_e, cfg) => { const r = writeCfg(cfg); snapSoon(); return r; });
 // ---- the settings are also written as a readable file (folder export): everything that was set in the tabs; a file "umstellen.json" in the same folder changes settings from outside (applied within a few seconds)
@@ -778,6 +778,12 @@ const voice = require('./voice.js');
 let voiceCountryCatalog;
 voice.init({ base: () => (app.isPackaged ? path.resolve(path.dirname(process.execPath), '..', '..') : __dirname), cfg: () => readCfg(), toGame: (c, d) => toGame(c, d), send: (c, d) => send(c, d), dir: n => userDir(n), countries: () => voiceCountryCatalog ||= JSON.parse(fs.readFileSync(path.join(__dirname, 'assets', 'countries.min.json'), 'utf8')).map(c => ({ id: c.id, name: c.name })) });
 ipcMain.handle('voice:say', (_e, text, key, kind, bot, token, scene) => kind === 'country' ? voice.country(String(key || ''), String(text || ''), !!bot, token, scene === 'tour' ? 'tour' : 'points') : voice.testGreet(String(text || '')));
+const inworld = require('./inworld.js');      // AI moderator (Inworld TTS): the key and the daily budget live here
+inworld.init({ readCfg, writeCfg, dir: () => userDir('einstellungen') });
+ipcMain.handle('mod:say', (_e, text, voice) => inworld.say(text, voice));
+ipcMain.handle('mod:status', () => inworld.status());
+ipcMain.handle('mod:setKey', (_e, k) => inworld.setKey(k));
+ipcMain.handle('mod:voices', () => inworld.checkVoices());
 ipcMain.handle('voice:freeSpeak', (_e, text) => voice.freeSpeak(text));
 ipcMain.handle('voice:freeReplay', () => voice.freeReplay());
 ipcMain.handle('voice:testCountry', (_e, name) => voice.testCountry(String(name || 'Brazil')));
@@ -895,7 +901,7 @@ async function startChat(username) {
     send('viewers', { count: lastViewers, visitors: Number(d.totalUser ?? 0) });
   });
   on(WebcastEvent.FOLLOW, d => { try { const u = d.user || {}; voice.followThanks(false); } catch { /* optional */ } });      // an actual follow triggers a selected thank-you sentence
-  on(WebcastEvent.MEMBER, d => { try { const u = d.user || {}; voice.noteName(u.nickname || u.displayId || u.uniqueId || ''); } catch { /* optional */ } });      // someone enters the live room: the name is known before the first message
+  on(WebcastEvent.MEMBER, d => { try { const u = d.user || {}; voice.noteName(u.nickname || u.displayId || u.uniqueId || ''); toGame('ctl', { type: 'member', name: String(u.nickname || u.uniqueId || '').slice(0, 40) }); } catch { /* optional */ } });      // someone enters the live room: the name is known before the first message
   on(WebcastEvent.LIKE, d => { toGame('ctl', { type: 'likes', add: Math.max(1, Number(d.likeCount) || 1), total: Number(d.totalLikeCount) || 0 }); });      // taps on the screen
   const roseStreaks = new Map();      // viewer + gift -> how many roses of the row were counted already
   on(WebcastEvent.GIFT, d => {

@@ -4,6 +4,7 @@
 import { isPaused, setPaused } from './clock.js';      // must stay the first import
 import { BOT_NAMES, BOT_AVATARS } from './botdata.js';
 import { createGlobe } from './globe.js';
+import { createModerator } from './moderator.js';
 import { createFx } from './fx.js';
 import { createRoundHud, HEADER_EFFECTS, TROPHY_POS, FLAG_POS } from './round.js';
 import { createHitFx, HIT_EFFECTS } from './hitfx.js';
@@ -185,6 +186,13 @@ const POINTS = 10, COOLDOWN_MS = 5000;   // a viewer can score once every 5 seco
 // ---- round state ----
 const scores = new Map();   // country id -> { pts, at (time the current score was reached), c }
 const users = new Map();    // viewer id -> { name, avatar, pts, by: Map(country id -> pts), last }
+// AI moderator (Inworld TTS, settings: tab 1 "AI Moderator"): when it is on, the old speech output is muted (not removed)
+const moderator = createModerator({ api: window.api, getX: () => opts.x, onSpeak: (t, err) => { try { window.api.ctl({ type: 'modSpoke', text: t, error: err || '' }); } catch (e) { /* only a display */ } } });
+if (window.api && window.api.testMode) window.__wrMod = moderator;
+{ const tag = document.createElement('div'); tag.id = 'modTag'; tag.textContent = 'AI Moderator';      // always in view while the AI moderator is on (it is an AI voice, and the viewers should know)
+  tag.style.cssText = 'position:fixed;right:1.2vw;bottom:1.2vw;z-index:50;font:700 1.6vw "Segoe UI",sans-serif;color:#fff;background:#0008;border:1px solid #fff6;border-radius:0.8vw;padding:0.3vw 0.9vw;opacity:.7;pointer-events:none;display:none';
+  const put = () => { if (document.body && !tag.isConnected) document.body.appendChild(tag); tag.style.display = opts.x.modOn === true ? 'block' : 'none'; };
+  setInterval(put, 1000); }
 const round = { state: 'loading', endsAt: 0, resultsUntil: 0, lastTick: -1, startedAt: 0, msgs: 0, realMsgs: 0, no: 0, double: false, leader: null, holdUntil: 0, showAt: 0, doomed: false };
 // ---- player accounts: every viewer (and bot) has an account with points: gifts, correct country names; points are spent with the chat words (santa, monster) ----
 const acct = new Map(), kontoRound = new Set(), kontoWarn = new Map(); let acctT = 0, topT = 0;
@@ -490,6 +498,7 @@ async function handleMessage(m, real = false) {
   if (m.bot && !opts.x.botsOn && !benchmark.active) return;
   if (!benchmark.active && m.user && ((m.bot && opts.x.voiceBotThanks === true) || ((m.bot || m.demo) && (opts.x.voiceBots === true) && performance.now() - botVoicedAt > 2500))) { botVoicedAt = performance.now(); try { window.api.voiceBot(m.user, !!m.bot); } catch (e) { /* optional */ } }      // (test of the speech output with the names of the bots)
   if (hist.id && m.text != null) { const e = histEv({ k: 'chat', u: String(m.user || ''), src: srcOfMsg(m), text: String(m.text).slice(0, 200) }); if (m.id) { hist.byMsg.set(m.id, e); if (hist.byMsg.size > 300) hist.byMsg.delete(hist.byMsg.keys().next().value); } }
+  if (real && !m.bot) moderator.activity();
   if (real || m.boost) bot.noteReal();      // a real viewer (or the test field, or the viewer simulation) writes: the bots step back
   if (isPaused() || editing || warmMode) { report(m.id, 'paused'); return; }
   if (standbyOn && (real || m.boost) && !m.bot && !m.demo && globe && findCountry(m.text)) { carry.push({ ...m, uid: String(m.uid || m.user || '?') }); startRound(true); return; }      // waiting for the start: the first valid country name (chat, test field or demo) starts the game and counts as the first point
@@ -538,9 +547,11 @@ async function handleMessage(m, real = false) {
   u.pts += gain; u.by.set(c.id, (u.by.get(c.id) || 0) + gain);
   const s = scores.get(c.id) || { pts: 0, at: 0, c, pl: new Set() };
   s.pts += gain; s.at = now; s.pl.add(uid); scores.set(c.id, s); round.msgs++; if (real) round.realMsgs++;
+  if (real && !m.bot && !m.demo && !m.sim) moderator.event('score', { name: m.user, country: c.name }); else moderator.activity();      // (the moderator names only real viewers)
   rankDirty = true;
   const lead = leaderId();
   if (lead !== round.leader) {
+    if (round.leader && lead === c.id) moderator.event('lead', { country: c.name });
     if (round.leader && opts.flags.newLeader && lead === c.id) { hud.banner({ tilt: true, small: 'NEW LEADER', text: c.name, icon: { id: c.id, iso2: c.iso2 }, ms: 2600 }); sfx('lead'); }
     round.leader = lead; fx.leader = lead;
   }
@@ -625,6 +636,7 @@ function pumpVoice() {
       if (v.mark && v.mark.ticks) { for (let k = 0; k < v.mark.ticks; k++) { sfx('tick'); await sleep(240); } await sleep(380); }
       if (v.mark && v.mark.name) { if (opts.x.voiceBotsMark !== false) { try { hud.banner({ kind: 'event', small: 'NEW FOLLOWER (TEST)', text: v.mark.name, ms: 2600 }); } catch (e) { /* decoration */ } } api.ctl({ type: 'voiceLog', kind: 'start', name: v.mark.name }); }
       if (!opts.x.botsOn && v.kind in botVoiceQueues) return;
+      if (opts.x.modOn === true) return;      // the AI moderator is on: the old speech output stays silent
       await playPcm(v.pcm, v.rate, v.vol, v.kind === 'country' ? 'country' : v.kind === 'botCountry' ? 'botCountry' : v.kind in botVoiceQueues ? 'bot' : '');
     } finally { if (v.kind in botVoiceEnd) botVoiceEnd[v.kind] = performance.now(); voiceBusy = false; pumpVoice(); }
   })();
@@ -705,6 +717,7 @@ setInterval(() => { try { bot.tick(); } catch (e) { console.error(e); } }, 250);
 
 // ---- rounds ----
 function startRound(forceLets) {
+  if (!benchmark.active) moderator.event('start'); round.modAlmost = false;
   standbyOn = false; hud.setSpecial(false); clearTimeout(specT); if (hud) hud.rankBig(false); roseQ = 0;
   const fromResults = round.state === 'results' || forceLets === true; if (hitFx) hitFx.reloadExtras();      // (forceLets: after the wait for likes the round starts like after a result screen, with "LET'S GO")
   hud.hideTimerBox(false); round.lastRound = false;
@@ -823,6 +836,7 @@ function timeUp() {
 }
 function endRound() {
   if (round.state !== 'play' && round.state !== 'over') return;
+  if (!benchmark.active) moderator.event('end');
   round.lastTick = -1;
   round.lastRound = shouldEnd(); if (round.lastRound) hud.hideTimerBox(true);      // the game ends after this round: the result is shown, but no counter for a next round
   round.state = 'results'; round.resultsUntil = performance.now() + (opts.resultsSec + Math.max(0, +opts.x.resultsExtra || 0)) * 1000;      // (resultsExtra: a few seconds more, so the gift accounts on the podium can be read)
@@ -963,6 +977,7 @@ async function start() {
       if (sec <= 10 && sec > 0 && sec !== round.lastTick) { round.lastTick = sec; sfx('tick'); }
       if (opts.headerFx === 'cycle' && now - fxChangedAt > 15000) applyHeaderFx(true);
       playExtras(now, left);
+      if (!round.modAlmost && left <= 20 && left > 4 && round.leader && !round.doomed && !benchmark.active) { round.modAlmost = true; const ls = scores.get(round.leader); if (ls) moderator.event('almost', { country: ls.c.name }); }      // the last 20 seconds: the leader is about to win
       if (left <= 0) timeUp();
       else if (focusId && !busy && !touring && now - lastActive > 6000) { focusId = null; globe.focus(null); globe.overview(); round.showAt = now + 3200; idleRef = now; }
       else if (!focusId && !touring && !busy && !queue.length && !round.doomed && !editing && !warmMode && scores.size && left > 8 && now - Math.max(lastActive, idleRef, round.endsAt - round.durationSec * 1000) > 10000) idleTour();      // nobody types for 10 seconds: the camera visits the countries of the ranking
@@ -1033,6 +1048,7 @@ async function onGiftInner(g) {
   let roseTo = '';
   lastAward = null; if (opts.flags.roseBonus) roseTo = awardRose(g);      // (in every state: outside a running round the points go into the account for the next round)
   const coins0 = Math.max(1, (Number(g.diamonds) || 1) * Math.max(1, Number(g.count) || 1));
+  if (!g.sim) moderator.event('gift', { name: g.user, coins: coins0, rose: isRose });
   kontoAdd(g.uid, g.user, Math.round(coins0 * kNum('kontoCoin', 1)), 'gift:' + g.gift, g.sim ? 'sim' : (g.test ? srcOfKey(kKey(g.uid, g.user)) : 'real'));      // the value of the gift in coins goes to the account of the giver
   if (lastAward && coins0 <= 10 && hud) { const id = lastAward.id; setTimeout(() => { if (round.state === 'play') hud.rankFly(id, giftEmoji(g.gift)); }, 250); }      // small gift: a little picture flies into the points of the country in the list
   if (!hud || !opts.flags.thanks || coins0 < (opts.x.thanksMin ?? 2) || !isKnownGift(g.gift)) return;      // (the thank-you banner only for the gifts of the price list)      // (a one-coin gift gets no banner, so many roses do not flood the picture)
@@ -1702,6 +1718,8 @@ api.onCtl(m => {
   else if (m.type === 'live') bot.live = !!m.on;
   else if (m.type === 'botReset') bot.reset();
   else if (m.type === 'restartGame') restartGame();
+  else if (m.type === 'member') moderator.event('welcome', { name: m.name });      // someone entered the LIVE room
+  else if (m.type === 'modTest') moderator.test();
   else if (m.type === 'show') { if (m.kind === 'city') { if (standbyOn && round.state === 'ended') { focusId = null; cityShow(m.iso); } } else if (round.state === 'play' && !round.doomed) testShow(m.kind); }      // test button in the settings window
   else if (m.type === 'endRound') endRound();
 });

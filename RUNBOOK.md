@@ -114,6 +114,9 @@ Kein Server. „Auslieferung“ = der Ordner `dist\WorldRise-win32-x64` (exe) zu
 
 - **FPS testen (ab Build 70):** Zahnrad → 3D-Auflösung. Mit 100 % beginnen, dann 75 % im gleichen Zustand probieren und bei Bedarf zurückstellen. Beim Vergleich denselben FPS-Zielwert, dasselbe Fenster und dieselben Grafikoptionen verwenden.
 
+## AI Moderator (Build 110)
+Reiter 1, Block „AI Moderator“: Inworld-API-Schlüssel eintragen und „Speichern“ (er steht danach nur in `einstellungen/config.json`, nie im Code oder in Git), Stimme und Lautstärke wählen, „Test Moderator“ spielt drei Beispielsätze (auch bei ausgeschaltetem Schalter). „Enable AI Moderator“ schaltet ihn ein und den alten Sprachassistenten stumm. Verbrauch heute und Rest stehen im Block; Grenze 500.000 Zeichen pro Tag (Datei `einstellungen/moderator-usage.json`). Tests ohne echten Schlüssel: `WR_DATADIR` plus `WR_INWORLD_URL=http://127.0.0.1:<Port>` (nachgebauter Server).
+
 ## Overlay-Schnellsteuerung (Build 76)
 - Den Lautsprecherknopf oben im Einstellungsfenster mit der Maus berühren. Die beiden Schnellregler übernehmen dieselben Werte wie die großen Regler.
 - Die Meldungsleiste zeigt FPS und Tätigkeit. Zum Sortieren ein Symbol gedrückt nach links oder rechts ziehen. Beim Startknopf ▶ den Mauszeiger nach unten ins kleine Fenster bewegen und 3, 5 oder 8 Minuten wählen; die laufende Runde bleibt erhalten.
