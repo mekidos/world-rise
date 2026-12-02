@@ -3,6 +3,17 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 03.12.2026 · Windows Build 119
+
+- **Bau und Änderungen:** Claude Code. Maskottchen: schwebt ständig leicht; Weihnachtsmann mit Mütze und winkenden Händen;
+  aufsteigende Herzen bei Weihnachtsmann und Katze; Handschuhe je Bild richtig gespiegelt; wackelnde Zunge; blinkendes
+  rotes Antennenlicht bei Monster/Zerstörung; 16 neue Teile (`assets/mascot/`): müde/gähnen ab 60 s Ruhe, Schlaf ab 90 s,
+  Sonnenbrille ab und zu, Partyhut + Konfetti beim Jubel, Krone bei Führungswechsel, Schulterzucken, Hand vor die Stirn,
+  Fingertippen, Abklatschen. `src/mascot.js`, `src/game.js` (`mascot.crown()`).
+- **Geprüft:** unsichtbare Testkopie, Bilder der Zeichenfläche (Hände, Zunge, Antenne, Mütze, Krone, Schlaf), Herzen
+  gezählt, keine JS-Ausnahmen. Nicht geprüft: Schweben als Bewegung, Stream, CPU-Last.
+- **Status:** am gewohnten EXE-Pfad übernommen (buildinfo 119). Rückfall `dist-old` = Build 118.
+
 ## 02.12.2026 · Windows Build 118
 
 - **Bau und Änderungen:** Claude Code. Fehler behoben: Maskottchen-Reaktionen waren nach Spielpausen (auch Likes-/Titelbild)

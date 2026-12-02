@@ -557,7 +557,7 @@ async function handleMessage(m, real = false) {
   const lead = leaderId();
   if (lead !== round.leader) {
     if (round.leader && lead === c.id) moderator.event('lead', { country: c.name });
-    if (round.leader && opts.flags.newLeader && lead === c.id) { hud.banner({ tilt: true, small: 'NEW LEADER', text: c.name, icon: { id: c.id, iso2: c.iso2 }, ms: 2600 }); sfx('lead'); }
+    if (round.leader && opts.flags.newLeader && lead === c.id) { hud.banner({ tilt: true, small: 'NEW LEADER', text: c.name, icon: { id: c.id, iso2: c.iso2 }, ms: 2600 }); sfx('lead'); mascot.crown(); }
     round.leader = lead; fx.leader = lead;
   }
   if (kOn()) { let kp = kNum('kontoCountry', 1); if (!kontoRound.has(uid)) { kontoRound.add(uid); kp += kNum('kontoFirst', 2); } kontoAdd(uid, m.user, kp, 'country', srcOfMsg(m)); }
@@ -1090,7 +1090,7 @@ async function giftSpotlight(c, gf, pts, coins) {
   try {
     const no = round.no;
     focusId = c.id; globe.focus(c.id); globe.flyTo(c.id, opts.cam, 1.2); sfx('whoosh');
-    hud.banner({ tilt: true, small: 'GIFT TAKES THE LEAD', text: c.name + '  +' + pts + ' m', icon: { id: c.id, iso2: c.iso2 }, ms: 4200 }); sfx('lead');
+    hud.banner({ tilt: true, small: 'GIFT TAKES THE LEAD', text: c.name + '  +' + pts + ' m', icon: { id: c.id, iso2: c.iso2 }, ms: 4200 }); sfx('lead'); mascot.crown();
     while (globe.isFlying() && round.state === 'play' && !round.doomed && round.no === no) await sleep(40);
     if (round.state !== 'play' || round.doomed || round.no !== no) return;
     lastActive = performance.now();

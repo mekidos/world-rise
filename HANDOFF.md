@@ -1,5 +1,7 @@
 # World Rise – Aktuelle Übergabe
 
+Stand 03.12.2026 · Claude Code · Build 119 installiert. Neue Maskottchen-Animationen (`src/mascot.js`; `NATIVE`/`PAIR` für die Handbilder, Schlafzeiten `SLEEPY_AFTER`/`ASLEEP_AFTER`, `testQuiet`/`testHand` für Tests). Offen: Ansicht durch den Benutzer im Spiel und Stream. Rückfall `dist-old` = Build 118.
+
 Stand 02.12.2026 · Claude Code · Build 118 installiert. Fehlende Maskottchen-Reaktionen behoben (zwei Uhren: `performance.now()` = Spieluhr, in `src/mascot.js` sonst `realNow`). Protokollierung entfernt. Offen: Bestätigung durch den Benutzer im echten Spiel. Rückfall `dist-old` = Build 117.
 
 Stand 02.12.2026 · Claude Code · Build 117 installiert (buildinfo geprüft). Offener Fehler: laut Benutzer keine Reaktion bei Santa/UFO/Kühen, nicht nachstellbar. Nach seinem Test `messung/spiel_<Datum>.log`, Zeilen `MASKOTTCHEN`, lesen; danach Protokollierung wieder entfernen. Rückfall `dist-old` = Build 116.

@@ -1,5 +1,10 @@
 # CHANGELOG – World Rise
 
+## 03.12.2026 · Build 119
+- **Maskottchen:** Es schwebt leicht, winkt beim Weihnachtsmann mit beiden Händen (mit Mütze) und lässt bei Weihnachtsmann
+  und Katze Herzen aufsteigen. Wackelnde Zunge, rotes Warnlicht bei Monstern, Gähnen und Schlafen bei Ruhe, Sonnenbrille,
+  Partyhut, Krone und neue Gesten. Die Handschuhe stehen richtig herum.
+
 ## 02.12.2026 · Build 118
 - **Maskottchen:** Reagiert jetzt auch nach Pausen und nach dem Likes-Startbild auf alle Auftritte, Geschenke und den Neuaufbau.
 
