@@ -14,8 +14,9 @@ den tatsächlichen Prüf- und Übernahmestand nachtragen.
 - **Geprüft (Testkopie, unsichtbar, stumm, eigener Datenordner):** Schalter an → Maskottchen und Schild sichtbar, Wert in config.json;
   künstliche Sprach-PCM über ctl `voice`: 133 Gesichts-Neuzeichnungen in 3,2 s gegenüber 14 in 3 s still, Nicken aktiv; Schalter
   aus → ausgeblendet; AI Moderator an → alte Stimme still (0 Neuzeichnungen). Nicht geprüft: echte VibeVoice-Stimme, echter Stream.
-- **Status:** gebaut nach `dist-next` (buildinfo 112 und Bundle im app.asar geprüft). WorldRise.exe lief, daher noch nicht am
-  gewohnten EXE-Pfad; Übernahme beim nächsten Start über `Spiel starten.cmd` bzw. nach dem Schließen.
+- **Status:** gebaut nach `dist-next` (buildinfo 112 und Bundle im app.asar geprüft). WorldRise.exe lief beim Bau; nach dem
+  Schließen durch den Benutzer am gewohnten EXE-Pfad übernommen (`Spiel starten.cmd`, `WR_NOSTART=1`), installiert Build 112
+  (buildinfo im app.asar geprüft). Rückfall `dist-old` = Build 111. Spiel nicht gestartet.
 
 ## 02.12.2026 · Windows Build 111
 
