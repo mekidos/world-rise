@@ -223,6 +223,10 @@ export function sfx(name, rate = 1) {
 
 /** the voice: a block of PCM16 mono (little-endian) is played through the effects bus (the music gets quieter meanwhile); resolves when it has ended */
 const activePcm = new Map();
+// a measuring point on the old voice (before its volume): the mascot can move its mouth with it (setting "Maskottchen spricht mit der alten Stimme")
+const pcmAn = actx.createAnalyser(); pcmAn.fftSize = 512; pcmAn.smoothingTimeConstant = 0; let pcmPlaying = 0;
+export const voiceAnalyser = () => pcmAn;
+export const voiceSpeaking = () => pcmPlaying > 0;
 export function stopPcm(tag) { const src = activePcm.get(tag); if (src) { activePcm.delete(tag); try { src.stop(); } catch {} } }
 export function playPcm(bytes, rate = 24000, vol = 0.8, tag = '') {
   return new Promise(res => {
@@ -231,7 +235,7 @@ export function playPcm(bytes, rate = 24000, vol = 0.8, tag = '') {
       const buf = actx.createBuffer(1, n, rate), ch = buf.getChannelData(0); for (let i = 0; i < n; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
       const g = actx.createGain(); g.gain.value = vol; bus.duck(0.3, 0.09, buf.duration + 0.2);
       if (actx.state === 'suspended') actx.resume();
-      const src = actx.createBufferSource(); src.buffer = buf; src.connect(g); g.connect(bus.sfxGain); if (tag) activePcm.set(tag, src); let done = false; const fin = () => { if (!done) { done = true; if (tag && activePcm.get(tag) === src) activePcm.delete(tag); res(); } }; src.onended = fin; src.start();
+      const src = actx.createBufferSource(); src.buffer = buf; src.connect(g); g.connect(bus.sfxGain); src.connect(pcmAn); pcmPlaying++; if (tag) activePcm.set(tag, src); let done = false; const fin = () => { if (!done) { done = true; pcmPlaying = Math.max(0, pcmPlaying - 1); try { src.disconnect(pcmAn); } catch {} if (tag && activePcm.get(tag) === src) activePcm.delete(tag); res(); } }; src.onended = fin; src.start();
       setTimeout(fin, buf.duration * 1000 + 3000);      // (never hang: when 'ended' does not come, the next sentence goes on)
     } catch { res(); }
   });

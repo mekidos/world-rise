@@ -1,5 +1,8 @@
 # CHANGELOG – World Rise
 
+## 02.12.2026 · Build 112
+- **Maskottchen mit der alten Stimme:** Neuer Schalter in Reiter 1, Block „AI Moderator“: Das Maskottchen erscheint auch ohne AI Moderator und bewegt den Mund zur bisherigen Sprachausgabe, auch bei Bots. Kostet keine Inworld-Zeichen.
+
 ## 02.12.2026 · Build 111
 - **18 Hauptstädte mit Bild:** Neben Berlin jetzt auch Moskau, London, Paris, Madrid, Rom, Kiew, Bukarest, Wien, Warschau, Budapest, Prag, Brüssel, Amsterdam, Stockholm, Athen, Lissabon und Kopenhagen (KI-Bilder zur blauen Stunde).
 - **Maskottchen für den AI Moderator:** Ein kleiner Globus mit Gesicht unten rechts bewegt den Mund im Takt der Moderator-Stimme, blinzelt, atmet und nickt beim Sprechen. Nur sichtbar, wenn der AI Moderator an ist. Ein-/Aus, Größe (50–200 %) und Lippen-Empfindlichkeit im Reiter 1, Block „AI Moderator“; verschieben im Bearbeiten-Modus des Spiels.

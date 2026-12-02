@@ -11,11 +11,12 @@ import { createMascotAudio } from './mascot-audio.js';
 const BASE = 150;      // px at 100 %
 
 export function createMascot({ isActive, isEditing, onMoved }) {
-  const audio = createMascotAudio();
+  let cfg = { on: true, size: 100, thresh: 0.1, x: null, y: null, oldVoice: false };
+  // oldVoice: the mascot is also shown without the AI moderator and talks with the old speech output (bots included)
+  const audio = createMascotAudio(() => cfg.oldVoice === true);
   const cv = document.createElement('canvas'); cv.id = 'mascot';
   cv.style.cssText = 'position:fixed;z-index:51;display:none;pointer-events:none;transform-origin:50% 85%;will-change:transform';
   const ctx = cv.getContext('2d');
-  let cfg = { on: true, size: 100, thresh: 0.1, x: null, y: null };
   let px = 0, body = null, running = false, last = 0, t = 0;
   let mouth = 0, smile = 0, smileTarget = 0, nextSmile = 0, blinkUntil = 0, nextBlink = 0, tilt = 0, drawn = '';
   let drag = null;
@@ -117,7 +118,7 @@ export function createMascot({ isActive, isEditing, onMoved }) {
 
   function sync() {
     if (!cv.isConnected && document.body) document.body.appendChild(cv);
-    const show = !!(cfg.on !== false && isActive());
+    const show = !!(cfg.on !== false && (isActive() || cfg.oldVoice === true));
     cv.style.display = show ? 'block' : 'none';
     const edit = show && isEditing();
     cv.style.pointerEvents = edit ? 'auto' : 'none'; cv.style.cursor = edit ? 'move' : ''; cv.style.outline = edit ? '2px dashed #ffe45a' : '';
@@ -135,5 +136,7 @@ export function createMascot({ isActive, isEditing, onMoved }) {
     /** settings from config.json "moderatorMascot" */
     set(o) { if (o && typeof o === 'object') cfg = { ...cfg, ...o }; resize(); sync(); },
     get: () => ({ ...cfg }), stats, el: cv,
+    /** shown because of the old voice (the AI moderator itself is off)? */
+    oldVoiceShown: () => cfg.on !== false && cfg.oldVoice === true,
   };
 }

@@ -3,6 +3,20 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 02.12.2026 · Windows Build 112
+
+- **Bau und Änderungen:** Claude Code. Neuer Schalter „Maskottchen spricht mit der alten Stimme“ (Reiter 1, Block „AI Moderator“,
+  config.json `moderatorMascot.oldVoice`): Das Maskottchen und das Schild „AI Moderator“ sind dann auch ohne Inworld sichtbar, der
+  Mund folgt der alten Sprachausgabe (auch Bot-Begrüßungen, Länderansagen, Folgen-Dank). `src/audio.js` (Messpunkt `voiceAnalyser`
+  vor der Lautstärke in `playPcm`, `voiceSpeaking`), `src/mascot-audio.js` (beide Kanäle, lauterer zählt), `src/mascot.js`
+  (`oldVoice`, `oldVoiceShown`), `src/game.js` (Schild), `control.html`, `moderator-ui.js`. Ist der AI Moderator an, bleibt die
+  alte Stimme wie bisher stumm.
+- **Geprüft (Testkopie, unsichtbar, stumm, eigener Datenordner):** Schalter an → Maskottchen und Schild sichtbar, Wert in config.json;
+  künstliche Sprach-PCM über ctl `voice`: 133 Gesichts-Neuzeichnungen in 3,2 s gegenüber 14 in 3 s still, Nicken aktiv; Schalter
+  aus → ausgeblendet; AI Moderator an → alte Stimme still (0 Neuzeichnungen). Nicht geprüft: echte VibeVoice-Stimme, echter Stream.
+- **Status:** gebaut nach `dist-next` (buildinfo 112 und Bundle im app.asar geprüft). WorldRise.exe lief, daher noch nicht am
+  gewohnten EXE-Pfad; Übernahme beim nächsten Start über `Spiel starten.cmd` bzw. nach dem Schließen.
+
 ## 02.12.2026 · Windows Build 111
 
 - **Bau und Änderungen:** Claude Code, auf Wunsch des Benutzers („alles in einem Rutsch“).

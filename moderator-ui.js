@@ -32,12 +32,12 @@
   api.onCtl(m => { if (m && m.type === 'modSpoke') { $m('modLast').textContent = m.text ? 'Zuletzt: „' + m.text + '“' : 'Stumm geblieben (' + (m.error === 'nokey' ? 'kein Schlüssel' : m.error === 'limit' ? 'Tagesgrenze' : m.error || 'Fehler') + ')'; refresh(); } });
   for (const f of [sw, voiceSel, volR]) if (f) f.addEventListener('change', () => setTimeout(refresh, 50));
   // the mascot: settings in config.json "moderatorMascot" (the game saves the place when it is dragged there)
-  { const on = $m('mascotOn'), size = $m('mascotSize'), th = $m('mascotThresh');
-    let cur = { on: true, size: 100, thresh: 0.1, x: null, y: null };
+  { const on = $m('mascotOn'), size = $m('mascotSize'), th = $m('mascotThresh'), old = $m('mascotOld');
+    let cur = { on: true, size: 100, thresh: 0.1, x: null, y: null, oldVoice: false };
     const show = () => { $m('mascotSizeV').textContent = size.value; $m('mascotThreshV').textContent = (+th.value).toFixed(2).replace('.', ','); };
-    const save = async (extra) => { try { const c = await api.loadConfig(); cur = { ...cur, ...(c.moderatorMascot || {}) }; } catch (e) { /* keep */ } cur = { ...cur, on: on.checked, size: +size.value, thresh: +th.value, ...(extra || {}) }; api.saveConfig({ moderatorMascot: cur }); api.ctl({ type: 'mascot', o: cur }); show(); };
-    api.loadConfig().then(c => { cur = { ...cur, ...((c && c.moderatorMascot) || {}) }; on.checked = cur.on !== false; size.value = cur.size; th.value = cur.thresh; show(); });
-    on.addEventListener('change', () => save()); size.addEventListener('input', () => save()); th.addEventListener('input', () => save());
+    const save = async (extra) => { try { const c = await api.loadConfig(); cur = { ...cur, ...(c.moderatorMascot || {}) }; } catch (e) { /* keep */ } cur = { ...cur, on: on.checked, size: +size.value, thresh: +th.value, oldVoice: old.checked, ...(extra || {}) }; api.saveConfig({ moderatorMascot: cur }); api.ctl({ type: 'mascot', o: cur }); show(); };
+    api.loadConfig().then(c => { cur = { ...cur, ...((c && c.moderatorMascot) || {}) }; on.checked = cur.on !== false; size.value = cur.size; th.value = cur.thresh; old.checked = cur.oldVoice === true; show(); });
+    on.addEventListener('change', () => save()); old.addEventListener('change', () => save()); size.addEventListener('input', () => save()); th.addEventListener('input', () => save());
     $m('mascotHome').onclick = () => save({ x: null, y: null });
     api.onCtl(m => { if (m && m.type === 'mascotMoved' && m.o) cur = { ...cur, x: m.o.x, y: m.o.y }; });
   }

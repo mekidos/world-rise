@@ -195,7 +195,7 @@ try { window.api.loadConfig().then(c => mascot.set(c && c.moderatorMascot)).catc
 if (window.api && window.api.testMode) { window.__wrMod = moderator; window.__wrMascot = mascot; }
 { const tag = document.createElement('div'); tag.id = 'modTag'; tag.textContent = 'AI Moderator';      // always in view while the AI moderator is on (it is an AI voice, and the viewers should know)
   tag.style.cssText = 'position:fixed;right:1.2vw;bottom:1.2vw;z-index:50;font:700 1.6vw "Segoe UI",sans-serif;color:#fff;background:#0008;border:1px solid #fff6;border-radius:0.8vw;padding:0.3vw 0.9vw;opacity:.7;pointer-events:none;display:none';
-  const put = () => { if (document.body && !tag.isConnected) document.body.appendChild(tag); tag.style.display = opts.x.modOn === true ? 'block' : 'none'; };
+  const put = () => { if (document.body && !tag.isConnected) document.body.appendChild(tag); tag.style.display = opts.x.modOn === true || mascot.oldVoiceShown() ? 'block' : 'none'; };
   setInterval(put, 1000); }
 const round = { state: 'loading', endsAt: 0, resultsUntil: 0, lastTick: -1, startedAt: 0, msgs: 0, realMsgs: 0, no: 0, double: false, leader: null, holdUntil: 0, showAt: 0, doomed: false };
 // ---- player accounts: every viewer (and bot) has an account with points: gifts, correct country names; points are spent with the chat words (santa, monster) ----
