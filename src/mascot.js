@@ -46,7 +46,7 @@ const SHOW_LOOKS = {
 
 const load = name => { const i = new Image(); i.src = 'assets/mascot/' + name + '.webp'; return i; };
 
-export function createMascot({ isActive, isEditing, onMoved, getThreat }) {
+export function createMascot({ isActive, isEditing, onMoved, getThreat, onLog }) {
   let cfg = { on: true, size: 100, thresh: 0.1, x: null, y: null, oldVoice: false };
   // oldVoice: the mascot is also shown without the AI moderator and talks with the old speech output (bots included)
   const audio = createMascotAudio(() => cfg.oldVoice === true);
@@ -77,6 +77,9 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat }) {
   let blinkAt = -1e9, nextBlink = 0, look = EYES.open, lookUntil = 0, nextLook = 0, idleMouth = 0, idleUntil = 0;
   let react = null, nextIdleHand = performance.now() + 9000 + Math.random() * 8000;      // react: a short reaction without speech (a gift)
   let threatWas = '', threatAt = 0, activeEnd = 0, fearStep = 0, fearAt = 0, sawDoom = false;
+  const log = l => { if (onLog) onLog(l); };
+  let seen = [];      // (log: what was really shown during an appearance)
+  const logEnd = why => { if (!event) return; log('Reaktion ' + event.kind + ' Ende (' + why + '): ' + (seen.join(' > ') || 'NICHTS gezeichnet')); seen = []; };
   let healed = false, event = null, joyAt = 0, joyUntil = 0;
 
   function showHand(h, now, ms) { hand = h; handSide = h === HAND.heart ? 0 : Math.random() < 0.5 ? -1 : 1; handAt = now; handUntil = now + ms; }
@@ -243,7 +246,7 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat }) {
     }
     // a harmless appearance, and the joy when the globe has put itself together again
     let party = null, lift = 0, swing = 0, question = false, hopY = 0;
-    if (event && now > event.until) event = null;
+    if (event && now > event.until) { logEnd('Zeit um'); event = null; }
     if (joyUntil > now && !(threat === 'doom' || threat === 'heroDoom')) {
       const j = (now - joyAt) / 1000;
       party = Math.floor(j / 1.3) % 2 ? 'fistsUp' : 'handsUp'; lift = Math.round(Math.abs(Math.sin(j * 7)) * 34); swing = Math.round(Math.sin(j * 7) * 12) / 100;
@@ -269,6 +272,7 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat }) {
     const key = [talking ? 1 : 0, eyes, mouth, stretch, show, f.side, f.pop, f.wave, fearHand, sweat, sweat3, sweatY, f.roll, alarm, party, lift, swing, question, f.questionY].join('|');
     if (key !== drawn && ready(img.globe)) { drawn = key; draw(f); stats.draws++; stats.last = f; stats.threat = threat; }
     stats.frames++;
+    if (event) { const k = f.party ? 'Jubel' : String(f.eyes) + (threat ? ' [ueberlagert: ' + threat + ']' : '') + (talking ? ' [spricht]' : ''); if (seen[seen.length - 1] !== k && seen.length < 14) seen.push(k); }
     requestAnimationFrame(frame);
   }
   const stats = { frames: 0, draws: 0, last: null, threat: '' };
@@ -324,9 +328,9 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat }) {
       if (kind === 'gift' || kind === 'rose') { const hh = moodHand(MOODS.thanks, now); showHand(hh, now, 2800); react = { eyes: pick('reyes', [EYES.stars, EYES.happy]), mouth: 1, until: now + 2800 }; hopAt = now; nextKind = kind; nextKindAt = now; }
     },
     /** a harmless appearance begins (santa, ufo, cows, astronaut, invaders, cat) */
-    event(kind, ms) { if (SHOW_LOOKS[kind]) { const now = performance.now(); event = { kind, at: now, until: now + (ms || 6000) }; joyUntil = 0; } },
+    event(kind, ms) { logEnd('naechster Auftritt'); log('Auftritt ' + kind + (SHOW_LOOKS[kind] ? '' : ' (keine Reaktion vorgesehen)') + ' | Maskottchen ' + (running ? 'sichtbar' : 'AUS')); if (SHOW_LOOKS[kind]) { const now = performance.now(); event = { kind, at: now, until: now + (ms || 6000) }; joyUntil = 0; } },
     /** the destroyed globe has come together again */
-    cheer() { healed = true; joyAt = performance.now(); joyUntil = joyAt + 5200; event = null; react = null; hand = null; },
+    cheer() { logEnd('Jubel'); log('Jubel (Globus setzt sich zusammen)'); healed = true; joyAt = performance.now(); joyUntil = joyAt + 5200; event = null; react = null; hand = null; },
     get: () => ({ ...cfg }), stats, el: cv,
     /** shown because of the old voice (the AI moderator itself is off)? */
     oldVoiceShown: () => cfg.on !== false && cfg.oldVoice === true,

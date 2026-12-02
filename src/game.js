@@ -189,9 +189,11 @@ const scores = new Map();   // country id -> { pts, at (time the current score w
 const users = new Map();    // viewer id -> { name, avatar, pts, by: Map(country id -> pts), last }
 // AI moderator (Inworld TTS, settings: tab 1 "AI Moderator"): when it is on, the old speech output is muted (not removed)
 const moderator = createModerator({ api: window.api, getX: () => opts.x, onSpeak: (t, err, kind) => { if (t) mascot.mood(kind); try { window.api.ctl({ type: 'modSpoke', text: t, error: err || '' }); } catch (e) { /* only a display */ } } });
+// log of the mascot (messung/spiel_<date>.log, lines beginning with MASKOTTCHEN): to find out why a reaction is missing
+const mlog = l => { try { window.api.fpsLog('MASKOTTCHEN ' + l); } catch (e) { /* only a log */ } };
 // the mascot (a little globe with a face) talks with the moderator's voice; only while the AI moderator is on. Settings: config.json "moderatorMascot"
 const mascot = createMascot({ isActive: () => opts.x.modOn === true, isEditing: () => editing || !!(layout && layout.isLive()),
-  getThreat: () => globe ? { kind: globe.monsterKind(), active: globe.monsterActive(), doomed: !!round.doomed } : null, onMoved: o => { try { window.api.saveConfig({ moderatorMascot: o }); window.api.ctl({ type: 'mascotMoved', o }); } catch (e) { /* only the place */ } } });
+  getThreat: () => globe ? { kind: globe.monsterKind(), active: globe.monsterActive(), doomed: !!round.doomed } : null, onLog: l => mlog(l), onMoved: o => { try { window.api.saveConfig({ moderatorMascot: o }); window.api.ctl({ type: 'mascotMoved', o }); } catch (e) { /* only the place */ } } });
 try { window.api.loadConfig().then(c => mascot.set(c && c.moderatorMascot)).catch(() => {}); } catch (e) { /* standard settings */ }
 if (window.api && window.api.testMode) { window.__wrMod = moderator; window.__wrMascot = mascot; }
 { const tag = document.createElement('div'); tag.id = 'modTag'; tag.textContent = 'AI Moderator';      // always in view while the AI moderator is on (it is an AI voice, and the viewers should know)
@@ -654,6 +656,7 @@ function picSoundsFor(pics) { const no = round.no; for (const p of pics || []) f
 { const x = new XMLHttpRequest(); x.open('GET', 'buildinfo.json'); x.responseType = 'json';      // the version number stands in the corner for the first seconds after the start only (the picture goes to the viewers)
   x.onload = () => { const b = x.response; if (!b) return; const e = document.createElement('div'); e.textContent = 'Version ' + b.build + '  ' + b.time; e.style.cssText = 'position:fixed;left:1vw;bottom:0.8vw;z-index:99;font:700 2.4vw "Segoe UI",sans-serif;color:#fff;background:#000a;padding:0.3vw 1.2vw;border-radius:1vw;pointer-events:none;transition:opacity 1.5s'; document.body.appendChild(e); setTimeout(() => { e.style.opacity = '0'; }, 8000); setTimeout(() => e.remove(), 10000); }; x.send(); }
 if (window.api && window.api.testMode) window.__wr = { waitReset: () => { waitEv.next = 0; }, testTour: () => idleTour(), testCountryMode: () => ({ allowed: botCountryShouldSpeak(), gap: botCountryGap(opts.x) }), testMonHint: on => hud.monHint(on ? [{gift:'🐕',emoji:'👾'}] : null), testCountryVoice: () => ({ token: countryVoiceToken, shown: countryVoiceShown, id: countryVoiceId, voiceBusy }), testTourInfo: () => ({ busy, touring, queued: queue.length, focusId, tourScoreId }), waitDbg: () => ({ standbyOn, coverKind, kinds: waitKinds(), fly: globe.isFlying(), mon: globe.monsterActive(), paused: isPaused(), likeWait, titleWait, editing, warmMode, state: round.state, opt: opts.x.waitEvents, last: waitEv.last, next: Math.round(waitEv.next - performance.now()) }), standby: () => standby(), kontoAdd: (u, n, p) => kontoAdd(u, n, p), stats: () => globe.stats(), doom: k => doom(k), frostTest: fire => { window.__frostCues = []; return globe.monster('frost', fire ? 'fire' : 'charge', n => { window.__frostCues.push(n); sfx(n); }); }, timeUp: () => timeUp(), round, acct, queue: () => queue.length, focus: () => focusId, summon: k => summonMonster(k, null), handleMessage, scores: () => scores, bonus: () => duelBonus };      // (only in test copies: lets the tests feed the game)
+{ let was = new Set(); setInterval(() => { try { const now = new Set(hitFx ? hitFx.extraBoxes().map(b => b.name) : []); for (const n of now) if (!was.has(n)) mlog('Bild im Spiel zu sehen: ' + n); was = now; } catch (e) { /* only a log */ } }, 700); }      // (pictures on screen, however they were started)
 let duelBonus = null, duelBonusCool = 0;      // the comeback bonus of the duel: { id, until }
 setInterval(() => { if (duelBonus && performance.now() > duelBonus.until) { duelBonus = null; rankDirty = true; } else if (duelBonus) rankDirty = true; }, 1000);
 const BOT_STATES = { aus: 'aus', write: 'schreiben', pause: 'Pause (kleine Ereignisse)', quiet: 'still: echte Zuschauer schreiben', brake: 'Bremse: Länder warten auf ihre Anzeige', low: 'still: genug Länder werden genannt', wait: 'Spiel wartet / Rundenstart', scope: 'aus: nicht im gewählten Einsatz (Live / Test)' };
@@ -1284,7 +1287,7 @@ function cityShow(iso) {
   })().catch(e => console.error(e));
   return true;
 }
-function runShow(kind) { if (kind === 'city') return cityShow(); const ok = runShow0(kind); if (ok && kind !== 'mypic') { picSoundsFor(KIND_PICS[kind]); specialBegin(kind); mascot.event(kind, kind === 'santa' ? Math.round((window.innerWidth + 450) / 235 * 1000) : kind === 'ufo' ? 5600 : SHOWS[kind]); } return ok; }
+function runShow(kind) { if (kind === 'city') return cityShow(); const ok = runShow0(kind); mlog('runShow ' + kind + (ok ? ' gestartet' : ' NICHT gestartet') + ' | Runde ' + round.state + (round.doomed ? ' doomed' : '') + (standbyOn ? ' Wartemodus' : '') + ' | von ' + (String(new Error().stack).split('\n').slice(2, 5).map(x => x.trim().split(' ')[1]).join(' < '))); if (ok && kind !== 'mypic') { picSoundsFor(KIND_PICS[kind]); specialBegin(kind); mascot.event(kind, kind === 'santa' ? Math.round((window.innerWidth + 450) / 235 * 1000) : kind === 'ufo' ? 5600 : SHOWS[kind]); } return ok; }
 function runShow0(kind) {
   if (kind === 'mypic' && !hitFx.hasCustom()) return false;
   if (kind === 'hero') { globe.hero(false); heroSounds(7); warnSfx(); }
@@ -1711,6 +1714,7 @@ api.onCtl(m => {
   else if (m.type === 'monSyncReq') monSync();
   else if (m.type === 'doom') { if (round.state === 'play' && !round.doomed) { const no = round.no; round.doomed = true; holdDoom(9000); queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8); setTimeout(() => { if (round.state === 'play' && round.no === no) doom(m.kind); }, 900); } }      // test button in the settings window
   else if (m.type === 'showExtra') {
+    mlog('Knopf Bild zeigen: ' + m.name + ' | Runde ' + round.state);
     if (round.state === 'play' && !round.doomed) {
       focusId = null; globe.focus(null); globe.overview(0.5); round.showAt = performance.now() + 12000;
       const k = { astronaut: 'astronaut', cat_head: 'cat', cat_paw: 'cat', alien: 'invaders', invader: 'invaders', ufo: 'ufo', ufo_drop: 'cows', cow: 'cows', santa: 'santa' }[m.name];
@@ -1728,7 +1732,7 @@ api.onCtl(m => {
   else if (m.type === 'member') moderator.event('welcome', { name: m.name });      // someone entered the LIVE room
   else if (m.type === 'modTest') moderator.test();
   else if (m.type === 'mascot') mascot.set(m.o);
-  else if (m.type === 'show') { if (m.kind === 'city') { if (standbyOn && round.state === 'ended') { focusId = null; cityShow(m.iso); } } else if (round.state === 'play' && !round.doomed) testShow(m.kind); }      // test button in the settings window
+  else if (m.type === 'show') { mlog('Knopf/Schnellsteuerung: ' + m.kind + ' | Runde ' + round.state + (round.doomed ? ' doomed' : '') + (standbyOn ? ' Wartemodus' : '')); if (m.kind === 'city') { if (standbyOn && round.state === 'ended') { focusId = null; cityShow(m.iso); } } else if (round.state === 'play' && !round.doomed) testShow(m.kind); }      // test button in the settings window
   else if (m.type === 'endRound') endRound();
 });
 setInterval(() => {

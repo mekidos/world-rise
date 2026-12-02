@@ -3,6 +3,16 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 02.12.2026 · Windows Build 117
+
+- **Bau und Änderungen:** Claude Code. Nur Protokollierung zur Fehlersuche (Benutzer: bei Weihnachtsmann, UFO und Kuh-Abwurf
+  keine Maskottchen-Reaktion). Zeilen `MASKOTTCHEN …` in `messung/spiel_<Datum>.log`: Knopf/Schnellsteuerung, `runShow` mit
+  Zustand und Aufrufer, Auftritt, tatsächlich gezeigte Augen (mit Überlagerung/Sprechen), sichtbare Bilder im Spiel, Jubel.
+  `src/game.js`, `src/mascot.js`. Am Verhalten ist nichts geändert.
+- **Geprüft:** Testkopie mit Kopie der Einstellungen (ohne Schlüssel), unsichtbar: alle fünf Auftritte reagierten und stehen im
+  Protokoll. Der gemeldete Fehler ließ sich nicht nachstellen.
+- **Status:** siehe HANDOFF (Übernahme geprüft). Rückfall `dist-old` = Build 116.
+
 ## 02.12.2026 · Windows Build 116
 
 - **Bau und Änderungen:** Claude Code. Maskottchen bei der UFO-Entführung dreistufig, passend zum Bild: fragend mit Fragezeichen,

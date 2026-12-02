@@ -1,5 +1,8 @@
 # CHANGELOG – World Rise
 
+## 02.12.2026 · Build 117
+- Keine sichtbare Änderung: Das Spiel schreibt Maskottchen-Reaktionen in die Protokolldatei, zur Fehlersuche.
+
 ## 02.12.2026 · Build 116
 - **UFO-Entführung:** Das Maskottchen wundert sich, erschrickt, wenn die Kuh hochgezogen wird, und winkt ihr traurig hinterher.
 

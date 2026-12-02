@@ -1,5 +1,7 @@
 # World Rise – Aktuelle Übergabe
 
+Stand 02.12.2026 · Claude Code · Build 117 installiert (buildinfo geprüft). Offener Fehler: laut Benutzer keine Reaktion bei Santa/UFO/Kühen, nicht nachstellbar. Nach seinem Test `messung/spiel_<Datum>.log`, Zeilen `MASKOTTCHEN`, lesen; danach Protokollierung wieder entfernen. Rückfall `dist-old` = Build 116.
+
 Stand 02.12.2026 · Claude Code · Build 116 installiert. UFO-Reaktion des Maskottchens dreistufig; mit echtem UFO-Auftritt in der Testkopie geprüft. Offen: Ansicht im Stream. Rückfall `dist-old` = Build 115.
 
 Stand 02.12.2026 · Claude Code · Build 115 installiert. Maskottchen: `cheer()` beim Neuaufbau, `event(kind)` für harmlose Auftritte (`SHOW_LOOKS` in `src/mascot.js`). Offen: UFO über echten Auftritt, Ansicht im Stream. Rückfall `dist-old` = Build 114.
