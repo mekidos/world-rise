@@ -190,7 +190,8 @@ const users = new Map();    // viewer id -> { name, avatar, pts, by: Map(country
 // AI moderator (Inworld TTS, settings: tab 1 "AI Moderator"): when it is on, the old speech output is muted (not removed)
 const moderator = createModerator({ api: window.api, getX: () => opts.x, onSpeak: (t, err, kind) => { if (t) mascot.mood(kind); try { window.api.ctl({ type: 'modSpoke', text: t, error: err || '' }); } catch (e) { /* only a display */ } } });
 // the mascot (a little globe with a face) talks with the moderator's voice; only while the AI moderator is on. Settings: config.json "moderatorMascot"
-const mascot = createMascot({ isActive: () => opts.x.modOn === true, isEditing: () => editing || !!(layout && layout.isLive()), onMoved: o => { try { window.api.saveConfig({ moderatorMascot: o }); window.api.ctl({ type: 'mascotMoved', o }); } catch (e) { /* only the place */ } } });
+const mascot = createMascot({ isActive: () => opts.x.modOn === true, isEditing: () => editing || !!(layout && layout.isLive()),
+  getThreat: () => globe ? { kind: globe.monsterKind(), active: globe.monsterActive(), doomed: !!round.doomed } : null, onMoved: o => { try { window.api.saveConfig({ moderatorMascot: o }); window.api.ctl({ type: 'mascotMoved', o }); } catch (e) { /* only the place */ } } });
 try { window.api.loadConfig().then(c => mascot.set(c && c.moderatorMascot)).catch(() => {}); } catch (e) { /* standard settings */ }
 if (window.api && window.api.testMode) { window.__wrMod = moderator; window.__wrMascot = mascot; }
 { const tag = document.createElement('div'); tag.id = 'modTag'; tag.textContent = 'AI Moderator';      // always in view while the AI moderator is on (it is an AI voice, and the viewers should know)
@@ -1054,6 +1055,7 @@ async function onGiftInner(g) {
   lastAward = null; if (opts.flags.roseBonus) roseTo = awardRose(g);      // (in every state: outside a running round the points go into the account for the next round)
   const coins0 = Math.max(1, (Number(g.diamonds) || 1) * Math.max(1, Number(g.count) || 1));
   if (!g.sim) moderator.event('gift', { name: g.user, coins: coins0, rose: isRose });
+  mascot.react(isRose ? 'rose' : 'gift');      // (the mascot thanks with a heart, also without a spoken sentence)
   kontoAdd(g.uid, g.user, Math.round(coins0 * kNum('kontoCoin', 1)), 'gift:' + g.gift, g.sim ? 'sim' : (g.test ? srcOfKey(kKey(g.uid, g.user)) : 'real'));      // the value of the gift in coins goes to the account of the giver
   if (lastAward && coins0 <= 10 && hud) { const id = lastAward.id; setTimeout(() => { if (round.state === 'play') hud.rankFly(id, giftEmoji(g.gift)); }, 250); }      // small gift: a little picture flies into the points of the country in the list
   if (!hud || !opts.flags.thanks || coins0 < (opts.x.thanksMin ?? 2) || !isKnownGift(g.gift)) return;      // (the thank-you banner only for the gifts of the price list)      // (a one-coin gift gets no banner, so many roses do not flood the picture)

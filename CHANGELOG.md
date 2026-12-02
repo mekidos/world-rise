@@ -1,5 +1,10 @@
 # CHANGELOG – World Rise
 
+## 02.12.2026 · Build 114
+- **Maskottchen reagiert aufs Spiel:** Bei Geschenken formt es ein Herz, bei Monstern bekommt es Angst und wackelt bei der Zerstörung kräftig, danach ist es traurig. Beim Superhelden kreisen seine Augen.
+- **Mehr Gesten:** Fast jeder Satz bekommt eine Handgeste, abwechselnd; im Leerlauf winkt oder klatscht es ab und zu.
+- **Größe:** 25–400 %, im Pausenmodus auch mit dem grünen Eckpunkt.
+
 ## 02.12.2026 · Build 113
 - **Neues Maskottchen:** Globus mit echten Ländern, mit vielen Augen, Mündern und Handgesten; jeder Satz sieht anders aus.
 - **Verschieben:** Bei pausiertem Spiel mit der Maus ziehbar, Größe mit dem Mausrad.

@@ -1,5 +1,7 @@
 # World Rise – Aktuelle Übergabe
 
+Stand 02.12.2026 · Claude Code · Build 114 installiert. Maskottchen reagiert auf Geschenke (`mascot.react` in `onGiftInner`), Monster und Superheld (`getThreat` in `src/game.js`), Gesten-Rotation und Leerlauf-Gesten, Größe 25–400 % mit Eckpunkt. Geprüft nur in unsichtbarer Testkopie; offen: echte Geschenke/Stream ansehen, Superheld als Besuch. Rückfall `dist-old` = Build 113.
+
 Stand 02.12.2026 · Claude Code · Build 113 installiert. Neues Maskottchen aus Einzelteilen (`assets/mascot/`, `src/mascot.js`, Stimmungen über `mascot.mood(kind)`), verschiebbar bei Pause. Geprüft nur in unsichtbarer Testkopie; offen: Ansicht mit echter Stimme, Pfeiltasten/Doppelklick. Hinweis an den Benutzer: `voicePartCountry` ist bei ihm aus (darum nur Ländername). Rückfall `dist-old` = Build 112.
 
 Stand 02.12.2026 · Claude Code · Build 112 installiert (nach dem Schließen des Spiels übernommen, buildinfo geprüft). Schalter `moderatorMascot.oldVoice` („Maskottchen spricht mit der alten Stimme“): Maskottchen + Schild auch ohne Inworld, Mund folgt `playPcm` über `voiceAnalyser` (`src/audio.js`). AI Moderator an hat weiter Vorrang (alte Stimme stumm). Geprüft in unsichtbarer Testkopie mit künstlicher PCM; offen: echte VibeVoice-Stimme ansehen. Rückfall `dist-old` = Build 111.

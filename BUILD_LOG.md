@@ -3,6 +3,24 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 02.12.2026 · Windows Build 114
+
+- **Bau und Änderungen:** Claude Code. Maskottchen: 12 weitere Bildteile aus dem Blatt des Benutzers (`assets/mascot/eyesScared`,
+  `eyesCry`, `eyesDizzy`, `eyesEmpty`, `pupil`, `mouthWobble`, `mouthScream`, `mouthClench`, `sweat`, `sweat3`, `handCover`,
+  `handCheeks`). `src/mascot.js`: Geschenke lösen ohne gesprochenen Satz eine Dank-Reaktion aus (`mascot.react`, Herz; war vorher
+  nur an einen Moderator-Satz gebunden, mit der alten Stimme also nie); Gesten nach „am längsten nicht gezeigt“, bei normalen
+  Sätzen immer eine Hand, Herz nur bei Dank; im Leerlauf alle 12–25 s Winken/Klatschen/Daumen/Victory. Reaktion auf Monster über
+  `getThreat` (`globe.monsterKind/monsterActive`, `round.doomed`): Ankündigung/Besuch nervös, Zerstörung Angstgesicht mit Händen,
+  Schweiß, rotem Antennenlicht und starkem Wackeln in alle Richtungen, danach traurig mit Tränen; Superheld: Pupillen kreisen in
+  leeren Augen, zwischendurch Spiralaugen. Größe 25–400 % (Regler, Mausrad, neuer grüner Eckpunkt im Pausenmodus).
+  `moderator-ui.js`: Fehler aus Build 113 behoben (las bei jeder Steuernachricht `m.o`).
+- **Geprüft (Testkopie, unsichtbar, stumm, eigener Datenordner):** Test-Rose → Herz, zweite Rose → Daumen; Leerlauf 30 s → drei
+  verschiedene Gesten; Schlund per Geschenk-Aufruf → nervös, dann Angst mit Händen, danach traurig; Superheld-Zerstörung →
+  kreisende Pupillen, Spiralaugen; Größenpunkt mit Maus (kleiner 62 %, größer 400 %, Regler im Steuerfenster folgt);
+  Bildschirmfotos; keine JS-Ausnahmen. Nicht geprüft: Superheld als harmloser Besuch, echte Geschenke, echter Stream, CPU-Last.
+- **Status:** am gewohnten EXE-Pfad übernommen, installiert Build 114 (buildinfo und 45 Bildteile im app.asar geprüft). Rückfall
+  `dist-old` = Build 113. Spiel nicht gestartet.
+
 ## 02.12.2026 · Windows Build 113
 
 - **Bau und Änderungen:** Claude Code. Neues Maskottchen aus den Bildern des Benutzers (ChatGPT): `assets/mascot/` (Globus, 12
