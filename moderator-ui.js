@@ -39,7 +39,7 @@
     api.loadConfig().then(c => { cur = { ...cur, ...((c && c.moderatorMascot) || {}) }; on.checked = cur.on !== false; size.value = cur.size; th.value = cur.thresh; old.checked = cur.oldVoice === true; show(); });
     on.addEventListener('change', () => save()); old.addEventListener('change', () => save()); size.addEventListener('input', () => save()); th.addEventListener('input', () => save());
     $m('mascotHome').onclick = () => save({ x: null, y: null });
-    api.onCtl(m => { if (m && m.type === 'mascotMoved' && m.o) cur = { ...cur, x: m.o.x, y: m.o.y }; });
+    api.onCtl(m => { if (m && m.type === 'mascotMoved' && m.o) cur = { ...cur, x: m.o.x, y: m.o.y, size: m.o.size }; size.value = m.o.size; show(); });
   }
   refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 5000);
 })();

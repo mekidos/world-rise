@@ -52,7 +52,7 @@ export function createModerator({ api, getX, onSpeak }) {
     (async () => {
       try {
         const r = await api.modSay(it.text, getX().modVoice || 'Trevor');
-        if (r && r.ok && r.audio) { if (onSpeak) onSpeak(it.text); stats.played += (await playMp3(r.audio, vol())) ? 1 : 0; }
+        if (r && r.ok && r.audio) { if (onSpeak) onSpeak(it.text, '', it.kind); stats.played += (await playMp3(r.audio, vol())) ? 1 : 0; }
         else if (onSpeak) onSpeak('', r && r.error);
       } catch (e) { /* quiet */ }
       finally { busy = false; lastStart = Math.max(lastStart, performance.now() - GAP_MS + 600); pump(); }      // (a short breath after each line)

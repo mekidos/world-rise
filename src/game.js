@@ -188,9 +188,9 @@ const POINTS = 10, COOLDOWN_MS = 5000;   // a viewer can score once every 5 seco
 const scores = new Map();   // country id -> { pts, at (time the current score was reached), c }
 const users = new Map();    // viewer id -> { name, avatar, pts, by: Map(country id -> pts), last }
 // AI moderator (Inworld TTS, settings: tab 1 "AI Moderator"): when it is on, the old speech output is muted (not removed)
-const moderator = createModerator({ api: window.api, getX: () => opts.x, onSpeak: (t, err) => { try { window.api.ctl({ type: 'modSpoke', text: t, error: err || '' }); } catch (e) { /* only a display */ } } });
+const moderator = createModerator({ api: window.api, getX: () => opts.x, onSpeak: (t, err, kind) => { if (t) mascot.mood(kind); try { window.api.ctl({ type: 'modSpoke', text: t, error: err || '' }); } catch (e) { /* only a display */ } } });
 // the mascot (a little globe with a face) talks with the moderator's voice; only while the AI moderator is on. Settings: config.json "moderatorMascot"
-const mascot = createMascot({ isActive: () => opts.x.modOn === true, isEditing: () => editing, onMoved: o => { try { window.api.saveConfig({ moderatorMascot: o }); window.api.ctl({ type: 'mascotMoved', o }); } catch (e) { /* only the place */ } } });
+const mascot = createMascot({ isActive: () => opts.x.modOn === true, isEditing: () => editing || !!(layout && layout.isLive()), onMoved: o => { try { window.api.saveConfig({ moderatorMascot: o }); window.api.ctl({ type: 'mascotMoved', o }); } catch (e) { /* only the place */ } } });
 try { window.api.loadConfig().then(c => mascot.set(c && c.moderatorMascot)).catch(() => {}); } catch (e) { /* standard settings */ }
 if (window.api && window.api.testMode) { window.__wrMod = moderator; window.__wrMascot = mascot; }
 { const tag = document.createElement('div'); tag.id = 'modTag'; tag.textContent = 'AI Moderator';      // always in view while the AI moderator is on (it is an AI voice, and the viewers should know)
@@ -641,6 +641,7 @@ function pumpVoice() {
       if (v.mark && v.mark.name) { if (opts.x.voiceBotsMark !== false) { try { hud.banner({ kind: 'event', small: 'NEW FOLLOWER (TEST)', text: v.mark.name, ms: 2600 }); } catch (e) { /* decoration */ } } api.ctl({ type: 'voiceLog', kind: 'start', name: v.mark.name }); }
       if (!opts.x.botsOn && v.kind in botVoiceQueues) return;
       if (opts.x.modOn === true) return;      // the AI moderator is on: the old speech output stays silent
+      mascot.mood(v.kind);
       await playPcm(v.pcm, v.rate, v.vol, v.kind === 'country' ? 'country' : v.kind === 'botCountry' ? 'botCountry' : v.kind in botVoiceQueues ? 'bot' : '');
     } finally { if (v.kind in botVoiceEnd) botVoiceEnd[v.kind] = performance.now(); voiceBusy = false; pumpVoice(); }
   })();

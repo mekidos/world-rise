@@ -3,6 +3,20 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 02.12.2026 · Windows Build 113
+
+- **Bau und Änderungen:** Claude Code. Neues Maskottchen aus den Bildern des Benutzers (ChatGPT): `assets/mascot/` (Globus, 12
+  Augenpaare, 12 Münder, 8 Hände, 308 KB; blauer Streifen der zwei geschlossenen Münder in Umrissfarbe geändert).
+  `src/mascot.js` neu: Mundformen nach Lautstärke, Stimmung je Satz (Augen, Handgeste, Abschlusslächeln) ohne direkte
+  Wiederholung, Blinzeln in drei Stufen, Blicke, Hüpfen/Nicken. `src/game.js` und `src/moderator.js` melden die Art des Satzes
+  (`mascot.mood`). Verschieben jetzt auch bei pausiertem Spiel (vorher nur im Bearbeiten-Modus, `layout.isLive` fehlte), liegt
+  über den grünen Rahmen; Mausrad = Größe, Pfeiltasten, Doppelklick = Standard.
+- **Geprüft (Testkopie, unsichtbar, stumm, eigener Datenordner, künstliche Sprach-PCM):** wechselnde Mundformen, Augen, Hände;
+  Bildschirmfotos; im Live-Verschiebemodus echtes Maus-Ziehen und Mausrad, Speicherung in config.json; keine JS-Ausnahmen.
+  Nicht geprüft: Pfeiltasten, Doppelklick, echte VibeVoice-Stimme, echter Stream, CPU-Last.
+- **Status:** am gewohnten EXE-Pfad übernommen, installiert Build 113 (buildinfo und Bilder im app.asar geprüft). Rückfall
+  `dist-old` = Build 112. Spiel nicht gestartet.
+
 ## 02.12.2026 · Windows Build 112
 
 - **Bau und Änderungen:** Claude Code. Neuer Schalter „Maskottchen spricht mit der alten Stimme“ (Reiter 1, Block „AI Moderator“,

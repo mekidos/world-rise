@@ -1,5 +1,9 @@
 # CHANGELOG – World Rise
 
+## 02.12.2026 · Build 113
+- **Neues Maskottchen:** Globus mit echten Ländern, mit vielen Augen, Mündern und Handgesten; jeder Satz sieht anders aus.
+- **Verschieben:** Bei pausiertem Spiel mit der Maus ziehbar, Größe mit dem Mausrad.
+
 ## 02.12.2026 · Build 112
 - **Maskottchen mit der alten Stimme:** Neuer Schalter in Reiter 1, Block „AI Moderator“: Das Maskottchen erscheint auch ohne AI Moderator und bewegt den Mund zur bisherigen Sprachausgabe, auch bei Bots. Kostet keine Inworld-Zeichen.
 
