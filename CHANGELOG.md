@@ -1,5 +1,8 @@
 # CHANGELOG – World Rise
 
+## 02.12.2026 · Build 118
+- **Maskottchen:** Reagiert jetzt auch nach Pausen und nach dem Likes-Startbild auf alle Auftritte, Geschenke und den Neuaufbau.
+
 ## 02.12.2026 · Build 117
 - Keine sichtbare Änderung: Das Spiel schreibt Maskottchen-Reaktionen in die Protokolldatei, zur Fehlersuche.
 

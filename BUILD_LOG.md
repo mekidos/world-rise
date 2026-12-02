@@ -3,6 +3,16 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 02.12.2026 · Windows Build 118
+
+- **Bau und Änderungen:** Claude Code. Fehler behoben: Maskottchen-Reaktionen waren nach Spielpausen (auch Likes-/Titelbild)
+  um die Pausendauer verkürzt oder fehlten. Ursache: `performance.now()` ist die anhaltbare Spieluhr (`src/clock.js`), die
+  Zeichenschleife bekommt die echte Zeit. Gesten laufen jetzt auf `realNow`, Auftritte/Jubel auf der Spieluhr
+  (`src/mascot.js`, `src/clock.js`). Protokollierung aus Build 117 entfernt.
+- **Geprüft:** unsichtbare Testkopie nach 20 s Pause: Santa, Kühe, UFO, Astronaut, Invasoren, Geschenkgeste (Herz), Jubel;
+  keine JS-Ausnahmen. `npm test` gibt es in diesem Projekt nicht. Stream nicht geprüft.
+- **Status:** am gewohnten EXE-Pfad übernommen (buildinfo 118). Rückfall `dist-old` = Build 117.
+
 ## 02.12.2026 · Windows Build 117
 
 - **Bau und Änderungen:** Claude Code. Nur Protokollierung zur Fehlersuche (Benutzer: bei Weihnachtsmann, UFO und Kuh-Abwurf

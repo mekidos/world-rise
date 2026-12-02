@@ -10,6 +10,10 @@
 // corner, in % of the window; empty = standard place), oldVoice }. While the game is paused (or in the edit mode) it can be
 // dragged with the mouse; mouse wheel or the green corner dot = size, arrow keys = fine steps, double click = standard.
 import { createMascotAudio } from './mascot-audio.js';
+import { realNow } from './clock.js';
+// Two clocks: the mascot's own gestures run on the real time (it keeps moving while the game is paused). Reactions to what
+// happens in the game (event, cheer) run on the game's clock (performance.now()), together with the picture they belong to.
+// Never compare a time of the one clock with a time of the other.
 
 const BASE = 200;      // px at 100 % (room for the hands beside the globe)
 const U = 700;         // the drawing is laid out in 700 x 700 units
@@ -46,7 +50,7 @@ const SHOW_LOOKS = {
 
 const load = name => { const i = new Image(); i.src = 'assets/mascot/' + name + '.webp'; return i; };
 
-export function createMascot({ isActive, isEditing, onMoved, getThreat, onLog }) {
+export function createMascot({ isActive, isEditing, onMoved, getThreat }) {
   let cfg = { on: true, size: 100, thresh: 0.1, x: null, y: null, oldVoice: false };
   // oldVoice: the mascot is also shown without the AI moderator and talks with the old speech output (bots included)
   const audio = createMascotAudio(() => cfg.oldVoice === true);
@@ -67,7 +71,7 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, onLog })
   const handUsed = {};      // when each gesture was shown last: the oldest comes first (one of the two oldest, so it is not a fixed order)
   function chooseHand(list) {
     const s = [...list].sort((a, b) => (handUsed[a] || 0) - (handUsed[b] || 0));
-    const h = s.length > 1 && Math.random() < 0.35 ? s[1] : s[0]; handUsed[h] = performance.now(); return h;
+    const h = s.length > 1 && Math.random() < 0.35 ? s[1] : s[0]; handUsed[h] = realNow(); return h;
   }
 
   // ---- what the face is doing ----
@@ -75,11 +79,8 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, onLog })
   let talkingWas = false, silentSince = 0, hopAt = -1e9, tilt = 0;
   let mouth = 0, mouthAt = 0, endMouth = 0, endUntil = 0;
   let blinkAt = -1e9, nextBlink = 0, look = EYES.open, lookUntil = 0, nextLook = 0, idleMouth = 0, idleUntil = 0;
-  let react = null, nextIdleHand = performance.now() + 9000 + Math.random() * 8000;      // react: a short reaction without speech (a gift)
+  let react = null, nextIdleHand = realNow() + 9000 + Math.random() * 8000;      // react: a short reaction without speech (a gift)
   let threatWas = '', threatAt = 0, activeEnd = 0, fearStep = 0, fearAt = 0, sawDoom = false;
-  const log = l => { if (onLog) onLog(l); };
-  let seen = [];      // (log: what was really shown during an appearance)
-  const logEnd = why => { if (!event) return; log('Reaktion ' + event.kind + ' Ende (' + why + '): ' + (seen.join(' > ') || 'NICHTS gezeichnet')); seen = []; };
   let healed = false, event = null, joyAt = 0, joyUntil = 0;
 
   function showHand(h, now, ms) { hand = h; handSide = h === HAND.heart ? 0 : Math.random() < 0.5 ? -1 : 1; handAt = now; handUntil = now + ms; }
@@ -246,14 +247,15 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, onLog })
     }
     // a harmless appearance, and the joy when the globe has put itself together again
     let party = null, lift = 0, swing = 0, question = false, hopY = 0;
-    if (event && now > event.until) { logEnd('Zeit um'); event = null; }
-    if (joyUntil > now && !(threat === 'doom' || threat === 'heroDoom')) {
-      const j = (now - joyAt) / 1000;
+    const gt = performance.now();      // game clock, for event and joy
+    if (event && gt > event.until) event = null;
+    if (joyUntil > gt && !(threat === 'doom' || threat === 'heroDoom')) {
+      const j = (gt - joyAt) / 1000;
       party = Math.floor(j / 1.3) % 2 ? 'fistsUp' : 'handsUp'; lift = Math.round(Math.abs(Math.sin(j * 7)) * 34); swing = Math.round(Math.sin(j * 7) * 12) / 100;
       eyes = ['eyesJoy', 'eyesJoy', EYES.happy, 'eyesJoyTears'][Math.floor(j / 0.9) % 4]; if (!talking) mouth = 'mouthJoy';
       show = null; fearHand = null; sweat = sweat3 = alarm = isFear = false; roll = null; sx = Math.sin(j * 3.5) * 3; sy = 0; rot = Math.sin(j * 7) * 6; hopY = -Math.abs(Math.sin(j * 5.5)) * 11;
     } else if (event && !threat) {
-      const l = SHOW_LOOKS[event.kind]((now - event.at) / 1000);
+      const l = SHOW_LOOKS[event.kind]((gt - event.at) / 1000);
       eyes = l.e; if (!talking) mouth = l.m; show = l.hand ?? null; fearHand = l.fearHand || null; question = !!l.question; rot = l.rot || 0; sx = l.sx || 0;
       if (show != null) { handSide = show === HAND.heart ? 0 : 1; pop = 1; wave = show === HAND.wave ? Math.sin(t * 11) * 0.28 : 0; }
       hand = null;
@@ -272,7 +274,6 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, onLog })
     const key = [talking ? 1 : 0, eyes, mouth, stretch, show, f.side, f.pop, f.wave, fearHand, sweat, sweat3, sweatY, f.roll, alarm, party, lift, swing, question, f.questionY].join('|');
     if (key !== drawn && ready(img.globe)) { drawn = key; draw(f); stats.draws++; stats.last = f; stats.threat = threat; }
     stats.frames++;
-    if (event) { const k = f.party ? 'Jubel' : String(f.eyes) + (threat ? ' [ueberlagert: ' + threat + ']' : '') + (talking ? ' [spricht]' : ''); if (seen[seen.length - 1] !== k && seen.length < 14) seen.push(k); }
     requestAnimationFrame(frame);
   }
   const stats = { frames: 0, draws: 0, last: null, threat: '' };
@@ -321,16 +322,16 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, onLog })
     /** settings from config.json "moderatorMascot" */
     set(o) { if (o && typeof o === 'object') cfg = { ...cfg, ...o }; resize(); sync(); },
     /** what the next sentence is about (welcome, gift, country, lead, ...): decides its mood */
-    mood(kind) { nextKind = kind; nextKindAt = performance.now(); },
+    mood(kind) { nextKind = kind; nextKindAt = realNow(); },
     /** a reaction without speech: 'gift' / 'rose' (a heart, star eyes) */
     react(kind) {
-      const now = performance.now();
+      const now = realNow();
       if (kind === 'gift' || kind === 'rose') { const hh = moodHand(MOODS.thanks, now); showHand(hh, now, 2800); react = { eyes: pick('reyes', [EYES.stars, EYES.happy]), mouth: 1, until: now + 2800 }; hopAt = now; nextKind = kind; nextKindAt = now; }
     },
     /** a harmless appearance begins (santa, ufo, cows, astronaut, invaders, cat) */
-    event(kind, ms) { logEnd('naechster Auftritt'); log('Auftritt ' + kind + (SHOW_LOOKS[kind] ? '' : ' (keine Reaktion vorgesehen)') + ' | Maskottchen ' + (running ? 'sichtbar' : 'AUS')); if (SHOW_LOOKS[kind]) { const now = performance.now(); event = { kind, at: now, until: now + (ms || 6000) }; joyUntil = 0; } },
+    event(kind, ms) { if (SHOW_LOOKS[kind]) { const now = performance.now(); event = { kind, at: now, until: now + (ms || 6000) }; joyUntil = 0; } },
     /** the destroyed globe has come together again */
-    cheer() { logEnd('Jubel'); log('Jubel (Globus setzt sich zusammen)'); healed = true; joyAt = performance.now(); joyUntil = joyAt + 5200; event = null; react = null; hand = null; },
+    cheer() { healed = true; joyAt = performance.now(); joyUntil = joyAt + 5200; event = null; react = null; hand = null; },
     get: () => ({ ...cfg }), stats, el: cv,
     /** shown because of the old voice (the AI moderator itself is off)? */
     oldVoiceShown: () => cfg.on !== false && cfg.oldVoice === true,

@@ -1,7 +1,7 @@
 // A clock that can be frozen. The whole game window reads the time through performance.now() and waits with
 // setTimeout(); both are replaced here, so "pause" stops every running countdown, flight and effect at once.
 // This file must be imported before every other part of the game.
-const realNow = performance.now.bind(performance);
+export const realNow = performance.now.bind(performance);      // (not stopped by the pause, same timebase as requestAnimationFrame)
 const realClear = window.clearTimeout.bind(window);
 let paused = false, off = 0, pausedAt = 0, seq = 1e9;
 const now = () => (paused ? pausedAt : realNow()) - off;
