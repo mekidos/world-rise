@@ -3,6 +3,15 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 03.12.2026 · Windows Build 120
+
+- **Bau und Änderungen:** Claude Code. Maskottchen: Weihnachtsmütze, Partyhut, Krone größer und höher; UFO-Entführung jetzt
+  mit Wut (rot gefärbter Globus, Dampf, Fäuste; neue Teile in `assets/mascot/`); ohne laufendes Spiel Gähnen nach 5 s,
+  Schlaf nach 10 s, Auftritte wecken nur kurz (`isIdle` aus `src/game.js`). `src/mascot.js`, `src/game.js`.
+- **Geprüft:** unsichtbare Testkopie: Bilder der Zeichenfläche (Wutphasen, Hüte, Schlaf); Wartemodus 45 s: schläft ein,
+  wacht bei Monster und UFO auf, schläft weiter; keine JS-Ausnahmen. Titelbild-Zustand nicht einzeln geprüft, Stream nicht.
+- **Status:** am gewohnten EXE-Pfad übernommen (buildinfo 120). Rückfall `dist-old` = Build 119.
+
 ## 03.12.2026 · Windows Build 119
 
 - **Bau und Änderungen:** Claude Code. Maskottchen: schwebt ständig leicht; Weihnachtsmann mit Mütze und winkenden Händen;

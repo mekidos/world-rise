@@ -1,5 +1,9 @@
 # CHANGELOG – World Rise
 
+## 03.12.2026 · Build 120
+- **Maskottchen:** Wird bei der Kuh-Entführung rot vor Wut. Mützen und Krone sind größer und sitzen höher. Ohne laufendes
+  Spiel schläft es nach etwa 10 Sekunden ein.
+
 ## 03.12.2026 · Build 119
 - **Maskottchen:** Es schwebt leicht, winkt beim Weihnachtsmann mit beiden Händen (mit Mütze) und lässt bei Weihnachtsmann
   und Katze Herzen aufsteigen. Wackelnde Zunge, rotes Warnlicht bei Monstern, Gähnen und Schlafen bei Ruhe, Sonnenbrille,

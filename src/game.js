@@ -191,6 +191,7 @@ const users = new Map();    // viewer id -> { name, avatar, pts, by: Map(country
 const moderator = createModerator({ api: window.api, getX: () => opts.x, onSpeak: (t, err, kind) => { if (t) mascot.mood(kind); try { window.api.ctl({ type: 'modSpoke', text: t, error: err || '' }); } catch (e) { /* only a display */ } } });
 // the mascot (a little globe with a face) talks with the moderator's voice; only while the AI moderator is on. Settings: config.json "moderatorMascot"
 const mascot = createMascot({ isActive: () => opts.x.modOn === true, isEditing: () => editing || !!(layout && layout.isLive()),
+  isIdle: () => standbyOn || likeWait || titleWait || coverKind === 'title',
   getThreat: () => globe ? { kind: globe.monsterKind(), active: globe.monsterActive(), doomed: !!round.doomed } : null, onMoved: o => { try { window.api.saveConfig({ moderatorMascot: o }); window.api.ctl({ type: 'mascotMoved', o }); } catch (e) { /* only the place */ } } });
 try { window.api.loadConfig().then(c => mascot.set(c && c.moderatorMascot)).catch(() => {}); } catch (e) { /* standard settings */ }
 if (window.api && window.api.testMode) { window.__wrMod = moderator; window.__wrMascot = mascot; }
