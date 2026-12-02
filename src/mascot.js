@@ -31,6 +31,16 @@ const IDLE_HANDS = [HAND.wave, HAND.clap, HAND.thumb, HAND.victory];
 const KIND_MOOD = { welcome: 'hello', botGreeting: 'hello', test: 'hello', gift: 'thanks', bigGift: 'thanks', rose: 'thanks', botThanks: 'thanks', follow: 'thanks',
   country: 'news', botCountry: 'news', lead: 'news', score: 'news', almost: 'news', start: 'cheer', end: 'cheer' };
 
+// reactions to the harmless appearances: s = seconds since it began; e = eyes, m = mouth (a number = one of the first 12 pictures)
+const SHOW_LOOKS = {
+  santa: s => ({ e: s < 1.6 ? 'eyesStunned' : 'eyesJoy', m: s < 1.6 ? 10 : 'mouthJoy', hand: s < 1.6 ? null : HAND.wave, rot: Math.sin(s * 2) * 5, sx: Math.sin(s * 0.9) * 4 }),
+  ufo: s => ({ e: 'eyesPuzzled', m: 'mouthHmm', question: true, rot: Math.sin(s * 1.8) * 9 }),
+  cows: s => s % 3.2 < 1.8 ? { e: 'eyesFlat', m: 'mouthPout', rot: -6 } : { e: 'eyesStunned', m: 10, fearHand: 'handCheeks', rot: 4 },      // (not amused, then stunned)
+  astronaut: s => ({ e: s % 4 < 2.4 ? 'eyesSkeptic' : 'eyesSuspicious', m: 'mouthSkeptic', question: s % 5 > 3.4, rot: Math.sin(s * 0.55) * 10, sx: Math.sin(s * 0.55) * 5 }),
+  invaders: s => ({ e: 'eyesSuspicious', m: s % 3 < 2 ? 'mouthSkeptic' : 'mouthHmm', fearHand: 'handShade', rot: Math.sin(s * 1.3) * 8 }),
+  cat: s => ({ e: 'eyesHearts', m: 'mouthJoy', hand: HAND.heart, rot: Math.sin(s * 3) * 5 }),
+};
+
 const load = name => { const i = new Image(); i.src = 'assets/mascot/' + name + '.webp'; return i; };
 
 export function createMascot({ isActive, isEditing, onMoved, getThreat }) {
@@ -40,7 +50,9 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat }) {
   const img = { globe: load('globe'), eyes: [], mouth: [], hand: [] };
   for (let i = 0; i < 12; i++) { img.eyes.push(load('eyes' + i)); img.mouth.push(load('mouth' + i)); }
   for (let i = 0; i < 8; i++) img.hand.push(load('hand' + i));
-  const fear = {}; for (const n of ['eyesScared', 'eyesCry', 'eyesDizzy', 'eyesEmpty', 'mouthWobble', 'mouthScream', 'mouthClench', 'sweat', 'sweat3', 'handCover', 'handCheeks']) fear[n] = load(n);
+  const fear = {}; for (const n of ['eyesScared', 'eyesCry', 'eyesDizzy', 'eyesEmpty', 'mouthWobble', 'mouthScream', 'mouthClench', 'sweat', 'sweat3', 'handCover', 'handCheeks',
+    'eyesSkeptic', 'eyesPuzzled', 'eyesFlat', 'eyesHearts', 'eyesJoy', 'eyesStunned', 'eyesSuspicious', 'eyesJoyTears', 'mouthSkeptic', 'mouthHmm', 'mouthPout', 'mouthJoy',
+    'handsUpL', 'handsUpR', 'fistsUpL', 'fistsUpR', 'handShade', 'question']) fear[n] = load(n);
   const cv = document.createElement('canvas'); cv.id = 'mascot';
   cv.style.cssText = 'position:fixed;z-index:51;display:none;pointer-events:none;transform-origin:50% 85%;will-change:transform';
   const ctx = cv.getContext('2d');
@@ -62,6 +74,7 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat }) {
   let blinkAt = -1e9, nextBlink = 0, look = EYES.open, lookUntil = 0, nextLook = 0, idleMouth = 0, idleUntil = 0;
   let react = null, nextIdleHand = performance.now() + 9000 + Math.random() * 8000;      // react: a short reaction without speech (a gift)
   let threatWas = '', threatAt = 0, activeEnd = 0, fearStep = 0, fearAt = 0, sawDoom = false;
+  let healed = false, event = null, joyAt = 0, joyUntil = 0;
 
   function showHand(h, now, ms) { hand = h; handSide = h === HAND.heart ? 0 : Math.random() < 0.5 ? -1 : 1; handAt = now; handUntil = now + ms; }
   function moodHand(m, now) {
@@ -126,9 +139,14 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat }) {
     if (f.sweat) part(fear.sweat, cx + 175, cy - 125 + f.sweatY, 1.1);
     if (f.sweat3) part(fear.sweat3, cx - 175, cy - 175 + f.sweatY * 0.6, 1.1);
     // hands
-    if (f.fearHand) { if (f.fearHand === 'handCover') part(fear.handCover, cx, cy - 50, 2.0); else part(fear.handCheeks, cx, cy + 70, 2.5); }
+    if (f.question) part(fear.question, cx + 210, cy - 205 + f.questionY, 1.35);
+    if (f.party) {      // cheering: both hands stretched up, left and right of the globe
+      for (const s of [-1, 1]) { ctx.save(); ctx.translate(cx + s * 258, cy - 60 - f.lift); ctx.rotate(s * f.swing); part(fear[f.party + (s < 0 ? 'L' : 'R')], 0, 0, 1.55); ctx.restore(); }
+    }
+    else if (f.fearHand === 'handShade') part(fear.handShade, cx - 60, cy - 150, 1.9);
+    else if (f.fearHand) { if (f.fearHand === 'handCover') part(fear.handCover, cx, cy - 50, 2.0); else part(fear.handCheeks, cx, cy + 70, 2.5); }
     else if (f.hand != null && f.pop > 0) {
-      const x = cx + f.side * 238, y = f.side ? cy + 100 : cy + 175;
+      const x = cx + f.side * 238, y = f.side ? cy + 100 : cy + 148;
       ctx.save(); ctx.translate(x, y); ctx.rotate(f.wave); ctx.scale((f.side < 0 ? -1 : 1) * f.pop, f.pop);
       part(img.hand[f.hand], 0, 0, f.side ? 1.1 : 1.35); ctx.restore();
     }
@@ -139,6 +157,9 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat }) {
     let th = null; try { th = getThreat && getThreat(); } catch (e) { th = null; }
     if (!th) return '';
     if (th.active) activeEnd = now;
+    if (event && !th.doomed) return '';      // (a harmless appearance uses the same stage as the monsters: no fear then)
+    if (!th.doomed) healed = false;
+    if (healed && !th.active) return '';      // (the globe is whole again: no more sadness, although the game still counts the round as destroyed)
     if (!th.doomed) sawDoom = false; else if (th.active) sawDoom = true;
     const recent = th.active || now - activeEnd < 2500;
     if (th.kind === 'hero' && th.active) return th.doomed ? 'heroDoom' : 'hero';
@@ -217,18 +238,32 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat }) {
       if (!talking) mouth = 10;
       rot = Math.sin(t * 7) * 8; sx = Math.cos(t * 7) * 3;
     }
+    // a harmless appearance, and the joy when the globe has put itself together again
+    let party = null, lift = 0, swing = 0, question = false, hopY = 0;
+    if (event && now > event.until) event = null;
+    if (joyUntil > now && !(threat === 'doom' || threat === 'heroDoom')) {
+      const j = (now - joyAt) / 1000;
+      party = Math.floor(j / 1.3) % 2 ? 'fistsUp' : 'handsUp'; lift = Math.round(Math.abs(Math.sin(j * 7)) * 34); swing = Math.round(Math.sin(j * 7) * 12) / 100;
+      eyes = ['eyesJoy', 'eyesJoy', EYES.happy, 'eyesJoyTears'][Math.floor(j / 0.9) % 4]; if (!talking) mouth = 'mouthJoy';
+      show = null; fearHand = null; sweat = sweat3 = alarm = isFear = false; roll = null; sx = Math.sin(j * 3.5) * 3; sy = 0; rot = Math.sin(j * 7) * 6; hopY = -Math.abs(Math.sin(j * 5.5)) * 11;
+    } else if (event && !threat) {
+      const l = SHOW_LOOKS[event.kind]((now - event.at) / 1000);
+      eyes = l.e; if (!talking) mouth = l.m; show = l.hand ?? null; fearHand = l.fearHand || null; question = !!l.question; rot = l.rot || 0; sx = l.sx || 0;
+      if (show != null) { handSide = show === HAND.heart ? 0 : 1; pop = 1; wave = show === HAND.wave ? Math.sin(t * 11) * 0.28 : 0; }
+      hand = null;
+    }
     // body: breathing, nodding while talking, a little hop at the start of a sentence
     const breathe = 1.01 + 0.01 * Math.sin(t * 1.6);
     const tiltTarget = talking ? Math.sin(t * 5.2) * 3 * (0.4 + open * 0.6) : Math.sin(t * 0.7) * 0.8;
     tilt += (tiltTarget - tilt) * (1 - Math.exp(-dt * 6));
     const h = (now - hopAt) / 420, hop = h < 1 ? -Math.sin(h * Math.PI) * 9 : 0;
     const k2 = threat === 'doom' || threat === 'heroDoom' ? 0.94 + 0.04 * Math.sin(t * 19) : 1;      // (it cringes a little)
-    cv.style.transform = 'translate(' + sx.toFixed(1) + '%,' + (hop + sy).toFixed(1) + '%) rotate(' + (tilt + rot).toFixed(2) + 'deg) scale(' + (k2 * breathe * (1 - open * 0.015)).toFixed(4) + ',' + (k2 * breathe * (1 + open * 0.03)).toFixed(4) + ')';
+    cv.style.transform = 'translate(' + sx.toFixed(1) + '%,' + (hop + hopY + sy).toFixed(1) + '%) rotate(' + (tilt + rot).toFixed(2) + 'deg) scale(' + (k2 * breathe * (1 - open * 0.015)).toFixed(4) + ',' + (k2 * breathe * (1 + open * 0.03)).toFixed(4) + ')';
     if (editOn) placeDot();
     const stretch = talking ? 0.9 + Math.round(open * 5) / 20 : 1;
     const sweatY = sweat ? Math.round(((t * 40) % 40)) : 0;
-    const f = { talking, eyes, mouth, stretch, hand: show, side: handSide, pop: Math.round(pop * 40) / 40, wave: Math.round(wave * 60) / 60, fearHand, sweat, sweat3, sweatY, roll: roll == null ? null : Math.round(roll * 12) / 12, alarm, fear: isFear };
-    const key = [talking ? 1 : 0, eyes, mouth, stretch, show, f.side, f.pop, f.wave, fearHand, sweat, sweat3, sweatY, f.roll, alarm].join('|');
+    const f = { talking, eyes, mouth, stretch, hand: show, side: handSide, pop: Math.round(pop * 40) / 40, wave: Math.round(wave * 60) / 60, fearHand, sweat, sweat3, sweatY, roll: roll == null ? null : Math.round(roll * 12) / 12, alarm, fear: isFear, party, lift, swing, question, questionY: question ? Math.round(Math.sin(t * 5) * 14) : 0 };
+    const key = [talking ? 1 : 0, eyes, mouth, stretch, show, f.side, f.pop, f.wave, fearHand, sweat, sweat3, sweatY, f.roll, alarm, party, lift, swing, question, f.questionY].join('|');
     if (key !== drawn && ready(img.globe)) { drawn = key; draw(f); stats.draws++; stats.last = f; stats.threat = threat; }
     stats.frames++;
     requestAnimationFrame(frame);
@@ -285,6 +320,10 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat }) {
       const now = performance.now();
       if (kind === 'gift' || kind === 'rose') { const hh = moodHand(MOODS.thanks, now); showHand(hh, now, 2800); react = { eyes: pick('reyes', [EYES.stars, EYES.happy]), mouth: 1, until: now + 2800 }; hopAt = now; nextKind = kind; nextKindAt = now; }
     },
+    /** a harmless appearance begins (santa, ufo, cows, astronaut, invaders, cat) */
+    event(kind, ms) { if (SHOW_LOOKS[kind]) { const now = performance.now(); event = { kind, at: now, until: now + (ms || 6000) }; joyUntil = 0; } },
+    /** the destroyed globe has come together again */
+    cheer() { healed = true; joyAt = performance.now(); joyUntil = joyAt + 5200; event = null; react = null; hand = null; },
     get: () => ({ ...cfg }), stats, el: cv,
     /** shown because of the old voice (the AI moderator itself is off)? */
     oldVoiceShown: () => cfg.on !== false && cfg.oldVoice === true,

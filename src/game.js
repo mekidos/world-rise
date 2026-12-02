@@ -733,7 +733,7 @@ function startRound(forceLets) {
   // after a result screen: everything leaves with an animation and "LET'S GO!" starts the round
   fx.clear(); hitFx.clear(); globe.resetHeights();
   const rebuilt = globe.rebuild();      // after a destroyed globe: the pieces fly together again
-  if (rebuilt) sfx('rebuild'); else globe.restore(); globe.hideTrophy(fromResults); hud.hideResults(fromResults); hud.setRanking([]); globe.setLeader(null);
+  if (rebuilt) { sfx('rebuild'); mascot.cheer(); } else globe.restore(); globe.hideTrophy(fromResults); hud.hideResults(fromResults); hud.setRanking([]); globe.setLeader(null);
   if (fromResults) { hud.letsGo(opts.goOut, (x, y, col) => (col === 'rainbow' ? hitFx.popRainbow(x, y) : hitFx.pop(x, y, col, 8))); sfx('lead'); }
   randIcon = RAND_ICONS[Math.floor(Math.random() * RAND_ICONS.length)]; hud.setRankIcon(opts.rankIcon === 'random' ? randIcon : opts.rankIcon);
   focusId = null; globe.focus(null);
@@ -1284,7 +1284,7 @@ function cityShow(iso) {
   })().catch(e => console.error(e));
   return true;
 }
-function runShow(kind) { if (kind === 'city') return cityShow(); const ok = runShow0(kind); if (ok && kind !== 'mypic') { picSoundsFor(KIND_PICS[kind]); specialBegin(kind); } return ok; }
+function runShow(kind) { if (kind === 'city') return cityShow(); const ok = runShow0(kind); if (ok && kind !== 'mypic') { picSoundsFor(KIND_PICS[kind]); specialBegin(kind); mascot.event(kind, kind === 'santa' ? Math.round((window.innerWidth + 450) / 235 * 1000) : SHOWS[kind]); } return ok; }
 function runShow0(kind) {
   if (kind === 'mypic' && !hitFx.hasCustom()) return false;
   if (kind === 'hero') { globe.hero(false); heroSounds(7); warnSfx(); }
@@ -1519,7 +1519,7 @@ function doom(kind = 'station') {
     setTimeout(() => { if (round.no === no && round.state === 'over') hud.rankBig(true, rankTopPlayers()); }, 1200);      // the list of top countries steps forward, big like the result table
     setTimeout(() => {
       if (round.no !== no || round.state !== 'over') return;
-      if (globe.rebuild()) sfx('rebuild');
+      if (globe.rebuild()) { sfx('rebuild'); mascot.cheer(); }
       setTimeout(() => { if (round.no === no && round.state === 'over') endRound(); }, 2900 + 3000);      // (stands big for at least 3 s before the result table comes)
     }, opts.doomSec * 1000);
   };

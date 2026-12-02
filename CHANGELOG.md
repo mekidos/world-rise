@@ -1,5 +1,9 @@
 # CHANGELOG – World Rise
 
+## 02.12.2026 · Build 115
+- **Maskottchen jubelt,** wenn sich der Globus wieder zusammensetzt.
+- **Reaktionen** auf Weihnachtsmann, UFO, Kuh-Abwurf, Astronaut, Invasoren und Katze.
+
 ## 02.12.2026 · Build 114
 - **Maskottchen reagiert aufs Spiel:** Bei Geschenken formt es ein Herz, bei Monstern bekommt es Angst und wackelt bei der Zerstörung kräftig, danach ist es traurig. Beim Superhelden kreisen seine Augen.
 - **Mehr Gesten:** Fast jeder Satz bekommt eine Handgeste, abwechselnd; im Leerlauf winkt oder klatscht es ab und zu.

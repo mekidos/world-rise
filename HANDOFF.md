@@ -1,5 +1,7 @@
 # World Rise – Aktuelle Übergabe
 
+Stand 02.12.2026 · Claude Code · Build 115 installiert. Maskottchen: `cheer()` beim Neuaufbau, `event(kind)` für harmlose Auftritte (`SHOW_LOOKS` in `src/mascot.js`). Offen: UFO über echten Auftritt, Ansicht im Stream. Rückfall `dist-old` = Build 114.
+
 Stand 02.12.2026 · Claude Code · Build 114 installiert. Maskottchen reagiert auf Geschenke (`mascot.react` in `onGiftInner`), Monster und Superheld (`getThreat` in `src/game.js`), Gesten-Rotation und Leerlauf-Gesten, Größe 25–400 % mit Eckpunkt. Geprüft nur in unsichtbarer Testkopie; offen: echte Geschenke/Stream ansehen, Superheld als Besuch. Rückfall `dist-old` = Build 113.
 
 Stand 02.12.2026 · Claude Code · Build 113 installiert. Neues Maskottchen aus Einzelteilen (`assets/mascot/`, `src/mascot.js`, Stimmungen über `mascot.mood(kind)`), verschiebbar bei Pause. Geprüft nur in unsichtbarer Testkopie; offen: Ansicht mit echter Stimme, Pfeiltasten/Doppelklick. Hinweis an den Benutzer: `voicePartCountry` ist bei ihm aus (darum nur Ländername). Rückfall `dist-old` = Build 112.

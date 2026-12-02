@@ -3,6 +3,17 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 02.12.2026 · Windows Build 115
+
+- **Bau und Änderungen:** Claude Code. 18 weitere Bildteile (`assets/mascot/`) aus dem Blatt des Benutzers. `src/mascot.js`:
+  Jubel beim Zusammensetzen des Globus (`cheer`, beide Hände hoch, Freudenaugen, Hüpfen), Reaktionen auf Weihnachtsmann, UFO,
+  Kühe, Astronaut, Invasoren, Katze (`event`); Herz wird unten nicht mehr abgeschnitten; keine Angst mehr bei harmlosen
+  Auftritten und keine Trauer mehr nach dem Neuaufbau. `src/game.js`: Aufrufe in `runShow` und beim `globe.rebuild`.
+- **Geprüft (Testkopie, unsichtbar, stumm):** Santa, Kühe, Astronaut, Invasoren, Katze über `runShow`; UFO nur Gesicht
+  (`mascot.event` direkt, `runShow('ufo')` startete in der Testkopie nicht); Jubel nach Zerstörung durch den Schlund, danach
+  normal; keine JS-Ausnahmen. Nach der letzten Herz-Positionsänderung nicht erneut getestet. Echter Stream nicht geprüft.
+- **Status:** am gewohnten EXE-Pfad übernommen (buildinfo 115 geprüft). Rückfall `dist-old` = Build 114.
+
 ## 02.12.2026 · Windows Build 114
 
 - **Bau und Änderungen:** Claude Code. Maskottchen: 12 weitere Bildteile aus dem Blatt des Benutzers (`assets/mascot/eyesScared`,
