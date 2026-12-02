@@ -34,7 +34,10 @@ const KIND_MOOD = { welcome: 'hello', botGreeting: 'hello', test: 'hello', gift:
 // reactions to the harmless appearances: s = seconds since it began; e = eyes, m = mouth (a number = one of the first 12 pictures)
 const SHOW_LOOKS = {
   santa: s => ({ e: s < 1.6 ? 'eyesStunned' : 'eyesJoy', m: s < 1.6 ? 10 : 'mouthJoy', hand: s < 1.6 ? null : HAND.wave, rot: Math.sin(s * 2) * 5, sx: Math.sin(s * 0.9) * 4 }),
-  ufo: s => ({ e: 'eyesPuzzled', m: 'mouthHmm', question: true, rot: Math.sin(s * 1.8) * 9 }),
+  // the abduction, in step with the picture (src/hitfx.js 'ufo'): it arrives (puzzled), the cow goes up the beam (shocked), it leaves (waving, with tears)
+  ufo: s => s < 1.45 ? { e: 'eyesPuzzled', m: 'mouthHmm', question: true, rot: Math.sin(s * 1.8) * 9 }
+    : s < 3.1 ? { e: 'eyesStunned', m: 10, fearHand: 'handCheeks', rot: Math.sin(s * 22) * 3 }
+    : { e: 'eyesCry', m: 'mouthWobble', hand: HAND.wave, rot: Math.sin(s * 2.5) * 5 },
   cows: s => s % 3.2 < 1.8 ? { e: 'eyesFlat', m: 'mouthPout', rot: -6 } : { e: 'eyesStunned', m: 10, fearHand: 'handCheeks', rot: 4 },      // (not amused, then stunned)
   astronaut: s => ({ e: s % 4 < 2.4 ? 'eyesSkeptic' : 'eyesSuspicious', m: 'mouthSkeptic', question: s % 5 > 3.4, rot: Math.sin(s * 0.55) * 10, sx: Math.sin(s * 0.55) * 5 }),
   invaders: s => ({ e: 'eyesSuspicious', m: s % 3 < 2 ? 'mouthSkeptic' : 'mouthHmm', fearHand: 'handShade', rot: Math.sin(s * 1.3) * 8 }),

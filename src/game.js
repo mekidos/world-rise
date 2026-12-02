@@ -1284,7 +1284,7 @@ function cityShow(iso) {
   })().catch(e => console.error(e));
   return true;
 }
-function runShow(kind) { if (kind === 'city') return cityShow(); const ok = runShow0(kind); if (ok && kind !== 'mypic') { picSoundsFor(KIND_PICS[kind]); specialBegin(kind); mascot.event(kind, kind === 'santa' ? Math.round((window.innerWidth + 450) / 235 * 1000) : SHOWS[kind]); } return ok; }
+function runShow(kind) { if (kind === 'city') return cityShow(); const ok = runShow0(kind); if (ok && kind !== 'mypic') { picSoundsFor(KIND_PICS[kind]); specialBegin(kind); mascot.event(kind, kind === 'santa' ? Math.round((window.innerWidth + 450) / 235 * 1000) : kind === 'ufo' ? 5600 : SHOWS[kind]); } return ok; }
 function runShow0(kind) {
   if (kind === 'mypic' && !hitFx.hasCustom()) return false;
   if (kind === 'hero') { globe.hero(false); heroSounds(7); warnSfx(); }

@@ -1,5 +1,8 @@
 # CHANGELOG – World Rise
 
+## 02.12.2026 · Build 116
+- **UFO-Entführung:** Das Maskottchen wundert sich, erschrickt, wenn die Kuh hochgezogen wird, und winkt ihr traurig hinterher.
+
 ## 02.12.2026 · Build 115
 - **Maskottchen jubelt,** wenn sich der Globus wieder zusammensetzt.
 - **Reaktionen** auf Weihnachtsmann, UFO, Kuh-Abwurf, Astronaut, Invasoren und Katze.

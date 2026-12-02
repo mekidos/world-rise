@@ -3,6 +3,13 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 02.12.2026 · Windows Build 116
+
+- **Bau und Änderungen:** Claude Code. Maskottchen bei der UFO-Entführung dreistufig, passend zum Bild: fragend mit Fragezeichen,
+  erschrocken mit Händen an den Wangen, danach winkend mit Tränen (`SHOW_LOOKS.ufo` in `src/mascot.js`, Dauer 5,6 s in `runShow`).
+- **Geprüft:** Testkopie, unsichtbar, echter UFO-Auftritt über `runShow`: alle drei Stufen, keine JS-Ausnahmen. Stream nicht.
+- **Status:** am gewohnten EXE-Pfad übernommen, installiert Build 116 (buildinfo geprüft). Rückfall `dist-old` = Build 115.
+
 ## 02.12.2026 · Windows Build 115
 
 - **Bau und Änderungen:** Claude Code. 18 weitere Bildteile (`assets/mascot/`) aus dem Blatt des Benutzers. `src/mascot.js`:
