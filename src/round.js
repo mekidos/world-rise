@@ -9,19 +9,28 @@ const CSS = `
   .rd-head .hl { color:#ffd84a; }
   .rd-head i.ar { color:#ff1f2f !important; -webkit-text-fill-color:#ff1f2f !important; text-shadow:0 0 1.6vw #ff0018, 0 0 3vw #ff0018 !important; animation:hdArrow .7s ease-in-out infinite alternate !important; }
   @keyframes hdArrow { from { opacity:1; transform:translateY(-0.5vw) scale(1.1); } to { opacity:.15; transform:translateY(0.6vw) scale(.9); } }
-  .rd-head.fx-glow { animation:hd-glow 1.8s ease-in-out infinite; }
-  @keyframes hd-glow { 0%,100% { text-shadow:0 0.35vw 0.7vw #000, 0 0 1.2vw #000, 0 0 1.5vw #38ff5e88; }
-    50% { text-shadow:0 0.35vw 0.7vw #000, 0 0 1.2vw #000, 0 0 3.2vw #6dff7c, 0 0 6vw #38ff5e; } }
+  /* glow: the shadow of the text stays still; the pulsing green light is a copy of the letters above it (transparent letters, only their
+     shadow) that fades in and out. Fading (opacity) is done by the graphics card; the old animated text-shadow made the browser
+     recalculate every letter in every frame (measured: about 300 ms of work per second). */
+  .rd-head.fx-glow { text-shadow:0 0.35vw 0.7vw #000, 0 0 1.2vw #000, 0 0 1.5vw #38ff5e88; }
+  .rd-head .hglow { display:none; position:absolute; left:0; right:0; top:0; pointer-events:none; color:transparent; -webkit-text-fill-color:transparent; text-shadow:0 0 3.2vw #6dff7c, 0 0 6vw #38ff5e; opacity:0; will-change:opacity; }
+  .rd-head .hglow i, .rd-head .hglow i.ar { animation:none !important; text-shadow:inherit !important; color:transparent !important; -webkit-text-fill-color:transparent !important; }
+  .rd-head .hglow i.ar { visibility:hidden; }
+  .rd-head.fx-glow .hglow { display:block; animation:hd-glow-o 1.8s ease-in-out infinite; }
+  @keyframes hd-glow-o { 0%,100% { opacity:0; } 50% { opacity:1; } }
   .rd-head.fx-rainbow i { animation:hd-rainbow 3s linear infinite; animation-delay:calc(var(--i) * -0.09s); }
   @keyframes hd-rainbow { 0% { color:#ff5a5a; } 17% { color:#ffb84a; } 33% { color:#fff04a; } 50% { color:#5aff7a; } 67% { color:#4ad2ff; } 83% { color:#c77dff; } 100% { color:#ff5a5a; } }
-  .rd-head.fx-shine i { animation:hd-shine 2.6s linear infinite; animation-delay:calc(var(--i) * 0.045s); }
-  @keyframes hd-shine { 0%,14%,100% { filter:none; transform:none; } 6% { filter:brightness(2.4) drop-shadow(0 0 1.2vw #fff); transform:scale(1.12); } }
+  /* shine: each letter grows a little (transform) and a white copy of it flashes up (opacity): both done by the graphics card */
+  .rd-head.fx-shine > i { position:relative; animation:hd-shine 2.6s linear infinite; animation-delay:calc(var(--i) * 0.045s); }
+  .rd-head.fx-shine > i::after { content:attr(data-c); position:absolute; left:0; top:0; color:#fff; -webkit-text-fill-color:#fff; text-shadow:0 0 1.2vw #fff, 0 0 2vw #fff; opacity:0; animation:hd-shine-o 2.6s linear infinite; animation-delay:inherit; pointer-events:none; }
+  .rd-head.fx-shine > i.ar::after { content:none; }
+  @keyframes hd-shine { 0%,14%,100% { transform:none; } 6% { transform:scale(1.12); } }
+  @keyframes hd-shine-o { 0%,14%,100% { opacity:0; } 6% { opacity:.85; } }
   .rd-head.fx-wave i { animation:hd-wave 1.5s ease-in-out infinite; animation-delay:calc(var(--i) * 0.05s); }
   @keyframes hd-wave { 0%,60%,100% { transform:translateY(0); } 30% { transform:translateY(-1.5vw); } }
-  .rd-head.fx-neon { color:#ff7ae0; animation:hd-neon 3.2s linear infinite; }
+  .rd-head.fx-neon { color:#ff7ae0; text-shadow:0 0 1vw #000, 0 0 1.6vw #ff3fd0, 0 0 4vw #ff3fd0, 0 0 7vw #b300ff; animation:hd-neon 3.2s linear infinite; will-change:opacity; }      /* (the flicker is only the brightness: done by the graphics card) */
   .rd-head.fx-neon .hl { color:#7af0ff; }
-  @keyframes hd-neon { 0%,18%,22%,62%,66%,100% { opacity:1; text-shadow:0 0 1vw #000, 0 0 1.6vw #ff3fd0, 0 0 4vw #ff3fd0, 0 0 7vw #b300ff; }
-    20%,64% { opacity:.55; text-shadow:0 0 1vw #000; } }
+  @keyframes hd-neon { 0%,18%,22%,62%,66%,100% { opacity:1; } 20%,64% { opacity:.45; } }
 
   /* ---- timer (also counts down to the next round) ---- */
   .rd-timer { position:absolute; left:50%; top:15.8%; transform:translateX(-50%); padding:0.2vw 3.2vw 0.6vw; border-radius:2.2vw; background:#0b1026e6; border:0.35vw solid #ffffff2e; text-align:center; z-index:3; }
@@ -121,12 +130,16 @@ const CSS = `
   @keyframes spTw { 0%,100% { opacity:.15; } 50% { opacity:1; } }
   .bn .gl1 { font-size:4.2vw; } .bn .gl2 { font-size:3.3vw; opacity:.85; } .bn .gl3 { font-size:2.8vw; letter-spacing:.06em; color:#7a1240; }
   .bn.thanks .ic.round { width:9vw; height:9vw; }
-  .bn.thanks { animation:bn-in var(--ms,2.6s) cubic-bezier(.2,1.5,.4,1) both, thGold .4s ease-in-out infinite alternate; }
-  @keyframes thGold { from { border-color:#ffd84a; box-shadow:0 0 2vw #ffb300, 0 0 4vw #ff5a8a, 0 0.8vw 1.6vw #000a; } to { border-color:#fff6c2; box-shadow:0 0 6vw 1vw #ffd84a, 0 0 5vw #ff5a8a, 0 0.8vw 1.6vw #000a; } }
+  /* the pulsing golden light of the thank-you banner: a light layer behind it that fades in and out (opacity, done by the graphics
+     card) instead of an animated box-shadow (which had to be painted again in every frame) */
+  .bn.thanks { border-color:#ffd84a; box-shadow:0 0 2vw #ffb300, 0 0 4vw #ff5a8a, 0 0.8vw 1.6vw #000a; animation:bn-in var(--ms,2.6s) cubic-bezier(.2,1.5,.4,1) both; }
+  .bn.thanks::before { content:""; position:absolute; inset:-0.45vw; border-radius:inherit; border:0.45vw solid #fff6c2; box-shadow:0 0 6vw 1vw #ffd84a, 0 0 5vw #ff5a8a; opacity:0; pointer-events:none; animation:bnGlow .4s ease-in-out infinite alternate; will-change:opacity; }
+  @keyframes bnGlow { from { opacity:0; } to { opacity:1; } }
   .bn.gt1 { --gc:#d9a066; } .bn.gt2 { --gc:#cfd8e3; } .bn.gt3 { --gc:#ffd84a; } .bn.gt4 { --gc:#b66bff; box-shadow:0 0 7vw #b66bff, 0 0.8vw 1.6vw #000a; } .bn.gt5 { --gc:#ff4a8a; box-shadow:0 0 9vw #ff4a8a, 0 0 4vw #44aaff, 0 0.8vw 1.6vw #000a; }
   .bn.gt4, .bn.gt5 { border-color:#ffe98a; }
   .bn.double { top:66%; font-size:5.2vw; color:#fff; background:linear-gradient(90deg,#c8001e,#ff5a1a 50%,#c8001e); border-color:#ffd84a; text-shadow:0 0.3vw 0 #5a0000;
-    box-shadow:0 0 6vw #ff2a00, 0 0.8vw 1.6vw #000a; flex-direction:column; gap:0; padding:1.4vw 4vw 1.8vw; animation:bn-in var(--ms,4.5s) cubic-bezier(.2,1.5,.4,1) both, bn-pulse .5s ease-in-out infinite alternate; }
+    box-shadow:0 0 4vw #ff2a00, 0 0.8vw 1.6vw #000a; flex-direction:column; gap:0; padding:1.4vw 4vw 1.8vw; animation:bn-in var(--ms,4.5s) cubic-bezier(.2,1.5,.4,1) both; }
+  .bn.double::before { content:""; position:absolute; inset:-0.45vw; border-radius:inherit; box-shadow:0 0 10vw #ffb300; background:#ffffff22; opacity:0; pointer-events:none; animation:bnGlow .5s ease-in-out infinite alternate; will-change:opacity; }      /* (same idea: the pulse is a light layer that fades) */
   .bn.double b { font-size:7.4vw; color:#ffe14a; line-height:1.05; }
   @keyframes bn-in { 0% { transform:translate(-50%,-50%) scale(.2) rotate(-6deg); opacity:0; } 10% { transform:translate(-50%,-50%) scale(1.08); opacity:1; } 15%,88% { transform:translate(-50%,-50%) scale(1); opacity:1; }
     100% { transform:translate(-50%,-180%) scale(.8); opacity:0; } }
@@ -134,7 +147,6 @@ const CSS = `
   .bn.tilt { animation:bn-in-t var(--ms,2.6s) cubic-bezier(.2,1.5,.4,1) both; }
   @keyframes bn-in-t { 0% { transform:translate(-50%,-50%) perspective(var(--bp,70vw)) rotateX(var(--bx,0deg)) rotateY(var(--by,0deg)) rotateZ(var(--bz,0deg)) scale(.2) rotate(-6deg); opacity:0; } 10% { transform:translate(-50%,-50%) perspective(var(--bp,70vw)) rotateX(var(--bx,0deg)) rotateY(var(--by,0deg)) rotateZ(var(--bz,0deg)) scale(1.08); opacity:1; } 15%,88% { transform:translate(-50%,-50%) perspective(var(--bp,70vw)) rotateX(var(--bx,0deg)) rotateY(var(--by,0deg)) rotateZ(var(--bz,0deg)) scale(1); opacity:1; }
     100% { transform:translate(-50%,-180%) perspective(var(--bp,70vw)) rotateX(var(--bx,0deg)) rotateY(var(--by,0deg)) rotateZ(var(--bz,0deg)) scale(.8); opacity:0; } }
-  @keyframes bn-pulse { from { filter:brightness(1); box-shadow:0 0 4vw #ff2a00, 0 0.8vw 1.6vw #000a; } to { filter:brightness(1.35); box-shadow:0 0 10vw #ffb300, 0 0.8vw 1.6vw #000a; } }
   .monbar { pointer-events:auto; cursor:pointer; position:absolute; left:50%; bottom:6.5%; width:64vw; transform:translateX(-50%) translateY(4vw); display:block; opacity:0; visibility:hidden; transition:opacity .9s ease, transform .9s cubic-bezier(.2,.8,.3,1), visibility 0s .9s; z-index:3; padding:1vw 2.2vw 1.4vw; border-radius:2.2vw; background:#0b1026ea; border:0.35vw solid #ffffff2e; box-shadow:0 0.8vw 1.6vw #000a; }
   .monbar.on { opacity:1; visibility:visible; transform:translateX(-50%); transition:opacity .9s ease, transform .9s cubic-bezier(.2,.8,.3,1), visibility 0s; }
   .monbar .mb-top { display:flex; justify-content:space-between; align-items:baseline; font:900 3vw "Segoe UI",sans-serif; color:#fff; letter-spacing:.04em; }
@@ -413,7 +425,8 @@ export function createRoundHud(hud) {
   function setHint(mode) {
     hintMode = mode === 'stop' ? 'stop' : 'type'; head.textContent = ''; let n = 0;
     const message = hintMode === 'stop' ? displayText.hintStopText : displayText.hintTypeText;
-    for (const [text, hl] of [['\u25BC','ar'], [' '+message+' ',false], ['\u25BC','ar']]) for (const ch of text) { const i = document.createElement('i'); i.textContent = ch; if (hl) i.className = hl; i.style.setProperty('--i',n++); head.appendChild(i); }
+    for (const [text, hl] of [['\u25BC','ar'], [' '+message+' ',false], ['\u25BC','ar']]) for (const ch of text) { const i = document.createElement('i'); i.textContent = ch; i.dataset.c = ch; if (hl) i.className = hl; i.style.setProperty('--i',n++); head.appendChild(i); }
+    const glow = document.createElement('span'); glow.className = 'hglow'; for (const i of [...head.children]) glow.appendChild(i.cloneNode(true)); head.appendChild(glow);      // (the light layer of the glow effect: the same letters in the same places)
   }
   setHint('type');
   const timerBox = document.createElement('div'); timerBox.className = 'rd-timer'; timerBox.innerHTML = '<small>NEXT ROUND STARTS IN</small><span>00:00</span>';

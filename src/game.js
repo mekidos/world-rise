@@ -5,6 +5,7 @@ import { isPaused, setPaused } from './clock.js';      // must stay the first im
 import { BOT_NAMES, BOT_AVATARS } from './botdata.js';
 import { createGlobe } from './globe.js';
 import { createModerator } from './moderator.js';
+import { createMascot } from './mascot.js';
 import { createFx } from './fx.js';
 import { createRoundHud, HEADER_EFFECTS, TROPHY_POS, FLAG_POS } from './round.js';
 import { createHitFx, HIT_EFFECTS } from './hitfx.js';
@@ -188,7 +189,10 @@ const scores = new Map();   // country id -> { pts, at (time the current score w
 const users = new Map();    // viewer id -> { name, avatar, pts, by: Map(country id -> pts), last }
 // AI moderator (Inworld TTS, settings: tab 1 "AI Moderator"): when it is on, the old speech output is muted (not removed)
 const moderator = createModerator({ api: window.api, getX: () => opts.x, onSpeak: (t, err) => { try { window.api.ctl({ type: 'modSpoke', text: t, error: err || '' }); } catch (e) { /* only a display */ } } });
-if (window.api && window.api.testMode) window.__wrMod = moderator;
+// the mascot (a little globe with a face) talks with the moderator's voice; only while the AI moderator is on. Settings: config.json "moderatorMascot"
+const mascot = createMascot({ isActive: () => opts.x.modOn === true, isEditing: () => editing, onMoved: o => { try { window.api.saveConfig({ moderatorMascot: o }); window.api.ctl({ type: 'mascotMoved', o }); } catch (e) { /* only the place */ } } });
+try { window.api.loadConfig().then(c => mascot.set(c && c.moderatorMascot)).catch(() => {}); } catch (e) { /* standard settings */ }
+if (window.api && window.api.testMode) { window.__wrMod = moderator; window.__wrMascot = mascot; }
 { const tag = document.createElement('div'); tag.id = 'modTag'; tag.textContent = 'AI Moderator';      // always in view while the AI moderator is on (it is an AI voice, and the viewers should know)
   tag.style.cssText = 'position:fixed;right:1.2vw;bottom:1.2vw;z-index:50;font:700 1.6vw "Segoe UI",sans-serif;color:#fff;background:#0008;border:1px solid #fff6;border-radius:0.8vw;padding:0.3vw 0.9vw;opacity:.7;pointer-events:none;display:none';
   const put = () => { if (document.body && !tag.isConnected) document.body.appendChild(tag); tag.style.display = opts.x.modOn === true ? 'block' : 'none'; };
@@ -1720,6 +1724,7 @@ api.onCtl(m => {
   else if (m.type === 'restartGame') restartGame();
   else if (m.type === 'member') moderator.event('welcome', { name: m.name });      // someone entered the LIVE room
   else if (m.type === 'modTest') moderator.test();
+  else if (m.type === 'mascot') mascot.set(m.o);
   else if (m.type === 'show') { if (m.kind === 'city') { if (standbyOn && round.state === 'ended') { focusId = null; cityShow(m.iso); } } else if (round.state === 'play' && !round.doomed) testShow(m.kind); }      // test button in the settings window
   else if (m.type === 'endRound') endRound();
 });

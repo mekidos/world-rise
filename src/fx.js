@@ -112,9 +112,14 @@ export function createFx(hud, globe) {
     return d;
   }
 
+  // the size of the HUD is remembered and only read again when it changes: reading clientWidth in every frame made the
+  // browser lay out the page again in the middle of a frame (after the styles had just been changed)
+  let HW = 0, HH = 0;
+  const hudSize = () => { if (!HW || !HH) { HW = hud.clientWidth; HH = hud.clientHeight; } return [HW, HH]; };
+  try { new ResizeObserver(() => { HW = hud.clientWidth; HH = hud.clientHeight; }).observe(hud); } catch (e) { /* then it is read when needed */ }
   function update(now) {
     updatePins(now);
-    const W = hud.clientWidth, H = hud.clientHeight;
+    const [W, H] = hudSize();
     for (let k = drops.length - 1; k >= 0; k--) {
       const d = drops[k];
       if (d.dead) { drops.splice(k, 1); continue; }
@@ -183,15 +188,19 @@ export function createFx(hud, globe) {
     }
     p.el.prepend(p.users.get(o.uid).e);
   }
+  /** the little player pictures under the country names. Only what really changed is written (each written style makes the
+   *  browser recalculate that element); the size --d changes only in steps of half a pixel. */
   function updatePins(now) {
-    const W = hud.clientWidth, H = hud.clientHeight;
+    const [W, H] = hudSize();
     for (const [id, p] of pins) {
       const b = globe.labelBox(id);
-      if (!b || !b.visible) { p.el.style.opacity = 0; continue; }
-      const d = Math.max(5, b.h * H * 0.56), t = now / 1000;      // smaller than the flag in the name label
-      p.el.style.opacity = 1; p.el.style.setProperty('--d', d.toFixed(1) + 'px');
-      p.el.classList.toggle('lead', out.leader === id);
-      p.el.style.transform = `translate(${(b.x * W).toFixed(1)}px,${((b.y + b.h * 0.5) * H + d * 1.25).toFixed(1)}px) translate(-50%,0)`;
+      if (!b || !b.visible) { if (p._op !== 0) { p._op = 0; p.el.style.opacity = 0; } continue; }
+      const d = Math.max(5, Math.round(b.h * H * 0.56 * 2) / 2), t = now / 1000;      // smaller than the flag in the name label
+      if (p._op !== 1) { p._op = 1; p.el.style.opacity = 1; }
+      if (p._d !== d) { p._d = d; p.el.style.setProperty('--d', d + 'px'); }
+      const lead = out.leader === id; if (p._lead !== lead) { p._lead = lead; p.el.classList.toggle('lead', lead); }
+      const tr = `translate(${(b.x * W).toFixed(1)}px,${((b.y + b.h * 0.5) * H + d * 1.25).toFixed(1)}px) translate(-50%,0)`;
+      if (p._tr !== tr) { p._tr = tr; p.el.style.transform = tr; }
       for (const u of p.users.values()) u.e.style.transform = `translateY(${(Math.sin(t * 3.2 + u.ph) * d * 0.22).toFixed(2)}px)`;
     }
   }
@@ -199,7 +208,7 @@ export function createFx(hud, globe) {
   function namePop(countryId, name) {
     const p = globe.screenPos(countryId);
     if (!p || !p.visible) return;
-    const W = hud.clientWidth, H = hud.clientHeight;
+    const [W, H] = hudSize();
     const e = el('fx-name' + (name.length > 16 ? ' xlong' : name.length > 9 ? ' long' : ''));
     e.textContent = name;
     e.style.setProperty('--p', `translate(${(W / 2).toFixed(1)}px,${clamp(p.y * H + 0.10 * H, 0.42 * H, 0.70 * H).toFixed(1)}px)`);

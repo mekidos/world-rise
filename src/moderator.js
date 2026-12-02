@@ -2,7 +2,7 @@
 // (main process: inworld.js, the key stays there). Settings in opts.x: modOn (on/off), modVoice, modVol (0..100).
 // Rules: at most one line every 3 seconds; a small queue that keeps only the most important things
 // (gifts > new viewers > game events > inactivity); of each kind only the newest waits. When anything fails: silence.
-import { playMp3 } from './audio.js';
+import { playMp3 } from './audio.js';      // (its sound runs through its own channel there; the mascot reads the loudness from it: modAnalyser())
 
 const LINES = {
   welcome: ["Welcome {name}! Glad you're here!", 'Hey {name}, ready for a round of World Rise?', "Good to see you, {name}! Let's play!",

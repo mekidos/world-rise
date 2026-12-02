@@ -3,6 +3,34 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 02.12.2026 · Windows Build 111
+
+- **Bau und Änderungen:** Claude Code, auf Wunsch des Benutzers („alles in einem Rutsch“).
+  (1) 17 weitere Hauptstadt-Bilder (KI, Magnific, kostenloser Tageszugang): RU, GB, FR, ES, IT, UA, RO, AT, PL, HU,
+  CZ, BE, NL, SE, GR, PT, DK, je 1024x576 WebP, 19–57 KB (`assets/capitals/`, Liste `list.json`, zusammen 18 Länder,
+  ca. 700 KB). (2) Maskottchen des AI Moderators: neue Dateien `src/mascot.js` (Canvas 2D, Globus mit Gesicht und
+  Antenne, Blinzeln alle 3–7 s für 150 ms, Atmen 1,00–1,02, Nicken ±2° beim Sprechen, Lächeln in Pausen; der Globus
+  wird einmal vorgezeichnet, das Gesicht nur bei sichtbarer Änderung neu; Atmen/Nicken als CSS-Transform; Schleife
+  stoppt, wenn aus) und `src/mascot-audio.js` (AnalyserNode auf dem Moderator-Kanal, schnell auf, langsamer zu);
+  `src/audio.js` (`modAnalyser`, `modSpeaking`, Messpunkt vor der Lautstärke), `src/game.js` (Einbindung, Ziehen im
+  Bearbeiten-Modus, `ctl {type:'mascot'}`), Einstellungen im Block „AI Moderator“ (`control.html`, `moderator-ui.js`),
+  gespeichert in config.json `moderatorMascot` { on, size, thresh, x, y }. (3) Animationen, nach Messung:
+  Überschrift-Effekt „glow“ (Standard) und „neon“ ohne animierten text-shadow (Lichtschicht `.hglow` mit Opacity),
+  „shine“ ohne animierten filter (Transform + weiße Kopie per Opacity); Dank-Banner und Double-Points-Banner ohne
+  animierten box-shadow/filter (Lichtschicht `::before` mit Opacity); `src/fx.js: updatePins` schreibt nur Geändertes
+  und liest die HUD-Größe nicht mehr jedes Bild (ResizeObserver); alle Monster bekommen zwei Stufen dazu
+  (Auftauchen mit Überschwingen in 0,5 s, leichtes Atmen ±1,2 %; `src/globe.js: updateMonster`).
+- **Gemessen (Testkopie, unsichtbar, ohne Bildratenbremse, Runde mit Bots, 20–25 s, CDP Performance.getMetrics):**
+  „glow“ vorher Stil-Berechnung 315 ms/s, Hauptthread 865 ms/s, 90 fps; nachher 29–37 ms/s, 517–603 ms/s,
+  104–110 fps. Mit ständigem Dank-Banner vorher 96 fps, nachher 126 fps; Stil-Läufe 222 → 110–126 pro s.
+  Neon/Shine/Rainbow/Wave waren vorher schon unauffällig (33–52 ms/s). Die Messwerte schwanken um etwa ±10 %.
+- **Geprüft:** Bildschirmfotos (Glow hell/dunkel, Shine, Dank-Banner, Maskottchen sprechend/still, Kraken); alle 6
+  zerstörenden Monster bis GAME OVER ohne Konsolenfehler; AI-Moderator-Test erneut (3 MP3 abgespielt, Fehler,
+  Tagesgrenze, Stimmenprüfung). Nicht geprüft: Maskottchen-Ziehen mit der Maus, CPU-Anteil des Maskottchens allein,
+  Aussehen der Monster-Auftauchstufe im Einzelbild, echtes Spiel und echter Stream, echte Inworld-Stimme.
+- **Status:** am gewohnten EXE-Pfad übernommen (`Spiel starten.cmd`, `WR_NOSTART=1`); installiert Build 111 (buildinfo,
+  18 Hauptstadt-Bilder und Bundle im app.asar geprüft). Rückfall `dist-old` = Build 110. Spiel nicht gestartet.
+
 ## 02.12.2026 · Windows Build 110
 
 - **Bau und Änderungen:** Claude Code, auf Wunsch des Benutzers (Vorgabe „AI-Moderator mit Inworld TTS-2 Flash“).

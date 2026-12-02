@@ -2376,7 +2376,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   function startMonster(kind, mode, cueFn) {
     if (!monsters[kind] || MON.kind || boom.t >= 0) return false;
     camera.updateMatrixWorld();
-    Object.assign(MON, { kind, mode, t: 0, done: false, cue: cueFn || null, side: kind === 'maw' ? 1 : Math.random() < 0.5 ? -1 : 1, ang: [-1.0, -0.7, -0.35, 0, 0.35, 0.7, 1.0][Math.floor(Math.random() * 7)], ex: 0, ey: 0, hit: -1, cs: 0, ck: 0, c1: 0, c1b: 0, c2: 0, c3: 0, c4: 0, land: false, split: false, breakAt: 0, burst: false, shat: false, mset: false, stset: false, beamedAway: false });
+    Object.assign(MON, { kind, mode, t: 0, done: false, cue: cueFn || null, side: kind === 'maw' ? 1 : Math.random() < 0.5 ? -1 : 1, ang: [-1.0, -0.7, -0.35, 0, 0.35, 0.7, 1.0][Math.floor(Math.random() * 7)], ex: 0, ey: 0, hit: -1, cs: 0, ck: 0, c1: 0, c1b: 0, c2: 0, c3: 0, c4: 0, land: false, split: false, breakAt: 0, burst: false, shat: false, mset: false, stset: false, beamedAway: false, k: 0 });
     { const q = Math.random() * 2 - 1, n = Math.hypot(0.5 + Math.random() * 0.5, q); MON.ex = -MON.side * (0.5 + Math.random() * 0.5) / n; MON.ey = q / n; }      // a harmless monster leaves the picture in a direction of its own
     clearDebris();
     MON.D = camera.position.length() - 0.95; MON.hh = Math.tan(FOV / 2 * DEG) * MON.D; MON.hw = MON.hh * RENDER_W / RENDER_H;
@@ -2385,7 +2385,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   }
   function endMonster() {
     stageClear = false; moon.scale.setScalar(1);
-    if (MON.kind) { const m = monsters[MON.kind]; if (m.reset) m.reset(); m.g.visible = false; m.g.scale.set(1, 1, 1); }      // (reset first: it switches the monster on, the hiding must come last)
+    if (MON.kind) { const m = monsters[MON.kind]; if (m.reset) m.reset(); m.g.visible = false; m.g.scale.set(1, 1, 1); } MON.k = 0;      // (reset first: it switches the monster on, the hiding must come last)
     MON.kind = ''; teleCol.visible = teleRing.visible = false;
     setCracks(0); for (const h of holes) h.visible = false; iceShell.visible = false; iceU.amt.value = iceU.crack.value = 0;
     suckOff.set(0, 0, 0); suckScale = 1; labelHide = false;
@@ -2397,7 +2397,14 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     if (!fire && cam.h < 5.6) { endMonster(); return; }       // the camera leaves for a country
     camera.updateMatrixWorld(); gL.set(0, 0, 0); camera.worldToLocal(gL);
     MON.t += dt;
-    if (monsters[MON.kind].update(MON.t, dt, fire)) endMonster();
+    const mm = monsters[MON.kind];
+    if (MON.k) { mm.g.scale.divideScalar(MON.k); MON.k = 0; }      // (the stages below are taken off again first: the monster's own animation works on its real size)
+    if (mm.update(MON.t, dt, fire)) { endMonster(); return; }
+    // two extra stages for every monster: it pops into the picture (grows quickly, overshoots a little and settles, in the first
+    // 0.5 s) and it breathes slowly while it is there (+-1.2 %), so it never stands completely still
+    const u = Math.min(1, MON.t / 0.5), pop = u < 1 ? 0.55 + 0.45 * (1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2)) : 1;
+    const k = pop * (1 + 0.012 * Math.sin(MON.t * 3.4));
+    if (Math.abs(k - 1) > 1e-4) { mm.g.scale.multiplyScalar(k); MON.k = k; }
   }
 
   const mE = new THREE.Vector3(), mF = new THREE.Vector3(), mG = new THREE.Vector3();

@@ -1,5 +1,11 @@
 # CHANGELOG – World Rise
 
+## 02.12.2026 · Build 111
+- **18 Hauptstädte mit Bild:** Neben Berlin jetzt auch Moskau, London, Paris, Madrid, Rom, Kiew, Bukarest, Wien, Warschau, Budapest, Prag, Brüssel, Amsterdam, Stockholm, Athen, Lissabon und Kopenhagen (KI-Bilder zur blauen Stunde).
+- **Maskottchen für den AI Moderator:** Ein kleiner Globus mit Gesicht unten rechts bewegt den Mund im Takt der Moderator-Stimme, blinzelt, atmet und nickt beim Sprechen. Nur sichtbar, wenn der AI Moderator an ist. Ein-/Aus, Größe (50–200 %) und Lippen-Empfindlichkeit im Reiter 1, Block „AI Moderator“; verschieben im Bearbeiten-Modus des Spiels.
+- **Flüssigere Animationen:** Der leuchtende Überschrift-Effekt (Standard), Neon und Shine sowie die pulsierenden Dank- und Double-Points-Banner werden jetzt von der Grafikkarte animiert; in der Messung lief das Spiel dadurch deutlich ruhiger (mit Glow von 90 auf über 100 Bilder pro Sekunde, mit Dank-Banner von 96 auf 126).
+- **Monster:** Alle Monster tauchen mit einem kurzen Aufploppen auf und atmen leicht, solange sie da sind.
+
 ## 02.12.2026 · Build 110
 - **Berlin-Bild größer:** Das Bild über der Hauptstadt-Karte ist jetzt halb so breit wie das Spielfenster und schärfer.
 - **Neu: AI Moderator (Test, Reiter 1, Block „AI Moderator“):** Eine englische KI-Stimme von Inworld begrüßt neue Zuschauer, kommentiert Punkte echter Zuschauer, Führungswechsel, Rundenstart und -ende, bedankt sich für Geschenke und lädt in ruhigen Phasen zum Mitspielen ein. Schalter „Enable AI Moderator“; ist er an, schweigt der alte Sprachassistent (er bleibt eingestellt). Dazu Stimme, Lautstärke, Test-Knopf mit drei Beispielsätzen, Verbindungsanzeige und Tagesverbrauch (Grenze 500.000 Zeichen pro Tag). Im Spiel steht unten rechts „AI Moderator“, solange er an ist. Braucht einen eigenen Inworld-API-Schlüssel; ohne Schlüssel, bei Fehlern oder am Tageslimit bleibt er stumm.

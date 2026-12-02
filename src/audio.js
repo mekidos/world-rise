@@ -239,7 +239,10 @@ export function playPcm(bytes, rate = 24000, vol = 0.8, tag = '') {
 
 // ---- AI moderator: its own channel with its own volume (not the effects volume). Its speech ducks the music; loud effects during
 // its speech duck it a little (modDuck), so the voice and the effects do not fight. Resolves when the sentence has ended.
-const modGain = actx.createGain(), modDuckG = actx.createGain(); modGain.connect(modDuckG); modDuckG.connect(bus.master);
+const modPre = actx.createGain(), modGain = actx.createGain(), modDuckG = actx.createGain(); modPre.connect(modGain); modGain.connect(modDuckG); modDuckG.connect(bus.master);
+const modAn = actx.createAnalyser(); modAn.fftSize = 512; modAn.smoothingTimeConstant = 0; modPre.connect(modAn);      // (the mascot reads the loudness of the moderator here: before his volume, so a quiet setting still moves the mouth)
+export const modAnalyser = () => modAn;
+export const modSpeaking = () => !!modSrc;
 let modSrc = null;
 export function modDuck(depth = 0.35, hold = 0.3) { const g = modDuckG.gain, t = actx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(1 - depth, t, 0.01); g.setTargetAtTime(1, t + hold, 0.15); }
 export function stopMod() { if (modSrc) { try { modSrc.stop(); } catch {} modSrc = null; } }
@@ -250,7 +253,7 @@ export async function playMp3(bytes, vol = 0.8) {
     if (actx.state === 'suspended') actx.resume();
     stopMod(); modGain.gain.value = Math.max(0, Math.min(1.5, +vol || 0));
     bus.duck(0.45, 0.09, buf.duration + 0.25);
-    const src = actx.createBufferSource(); src.buffer = buf; src.connect(modGain); modSrc = src;
+    const src = actx.createBufferSource(); src.buffer = buf; src.connect(modPre); modSrc = src;
     await new Promise(res => { let done = false; const fin = () => { if (!done) { done = true; if (modSrc === src) modSrc = null; res(); } }; src.onended = fin; src.start(); setTimeout(fin, buf.duration * 1000 + 2000); });
     return true;
   } catch (e) { console.error('[moderator] audio', e); return false; }
