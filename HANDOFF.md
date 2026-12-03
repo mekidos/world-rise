@@ -1,6 +1,6 @@
 # World Rise – Aktuelle Übergabe
 
-Stand 03.12.2026 · Claude Code · Android-App (Stand Build 122) auf dem Handy des Benutzers installiert; dort noch nicht geöffnet/geprüft (TikTok lief im Vordergrund). Neue `window.api`-Funktionen ohne Prüfung durch die Seite in `tools/mobile/mobile-api.js` (`pcOnly`) ergänzen. Bau: siehe RUNBOOK. Windows unverändert Build 122.
+Stand 03.12.2026 · Claude Code · Android-App (Stand Build 122) auf dem Handy des Benutzers installiert; dort gestartet und geprüft (Demo-Länderwahl, Rad, Golem, Explosion, Siegerbild; keine Fehler im Protokoll). Nicht geprüft: Ton, Bildrate, Einstellungsfenster am Gerät. Neue `window.api`-Funktionen ohne Prüfung durch die Seite in `tools/mobile/mobile-api.js` (`pcOnly`) ergänzen. Bau: siehe RUNBOOK. Windows unverändert Build 122.
 
 Stand 03.12.2026 · Claude Code · Build 122 installiert. Explosions-Effekte in `src/boomfx.js` (Schalter `opts.x.boomDust/Wave/Cracks/Fire/Flags/Nebula/Hole`). Offen: Bildrate während der Explosion im echten Spiel messen, Ansicht im Stream. Rückfall `dist-old` = Build 121.
 

@@ -8,7 +8,7 @@ den tatsächlichen Prüf- und Übernahmestand nachtragen.
 - Quellstand: Spiel unverändert (Windows bleibt Build 122). Geändert: `tools/build-android.js` (alle in den Seiten geladenen Skripte werden mitgenommen; Inworld-Felder auf dem Handy ausgeblendet), `tools/mobile/mobile-api.js` (fehlende PC-Funktionen ohne Wirkung, Spielerpunkte auf dem Gerät, Maskottchen standardmäßig an, PC-Blöcke ausgeblendet).
 - Bau: `gradlew assembleDebug` mit `JAVA_HOME` auf JDK 21 erfolgreich; `npm run apk` scheitert hier (`gradlew.bat` nicht gefunden).
 - Status: per `adb install -r` auf dem angeschlossenen Handy installiert (App-Daten bleiben).
-- Geprüft: Web-Teil unsichtbar am PC (Start, Demo, alle Reiter, Maskottchen, Hauptstadt-Karte) ohne Skriptfehler. Nicht geprüft: Start und Bedienung auf dem Handy, Globus-Explosion in der Handy-Fassung, Bildrate, Ton.
+- Geprüft: Web-Teil unsichtbar am PC (Start, Demo, alle Reiter, Maskottchen, Hauptstadt-Karte) ohne Skriptfehler. Auf dem Handy geprüft: Start, Länderknopf, Rad, Golem, Explosion, Siegerbild; keine Fehler im Protokoll. Nicht geprüft: Ton, Bildrate, Einstellungsfenster am Gerät.
 
 ## 03.12.2026 · Windows Build 122
 
