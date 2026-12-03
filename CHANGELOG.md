@@ -1,5 +1,12 @@
 # CHANGELOG – World Rise
 
+## Build 125 (2026-12-03)
+
+- Die Länderansage wird normalerweise ganz gesprochen; nur bei mehr als fünf wartenden Ländern kommt nur der Name.
+- Bei Rosen zeigt das Maskottchen Herzaugen, das Herz-Zeichen und aufsteigende Herzen.
+- Nächste Runde nach 10 + 5 Sekunden.
+- Handy: Ein Klick auf ▶ öffnet das Demo-Fenster, Takt bis 10 Sekunden.
+
 ## Build 124 (2026-12-03)
 
 - Wenn viele Länder warten, wird nur der Ländername angesagt; bei Ruhe kommt die Einleitung zurück.

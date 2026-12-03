@@ -471,7 +471,11 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle, 
     /** a reaction without speech: 'gift' / 'rose' (a heart, star eyes) */
     react(kind) {
       const now = realNow(); wake();
-      if (kind === 'gift' || kind === 'rose') { const hh = moodHand(MOODS.thanks, now); showHand(hh, now, 2800); react = { eyes: pick('reyes', [EYES.stars, EYES.happy]), mouth: 1, until: now + 2800 }; hopAt = now; nextKind = kind; nextKindAt = now; }
+      if (kind === 'rose') {      // the look of the cat appearance: hearts in the eyes, the heart sign, little hearts rising; more roses make it last longer
+        const t = performance.now();
+        if (!event || t > event.until || !event.rose) event = { kind: 'cat', at: t, until: t + 3000, rose: true }; else if (event.rose) event.until = t + 3000;
+        joyUntil = 0; react = null; hand = null; hopAt = now; nextKind = kind; nextKindAt = now;
+      } else if (kind === 'gift') { const hh = moodHand(MOODS.thanks, now); showHand(hh, now, 2800); react = { eyes: pick('reyes', [EYES.stars, EYES.happy]), mouth: 1, until: now + 2800 }; hopAt = now; nextKind = kind; nextKindAt = now; }
     },
     /** a harmless appearance begins (santa, ufo, cows, astronaut, invaders, cat) */
     event(kind, ms) { if (SHOW_LOOKS[kind]) { const now = performance.now(); event = { kind, at: now, until: now + (ms || 6000) }; joyUntil = 0; } },

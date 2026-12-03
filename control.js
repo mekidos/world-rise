@@ -543,7 +543,7 @@ api.onViewers(v => {
 
 // ================= options =================
 const roundSec = () => Math.max(10, (parseInt($('roundMin').value, 10) || 0) * 60 + (parseInt($('roundSecs').value, 10) || 0));
-const resultsSec = () => Math.max(5, parseInt($('resultsSec').value, 10) || 15);
+const resultsSec = () => Math.max(5, parseInt($('resultsSec').value, 10) || 10);
 const flagBoxes = [...document.querySelectorAll('input.flag')];
 const flags = () => Object.fromEntries(flagBoxes.map(b => [b.dataset.flag, b.checked]));
 function setRoundFields(sec) { $('roundMin').value = Math.floor(sec / 60); $('roundSecs').value = sec % 60; }
@@ -576,6 +576,7 @@ cfgReady.then(c => {
   if (c.optLabels != null) $('optLabels').checked = !!c.optLabels;
   if (c.optMeteors != null) $('optMeteors').checked = !!c.optMeteors;
   if (c.roundSec) setRoundFields(c.roundSec);
+  if (!c.resultsSec10) { if (+c.resultsSec === 15) c.resultsSec = 10; api.saveConfig({ resultsSec: c.resultsSec || 10, resultsSec10: true }); }      // (once: the old standard of 15 s becomes 10 s)
   if (c.resultsSec) $('resultsSec').value = c.resultsSec;
   sendOpts();
 });

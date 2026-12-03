@@ -3,6 +3,12 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-03 – Claude Code – Build 125: ganze Ansage als Regel, Demo-Fenster, Rosen-Herzen, kürzere Rundenpause
+
+- Geändert: `src/game.js` (Kurzansage erst ab mehr als 5 wartenden Ländern bis höchstens 2 warten; Kamera wartet bis 12 s auf die Ansage; `resultsSec` 10), `control.js`/`control.html` (Endbild 10 s, einmalige Umstellung gespeicherter 15 s; Demo-Regler bis 10 s), `tools/mobile/index.html` (▶ öffnet Fenster; Takt bis 10 s), `src/mascot.js` (Rose = Katzen-Animation mit Herzen).
+- Status: Windows 125 installiert (buildinfo geprüft), Rückfall `dist-old`. Android-APK neu installiert.
+- Geprüft (unsichtbar am PC, Handy-Web-Teil): Endbild-Feld 10; Fenster per Klick, Takt 10 s; einzelne Länder mit ganzem Satz; bei 9 wartenden Ländern Namen, ab 2 Wartenden wieder ganzer Satz; Rosen-Animation im Bild. Nicht geprüft: Handy selbst, Ton, PC mit Sprachserver, Pause am echten Rundenende.
+
 ## 2026-12-03 – Claude Code – Build 124: bei Andrang nur der Ländername
 
 - Geändert: `src/game.js` (`crowded()`: wartet ein weiteres Land, nur der Name; gilt bis 10 s Ruhe; Begrüßungen/Dank entfallen solange; Kamera wartet bis zu 5 s auf das Ende der Ansage), `voice.js`, `preload.js`, `main.js`, `tools/mobile/mobile-voice.js` (Parameter `short`).

@@ -33,7 +33,7 @@ const opts = {
   height: 'pulse',     // 'pulse' = rises only while points flow in, 'stay' = also keeps a lasting height
   cam: 'country',      // 'country' = the whole country fills the picture, 'region' = wider view
   roundSec: 600,       // length of a round
-  resultsSec: 15,      // how long the result screen stays
+  resultsSec: 10,      // how long the result screen stays
   headerFx: 'glow',    // 'off', one of the 5 effects, 'round' (new one each round) or 'cycle' (changes every 15 s)
   hitFx: 'mix',        // extra effect when a country scores: 'off', 'mix' or one of HIT_EFFECTS
   clouds: 'veil',      // 'off', 'veil', 'heap', 'storm' or 'mix'
@@ -474,7 +474,7 @@ async function play(ev, backlog) {
       if (voiceToken !== countryVoiceToken || focusId !== c.id || isPaused()) return;
       countryVoiceShown = true; countryVoiceId = c.id;
       if (!isPaused() && opts.x.voiceCountries === true && (!(window.api && window.api.testMode) || window.__wrVoiceTest === true)) {
-        if (!ev.isBot || botCountryShouldSpeak()) try { window.api.voiceSay(c.name, c.id, 'country', !!ev.isBot, voiceToken, 'points', crowded()); } catch (e) { /* optional */ }
+        if (!ev.isBot || botCountryShouldSpeak()) try { voiceAwait = voiceToken; Promise.resolve(window.api.voiceSay(c.name, c.id, 'country', !!ev.isBot, voiceToken, 'points', crowded())).then(ok => { if (ok === false && voiceAwait === voiceToken) voiceAwait = null; }, () => {}); } catch (e) { /* optional */ }
       }
       { const x = opts.x, id = c.id; try {      // the extra optical actions on the country that rises (each can be switched on and off)
         if (!removedEffects.has('lfx_rim') && x.lfx_rim === true) globe.rimBlink(id);
@@ -491,8 +491,8 @@ async function play(ev, backlog) {
   });
   fx.pin({ countryId: c.id, uid: ev.uid, name: ev.user, avatar: ev.avatarUrl, iso2: c.iso2 });
   await sleep(rush ? 2100 : hurry ? 2500 : 4300);
-  // the announcement of this country is finished before the camera leaves (five seconds more at most)
-  for (let t = 0; t < 50 && countryVoiceToken === voiceToken && round.state === 'play' && !round.doomed && !isPaused() && (voiceNowToken === voiceToken || voiceQ.some(v => v.countryToken === voiceToken)); t++) await sleep(100);
+  // the announcement of this country is finished before the camera leaves (twelve seconds more at most; three of them for a sound that is still being made)
+  for (let t = 0; t < 120 && countryVoiceToken === voiceToken && round.state === 'play' && !round.doomed && !isPaused() && (voiceNowToken === voiceToken || voiceQ.some(v => v.countryToken === voiceToken) || (t < 30 && voiceAwait === voiceToken)); t++) await sleep(100);
   if (countryVoiceToken === voiceToken) { countryVoiceShown = false; countryVoiceId = null; ++countryVoiceToken; stopPcm('country'); stopPcm('botCountry'); }
 }
 /** the player who gave a country the most points wears a crown (only when the country has several players) */
@@ -629,9 +629,9 @@ function fpsTick(t) {
 const voiceQ = [], botVoiceQueues = { botThanks: [], botGreeting: [], botCountry: [] };
 const botVoiceEnd = { botThanks: 0, botGreeting: 0, botCountry: 0 };
 let voiceBusy = false, botThanksTimer = null, voiceNowToken = null;
-// a crowd: somebody is already waiting behind the country shown now. Then only the country name is spoken; ten quiet seconds later the introductions come back.
-let crowdAt = -1e9;
-function crowded() { if (queue.length) crowdAt = performance.now(); return performance.now() - crowdAt < 10000; }
+// a crowd: more than five countries are waiting. Then only the country name is spoken until at most two are left; otherwise the whole sentence, and people wait.
+let crowdOn = false, voiceAwait = null;      // voiceAwait: the announcement that was asked for and has not arrived yet
+function crowded() { if (queue.length > 5) crowdOn = true; else if (queue.length <= 2) crowdOn = false; return crowdOn; }
 function pumpVoice() {
   if (voiceBusy) return;
   clearTimeout(botThanksTimer); botThanksTimer = null;
@@ -1641,6 +1641,7 @@ api.onCtl(m => {
   else if (m.type === 'voice') {
     if (!opts.x.botsOn && m.kind in botVoiceQueues) return;
     if ((m.kind === 'country' || m.kind === 'botCountry') && (!countryVoiceShown || focusId !== countryVoiceId || round.state !== 'play' || round.doomed || m.countryToken !== countryVoiceToken || isPaused())) return;
+    if (m.countryToken === voiceAwait) voiceAwait = null;
     if (m.kind === 'botCountry') { const gap = botCountryGap(opts.x); if (botVoiceEnd.botCountry && performance.now() - botVoiceEnd.botCountry < gap) return; botVoiceQueues.botCountry.length = 0; botVoiceQueues.botCountry.push(m); }
     else if (m.kind in botVoiceQueues) { botVoiceQueues[m.kind].push(m); }
     else if (m.kind === 'country') { for (let i = voiceQ.length - 1; i >= 0; i--) if (voiceQ[i].kind === 'country') voiceQ.splice(i, 1); m.at = performance.now(); voiceQ.unshift(m); if (crowded()) { stopPcm('bot'); stopPcm(''); } }
