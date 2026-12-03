@@ -1,0 +1,60 @@
+// Speech on the phone: there is no speech server, only the recordings that came along from the PC (voice/manifest.json, see tools/pack-voice.js).
+// Same order as voice.js on the PC: introduction + name + closing sentence; country introduction + country name. What has no recording stays silent.
+window.mobileVoice = function ({ cfg, saveCfg, toGame }) {
+  let man = null;
+  try { const r = new XMLHttpRequest(); r.open('GET', 'voice/manifest.json', false); r.send(); if (r.status === 200) man = JSON.parse(r.responseText); } catch (e) { man = null; }
+  const o = () => cfg().xopts || {};
+  if (man && !cfg().voiceSeeded) { cfg().xopts = { ...o(), ...man.switches }; cfg().voiceSeeded = true; saveCfg(); }      // (once: the speech switches as they were on the PC)
+  const clean = n => { const s = String(n || '').normalize('NFKC').replace(/_/g, ' ').replace(/[^A-Za-z0-9À-ſ .'-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 20).trim(); return /[A-Za-zÀ-ſ]/.test(s) ? s : ''; };
+  const slug = n => n.toLowerCase().replace(/[^a-z0-9À-ſ]+/g, '_').replace(/[^A-Za-z0-9_-]/g, '_');
+  const any = l => l[Math.floor(Math.random() * l.length)];
+  const weighted = l => { let r = Math.random() * l.reduce((s, x) => s + x.weight, 0); for (const x of l) { r -= x.weight; if (r < 0) return x; } return l[l.length - 1]; };
+  const libOn = l => o().voiceIntroOn !== false && l.length > 0;
+  async function speak(files, kind, countryToken) {
+    const list = files.filter(Boolean); if (!list.length) return false;
+    try {
+      const parts = await Promise.all(list.map(async f => new Uint8Array(await (await fetch('voice/' + f)).arrayBuffer())));
+      const pcm = new Uint8Array(parts.reduce((s, p) => s + p.length, 0)); let at = 0; for (const p of parts) { pcm.set(p, at); at += p.length; }
+      toGame({ type: 'voice', kind, mark: null, countryToken, pcm, rate: 24000, vol: Math.max(0, Math.min(1.5, (o().voiceVol ?? 80) / 100)) });
+      return true;
+    } catch (e) { return false; }
+  }
+  const tail = () => (libOn(man.outro) ? any(man.outro).f : man.tail);
+  /** the parts of a greeting; null = there is no recording of this name */
+  function greeting(n, nameFile, fullFile) {
+    const intro = o().voicePartIntro !== false && libOn(man.greet) ? any(man.greet).f : null;
+    const short = o().voicePartIntro === false || libOn(man.greet), name = short ? nameFile : fullFile || nameFile;
+    return name ? [intro, name, o().voicePartOutro !== false ? tail() : null] : null;
+  }
+  const greeted = new Set(), botSeen = new Set(), thanked = new Set();
+  function hello(raw) {
+    const n = clean(raw); if (!man || !o().voiceFollow || !n || greeted.has(slug(n))) return; greeted.add(slug(n));
+    const rec = man.names[slug(n)], parts = rec && greeting(n, rec.name, rec.full);
+    speak(parts || [man.friend], 'greet');      // (an unknown name: the general greeting, like on the PC without live generation)
+  }
+  function followThanks(bot, name) {
+    if (!man || o().voiceIntroOn === false || !man.follow.length || (!bot && o().voiceThanksFollow === false)) return false;
+    speak([bot && name ? man.botVariants[slug(clean(name))] : null, any(man.follow).f], bot ? 'botThanks' : 'greet'); return true;
+  }
+  function botName(raw, isBot) {
+    if (!man || (isBot && !o().botsOn)) return false; const n = clean(raw); if (!n) return false; const k = slug(n);
+    if (isBot && o().voiceBotThanks && !thanked.has(k) && followThanks(true, n)) thanked.add(k);
+    if (!o().voiceBots || !o().voiceBotsSpeak || botSeen.has(k)) return false;
+    const parts = greeting(n, man.bots[k] || man.botVariants[k], null); if (!parts) return false;
+    botSeen.add(k); speak(parts, 'botGreeting'); return true;
+  }
+  function country(id, bot, token, scene) {
+    if (!man || !o().voiceCountries) return false;
+    const c = man.countries[id]; if (!c) return false;
+    const tour = scene === 'tour'; if (tour && (o().voicePartCountry === false || !libOn(man.tour))) return false;
+    const rows = tour ? man.tour : man.intro, prefix = c.name && o().voicePartCountry !== false && libOn(rows) ? weighted(rows).f : null;
+    speak([prefix, c.name || c.sentence], bot ? 'botCountry' : 'country', token); return true;
+  }
+  return {
+    api: {
+      voiceSay: async (text, key, kind, bot, token, scene) => (kind === 'country' ? country(String(key || ''), !!bot, token, scene) : false),
+      voiceBot: async (name, bot) => botName(name, !!bot),
+      voiceHello: name => { hello(name); }
+    }
+  };
+};

@@ -3,6 +3,12 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-03 – Claude Code – Android: Verschieben und Sprache aus Aufnahmen
+
+- Geändert: `tools/mobile/index.html` (bei Pause/Bearbeiten gibt die Bildverschiebe-Fläche die Finger frei), neu `tools/mobile/mobile-voice.js` und `tools/pack-voice.js` (gespeicherte Aufnahmen und Sprach-Schalter vom PC), `tools/build-android.js`, `mobile-api.js`, `voice.js` (nur zwei Zusatzfunktionen `_setHost`, `_mobile` fürs Packen). Windows nicht neu gebaut (bleibt 122).
+- Paket: 325 Aufnahmen, 13 MB; keine Einstellungsdatei, kein Schlüssel. Per `adb install -r` installiert.
+- Geprüft (unsichtbar am PC): drei Ansagen nach getippten Ländern abgespielt; Maskottchen bei Pause ziehbar, im Spiel nicht. Auf dem Handy nicht geprüft (gesperrt).
+
 ## 2026-12-03 – Claude Code – Android-App auf Stand Build 122
 
 - Quellstand: Spiel unverändert (Windows bleibt Build 122). Geändert: `tools/build-android.js` (alle in den Seiten geladenen Skripte werden mitgenommen; Inworld-Felder auf dem Handy ausgeblendet), `tools/mobile/mobile-api.js` (fehlende PC-Funktionen ohne Wirkung, Spielerpunkte auf dem Gerät, Maskottchen standardmäßig an, PC-Blöcke ausgeblendet).

@@ -1,5 +1,10 @@
 # CHANGELOG – World Rise
 
+## 2026-12-03 – Android: Sprache und Verschieben
+
+- Die Handy-App spricht jetzt mit den am PC gespeicherten Aufnahmen (Länder, Begrüßungen, Bots). Ohne Aufnahme bleibt es still bzw. kommt die allgemeine Begrüßung; „Willkommen zurück“ gibt es am Handy nicht.
+- Bei Pause lassen sich Maskottchen und Einblendungen mit dem Finger verschieben; im laufenden Spiel verschiebt der Finger weiter das ganze Bild.
+
 ## 2026-12-03 – Android-App aktualisiert
 
 - Die Handy-App hat den Spielstand von Build 122 (Maskottchen, Explosions-Effekte, Hauptstadt-Karten).

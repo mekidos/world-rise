@@ -99,6 +99,7 @@
 <div id="demoPop"><div>Demo-Zuschauer</div><div class="r"><button id="dpMinus">&minus;</button><b id="dpVal">1,0 / s</b><button id="dpPlus">+</button></div><small>Nachrichten pro Sekunde im Chat. 10 % davon sind Geschenke.</small><div class="r"><button id="dpGo" style="width:auto;border-radius:20px;padding:0 16px">Demo starten</button><button id="dpClose" style="width:auto;border-radius:20px;padding:0 16px">Schließen</button></div></div>
 <div id="settings"><button id="sClose" title="Schließen">&#10005;</button><iframe id="ctlF" src="control.html"></iframe></div>
 
+<script src="mobile-voice.js"></script>
 <script src="mobile-api.js"></script>
 <script>
 (() => {
@@ -155,6 +156,11 @@
     d.append(dot, t); box.appendChild(d); while (box.children.length > 7) box.firstChild.remove();
   }
   addLine('TikTok', 'Willkommen bei TikTok LIVE! Viel Spaß beim Interagieren mit anderen Nutzer*innen in Echtzeit. Denk daran, unsere Community-Richtlinien einzuhalten.', '♪');
+  // paused or an edit mode: the fingers go to the single things in the game (mascot, banners ...), not to "move the whole picture"
+  HUB.onSpy((kind, role, m) => {
+    if (kind !== 'ctl' || !m) return; const free = on => { $('drag').style.pointerEvents = on ? 'none' : 'auto'; };
+    if (role === 'game' && m.type === 'status') free(!!m.paused); else if (role === 'game' && m.type === 'ready') free(false); else if (m.type === 'layoutEdit' || m.type === 'coverEdit' || m.type === 'liveEdit') free(m.on !== false);
+  });
   HUB.onSpy((kind, role, m) => {
     if (kind === 'ctl' && role === 'control' && m && m.type === 'command' && m.text) addLine(m.user || 'Gast', m.text);
     if (kind === 'ctl' && role === 'game' && m && m.type === 'status') { const p = !!m.paused; if (p !== paused) { paused = p; $('bPause').innerHTML = p ? '&#9654;' : '&#10074;&#10074;'; $('bPause').classList.toggle('on', p); } }

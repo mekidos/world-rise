@@ -25,11 +25,13 @@ copyDir(path.join(SRC, 'node_modules', 'flag-icons', 'flags', '4x3'), path.join(
 // every script the two pages load goes along (so a new file in control.html is never forgotten here)
 for (const page of ['control.html', 'game.html']) for (const m of fs.readFileSync(path.join(SRC, page), 'utf8').matchAll(/<script src="([^":]+\.js)"/g)) cp(path.join(SRC, m[1]), path.join(OUT, m[1]));
 cp(path.join(__dirname, 'mobile', 'mobile-api.js'), path.join(OUT, 'mobile-api.js'));
+cp(path.join(__dirname, 'mobile', 'mobile-voice.js'), path.join(OUT, 'mobile-voice.js'));
 cp(path.join(__dirname, 'mobile', 'index.html'), path.join(OUT, 'index.html'));
 
-const inject = (html, extraHead) => html.replace(/<script/, '<script src="mobile-api.js"></script>\n<script').replace('</head>', extraHead + '\n</head>');
+const inject = (html, extraHead) => html.replace(/<script/, '<script src="mobile-voice.js"></script>\n<script src="mobile-api.js"></script>\n<script').replace('</head>', extraHead + '\n</head>');
 let game = fs.readFileSync(path.join(SRC, 'game.html'), 'utf8');
-fs.writeFileSync(path.join(OUT, 'game.html'), inject(game, ''));
+require('./pack-voice.js')(SRC, path.join(OUT, 'voice'));
+fs.writeFileSync(path.join(OUT, 'game.html'), inject(game, '<style>html.mobile, html.mobile * { touch-action: none; }</style>'));
 let ctl = fs.readFileSync(path.join(SRC, 'control.html'), 'utf8');
 const css = `<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <style>
@@ -47,6 +49,8 @@ const css = `<meta name="viewport" content="width=device-width, initial-scale=1,
   html.mobile .blk.hsized { height:auto !important; }
   html.mobile input[type=text], html.mobile input[type=number], html.mobile select { font-size:16px; }
   html.mobile button { min-height:34px; }
+  /* speech on the device plays saved recordings only: the switches that need the speech server are hidden */
+  html.mobile label:has([data-xo="voiceBack"]), html.mobile label:has([data-xo="voicePrefetch"]), html.mobile label:has([data-xo="voiceIdleFill"]) { display:none !important; }
   /* no Inworld voice and no picture bands on the device (the mascot settings in the same block stay) */
   html.mobile [data-blk="moderator"] .bb > p.hint:first-child, html.mobile #modActive, html.mobile [data-blk="moderator"] .bb > .sw, html.mobile #modKey, html.mobile #modStatus, html.mobile #modWarn { display:none !important; }
   html.mobile [data-blk="moderator"] .bb > .row:has(#modKey), html.mobile [data-blk="moderator"] .bb > .row:has([data-xo="modVoice"]), html.mobile [data-blk="moderator"] .bb > .row:has([data-xo="modVol"]), html.mobile [data-blk="moderator"] .bb > .row:has(#modTest) { display:none !important; }

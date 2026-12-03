@@ -30,6 +30,7 @@
     if (!cfg.moderatorMascot) cfg.moderatorMascot = { on: true, size: 100, thresh: 0.1, x: 99, y: 78, oldVoice: true };      /* above the rows of buttons */
     let lastReady = null;
     const later = fn => setTimeout(fn, 0);
+    const voice = window.mobileVoice({ cfg: () => cfg, saveCfg, toGame: m => toGame(m) });
     // ---- files (music, own sounds) in IndexedDB
     const dbp = new Promise(res => { const r = indexedDB.open('wr_files', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); });
     const dbDo = async (mode, fn) => { const db = await dbp; if (!db) return null; return new Promise(res => { const tx = db.transaction('f', mode), st = tx.objectStore('f'), rq = fn(st); tx.oncomplete = () => res(rq ? rq.result : null); tx.onerror = () => res(null); }); };
@@ -124,7 +125,7 @@
           },
           onCtl: cb => { subs[r].push(cb); if (r === 'control' && lastReady) later(() => cb(lastReady)); }
         };
-        return { ...pcOnly(), ...own };
+        return { ...pcOnly(), ...own, ...voice.api };
       }
     };
     return hub;
@@ -132,7 +133,7 @@
 
   if (isTop) { window.HUB = makeHub(); return; }
   const hub = window.parent.HUB;
-  window.MOBILE = { hide: ['livestats', 'chat', 'chatlog', 'audioout', 'overlay', 'voice', 'voice_server', 'voice_wer', 'voice_hoertest', 'voice_bots', 'voice_aufraeumen', 'botvoices', 'countryvoices', 'history', 'history2', 'custominfo', 'freeVoiceTest'] };      // blocks that exist only in the PC version
+  window.MOBILE = { hide: ['livestats', 'chat', 'chatlog', 'audioout', 'overlay', 'voice', 'voice_server', 'voice_hoertest', 'voice_bots', 'voice_aufraeumen', 'botvoices', 'countryvoices', 'history', 'history2', 'custominfo', 'freeVoiceTest'] };      // blocks that exist only in the PC version
   document.documentElement.classList.add('mobile');
   window.api = hub.apiFor(role, document);
 })();

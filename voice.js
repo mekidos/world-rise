@@ -608,6 +608,9 @@ function freeVoiceSegments(text) {
   return result;
 }
 module.exports = {
+  /** for tools/pack-voice.js: the saved recordings for the phone version, finished like for playback */
+  _setHost(h) { H = h; },
+  _mobile: () => ({ finish: finishPcm, readCache, countrySelected, countryVariantPcm, libChosen, readChoices, botVarRead, slug, cleanName, loadKnown, gkey, tail, nameKey4, countryKey, tplList }),
   makeSound, score, analyze, _weightedPick: weightedPick, serverStart, serverStop, serverState: () => ({ ...srvState }), serverStopQuiet() { try { if (srv || pidOnPort(serverPort())) serverStop(); } catch { /* quitting */ } }, serverStartedHere: () => !!srv,
   /** at the start of the program: the server is started when the speech output is on (switch in the settings) */
   autoStart() { const o = opts(); if (o.voiceServerAuto) serverStart().then(r => { if (!r.ok) H.send('voice-status', r.msg); }).catch(e => H.send('voice-status', 'Sprachserver-Autostart fehlgeschlagen: ' + e.message)); },
