@@ -731,13 +731,14 @@ module.exports = {
   },
   testGreet(name) { return say(greetParts(cleanName(name, opts().voiceBlock)), 'greet'); },
   /** a country name (fixed text: the sound is made once and kept in the folder "stimme") */
-  country(id, name, bot = false, countryToken, scene = 'points') {
+  country(id, name, bot = false, countryToken, scene = 'points', short = false) {      // short: much is going on, only the name
     if (!opts().voiceCountries) return false;
     const tour = scene === 'tour'; if (tour && (opts().voicePartCountry === false || !introOn('country', 'tour'))) return false;
     const kind = bot ? 'botCountry' : 'country', chosen = countrySelected(id), namePcm = chosen && countryVariantPcm(id, chosen);
-    const prefix = opts().voicePartCountry !== false && introOn('country', tour ? 'tour' : 'points') ? introPick('country', tour ? 'tour' : 'points') : null;
+    const withIntro = !short && opts().voicePartCountry !== false;
+    const prefix = withIntro && introOn('country', tour ? 'tour' : 'points') ? introPick('country', tour ? 'tour' : 'points') : null;
     if (namePcm) { const pcm = prefix ? Buffer.concat([finishPcm(prefix), finishPcm(namePcm)]) : namePcm; H.toGame('ctl', {type:'voice', kind, countryToken, pcm: prefix ? pcm : finishPcm(pcm), rate:RATE, vol:vol()}); return true; }
-    if (opts().voicePartCountry === false) return say([{text:name+'.',key:countryNameKey(id)}], kind, countryToken);
+    if (!withIntro) return say([{text:name+'.',key:countryNameKey(id)}], kind, countryToken);
     if (prefix) return say([{text:'(Ländereinleitung)',pcm:prefix},{text:name+'.',key:countryNameKey(id)}], bot ? 'botCountryParts' : 'countryParts', countryToken);
     const tpls=tplList(), have=tpls.filter(t=>readCache(countryKey(id,t)));
     if (have.length) { const pool=have.length>1?have.filter(t=>t!==lastTpl[id]):have, tpl=pool[Math.floor(Math.random()*pool.length)]; lastTpl[id]=tpl; return say([{text:countryText(name,tpl),pcm:readCache(countryKey(id,tpl))}],kind,countryToken); }

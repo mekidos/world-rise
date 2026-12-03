@@ -777,7 +777,7 @@ const voice = require('./voice.js');
 { const c = readCfg(), o = c.xopts || {}; if (!c.voiceAutoAllV97 && o.voiceServerAuto) writeCfg({xopts:{...o,voiceServerWaitingOnly:false},voiceAutoAllV97:true}); }
 let voiceCountryCatalog;
 voice.init({ base: () => (app.isPackaged ? path.resolve(path.dirname(process.execPath), '..', '..') : __dirname), cfg: () => readCfg(), toGame: (c, d) => toGame(c, d), send: (c, d) => send(c, d), dir: n => userDir(n), countries: () => voiceCountryCatalog ||= JSON.parse(fs.readFileSync(path.join(__dirname, 'assets', 'countries.min.json'), 'utf8')).map(c => ({ id: c.id, name: c.name })) });
-ipcMain.handle('voice:say', (_e, text, key, kind, bot, token, scene) => kind === 'country' ? voice.country(String(key || ''), String(text || ''), !!bot, token, scene === 'tour' ? 'tour' : 'points') : voice.testGreet(String(text || '')));
+ipcMain.handle('voice:say', (_e, text, key, kind, bot, token, scene, short) => kind === 'country' ? voice.country(String(key || ''), String(text || ''), !!bot, token, scene === 'tour' ? 'tour' : 'points', !!short) : voice.testGreet(String(text || '')));
 const inworld = require('./inworld.js');      // AI moderator (Inworld TTS): the key and the daily budget live here
 inworld.init({ readCfg, writeCfg, dir: () => userDir('einstellungen') });
 ipcMain.handle('mod:say', (_e, text, voice) => inworld.say(text, voice));

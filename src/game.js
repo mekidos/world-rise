@@ -474,7 +474,7 @@ async function play(ev, backlog) {
       if (voiceToken !== countryVoiceToken || focusId !== c.id || isPaused()) return;
       countryVoiceShown = true; countryVoiceId = c.id;
       if (!isPaused() && opts.x.voiceCountries === true && (!(window.api && window.api.testMode) || window.__wrVoiceTest === true)) {
-        if (!ev.isBot || botCountryShouldSpeak()) try { window.api.voiceSay(c.name, c.id, 'country', !!ev.isBot, voiceToken); } catch (e) { /* optional */ }
+        if (!ev.isBot || botCountryShouldSpeak()) try { window.api.voiceSay(c.name, c.id, 'country', !!ev.isBot, voiceToken, 'points', crowded()); } catch (e) { /* optional */ }
       }
       { const x = opts.x, id = c.id; try {      // the extra optical actions on the country that rises (each can be switched on and off)
         if (!removedEffects.has('lfx_rim') && x.lfx_rim === true) globe.rimBlink(id);
@@ -491,6 +491,8 @@ async function play(ev, backlog) {
   });
   fx.pin({ countryId: c.id, uid: ev.uid, name: ev.user, avatar: ev.avatarUrl, iso2: c.iso2 });
   await sleep(rush ? 2100 : hurry ? 2500 : 4300);
+  // the announcement of this country is finished before the camera leaves (five seconds more at most)
+  for (let t = 0; t < 50 && countryVoiceToken === voiceToken && round.state === 'play' && !round.doomed && !isPaused() && (voiceNowToken === voiceToken || voiceQ.some(v => v.countryToken === voiceToken)); t++) await sleep(100);
   if (countryVoiceToken === voiceToken) { countryVoiceShown = false; countryVoiceId = null; ++countryVoiceToken; stopPcm('country'); stopPcm('botCountry'); }
 }
 /** the player who gave a country the most points wears a crown (only when the country has several players) */
@@ -626,7 +628,10 @@ function fpsTick(t) {
 }
 const voiceQ = [], botVoiceQueues = { botThanks: [], botGreeting: [], botCountry: [] };
 const botVoiceEnd = { botThanks: 0, botGreeting: 0, botCountry: 0 };
-let voiceBusy = false, botThanksTimer = null;
+let voiceBusy = false, botThanksTimer = null, voiceNowToken = null;
+// a crowd: somebody is already waiting behind the country shown now. Then only the country name is spoken; ten quiet seconds later the introductions come back.
+let crowdAt = -1e9;
+function crowded() { if (queue.length) crowdAt = performance.now(); return performance.now() - crowdAt < 10000; }
 function pumpVoice() {
   if (voiceBusy) return;
   clearTimeout(botThanksTimer); botThanksTimer = null;
@@ -644,7 +649,8 @@ function pumpVoice() {
   }
   if (!v) { if (Number.isFinite(soonest)) botThanksTimer = setTimeout(pumpVoice, soonest); return; }
   if ((v.kind === 'country' || v.kind === 'botCountry') && (!countryVoiceShown || focusId !== countryVoiceId || round.state !== 'play' || round.doomed || v.countryToken !== countryVoiceToken || isPaused())) { pumpVoice(); return; }
-  voiceBusy = true;
+  if (v.kind !== 'country' && v.kind !== 'botCountry' && crowded()) { pumpVoice(); return; }      // greetings and thanks wait for nobody while it is busy: they are left out
+  voiceBusy = true; voiceNowToken = v.countryToken ?? null;
   (async () => {
     try {
       if (v.mark && v.mark.ticks) { for (let k = 0; k < v.mark.ticks; k++) { sfx('tick'); await sleep(240); } await sleep(380); }
@@ -653,7 +659,7 @@ function pumpVoice() {
       if (opts.x.modOn === true) return;      // the AI moderator is on: the old speech output stays silent
       mascot.mood(v.kind);
       await playPcm(v.pcm, v.rate, v.vol, v.kind === 'country' ? 'country' : v.kind === 'botCountry' ? 'botCountry' : v.kind in botVoiceQueues ? 'bot' : '');
-    } finally { if (v.kind in botVoiceEnd) botVoiceEnd[v.kind] = performance.now(); voiceBusy = false; pumpVoice(); }
+    } finally { if (v.kind in botVoiceEnd) botVoiceEnd[v.kind] = performance.now(); voiceBusy = false; voiceNowToken = null; pumpVoice(); }
   })();
 }
 // ---- extra sounds of the pictures (settings: picture editor): each starts some seconds after the appearance of its picture began ----
@@ -1637,7 +1643,7 @@ api.onCtl(m => {
     if ((m.kind === 'country' || m.kind === 'botCountry') && (!countryVoiceShown || focusId !== countryVoiceId || round.state !== 'play' || round.doomed || m.countryToken !== countryVoiceToken || isPaused())) return;
     if (m.kind === 'botCountry') { const gap = botCountryGap(opts.x); if (botVoiceEnd.botCountry && performance.now() - botVoiceEnd.botCountry < gap) return; botVoiceQueues.botCountry.length = 0; botVoiceQueues.botCountry.push(m); }
     else if (m.kind in botVoiceQueues) { botVoiceQueues[m.kind].push(m); }
-    else if (m.kind === 'country') { for (let i = voiceQ.length - 1; i >= 0; i--) if (voiceQ[i].kind === 'country') voiceQ.splice(i, 1); m.at = performance.now(); voiceQ.unshift(m); }
+    else if (m.kind === 'country') { for (let i = voiceQ.length - 1; i >= 0; i--) if (voiceQ[i].kind === 'country') voiceQ.splice(i, 1); m.at = performance.now(); voiceQ.unshift(m); if (crowded()) { stopPcm('bot'); stopPcm(''); } }
     else { voiceQ.push(m); if (voiceQ.length > 6) voiceQ.shift(); }
     pumpVoice();
   }

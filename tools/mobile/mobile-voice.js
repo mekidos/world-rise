@@ -43,16 +43,16 @@ window.mobileVoice = function ({ cfg, saveCfg, toGame }) {
     const parts = greeting(n, man.bots[k] || man.botVariants[k], null); if (!parts) return false;
     botSeen.add(k); speak(parts, 'botGreeting'); return true;
   }
-  function country(id, bot, token, scene) {
+  function country(id, bot, token, scene, short) {
     if (!man || !o().voiceCountries) return false;
     const c = man.countries[id]; if (!c) return false;
     const tour = scene === 'tour'; if (tour && (o().voicePartCountry === false || !libOn(man.tour))) return false;
-    const rows = tour ? man.tour : man.intro, prefix = c.name && o().voicePartCountry !== false && libOn(rows) ? weighted(rows).f : null;
+    const rows = tour ? man.tour : man.intro, prefix = !short && c.name && o().voicePartCountry !== false && libOn(rows) ? weighted(rows).f : null;
     speak([prefix, c.name || c.sentence], bot ? 'botCountry' : 'country', token); return true;
   }
   return {
     api: {
-      voiceSay: async (text, key, kind, bot, token, scene) => (kind === 'country' ? country(String(key || ''), !!bot, token, scene) : false),
+      voiceSay: async (text, key, kind, bot, token, scene, short) => (kind === 'country' ? country(String(key || ''), !!bot, token, scene, !!short) : false),
       voiceBot: async (name, bot) => botName(name, !!bot),
       voiceHello: name => { hello(name); }
     }

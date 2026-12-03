@@ -1,5 +1,10 @@
 # CHANGELOG – World Rise
 
+## Build 124 (2026-12-03)
+
+- Wenn viele Länder warten, wird nur der Ländername angesagt; bei Ruhe kommt die Einleitung zurück.
+- Eine laufende Länderansage wird zu Ende gesprochen, bevor es weitergeht.
+
 ## 2026-12-03 – Handy: Demo und Geschenke
 
 - Die Demo schreibt langsamer und startet das Spiel selbst.

@@ -3,6 +3,12 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-03 – Claude Code – Build 124: bei Andrang nur der Ländername
+
+- Geändert: `src/game.js` (`crowded()`: wartet ein weiteres Land, nur der Name; gilt bis 10 s Ruhe; Begrüßungen/Dank entfallen solange; Kamera wartet bis zu 5 s auf das Ende der Ansage), `voice.js`, `preload.js`, `main.js`, `tools/mobile/mobile-voice.js` (Parameter `short`).
+- Status: Windows 124 installiert (buildinfo geprüft), Rückfall `dist-old`. Android-APK neu installiert.
+- Geprüft (unsichtbar am PC, Handy-Web-Teil): einzelnes Land mit ganzem Satz bis zum Ende; fünf Länder auf einmal nur Namen; danach wieder ganzer Satz. In einem von zwei Andrang-Läufen fehlte bei einem Land die Ansage, im Wiederholungslauf nicht (Ursache offen). Nicht geprüft: Ton auf dem Handy, PC mit Sprachserver.
+
 ## 2026-12-03 – Claude Code – Android: ruhigere Demo, Demo startet das Spiel, 5 Beispielgeschenke
 
 - Geändert nur `tools/mobile/index.html`: Demo schreibt standardmäßig alle 4 s (langer Druck: 0,5 bis 5 s); läuft die Demo und das Spiel wartet auf den Start, wird nach 1,5 s eine Runde begonnen; 🎁 öffnet Finger Heart, Perfume, Doughnut, Hand Heart, Corgi; während des Banners eines eigenen Geschenks sind Chat und Schnellleiste ausgeblendet.

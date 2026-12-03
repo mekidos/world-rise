@@ -62,7 +62,7 @@ contextBridge.exposeInMainWorld('api', {
   onChat: cb => on('chat', cb),
   onViewers: cb => on('viewers', cb),
   onChatStatus: cb => on('chat-status', cb),
-  voiceSay: (text, key, kind, bot, token, scene) => ipcRenderer.invoke('voice:say', text, key, kind, !!bot, token, scene),
+  voiceSay: (text, key, kind, bot, token, scene, short) => ipcRenderer.invoke('voice:say', text, key, kind, !!bot, token, scene, !!short),
   onVoiceFreeProgress: cb => on('voice-free-progress', cb),
   voiceFreeSpeak: text => ipcRenderer.invoke('voice:freeSpeak', text),
   modSay: (text, voice) => ipcRenderer.invoke('mod:say', text, voice),
