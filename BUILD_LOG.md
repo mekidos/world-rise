@@ -3,6 +3,12 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-03 – Claude Code – Android: ruhigere Demo, Demo startet das Spiel, 5 Beispielgeschenke
+
+- Geändert nur `tools/mobile/index.html`: Demo schreibt standardmäßig alle 4 s (langer Druck: 0,5 bis 5 s); läuft die Demo und das Spiel wartet auf den Start, wird nach 1,5 s eine Runde begonnen; 🎁 öffnet Finger Heart, Perfume, Doughnut, Hand Heart, Corgi; während des Banners eines eigenen Geschenks sind Chat und Schnellleiste ausgeblendet.
+- Status: APK gebaut und per `adb install -r` installiert. Windows unverändert (Build 123).
+- Geprüft (unsichtbar am PC, Handy-Web-Teil): Demo startet die Runde, Länder werden angeflogen; alle 5 Geschenke zeigen ein Banner (Corgi bei Standardeinstellung „SUMMONED THE MAW“). Auf dem Handy selbst nicht geprüft.
+
 ## 2026-12-03 – Claude Code – Build 123: Länder nie doppelt, eigene Plätze fürs Maskottchen
 
 - Geändert: `src/game.js` (Bots nie dasselbe Land nacheinander, `getSituation`, `mascotPlace`), `control.js` (Demo ebenso), `src/mascot.js` (`places`: ceremony/wait/monster, weicher Flug, Position wird sofort beim Loslassen gespeichert), `control.html`/`moderator-ui.js` (Reiter 1), `tools/mobile/index.html`.

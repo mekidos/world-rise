@@ -1,5 +1,10 @@
 # CHANGELOG – World Rise
 
+## 2026-12-03 – Handy: Demo und Geschenke
+
+- Die Demo schreibt langsamer und startet das Spiel selbst.
+- Das Geschenk-Symbol bietet fünf Beispielgeschenke an; ihr Dankeschön-Banner liegt frei.
+
 ## 2026-12-03 – Build 123
 
 - Bots und Demo nennen nie zweimal hintereinander dasselbe Land.

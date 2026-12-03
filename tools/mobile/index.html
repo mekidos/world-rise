@@ -47,6 +47,13 @@
   body.kb #quick { position:fixed; left:2vw; right:2vw; top:auto; bottom:60px; z-index:60; }
   body.kb #msgIn { font-size:18px; }
   body.kb #quick button { font-size:16px; padding:6px 14px; }
+  /* ---- the gift icon of the overlay: example gifts to try ---- */
+  #giftPop { position:fixed; left:50%; bottom:13%; transform:translateX(-50%); z-index:60; width:min(96vw, 440px); background:#14141cf2; border:1px solid #fff4; border-radius:16px; padding:10px; display:none; gap:6px; }
+  #giftPop.on { display:flex; }
+  #giftPop button { flex:1; min-width:0; background:#2a2a3c; border:1px solid #fff4; border-radius:12px; color:#fff; padding:8px 2px; font:600 11px system-ui,sans-serif; display:flex; flex-direction:column; align-items:center; gap:4px; }
+  #giftPop button i { font-style:normal; font-size:28px; line-height:1; } #giftPop button small { color:#ffd34d; font-size:11px; }
+  /* while the thank-you banner of an own gift stands, nothing lies over it */
+  #phone.thx #chatBox, #phone.thx #quick { visibility:hidden; }
   /* ---- floating buttons ---- */
   #demoPop { position:fixed; left:66px; top:50%; transform:translateY(-50%); z-index:60; background:#14141cf2; border:1px solid #fff4; border-radius:14px; padding:12px 14px; color:#fff; font:600 15px system-ui,sans-serif; display:none; max-width:70vw; } #demoPop.on { display:block; }
   #demoPop .r { display:flex; align-items:center; gap:10px; margin:8px 0; } #demoPop button { width:40px; height:40px; border-radius:50%; border:1px solid #fff5; background:#2a2a3c; color:#fff; font-size:20px; padding:0; } #demoPop b { min-width:90px; text-align:center; font-size:18px; } #demoPop small { color:#9fc0ff; display:block; }
@@ -96,7 +103,8 @@
   <button id="bTT" title="TikTok-Oberfläche als Overlay ein / aus">&#128241;</button>
   <button id="bKey" title="Als Zuschauer ins Spiel tippen">&#9000;</button>
 </div>
-<div id="demoPop"><div>Demo-Zuschauer</div><div class="r"><button id="dpMinus">&minus;</button><b id="dpVal">1,0 / s</b><button id="dpPlus">+</button></div><small>Nachrichten pro Sekunde im Chat. 10 % davon sind Geschenke.</small><div class="r"><button id="dpGo" style="width:auto;border-radius:20px;padding:0 16px">Demo starten</button><button id="dpClose" style="width:auto;border-radius:20px;padding:0 16px">Schließen</button></div></div>
+<div id="giftPop"></div>
+<div id="demoPop"><div>Demo-Zuschauer</div><div class="r"><button id="dpMinus">&minus;</button><b id="dpVal">alle 4 s</b><button id="dpPlus">+</button></div><small>So oft schreibt ein Demo-Zuschauer (&minus; langsamer, + schneller). Ab und zu kommt ein Geschenk.</small><div class="r"><button id="dpGo" style="width:auto;border-radius:20px;padding:0 16px">Demo starten</button><button id="dpClose" style="width:auto;border-radius:20px;padding:0 16px">Schließen</button></div></div>
 <div id="settings"><button id="sClose" title="Schließen">&#10005;</button><iframe id="ctlF" src="control.html"></iframe></div>
 
 <script src="mobile-voice.js"></script>
@@ -172,7 +180,7 @@
   HUB.onSpy((kind, role, m) => {
     if (kind === 'ctl' && role === 'control' && m && m.type === 'command' && m.text) addLine(m.user || 'Gast', m.text);
     if (kind === 'ctl' && role === 'game' && m && m.type === 'status') { const p = !!m.paused; if (p !== paused) { paused = p; $('bPause').innerHTML = p ? '&#9654;' : '&#10074;&#10074;'; $('bPause').classList.toggle('on', p); } }
-    if (kind === 'gift' && m) addLine(m.user, '\u{1F339} hat ' + m.gift + (m.count > 1 ? ' ×' + m.count : '') + ' gesendet', '\u{1F381}');
+    if (kind === 'gift' && m) addLine(m.user, giftIcon(m.gift) + ' hat ' + m.gift + (m.count > 1 ? ' ×' + m.count : '') + ' gesendet', '\u{1F381}');
   });
   let paused = false, tid = 0;
   // ---- typing as a viewer
@@ -184,11 +192,32 @@
   $('msgIn').addEventListener('keydown', e => { if (e.key === 'Enter') { send($('msgIn').value); $('msgIn').value = ''; } });
   const ctlWin = () => $('ctlF').contentWindow;
   const click = id => { try { const e = ctlWin().document.getElementById(id); if (e) e.click(); } catch (err) { /* settings not loaded yet */ } };
-  $('tRose').onclick = $('tGift').onclick = () => HUB.apiFor('control', document).testGift({ user: store('wr_me') || 'Du', gift: 'Rose', diamonds: 1, count: 1 });
+  const giveGift = (gift, diamonds) => HUB.apiFor('control', document).testGift({ user: store('wr_me') || 'Du', gift, diamonds, count: 1 });
+  $('tRose').onclick = () => giveGift('Rose', 1);
+  let viewTm = 0;
+  const clearView = () => {      // chat and quick buttons step aside as long as the banner is on the screen (it may have to wait for one before it)
+    const t0 = Date.now(); let seen = false; clearInterval(viewTm);
+    viewTm = setInterval(() => {
+      let on = false; try { on = !!$('gameF').contentDocument.querySelector('#hud .bn.thanks'); } catch (e) { /* game not loaded */ }
+      phone.classList.toggle('thx', on); seen = seen || on;
+      if (!on && (seen || Date.now() - t0 > 15000) || Date.now() - t0 > 30000) { clearInterval(viewTm); phone.classList.remove('thx'); }
+    }, 200);
+  };
+  // the gift icon: five example gifts, each one large enough for the thank-you banner
+  const GIFTS = [['Finger Heart', 5, '\u{1FAF0}'], ['Perfume', 20, '\u{1F9F4}'], ['Doughnut', 30, '\u{1F369}'], ['Hand Heart', 100, '\u{1FAF6}'], ['Corgi', 299, '\u{1F415}']];
+  const giftIcon = name => name === 'Rose' ? '\u{1F339}' : (GIFTS.find(g => g[0] === name) || [0, 0, '\u{1F381}'])[2];
+  for (const [gift, diamonds, ic] of GIFTS) {
+    const b = document.createElement('button'); b.innerHTML = '<i></i><span></span><small></small>';
+    b.children[0].textContent = ic; b.children[1].textContent = gift; b.children[2].textContent = diamonds;
+    b.onclick = () => { $('giftPop').classList.remove('on'); giveGift(gift, diamonds); clearView(); }; $('giftPop').appendChild(b);
+  }
+  $('tGift').onclick = () => $('giftPop').classList.toggle('on');
+  addEventListener('pointerdown', e => { if (!e.target.closest('#giftPop, #tGift')) $('giftPop').classList.remove('on'); });
+  $('gameF').addEventListener('load', () => $('gameF').contentWindow.addEventListener('pointerdown', () => $('giftPop').classList.remove('on')));
   // ---- buttons
   const tog = (id, cls, el, on) => { el.classList.toggle(cls, on); $(id).classList.toggle('on', on); };
   let ttOn = store('wr_tt') === '1';
-  const setTT = on => { ttOn = on; store('wr_tt', on ? '1' : '0'); tog('bTT', 'on', $('tt'), on); $('msgRow').classList.toggle('plain', !on); phone.classList.toggle('tt', on); };
+  const setTT = on => { if (!on) $('giftPop').classList.remove('on'); ttOn = on; store('wr_tt', on ? '1' : '0'); tog('bTT', 'on', $('tt'), on); $('msgRow').classList.toggle('plain', !on); phone.classList.toggle('tt', on); };
   setTT(ttOn); $('bTT').onclick = () => setTT(!ttOn);
   // the game frame with the picture quality
   $('gameF').src = HUB.gameUrl();
@@ -230,27 +259,35 @@
   $('bSet').onclick = () => $('settings').classList.add('on');
   $('sClose').onclick = () => $('settings').classList.remove('on');
   $('bPause').onclick = () => click('hdrPause');
-  // demo: tap = start / stop; press and hold = how many messages per second the demo viewers type (10 % of them are gifts)
+  // demo: tap = start / stop; press and hold = how often a demo viewer writes (every ... seconds, 10 % of the messages come with a gift)
   {
-    let rate = +store('wr_demoRate') || 1; const pop = $('demoPop'), val = $('dpVal');
+    const STEPS = [0.5, 1, 1.5, 2, 3, 4, 5]; let sec = STEPS.includes(+store('wr_demoSec')) ? +store('wr_demoSec') : 4; const pop = $('demoPop'), val = $('dpVal');
     const running = () => { try { return /stoppen/i.test(ctlWin().document.getElementById('demoBtn').textContent); } catch (e) { return false; } };
-    const show = () => { val.textContent = rate.toFixed(1).replace('.', ',') + ' / s'; $('dpGo').textContent = running() ? 'Demo stoppen' : 'Demo starten'; $('bDemo').classList.toggle('on', running()); };
+    const show = () => { val.textContent = 'alle ' + String(sec).replace('.', ',') + ' s'; $('dpGo').textContent = running() ? 'Demo stoppen' : 'Demo starten'; $('bDemo').classList.toggle('on', running()); };
     const apply = () => {      // hand the values to the settings page (it runs the demo)
       try {
         const d = ctlWin().document, sp = d.getElementById('demoSpeed'), gp = d.getElementById('demoGiftPct'), gc = d.getElementById('demoGift');
-        sp.value = String(Math.max(0.2, Math.min(5, 1 / rate)).toFixed(2)); sp.dispatchEvent(new Event('input'));
+        sp.value = String(sec); sp.dispatchEvent(new Event('input'));
         gp.value = '10'; gp.dispatchEvent(new Event('change')); if (!gc.checked) gc.click();
       } catch (e) { /* settings not loaded yet */ }
     };
     const toggle = () => { apply(); click('demoBtn'); setTimeout(show, 100); };
-    $('dpMinus').onclick = () => { rate = Math.max(0.2, Math.round((rate - 0.2) * 10) / 10); store('wr_demoRate', String(rate)); apply(); show(); };
-    $('dpPlus').onclick = () => { rate = Math.min(5, Math.round((rate + 0.2) * 10) / 10); store('wr_demoRate', String(rate)); apply(); show(); };
+    // the demo also plays the game: while it runs and the game stands and waits for the start, a round is started
+    let idleSince = 0;
+    HUB.onSpy((kind, role, m) => {
+      if (kind !== 'ctl' || role !== 'game' || !m || m.type !== 'status') return;
+      if (!(m.ready && !m.paused && m.round === 'ended' && running())) { idleSince = 0; return; }
+      const now = performance.now(); if (!idleSince) idleSince = now;
+      else if (now - idleSince > 1500) { idleSince = now + 6000; click('newRoundBtn'); }
+    });
+    $('dpMinus').onclick = () => { sec = STEPS[Math.max(0, Math.min(STEPS.length - 1, STEPS.indexOf(sec) + 1))]; store('wr_demoSec', String(sec)); apply(); show(); };
+    $('dpPlus').onclick = () => { sec = STEPS[Math.max(0, Math.min(STEPS.length - 1, STEPS.indexOf(sec) + -1))]; store('wr_demoSec', String(sec)); apply(); show(); };
     $('dpGo').onclick = toggle; $('dpClose').onclick = () => pop.classList.remove('on');
     let tm = null, long = false; const b = $('bDemo');
     b.addEventListener('pointerdown', () => { long = false; tm = setTimeout(() => { long = true; show(); pop.classList.add('on'); try { navigator.vibrate && navigator.vibrate(25); } catch (e) { /* no vibration */ } }, 500); });
     const end = () => clearTimeout(tm); b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end); b.addEventListener('pointerleave', end);
     b.onclick = () => { if (long) { long = false; return; } toggle(); };
-    b.title = 'Demo starten / stoppen (lange drücken: Nachrichten pro Sekunde)';
+    b.title = 'Demo starten / stoppen (lange drücken: Tempo)';
   }
   $('bTog').onclick = () => $('bar').classList.toggle('min');
   // the row to type in sits at the bottom, over the chat bar of the overlay
