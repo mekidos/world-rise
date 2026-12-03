@@ -1,6 +1,6 @@
 # World Rise – Aktuelle Übergabe
 
-Stand 03.12.2026 · Claude Code · Android-App neu installiert: Verschieben bei Pause und Sprache aus Aufnahmen (`tools/pack-voice.js`, `tools/mobile/mobile-voice.js`, Logik an `voice.js` angelehnt: bei Änderungen dort mitziehen). Offen: Prüfung auf dem Handy (war gesperrt): Ton hörbar, Ziehen mit dem Finger. Die APK enthält Aufnahmen mit Namen: nicht weitergeben. Windows unverändert 122.
+Stand 03.12.2026 · Claude Code · Android-App neu installiert: Verschieben bei Pause und Sprache aus Aufnahmen (`tools/pack-voice.js`, `tools/mobile/mobile-voice.js`, Logik an `voice.js` angelehnt: bei Änderungen dort mitziehen). Am Handy geprüft: drei Ansagen abgespielt, Maskottchen und Zeitanzeige per Wischen (adb) verschoben und zurückgesetzt. Maskottchen-Position wird erst beim Weiterspielen gespeichert. Offen: Hörprobe durch den Benutzer. Die APK enthält Aufnahmen mit Namen: nicht weitergeben. Windows unverändert 122.
 
 Stand 03.12.2026 · Claude Code · Android-App (Stand Build 122) auf dem Handy des Benutzers installiert; dort gestartet und geprüft (Demo-Länderwahl, Rad, Golem, Explosion, Siegerbild; keine Fehler im Protokoll). Nicht geprüft: Ton, Bildrate, Einstellungsfenster am Gerät. Neue `window.api`-Funktionen ohne Prüfung durch die Seite in `tools/mobile/mobile-api.js` (`pcOnly`) ergänzen. Bau: siehe RUNBOOK. Windows unverändert Build 122.
 
