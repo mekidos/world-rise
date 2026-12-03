@@ -1,5 +1,9 @@
 # CHANGELOG – World Rise
 
+## 03.12.2026 · Build 122
+- **Globus-Explosion:** Sternenstaub, Schockwelle, glühende Risse, brennende Trümmer, wirbelnde Flaggen der führenden
+  Länder, Nebelwolke und ein schwarzes Loch beim Neuaufbau. Jeder Effekt ist in Reiter 1 einzeln abschaltbar.
+
 ## 03.12.2026 · Build 121
 - **Maskottchen:** Langweilt sich sichtbar: schaut umher, fragt, klopft ans Glas, seufzt, pfeift und mehr. Schläft erst
   nach 90 Sekunden Ruhe.

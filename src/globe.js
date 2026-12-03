@@ -1,5 +1,6 @@
 // The stylized globe: ocean, countries as raisable 3D plates, borders, atmosphere, camera flights.
 import * as THREE from 'three';
+import { createBoomFx } from './boomfx.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
@@ -1598,7 +1599,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         gl_FragColor = vec4(mix(col, vec3(1.0, 0.97, 0.85), min(1.0, c * amt)) * min(c, 1.0) * flick * (0.7 + 1.6 * amt), 1.0);
       }` }));
   crackShell.visible = false; crackShell.renderOrder = 3; globeRoot.add(crackShell);
-  const setCracks = (a, col) => { crackU.amt.value = a; crackShell.visible = a > 0.001; if (col) crackU.col.value.set(col); };
+  let bfx = null;      // the extra effects of the burst (src/boomfx.js), made further down
+  const setCracks = (a, col) => { crackU.amt.value = bfx ? bfx.cracks(a) : a; crackShell.visible = a > 0.001; if (col) crackU.col.value.set(col); };
   // a burning hole in the globe (the worm drills in there)
   const holes = [0, 1, 2].map(() => {
     const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g2 = cv.getContext('2d');
@@ -2440,6 +2442,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     glowSprite(g2 => radial(g2, 64, 64, 64, [[0, 'rgba(255,210,120,0.9)'], [0.4, 'rgba(255,100,20,0.45)'], [1, 'rgba(255,30,0,0)']]), 128, 128)      // glowing core that fades
   ];
   for (const b of boomSprites) { b.layers.enable(1); b.renderOrder = 40; scene.add(b); }
+  bfx = createBoomFx({ scene, camera, starTex, glowSprite, radial, flagFor: id => { const e = byId.get(id); return e ? flagTexture(e.c) : null; } });
   const boom = { t: -1, re: -1, post: -1 }, fq = new THREE.Quaternion(), fm = new THREE.Matrix4(), fc = new THREE.Color();
   const GEMS = [0xf4fbff, 0xf4fbff, 0xe6f6ff, 0xfff2fb, 0xe0243c, 0x2a66ff, 0x2ee06a], GOLD = [0xffd24a, 0xffc21a, 0xffdc6a, 0xe8b02a], PLAT = [0xeef2f8, 0xdfe5ee, 0xf7f9fc];
   /** the maw bursts: the pieces it has swallowed fly out of it again in all directions, with a new flash and shock wave */
@@ -2475,6 +2478,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     boom.t = 0; boom.re = boom.post = -1; frag.visible = true; for (const b of boomSprites) b.visible = true;
     camera.layers.set(1);       // from now on only stars, pieces and the station are drawn
     shakeAmp = 0.07; shakeLeft = 1.6;
+    bfx.burst(frag.position);
   }
   function updateBoom(dt) {
     const [flash, wave, core] = boomSprites;
@@ -2495,7 +2499,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         fm.compose(q.p, fq.setFromAxisAngle(q.ax, q.sp * (1 - e) * 3), q.s); q.m.setMatrixAt(q.j, fm);
       }
       touchFrags(); updateGlints();
-      core.visible = true; core.scale.setScalar(0.6 + e * 2.6 + 0.15 * Math.sin(timeU.value * 30)); core.material.opacity = Math.min(1, u * 1.6);
+      bfx.update(dt, u);
+      core.visible = true; core.scale.setScalar(0.6 + e * 2.6 + 0.15 * Math.sin(timeU.value * 30)); core.material.opacity = Math.min(1, u * 1.6) * (bfx.hole ? 0.35 : 1);
       flash.visible = u > 0.8; flash.scale.setScalar(0.5 + (u - 0.8) * 16); flash.material.opacity = Math.min(1, (u - 0.8) * 6);
       wave.visible = false;
       if (u >= 1) { api.restore(); boom.post = 0; flash.visible = wave.visible = true; }
@@ -2509,7 +2514,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       q.p.addScaledVector(q.v, dt);
       fm.compose(q.p, fq.setFromAxisAngle(q.ax, q.sp * t * (0.3 + 0.7 * k)), mG.copy(q.s).multiplyScalar(q.k)); q.m.setMatrixAt(q.j, fm);
     }
-    touchFrags(); updateGlints(); const pl = 0.04 + 0.16 * Math.abs(Math.sin(timeU.value * 7)); gemMat.emissive.setScalar(pl); metalMat.emissive.setRGB(pl * 0.9, pl * 0.7, pl * 0.2); platMat.emissive.setScalar(pl * 0.7);      // the pieces glint
+    touchFrags(); updateGlints(); bfx.update(dt, -1); const pl = 0.04 + 0.16 * Math.abs(Math.sin(timeU.value * 7)), ht = bfx.heat(); gemMat.emissive.setRGB(pl + ht, pl + ht * 0.3, pl + ht * 0.05); metalMat.emissive.setRGB(pl * 0.9 + ht, pl * 0.7 + ht * 0.3, pl * 0.2 + ht * 0.05); platMat.emissive.setRGB(pl * 0.7 + ht, pl * 0.7 + ht * 0.3, pl * 0.7 + ht * 0.05);      // (heat: they start glowing hot and cool down)      // the pieces glint
     flash.scale.setScalar(1.5 + t * 11); flash.material.opacity = Math.max(0, 1 - t / 0.75); flash.visible = t < 0.75;
     wave.scale.setScalar(1.6 + t * 6.5); wave.material.opacity = Math.max(0, 1 - t / 1.6) * 0.85; wave.visible = t < 1.6;
     core.scale.setScalar(2.4 + t * 0.4); core.material.opacity = Math.max(0, 1 - t / 4) * 0.75; core.visible = t < 4;
@@ -2622,7 +2627,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       boom.re = 0; return true;
     },
     /** puts the globe back at once */
-    restore() { frag.position.set(0, 0, 0); for (const bb of boomSprites) bb.position.set(0, 0, 0); ST.mode = ''; station.visible = eye.visible = teleCol.visible = teleRing.visible = false; beam.visible = hit.visible = false; endHero(); endMonster(); boom.pull = null; clearDebris(); boom.t = boom.re = -1; frag.visible = false; for (const b of boomSprites) b.visible = false; camera.layers.set(0); },
+    restore() { frag.position.set(0, 0, 0); for (const bb of boomSprites) bb.position.set(0, 0, 0); ST.mode = ''; station.visible = eye.visible = teleCol.visible = teleRing.visible = false; beam.visible = hit.visible = false; endHero(); endMonster(); boom.pull = null; clearDebris(); boom.t = boom.re = -1; frag.visible = false; for (const b of boomSprites) b.visible = false; bfx.end(); camera.layers.set(0); },
     /** a push: the globe spins fast for a moment (only in the wide view) */
     spin(v = 2.5) { spinBoost = v; },
     camHeight: () => cam.h,
@@ -2696,6 +2701,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     spinNow: () => (spinOver ?? (0.07 + spinBoost)),
     /** the globe bursts into pieces right now (e.g. after the paw of the cat) */
     blast(o) { explode(o || {}); },
+    /** the extra effects of the burst: { dust, wave, cracks, fire, flags, nebula, hole, top: () => ids of the leading countries } */
+    setBoomFx(o) { bfx.set(o || {}); },
     /** earthquake: the camera jolts for dur seconds */
     shake(amp = 0.03, dur = 1.2) { shakeAmp = amp; shakeLeft = dur; },
     /** screen position (0..1) of a point on the surface */

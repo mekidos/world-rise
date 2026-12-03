@@ -1,5 +1,7 @@
 # World Rise – Aktuelle Übergabe
 
+Stand 03.12.2026 · Claude Code · Build 122 installiert. Explosions-Effekte in `src/boomfx.js` (Schalter `opts.x.boomDust/Wave/Cracks/Fire/Flags/Nebula/Hole`). Offen: Bildrate während der Explosion im echten Spiel messen, Ansicht im Stream. Rückfall `dist-old` = Build 121.
+
 Stand 03.12.2026 · Claude Code · Build 121 installiert. Warte-Szenen (`SCENES`, Testhilfe `testScene`), Schlaf nach 90 s, `NAP` = 30 s ohne Spiel. Offen: Ansicht durch den Benutzer. Rückfall `dist-old` = Build 120.
 
 Stand 03.12.2026 · Claude Code · Build 120 installiert. Maskottchen: UFO-Wut, größere Hüte, schneller Schlaf ohne Spiel (`IDLE_SLEEPY`/`IDLE_ASLEEP`, `isIdle`). Offen: Ansicht durch den Benutzer. Rückfall `dist-old` = Build 119.

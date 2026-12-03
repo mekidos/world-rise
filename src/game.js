@@ -99,11 +99,18 @@ function perfText(now) {
     'Vergleichstest: ' + (perf.benchmarkInfo || 'nein'), 'System: ' + JSON.stringify(perf.sys), 'Runde: ' + round.state + ', Nachrichten dieser Runde: ' + round.msgs + ', Warteschlange: ' + queue.length, '',
     'Nach TÃ¤tigkeit:', ...rows, '', 'Langsamste Momente (Frame Ã¼ber 50 ms): Sekunde / ms / TÃ¤tigkeit / Partikel / Warteschlange', ...perf.slow.map(s => `${s.t} s   ${s.ms} ms   ${s.act}   ${s.parts}   ${s.q}`), '', 'Verlauf pro Sekunde: Sekunde / FPS / schlechtestes Bild in ms / Tätigkeit', ...perf.samples.map(s => `${s.t} s   ${s.fps} FPS   ${s.worst} ms   ${s.act}`)].join('\r\n');
 }
+/** the extra effects of the globe explosion (tab 1, block "Globus-Explosion") */
+function boomFxSync() {
+  if (!globe) return; const x = opts.x;
+  globe.setBoomFx({ dust: x.boomDust !== false, wave: x.boomWave !== false, cracks: x.boomCracks !== false, fire: x.boomFire !== false, flags: x.boomFlags !== false, nebula: x.boomNebula !== false, hole: x.boomHole !== false,
+    top: () => [...scores.entries()].filter(e => e[1] && e[1].pts > 0).sort((a, b) => b[1].pts - a[1].pts).slice(0, 8).map(e => e[0]) });
+}
 function applyLook() {
   if (!globe) return;
   { const ck = [opts.flags.cl_veil && 1, opts.flags.cl_heap && 2, opts.flags.cl_storm && 3].filter(Boolean); globe.setClouds(ck.length === 0 ? 0 : ck.length === 1 ? ck[0] : 4, !!opts.flags.cl_shapes, opts.cloudAmt, opts.shapeN); } globe.setLabels(opts.labels); globe.setMeteors(opts.meteors);
   const f = opts.flags;
   globe.setExtras({ night: false, planes: f.planes !== false, moon: f.moon, sats: f.sats, sun: false });
+  boomFxSync();
   if (!f.duel) hud.setDuel();
   hud.setRankIcon(opts.rankIcon === 'random' ? randIcon : opts.rankIcon);
 }
@@ -1675,7 +1682,7 @@ api.onCtl(m => {
   else if (m.type === 'warm') { if (m.on) runWarmup(); else if (warmMode) { warmToken++; warmMode = false; hud.warmPanel(null); hitFx.clear(); startRound(); api.ctl({ type: 'warmDone', ms: 0, cancelled: true }); } }
   else if (m.type === 'sceneBandImage') { if (m.side === 'top' || m.side === 'bottom') { sceneBandImages[m.side] = typeof m.url === 'string' && /^data:image\/(png|jpeg|webp);base64,/i.test(m.url) ? m.url : null; updateSceneBands(); } }
   else if (m.type === 'customInfoImage') { customInfoImage = typeof m.url === 'string' && /^data:image\/(png|jpeg|webp);base64,/i.test(m.url) ? m.url : null; updateCustomInfo(); }
-  else if (m.type === 'xopts') { Object.assign(opts.x, m.o || {});
+  else if (m.type === 'xopts') { Object.assign(opts.x, m.o || {}); boomFxSync();
     if (!opts.x.botsOn) {
       for (const q of Object.values(botVoiceQueues)) q.length = 0;
       for (let i = queue.length - 1; i >= 0; i--) if (queue[i].isBot) queue.splice(i, 1);

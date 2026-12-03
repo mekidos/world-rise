@@ -3,6 +3,17 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 03.12.2026 · Windows Build 122
+
+- **Bau und Änderungen:** Claude Code. Globus-Explosion: neues Modul `src/boomfx.js` (Sternenstaub, Schockwellen-Ringe,
+  rotes Glühen der Risse + glühende Trümmer, brennende Trümmer mit Schweif, Flaggen der Top-8, Nebelwolke, schwarzes Loch
+  beim Neuaufbau), angebunden in `src/globe.js` (`explode`, `updateBoom`, `setCracks`, `restore`, `setBoomFx`) und
+  `src/game.js` (`boomFxSync`). Schalter im neuen Block „Globus-Explosion: Effekte“ in Reiter 1 (`opts.x.boom*`, Standard an).
+- **Geprüft:** unsichtbare Testkopie: `globe.blast()` im Wartemodus und Golem-Zerstörung, Bildschirmfotos über 10 s plus
+  Neuaufbau; alle Effekte sichtbar, keine JS-Ausnahmen. Nebel nach erstem Test abgeschwächt (überstrahlte). Nicht geprüft:
+  Bildrate während der Explosion, Stream.
+- **Status:** am gewohnten EXE-Pfad übernommen (buildinfo 122). Rückfall `dist-old` = Build 121.
+
 ## 03.12.2026 · Windows Build 121
 
 - **Bau und Änderungen:** Claude Code. Maskottchen: zehn Warte-Szenen (`SCENES` in `src/mascot.js`, neue Teile in
