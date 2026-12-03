@@ -22,8 +22,8 @@ copyDir(path.join(SRC, 'node_modules', 'flag-icons', 'flags', '4x3'), path.join(
   }
   fs.mkdirSync(path.join(OUT, 'extras-user'), { recursive: true }); fs.writeFileSync(path.join(OUT, 'extras-user', 'manifest.json'), JSON.stringify(man));
 }
-cp(path.join(SRC, 'game.bundle.js'), path.join(OUT, 'game.bundle.js'));
-cp(path.join(SRC, 'control.js'), path.join(OUT, 'control.js'));
+// every script the two pages load goes along (so a new file in control.html is never forgotten here)
+for (const page of ['control.html', 'game.html']) for (const m of fs.readFileSync(path.join(SRC, page), 'utf8').matchAll(/<script src="([^":]+\.js)"/g)) cp(path.join(SRC, m[1]), path.join(OUT, m[1]));
 cp(path.join(__dirname, 'mobile', 'mobile-api.js'), path.join(OUT, 'mobile-api.js'));
 cp(path.join(__dirname, 'mobile', 'index.html'), path.join(OUT, 'index.html'));
 
@@ -47,6 +47,9 @@ const css = `<meta name="viewport" content="width=device-width, initial-scale=1,
   html.mobile .blk.hsized { height:auto !important; }
   html.mobile input[type=text], html.mobile input[type=number], html.mobile select { font-size:16px; }
   html.mobile button { min-height:34px; }
+  /* no Inworld voice and no picture bands on the device (the mascot settings in the same block stay) */
+  html.mobile [data-blk="moderator"] .bb > p.hint:first-child, html.mobile #modActive, html.mobile [data-blk="moderator"] .bb > .sw, html.mobile #modKey, html.mobile #modStatus, html.mobile #modWarn { display:none !important; }
+  html.mobile [data-blk="moderator"] .bb > .row:has(#modKey), html.mobile [data-blk="moderator"] .bb > .row:has([data-xo="modVoice"]), html.mobile [data-blk="moderator"] .bb > .row:has([data-xo="modVol"]), html.mobile [data-blk="moderator"] .bb > .row:has(#modTest) { display:none !important; }
 </style>`;
 fs.writeFileSync(path.join(OUT, 'control.html'), inject(ctl, css));
 console.log('www ready:', OUT);

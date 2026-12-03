@@ -1,5 +1,10 @@
 # CHANGELOG – World Rise
 
+## 2026-12-03 – Android-App aktualisiert
+
+- Die Handy-App hat den Spielstand von Build 122 (Maskottchen, Explosions-Effekte, Hauptstadt-Karten).
+- Sprachausgabe, AI Moderator, Spielverlauf und eigene Einblendung gibt es nur am PC; ihre Bereiche sind auf dem Handy ausgeblendet. Das Maskottchen ist ohne Stimme an.
+
 ## 03.12.2026 · Build 122
 - **Globus-Explosion:** Sternenstaub, Schockwelle, glühende Risse, brennende Trümmer, wirbelnde Flaggen der führenden
   Länder, Nebelwolke und ein schwarzes Loch beim Neuaufbau. Jeder Effekt ist in Reiter 1 einzeln abschaltbar.

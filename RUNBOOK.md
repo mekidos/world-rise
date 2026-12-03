@@ -33,7 +33,7 @@ npm install
 | nur bündeln | `npm run bundle` | `game.bundle.js` aus `src/game.js` [ausgeführt] |
 | exe bauen | `npm run pack` = `node tools/stamp.js` (Build-Nummer in `buildinfo.json` +1) + bündeln + `electron-packager . WorldRise --platform=win32 --arch=x64 --out=dist --overwrite --prune=true --ignore="^/(data-src|tools|src|dist|preview)"` | `dist\WorldRise-win32-x64\WorldRise.exe` [ausgeführt, mehrfach erfolgreich] |
 | exe bauen, während das Spiel läuft | `npm run pack:next` (gleich, Ausgabe `dist-next`) | [ausgeführt]; Update wird beim nächsten Start durch `Spiel starten.cmd` eingesetzt [Code] |
-| Android-Web-Teil | `node tools/build-android.js` → `..\worldrise-android\www`; dann in `..\worldrise-android`: `npm run sync`, `npm run apk` | **nicht ausgeführt** |
+| Android-App | in `..worldrise-android`: `npm run sync`; dann in `..worldrise-androidandroid` mit `JAVA_HOME` = JDK 21: `gradlew assembleDebug`; installieren mit `adb install -r appuildoutputsapkdebugapp-debug.apk` | ausgeführt am 03.12.2026; `npm run apk` scheitert hier |
 | Karten-Daten neu | `python tools/build_data.py` (braucht `data-src/` mit Natural-Earth-Rohdaten, nicht im Git), `node tools/build_geometry.mjs`, `python tools/build_detail.py`; Blender-Skripte `tools/blender/*.py` für Golem/Schlund | **nicht ausgeführt** |
 
 Hinweis: `npm run pack` ändert `buildinfo.json` (im Git); danach erscheint die Datei als geändert.

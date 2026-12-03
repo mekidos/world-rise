@@ -3,6 +3,13 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-03 – Claude Code – Android-App auf Stand Build 122
+
+- Quellstand: Spiel unverändert (Windows bleibt Build 122). Geändert: `tools/build-android.js` (alle in den Seiten geladenen Skripte werden mitgenommen; Inworld-Felder auf dem Handy ausgeblendet), `tools/mobile/mobile-api.js` (fehlende PC-Funktionen ohne Wirkung, Spielerpunkte auf dem Gerät, Maskottchen standardmäßig an, PC-Blöcke ausgeblendet).
+- Bau: `gradlew assembleDebug` mit `JAVA_HOME` auf JDK 21 erfolgreich; `npm run apk` scheitert hier (`gradlew.bat` nicht gefunden).
+- Status: per `adb install -r` auf dem angeschlossenen Handy installiert (App-Daten bleiben).
+- Geprüft: Web-Teil unsichtbar am PC (Start, Demo, alle Reiter, Maskottchen, Hauptstadt-Karte) ohne Skriptfehler. Nicht geprüft: Start und Bedienung auf dem Handy, Globus-Explosion in der Handy-Fassung, Bildrate, Ton.
+
 ## 03.12.2026 · Windows Build 122
 
 - **Bau und Änderungen:** Claude Code. Globus-Explosion: neues Modul `src/boomfx.js` (Sternenstaub, Schockwellen-Ringe,

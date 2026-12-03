@@ -5,11 +5,29 @@
   const isTop = window.parent === window;
   const role = isTop ? 'hub' : (/control\.html/.test(location.pathname) ? 'control' : 'game');
 
+  // PC-only functions (speech server, history files, picture bands, Inworld voice ...): they exist, so the pages run, but do nothing.
+  // Not listed on purpose: functions whose absence the pages check themselves (cloudList, overlayGet, mawGet, coversList, customInfoGet, historyAppend, onOverlayAct ...).
+  function pcOnly() {
+    const give = v => () => Promise.resolve(typeof v === 'function' ? v() : v), none = () => {}, o = {};
+    const off = { ok: false, msg: 'Nur in der PC-Fassung', error: 'Nur in der PC-Fassung', voices: [] };
+    for (const n of ['onVoiceLog', 'onVoiceServerState', 'onVoiceStatus', 'onVoiceTake', 'onVoiceProgress', 'onVoiceFreeProgress', 'onVoiceIntro', 'onVoiceLib', 'onDataNotice', 'voiceNote', 'voiceIdle', 'voiceHello', 'fpsLog', 'overlayAct', 'overlayPopup', 'overlayStates', 'testLive', 'historyOpenFolder']) o[n] = none;
+    for (const n of ['voiceNames', 'voiceClearNames', 'voiceClearSaved']) o[n] = give(0);
+    for (const n of ['voiceCheck', 'voiceServerStart', 'voiceServerStop', 'voicePlayTake', 'voiceFreeSpeak', 'voiceFreeReplay', 'modSay', 'modVoices', 'testChatState', 'voiceTakesTest', 'voiceKeepTake', 'voiceTestCountry']) o[n] = give(off);
+    o.voiceServerState = give({ state: 'off' }); o.voiceTestInfo = give({ files: 0, bytes: 0, variants: 0, chosen: 0 }); o.voicePregen = give({ error: true });
+    o.voiceScanSaved = give({ checked: 0, deleted: 0 }); o.voiceSay = give(false); o.voiceBot = give(false); o.voiceAutoStart = give(false); o.voicePickDir = give(null); o.voiceOpenBotFolder = give(false);
+    o.voiceIntro = give(() => []); o.picSoundList = give(() => ({})); o.historyList = give(() => []); o.historyGet = give(() => []); o.historyDelete = give(0);
+    for (const n of ['sceneBandGet', 'sceneBandPick', 'sceneBandClear', 'exportTabs', 'musicSetOff', 'musicAddData', 'soundSetData', 'picSoundAdd', 'picSoundAddData', 'picSoundDelay', 'picSoundRemove', 'gpuMem', 'winArrange', 'statsClearTest', 'wheelTemplates']) o[n] = give(null);
+    o.modStatus = give({ hasKey: false, status: 'nokey', used: 0, limit: 0, left: 0, calls: 0 }); o.modSetKey = give(false);
+    return o;
+  }
+
   // ---------------------------------------------------------------- the hub (only in the top page)
   function makeHub() {
     const subs = { game: [], control: [], gift: [] }, spies = [];
     let cfg = {}; try { cfg = JSON.parse(localStorage.getItem('wr_cfg') || '{}'); } catch (e) { cfg = {}; }
     const saveCfg = () => { try { localStorage.setItem('wr_cfg', JSON.stringify(cfg)); } catch (e) { /* full */ } };
+    // first start: the mascot is shown although there is no Inworld voice on the device
+    if (!cfg.moderatorMascot) cfg.moderatorMascot = { on: true, size: 100, thresh: 0.1, x: 99, y: 78, oldVoice: true };      /* above the rows of buttons */
     let lastReady = null;
     const later = fn => setTimeout(fn, 0);
     // ---- files (music, own sounds) in IndexedDB
@@ -41,7 +59,7 @@
       reloadGame: () => { const f = document.getElementById('gameF'); if (f) f.src = hub.gameUrl() + '&t=' + Date.now(); },
       apiFor(r, doc) {      // (hub = this object)
         const no = () => Promise.resolve(null);
-        return {
+        const own = {
           loadConfig: async () => JSON.parse(JSON.stringify(cfg)),
           saveConfig: async c => { Object.assign(cfg, c); saveCfg(); return cfg; },
           startChat: async () => false, stopChat: async () => false,
@@ -68,6 +86,9 @@
           soundClear: async name => { const s = { ...(cfg.sounds || {}) }; delete s[name]; cfg.sounds = s; saveCfg(); await delFile('s:' + name); await sendSound(name); return soundNames(); },
           soundLoad: async () => { for (const k of Object.keys(cfg.sounds || {})) await sendSound(k); return soundNames(); },
           getAvatar: no,
+          kontoLoad: async () => { try { return JSON.parse(localStorage.getItem('wr_konto') || '{}'); } catch (e) { return {}; } },
+          kontoSave: o => { try { localStorage.setItem('wr_konto', JSON.stringify(o)); } catch (e) { /* full */ } },
+          kontoSaveSync: o => { try { localStorage.setItem('wr_konto', JSON.stringify(o)); } catch (e) { /* full */ } return true; },
           // pictures: what was replaced on the device first, then what came along from the PC, then the built-in one
           extraGet: async name => {
             name = String(name).replace(/[^a-z_]/g, '');
@@ -103,6 +124,7 @@
           },
           onCtl: cb => { subs[r].push(cb); if (r === 'control' && lastReady) later(() => cb(lastReady)); }
         };
+        return { ...pcOnly(), ...own };
       }
     };
     return hub;
@@ -110,7 +132,7 @@
 
   if (isTop) { window.HUB = makeHub(); return; }
   const hub = window.parent.HUB;
-  window.MOBILE = { hide: ['livestats', 'chat', 'chatlog', 'audioout', 'overlay'] };      // blocks that exist only in the PC version
+  window.MOBILE = { hide: ['livestats', 'chat', 'chatlog', 'audioout', 'overlay', 'voice', 'voice_server', 'voice_wer', 'voice_hoertest', 'voice_bots', 'voice_aufraeumen', 'botvoices', 'countryvoices', 'history', 'history2', 'custominfo', 'freeVoiceTest'] };      // blocks that exist only in the PC version
   document.documentElement.classList.add('mobile');
   window.api = hub.apiFor(role, document);
 })();
