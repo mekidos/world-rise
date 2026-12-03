@@ -195,6 +195,10 @@ Stand 23.11.2026 · Codex · Build 80
 - **Sprache:** Sieben einzeln verschiebbare Blöcke; der bestehende Block Sprachbausteine behält seine Position. Dort liegen Schalter für echten Folgen-Dank und den neuen Bot-Folgen-Dank. Er verwendet gewählte gespeicherte Folgen-Dank-Töne, einmal je Bot und Programmstart. Erfolgreich einzeln neu erzeugte Varianten erhalten für die Sitzung einen lila Rahmen.
 - **Geprüft:** Syntax, Paket und installierte Buildnummer; isolierte Testkopie: sieben Sprachblöcke, Schalter, Overlay-Popup und Anzahl seiner Elemente, dazu bestehende Rose-/Rad-/MON- und Overlay-Prüfungen. Nicht praktisch geprüft: Auswahl einzelner Monster/Ereignisse, echte TikTok-Follows, hörbare Bot-Folgen-Dank-Wiedergabe und Neugenerierung mit Sprachserver. Diese Abläufe und das tatsächliche Layout bitte als nächste Schritte prüfen.
 - **Quellstand:** enthält bestehende uncommittete Änderungen. Betroffen: control.html, control.js, voice.js, voicelib.js, src/game.js, main.js, preload.js, overlay.html, overlay-monster.html, buildinfo.json. Änderungen sind nicht committed.
+## 03.12.2026 · Claude Code · Build 126 (noch nicht übernommen)
+
+Nächster Schritt: Spiel schließen lassen, dann `Spiel starten.cmd` mit `WR_NOSTART=1` und buildinfo prüfen. Danach nimmt der Benutzer die Sätze selbst auf (Knopf im Block AI Moderator) und prüft den Klang; erst dann APK neu bauen, damit das Handy die neue Stimme bekommt. Inworld-Nutzungsbedingungen zum Speichern sind nicht geprüft.
+
 ## 03.12.2026 · Claude Code · Build 125
 
 Windows 125 und APK installiert. Offen: Prüfung durch den Benutzer (Demo-Fenster, Ansagen, Rosen). Länder haben keinen Schlusssatz; der wäre eine neue Funktion.

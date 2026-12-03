@@ -52,7 +52,7 @@ const css = `<meta name="viewport" content="width=device-width, initial-scale=1,
   /* speech on the device plays saved recordings only: the switches that need the speech server are hidden */
   html.mobile label:has([data-xo="voiceBack"]), html.mobile label:has([data-xo="voicePrefetch"]), html.mobile label:has([data-xo="voiceIdleFill"]) { display:none !important; }
   /* no Inworld voice and no picture bands on the device (the mascot settings in the same block stay) */
-  html.mobile [data-blk="moderator"] .bb > p.hint:first-child, html.mobile #modActive, html.mobile [data-blk="moderator"] .bb > .sw, html.mobile #modKey, html.mobile #modStatus, html.mobile #modWarn { display:none !important; }
+  html.mobile #nvBox, html.mobile [data-blk="moderator"] .bb > p.hint:first-child, html.mobile #modActive, html.mobile [data-blk="moderator"] .bb > .sw, html.mobile #modKey, html.mobile #modStatus, html.mobile #modWarn { display:none !important; }
   html.mobile [data-blk="moderator"] .bb > .row:has(#modKey), html.mobile [data-blk="moderator"] .bb > .row:has([data-xo="modVoice"]), html.mobile [data-blk="moderator"] .bb > .row:has([data-xo="modVol"]), html.mobile [data-blk="moderator"] .bb > .row:has(#modTest) { display:none !important; }
 </style>`;
 fs.writeFileSync(path.join(OUT, 'control.html'), inject(ctl, css));

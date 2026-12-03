@@ -1,5 +1,9 @@
 # CHANGELOG – World Rise
 
+## Build 126 (2026-12-03)
+
+- Die bisherigen Ansagen lassen sich einmal mit der Inworld-Stimme aufnehmen und danach kostenlos abspielen.
+
 ## Build 125 (2026-12-03)
 
 - Die Länderansage wird normalerweise ganz gesprochen; nur bei mehr als fünf wartenden Ländern kommt nur der Name.

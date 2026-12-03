@@ -47,3 +47,17 @@
   }
   refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 5000);
 })();
+
+// the old sentences in the new voice: show what is missing, record on a click (after asking, because it costs money once)
+(() => {
+  const btn = document.getElementById('nvMake'), info = document.getElementById('nvInfo'); if (!btn || !window.api || !window.api.nvPlan) return;
+  const show = p => { if (!p) return; info.textContent = p.running ? 'Aufnahme läuft: ' + p.done + ' von ' + p.total : p.todo ? p.todo + ' von ' + p.all + ' Sätzen fehlen (' + p.chars + ' Zeichen, Stimme ' + p.voice + ')' + (p.error ? ' – letzter Fehler: ' + p.error : '') : 'Alle ' + p.all + ' Sätze sind aufgenommen (Stimme ' + p.voice + ')'; };
+  const refresh = () => window.api.nvPlan().then(show).catch(() => {});
+  btn.onclick = async () => {
+    const p = await window.api.nvPlan(); if (!p || p.running) return; if (!p.todo) { show(p); return; }
+    if (!confirm(p.todo + ' Sätze (' + p.chars + ' Zeichen) einmal bei Inworld aufnehmen? Das kann Geld kosten.')) return;
+    btn.disabled = true; const t = setInterval(refresh, 1000);
+    try { await window.api.nvMake(); } finally { clearInterval(t); btn.disabled = false; refresh(); }
+  };
+  btn.addEventListener('mouseenter', refresh); setTimeout(refresh, 1500); document.addEventListener('change', e => { if (e.target && e.target.dataset && e.target.dataset.xo === 'modVoice') setTimeout(refresh, 800); });
+})();

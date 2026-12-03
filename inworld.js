@@ -32,7 +32,7 @@ function status() {
 function setKey(k) { h.writeCfg({ inworldApiKey: String(k || '').trim() }); state.status = 'disconnected'; state.error = ''; return status(); }
 
 /** text -> { ok, audio: Uint8Array (MP3) } or { ok: false, error } */
-async function say(text, voice) {
+async function say(text, voice, encoding = 'MP3') {
   text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 400);
   if (!text) return { ok: false, error: 'empty' };
   const k = key(); if (!k) { state.status = 'nokey'; return { ok: false, error: 'nokey' }; }
@@ -42,7 +42,7 @@ async function say(text, voice) {
   try {
     const r = await fetch(url() + '/tts/v1/voice:stream', { method: 'POST', signal: ac.signal,
       headers: { Authorization: auth(k), 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ text, voiceId, modelId: MODEL, audioConfig: { audioEncoding: 'MP3', sampleRateHertz: 24000 } }) });
+      body: JSON.stringify({ text, voiceId, modelId: MODEL, audioConfig: { audioEncoding: encoding, sampleRateHertz: 24000 } }) });
     if (!r.ok) { let msg = 'HTTP ' + r.status; try { const j = await r.json(); msg += ': ' + ((j.error && j.error.message) || j.message || ''); } catch { /* no body */ } throw new Error(msg); }
     // the answer comes as one JSON object per line; each carries a piece of the sound (Base64), decoded one by one
     const parts = []; let buf = '', err = '';

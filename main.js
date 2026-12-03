@@ -780,6 +780,10 @@ voice.init({ base: () => (app.isPackaged ? path.resolve(path.dirname(process.exe
 ipcMain.handle('voice:say', (_e, text, key, kind, bot, token, scene, short) => kind === 'country' ? voice.country(String(key || ''), String(text || ''), !!bot, token, scene === 'tour' ? 'tour' : 'points', !!short) : voice.testGreet(String(text || '')));
 const inworld = require('./inworld.js');      // AI moderator (Inworld TTS): the key and the daily budget live here
 inworld.init({ readCfg, writeCfg, dir: () => userDir('einstellungen') });
+const newVoice = require('./newvoice.js');      // the old sentences in the Inworld voice, recorded once
+newVoice.init({ dir: n => userDir(n), opts: () => readCfg().xopts || {}, tts: (t, v) => inworld.say(t, v, 'LINEAR16') });
+ipcMain.handle('nv:plan', () => newVoice.plan(voice.newVoiceTexts()));
+ipcMain.handle('nv:make', () => newVoice.makeAll(voice.newVoiceTexts()));
 ipcMain.handle('mod:say', (_e, text, voice) => inworld.say(text, voice));
 ipcMain.handle('mod:status', () => inworld.status());
 ipcMain.handle('mod:setKey', (_e, k) => inworld.setKey(k));

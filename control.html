@@ -676,6 +676,13 @@
       <div class="row"><span>Stimme</span><select data-xo="modVoice" style="width:auto"><option value="Trevor">Trevor (Commentator, sportlich)</option><option value="Piper">Piper (Friend, locker)</option><option value="Chloe">Chloe (Companion, warm)</option><option value="Edward">Edward (Fitness coach, motivierend)</option><option value="Theodore">Theodore (Storyteller, erzählend)</option><option value="Victor">Victor (Narrator, seriös)</option><option value="Oliver">Oliver (Language tutor, deutlich)</option><option value="Serena">Serena (Wellness guide, ruhig)</option></select><button class="sec" id="modVoiceCheck">Stimmen bei Inworld prüfen</button><span id="modVoiceMsg"></span></div>
       <div class="row"><span>Lautstärke Moderator</span><input type="range" data-xo="modVol" min="0" max="100" step="1" value="80" style="width:180px"><span class="rv"></span><span>%</span></div>
       <div class="row"><button class="sec" id="modTest">Test Moderator (3 Beispielsätze)</button><span id="modLast"></span></div>
+      <div id="nvBox" style="margin-top:8px">
+        <b>Alte Ansagen mit der neuen Stimme (einmal aufnehmen, danach kostenlos)</b>
+        <p class="hint">Dafür den AI Moderator ausschalten. Die gewählte Stimme von oben wird benutzt. Beim Aufnehmen berechnet Inworld die Zeichen einmal; ob dein Tarif das Speichern erlaubt, steht in den Nutzungsbedingungen von Inworld.</p>
+        <div class="row"><button class="sec" id="nvMake">Sätze jetzt aufnehmen</button><span id="nvInfo" class="hint"></span></div>
+        <label class="sw"><input type="checkbox" data-xo="voiceNew"><span class="tr"><i></i></span><em>Ansagen aus diesen Aufnahmen abspielen (fehlt eine Aufnahme, spricht die alte Stimme)</em></label>
+        <label class="sw"><input type="checkbox" data-xo="voiceNewAuto"><span class="tr"><i></i></span><em>Neue Zuschauernamen bei der Begrüßung automatisch einmal aufnehmen (kostet je Name wenig)</em></label>
+      </div>
       <div class="row" style="flex-wrap:wrap;margin-top:6px"><b style="width:100%">Maskottchen (Globus mit Gesicht, unten rechts im Spiel: mit dem AI Moderator oder, wenn der zweite Schalter an ist, mit der alten Sprachausgabe)</b>
         <label class="sw"><input type="checkbox" id="mascotOn" checked><span class="tr"><i></i></span><em>Show Moderator Mascot</em></label>
         <label class="sw"><input type="checkbox" id="mascotOld"><span class="tr"><i></i></span><em>Maskottchen spricht mit der alten Stimme (auch ohne AI Moderator, auch bei Bots, ohne Inworld-Kosten)</em></label></div>

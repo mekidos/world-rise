@@ -3,6 +3,12 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-03 – Claude Code – Build 126: alte Ansagen in der Inworld-Stimme aus gespeicherten Aufnahmen
+
+- Neu `newvoice.js`; geändert `voice.js`, `inworld.js` (LINEAR16 auf Wunsch), `main.js`, `preload.js`, `control.html`, `moderator-ui.js`, `tools/pack-voice.js`, `tools/build-android.js`. Aufnahmen in `stimme/inworld/<Stimme>/` (nicht in Git, nicht im Paket).
+- Status: in `dist-next` vorbereitet, noch NICHT übernommen (WorldRise.exe lief). Android-APK installiert (noch mit alter Stimme, weil nichts aufgenommen ist).
+- Geprüft mit lokaler Inworld-Attrappe und künstlichem Datenordner: jeder Satz nur einmal angefragt, Länderansage aus den Dateien, neuer Name nur bei eingeschalteter Automatik; Einstellungsfeld in versteckter Testkopie vorhanden. Nicht geprüft: echte Inworld-Antwort im LINEAR16-Format, Klang, Handy-Paket mit neuen Aufnahmen.
+
 ## 2026-12-03 – Claude Code – Build 125: ganze Ansage als Regel, Demo-Fenster, Rosen-Herzen, kürzere Rundenpause
 
 - Geändert: `src/game.js` (Kurzansage erst ab mehr als 5 wartenden Ländern bis höchstens 2 warten; Kamera wartet bis 12 s auf die Ansage; `resultsSec` 10), `control.js`/`control.html` (Endbild 10 s, einmalige Umstellung gespeicherter 15 s; Demo-Regler bis 10 s), `tools/mobile/index.html` (▶ öffnet Fenster; Takt bis 10 s), `src/mascot.js` (Rose = Katzen-Animation mit Herzen).

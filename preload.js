@@ -69,6 +69,8 @@ contextBridge.exposeInMainWorld('api', {
   modStatus: () => ipcRenderer.invoke('mod:status'),
   modSetKey: k => ipcRenderer.invoke('mod:setKey', k),
   modVoices: () => ipcRenderer.invoke('mod:voices'),
+  nvPlan: () => ipcRenderer.invoke('nv:plan'),
+  nvMake: () => ipcRenderer.invoke('nv:make'),
   voiceFreeReplay: () => ipcRenderer.invoke('voice:freeReplay'),
   voiceTestCountry: name => ipcRenderer.invoke('voice:testCountry', name),
   voiceBot: (name, bot) => ipcRenderer.invoke('voice:bot', name, bot),
