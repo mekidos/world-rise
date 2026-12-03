@@ -3,6 +3,15 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 03.12.2026 · Windows Build 121
+
+- **Bau und Änderungen:** Claude Code. Maskottchen: zehn Warte-Szenen (`SCENES` in `src/mascot.js`, neue Teile in
+  `assets/mascot/`); Schlaf erst nach 90 s Ruhe (Gähnen ab 82 s), ohne laufendes Spiel trotz Auftritten ein Nickerchen
+  von 30 s; eigene Leerlauf-Geste setzt den Schlaf-Zähler nicht mehr zurück.
+- **Geprüft:** unsichtbare Testkopie: alle zehn Szenen als Bild; Wartemodus mit vorgespulter Ruhezeit: Szenen laufen,
+  Schlaf bei 90 s, nach 36 s wieder wach; keine JS-Ausnahmen. Echte 90 s Wartezeit und Stream nicht abgewartet.
+- **Status:** am gewohnten EXE-Pfad übernommen (buildinfo 121). Rückfall `dist-old` = Build 120.
+
 ## 03.12.2026 · Windows Build 120
 
 - **Bau und Änderungen:** Claude Code. Maskottchen: Weihnachtsmütze, Partyhut, Krone größer und höher; UFO-Entführung jetzt

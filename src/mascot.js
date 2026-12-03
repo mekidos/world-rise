@@ -37,8 +37,21 @@ const MOODS = {
 };
 const THANKS_ALT = [HAND.thumb, HAND.clap];      // the heart stays special: if it was just shown, a thank-you gets one of these
 const IDLE_HANDS = [HAND.wave, HAND.clap, HAND.thumb, HAND.victory, HAND.shrug, HAND.five];
-const SLEEPY_AFTER = 60000, ASLEEP_AFTER = 90000;      // ms with nothing happening in a running game
-const IDLE_SLEEPY = 5000, IDLE_ASLEEP = 10000;      // no game running (title picture, waiting mode): it dozes off soon
+const SLEEPY_AFTER = 82000, ASLEEP_AFTER = 90000;      // ms with nothing happening: yawns shortly before, then asleep
+const NAP = 30000;      // no game running: the appearances do not stop it from falling asleep, but the nap ends after this time
+// what it does while it waits: e = eyes, m = mouth, h = hand, lean = comes closer to the viewer, ms = how long
+const SCENES = {
+  bored: { ms: 5000, f: s => ({ e: s % 3 < 1.5 ? 'eyesBoredL' : 'eyesBoredR', m: 'mouthCrooked', rot: -5 }) },
+  sigh: { ms: 4000, f: s => ({ e: 'eyesRoll', m: s < 1.6 ? 'mouthCrooked' : 'mouthSigh', sy: s < 1.6 ? -2 : 3 }) },
+  ask: { ms: 5000, f: s => ({ e: 'eyesAsk', m: 'mouthAsk', h: 'handChin', question: true, rot: 7 }) },
+  expect: { ms: 4000, f: s => ({ e: 'eyesBig', m: 0, lean: 0.07 }) },
+  knock: { ms: 4200, f: s => ({ e: 'eyesCurious', m: 'mouthAsk', h: 'handKnock', lean: 0.08 }) },
+  plead: { ms: 4000, f: s => ({ e: 'eyesPlead', m: 'mouthCrooked', rot: Math.sin(s * 2) * 5, lean: 0.04 }) },
+  whistle: { ms: 5000, f: s => ({ e: s % 2.4 < 1.2 ? EYES.up : EYES.left, m: 'mouthWhistle', notes: true, rot: Math.sin(s * 3) * 6 }) },
+  drum: { ms: 4500, f: s => ({ e: s % 3 < 1.5 ? 'eyesBoredR' : 'eyesRoll', m: 'mouthCrooked', h: 'handsDrum' }) },
+  lookout: { ms: 5000, f: s => ({ e: Math.sin(s * 1.5) < 0 ? EYES.left : EYES.right, m: 0, h: 'handLookout', rot: Math.sin(s * 1.5) * 9 }) },
+  cross: { ms: 2600, f: s => ({ e: 'eyesCross', m: 'mouthAsk' }) },
+};
 const KIND_MOOD = { welcome: 'hello', botGreeting: 'hello', test: 'hello', gift: 'thanks', bigGift: 'thanks', rose: 'thanks', botThanks: 'thanks', follow: 'thanks',
   country: 'news', botCountry: 'news', lead: 'news', score: 'news', almost: 'news', start: 'cheer', end: 'cheer' };
 
@@ -70,7 +83,8 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle }
     'eyesSkeptic', 'eyesPuzzled', 'eyesFlat', 'eyesHearts', 'eyesJoy', 'eyesStunned', 'eyesSuspicious', 'eyesJoyTears', 'mouthSkeptic', 'mouthHmm', 'mouthPout', 'mouthJoy',
     'handsUpL', 'handsUpR', 'fistsUpL', 'fistsUpR', 'handShade', 'question',
     'mouthOpen', 'tongue', 'mouthYawn', 'mouthDrool', 'eyesTired', 'eyesSleep', 'shades', 'zzz', 'hatParty', 'hatSanta', 'confetti', 'crown',
-    'eyesAngry', 'eyesFurious', 'eyesRage', 'eyesGlare', 'mouthTeeth', 'mouthRoar', 'mouthFrown', 'mouthHey', 'fistShake', 'fistsTwo', 'steamL', 'steamR', 'anger']) fear[n] = load(n);
+    'eyesAngry', 'eyesFurious', 'eyesRage', 'eyesGlare', 'mouthTeeth', 'mouthRoar', 'mouthFrown', 'mouthHey', 'fistShake', 'fistsTwo', 'steamL', 'steamR', 'anger',
+    'eyesBoredL', 'eyesBoredR', 'eyesRoll', 'eyesAsk', 'eyesBig', 'eyesCurious', 'eyesPlead', 'eyesCross', 'mouthCrooked', 'mouthSigh', 'mouthWhistle', 'mouthAsk', 'notes', 'handChin', 'handKnock', 'handsDrum', 'handLookout']) fear[n] = load(n);
   const cv = document.createElement('canvas'); cv.id = 'mascot';
   cv.style.cssText = 'position:fixed;z-index:51;display:none;pointer-events:none;transform-origin:50% 85%;will-change:transform';
   const ctx = cv.getContext('2d');
@@ -92,7 +106,7 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle }
   let blinkAt = -1e9, nextBlink = 0, look = EYES.open, lookUntil = 0, nextLook = 0, idleMouth = 0, idleUntil = 0;
   let react = null, nextIdleHand = realNow() + 9000 + Math.random() * 8000;      // react: a short reaction without speech (a gift)
   let threatWas = '', threatAt = 0, activeEnd = 0, fearStep = 0, fearAt = 0, sawDoom = false;
-  let wasIdle = false, healed = false, event = null, joyAt = 0, joyUntil = 0;
+  let scene = null, nextScene = realNow() + 6000, calmAt = realNow(), napAt = 0, wasIdle = false, healed = false, event = null, joyAt = 0, joyUntil = 0;
   let busyAt = realNow(), crownUntil = 0, shadesUntil = 0, nextShades = realNow() + 40000 + Math.random() * 40000, heartAt = 0;
   const wake = () => { busyAt = realNow(); };
   /** a small heart rises from the mascot */
@@ -162,7 +176,7 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle }
     for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + s * 150, cy + 45, 34, 20, 0, 0, Math.PI * 2); ctx.fill(); }
     // eyes (anchored at the eyebrows, so they stay in place while blinking)
     const e = typeof f.eyes === 'string' ? fear[f.eyes] : img.eyes[f.eyes];
-    if (ready(e)) { const z = /^eyes(Tired|Sleep|Angry|Furious|Rage|Glare)$/.test(f.eyes) ? 262 / e.naturalWidth : 1.8, w = e.naturalWidth * z, h = e.naturalHeight * z; ctx.drawImage(e, cx - w / 2, cy - 148, w, h); }
+    if (ready(e)) { const z = /^eyes(Tired|Sleep|Angry|Furious|Rage|Glare|BoredL|BoredR|Roll|Ask|Big|Curious|Plead|Cross)$/.test(f.eyes) ? 262 / e.naturalWidth : 1.8, w = e.naturalWidth * z, h = e.naturalHeight * z; ctx.drawImage(e, cx - w / 2, cy - 148, w, h); }
     if (f.eyes === 'eyesEmpty' && f.roll != null) {      // rolling eyes: the pupils run round and round inside the empty eyeballs
       const ex = (36.5 - 75) * 1.8, ey = cy - 148 + 65 * 1.8, rr = 24;
       for (const s of [ex, -ex - 1]) {
@@ -182,7 +196,12 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle }
     else if (f.mouth === 'mouthTeeth' || f.mouth === 'mouthFrown') wide(m, cx, cy + 102, 185);
     else if (f.mouth === 'mouthRoar') wide(m, cx, cy + 112, 160);
     else if (f.mouth === 'mouthHey') wide(m, cx + 18, cy + 105, 195);
+    else if (f.mouth === 'mouthCrooked') wide(m, cx, cy + 100, 160);
+    else if (f.mouth === 'mouthSigh') wide(m, cx + 45, cy + 108, 220);
+    else if (f.mouth === 'mouthWhistle') wide(m, cx, cy + 105, 80);
+    else if (f.mouth === 'mouthAsk') wide(m, cx, cy + 108, 85);
     else part(m, cx, cy + 100, 1.3, 1, f.stretch);
+    if (f.notes != null) wide(fear.notes, cx + 115 + f.notes, cy + 80 - f.notes * 2, 95, f.notes / 100);
     if (f.steam != null) { for (const s of [-1, 1]) wide(fear[s < 0 ? 'steamL' : 'steamR'], cx + s * (235 + f.steam), cy - 150 - f.steam, 150 + f.steam); wide(fear.anger, cx + 135, cy - 185, 100 + f.steam * 0.5); }
     if (f.shades) wide(fear.shades, cx, cy - 55, 330);
     if (f.hat === 'hatSanta') wide(fear.hatSanta, cx + 55, gy + 62, 400);
@@ -195,6 +214,10 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle }
     if (f.sweat3) part(fear.sweat3, cx - 175, cy - 175 + f.sweatY * 0.6, 1.1);
     // hands
     if (f.question) part(fear.question, cx + 210, cy - 205 + f.questionY, 1.35);
+    if (f.prop === 'handChin') wide(fear.handChin, cx - 115, cy + 155, 150);
+    else if (f.prop === 'handKnock') wide(fear.handKnock, cx + 205, cy + 95, 200 + f.beat * 70);
+    else if (f.prop === 'handsDrum') wide(fear.handsDrum, cx, cy + 145 + f.beat * 18, 250);
+    else if (f.prop === 'handLookout') wide(fear.handLookout, cx - 70, cy - 145, 250);
     if (f.both) {      // both hands up, waving
       for (const s of [-1, 1]) { ctx.save(); ctx.translate(cx + s * 258, cy - 20); ctx.rotate(s * f.swing); part(fear[s < 0 ? 'handsUpL' : 'handsUpR'], 0, 0, 1.55); ctx.restore(); }
     }
@@ -258,7 +281,7 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle }
     const b = now - blinkAt;      // blink: half - shut - half
     if (b < 190 && CAN_BLINK.includes(eyes)) eyes = b < 50 || b > 130 ? EYES.half : EYES.shut;
     // when quiet: now and then a gesture (the one that was not there for the longest time)
-    if (!talking && !threat && hand == null && !react && now > nextIdleHand) { const h = chooseHand(IDLE_HANDS); showHand(h, now, 1900); if (h === HAND.wave) react = { eyes: EYES.happy, mouth: 1, until: now + 1900 }; nextIdleHand = now + 12000 + Math.random() * 13000; }
+    if (!talking && !threat && hand == null && !react && now > nextIdleHand) { const h = chooseHand(IDLE_HANDS); showHand(h, now, 1900); if (h === HAND.wave) react = { eyes: EYES.happy, mouth: 1, until: now + 1900, own: true /* its own wave does not count as something happening */ }; nextIdleHand = now + 12000 + Math.random() * 13000; }
     if (talking || hand != null) nextIdleHand = Math.max(nextIdleHand, now + 8000);
     // the hand: pops in with a little overshoot, moves, pops out
     let show = null, pop = 0, wave = 0;
@@ -327,37 +350,53 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle }
     }
     // quiet for a long time: tired with a yawn now and then, later asleep. Anything that happens wakes it.
     // (without a running game the harmless appearances do not keep it up: it reacts and goes back to sleep)
-    const idle = !!(isIdle && isIdle()), happening = !!(threat || event || joyUntil > gt);
-    if (talking || react || isEditing() || idle !== wasIdle || (!idle && happening)) wake();
+    const idle = !!(isIdle && isIdle()), happening = !!(threat || event || joyUntil > gt), busy = talking || (react && !react.own) || isEditing();
+    if (busy || idle !== wasIdle || (!idle && happening)) wake();
     wasIdle = idle;
-    const quiet = happening ? 0 : now - busyAt, sleepy = idle ? IDLE_SLEEPY : SLEEPY_AFTER;
-    if (quiet > (idle ? IDLE_ASLEEP : ASLEEP_AFTER)) {
+    if (idle && now - busyAt > ASLEEP_AFTER) { if (!napAt) napAt = now; else if (!happening && now - napAt > NAP) { wake(); napAt = 0; } } else napAt = 0;
+    const quiet = happening ? 0 : now - busyAt;
+    // waiting: bored looks, questioning looks at the viewer, knocking on the glass ...
+    let prop = null, beat = 0, notes = null, lean = 0;
+    if (busy || happening || quiet > SLEEPY_AFTER) { calmAt = now; scene = null; }
+    else {
+      if (scene && now > scene.until) { scene = null; calmAt = now; nextScene = now + 2500 + Math.random() * 4000; }
+      if (!scene && hand == null && !react && now > nextScene && now - calmAt > 2000) { const name = pick('scene', Object.keys(SCENES)); scene = { name, at: now, until: now + SCENES[name].ms }; }
+      if (scene) {
+        const se = (now - scene.at) / 1000, l = SCENES[scene.name].f(se);
+        eyes = l.e; mouth = l.m; show = null; hand = null; shades = false; prop = l.h || null; question = !!l.question;
+        rot = l.rot || 0; sy = l.sy || 0; lean = (l.lean || 0) * Math.min(1, se * 2.5);
+        if (prop === 'handKnock') beat = se % 1.4 < 0.75 && Math.sin(se * 25) > 0 ? 1 : 0; else if (prop === 'handsDrum') beat = Math.floor(se * 7) % 2;
+        if (l.notes) notes = Math.round((se * 22) % 30 / 5) * 5;
+        nextIdleHand = Math.max(nextIdleHand, now + 5000);
+      }
+    }
+    if (quiet > ASLEEP_AFTER) {
       eyes = 'eyesSleep'; mouth = 'mouthDrool'; show = null; hand = null; zzz = Math.round((Math.sin(t * 1.4) + 1) * 8); rot = 7; sy = 2;
       nextIdleHand = now + 8000;
-    } else if (quiet > sleepy) {
-      eyes = 'eyesTired'; show = null; hand = null; if ((quiet - sleepy) % 11000 < 2600) { mouth = 'mouthYawn'; eyes = 'eyesSleep'; }
+    } else if (quiet > SLEEPY_AFTER) {
+      eyes = 'eyesTired'; show = null; hand = null; if ((quiet - SLEEPY_AFTER) % 11000 < 2600) { mouth = 'mouthYawn'; eyes = 'eyesSleep'; }
       nextIdleHand = now + 8000;
-    } else if (!threat && !event && joyUntil <= gt) {      // now and then the sunglasses
+    } else if (!scene && !threat && !event && joyUntil <= gt) {      // now and then the sunglasses
       if (now > nextShades) { shadesUntil = now + 5000; nextShades = now + 60000 + Math.random() * 60000; }
       shades = show == null && now < shadesUntil;
     }
     if (!hat && !threat && now < crownUntil) hat = 'crown';
     // it always floats a little (not while it is being moved by the mouse)
     if (!drag && !sz) { sx += Math.sin(t * 0.75) * 1.8 + Math.sin(t * 0.31) * 0.8; sy += Math.sin(t * 1.25) * 2.4; rot += Math.sin(t * 0.55) * 1.2; }
-    const siren = threat === 'visit' || threat === 'doom' || threat === 'heroDoom' ? Math.floor(t * 4) % 2 : null;
-    const wag = mouth === 11 ? Math.round(Math.sin(t * 7) * 16) / 100 : 0;
     // body: breathing, nodding while talking, a little hop at the start of a sentence
     const breathe = 1.01 + 0.01 * Math.sin(t * 1.6);
     const tiltTarget = talking ? Math.sin(t * 5.2) * 3 * (0.4 + open * 0.6) : Math.sin(t * 0.7) * 0.8;
     tilt += (tiltTarget - tilt) * (1 - Math.exp(-dt * 6));
     const h = (now - hopAt) / 420, hop = h < 1 ? -Math.sin(h * Math.PI) * 9 : 0;
     const k2 = threat === 'doom' || threat === 'heroDoom' ? 0.94 + 0.04 * Math.sin(t * 19) : 1;      // (it cringes a little)
-    cv.style.transform = 'translate(' + sx.toFixed(1) + '%,' + (hop + hopY + sy).toFixed(1) + '%) rotate(' + (tilt + rot).toFixed(2) + 'deg) scale(' + (k2 * breathe * (1 - open * 0.015)).toFixed(4) + ',' + (k2 * breathe * (1 + open * 0.03)).toFixed(4) + ')';
+    cv.style.transform = 'translate(' + sx.toFixed(1) + '%,' + (hop + hopY + sy).toFixed(1) + '%) rotate(' + (tilt + rot).toFixed(2) + 'deg) scale(' + ((1 + lean) * k2 * breathe * (1 - open * 0.015)).toFixed(4) + ',' + ((1 + lean) * k2 * breathe * (1 + open * 0.03)).toFixed(4) + ')';
+    const siren = threat === 'visit' || threat === 'doom' || threat === 'heroDoom' ? Math.floor(t * 4) % 2 : null;
+    const wag = mouth === 11 ? Math.round(Math.sin(t * 7) * 16) / 100 : 0;
     if (editOn) placeDot();
     const stretch = talking ? 0.9 + Math.round(open * 5) / 20 : 1;
     const sweatY = sweat ? Math.round(((t * 40) % 40)) : 0;
-    const f = { talking, eyes, mouth, stretch, hand: show, side: handSide, pop: Math.round(pop * 40) / 40, wave: Math.round(wave * 60) / 60, fearHand, sweat, sweat3, sweatY, roll: roll == null ? null : Math.round(roll * 12) / 12, alarm, fear: isFear, party, lift, swing, question, questionY: question ? Math.round(Math.sin(t * 5) * 14) : 0, both, hat, shades, zzz, confetti, siren, wag, red, steam, fist };
-    const key = [talking ? 1 : 0, eyes, mouth, stretch, show, f.side, f.pop, f.wave, fearHand, sweat, sweat3, sweatY, f.roll, alarm, party, lift, swing, question, f.questionY, both, hat, shades, zzz, confetti, siren, wag, red, steam, fist].join('|');
+    const f = { talking, eyes, mouth, stretch, hand: show, side: handSide, pop: Math.round(pop * 40) / 40, wave: Math.round(wave * 60) / 60, fearHand, sweat, sweat3, sweatY, roll: roll == null ? null : Math.round(roll * 12) / 12, alarm, fear: isFear, party, lift, swing, question, questionY: question ? Math.round(Math.sin(t * 5) * 14) : 0, both, hat, shades, zzz, confetti, siren, wag, red, steam, fist, prop, beat, notes };
+    const key = [talking ? 1 : 0, eyes, mouth, stretch, show, f.side, f.pop, f.wave, fearHand, sweat, sweat3, sweatY, f.roll, alarm, party, lift, swing, question, f.questionY, both, hat, shades, zzz, confetti, siren, wag, red, steam, fist, prop, beat, notes].join('|');
     if (key !== drawn && ready(img.globe)) { drawn = key; draw(f); stats.draws++; stats.last = f; stats.threat = threat; }
     stats.frames++;
     requestAnimationFrame(frame);
@@ -422,6 +461,7 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle }
     get: () => ({ ...cfg }), stats, el: cv,
     /** for the hidden tests only: pretend to have been quiet for a while / show one gesture */
     testQuiet(ms) { busyAt = realNow() - ms; },
+    testScene(name) { wake(); hand = null; react = null; scene = { name, at: realNow(), until: realNow() + SCENES[name].ms }; calmAt = 0; },
     testHand(h, side) { showHand(h, realNow(), 2500); handSide = side; wake(); },
     /** shown because of the old voice (the AI moderator itself is off)? */
     oldVoiceShown: () => cfg.on !== false && cfg.oldVoice === true,

@@ -1,5 +1,9 @@
 # CHANGELOG – World Rise
 
+## 03.12.2026 · Build 121
+- **Maskottchen:** Langweilt sich sichtbar: schaut umher, fragt, klopft ans Glas, seufzt, pfeift und mehr. Schläft erst
+  nach 90 Sekunden Ruhe.
+
 ## 03.12.2026 · Build 120
 - **Maskottchen:** Wird bei der Kuh-Entführung rot vor Wut. Mützen und Krone sind größer und sitzen höher. Ohne laufendes
   Spiel schläft es nach etwa 10 Sekunden ein.

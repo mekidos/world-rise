@@ -1,5 +1,7 @@
 # World Rise – Aktuelle Übergabe
 
+Stand 03.12.2026 · Claude Code · Build 121 installiert. Warte-Szenen (`SCENES`, Testhilfe `testScene`), Schlaf nach 90 s, `NAP` = 30 s ohne Spiel. Offen: Ansicht durch den Benutzer. Rückfall `dist-old` = Build 120.
+
 Stand 03.12.2026 · Claude Code · Build 120 installiert. Maskottchen: UFO-Wut, größere Hüte, schneller Schlaf ohne Spiel (`IDLE_SLEEPY`/`IDLE_ASLEEP`, `isIdle`). Offen: Ansicht durch den Benutzer. Rückfall `dist-old` = Build 119.
 
 Stand 03.12.2026 · Claude Code · Build 119 installiert. Neue Maskottchen-Animationen (`src/mascot.js`; `NATIVE`/`PAIR` für die Handbilder, Schlafzeiten `SLEEPY_AFTER`/`ASLEEP_AFTER`, `testQuiet`/`testHand` für Tests). Offen: Ansicht durch den Benutzer im Spiel und Stream. Rückfall `dist-old` = Build 118.
