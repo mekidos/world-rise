@@ -6,7 +6,7 @@ den tatsächlichen Prüf- und Übernahmestand nachtragen.
 ## 2026-12-03 – Claude Code – Build 126: alte Ansagen in der Inworld-Stimme aus gespeicherten Aufnahmen
 
 - Neu `newvoice.js`; geändert `voice.js`, `inworld.js` (LINEAR16 auf Wunsch), `main.js`, `preload.js`, `control.html`, `moderator-ui.js`, `tools/pack-voice.js`, `tools/build-android.js`. Aufnahmen in `stimme/inworld/<Stimme>/` (nicht in Git, nicht im Paket).
-- Status: in `dist-next` vorbereitet, noch NICHT übernommen (WorldRise.exe lief). Android-APK installiert (noch mit alter Stimme, weil nichts aufgenommen ist).
+- Status: Windows 126 übernommen (buildinfo geprüft), Rückfall `dist-old`. Android-APK installiert (noch mit alter Stimme, weil nichts aufgenommen ist).
 - Geprüft mit lokaler Inworld-Attrappe und künstlichem Datenordner: jeder Satz nur einmal angefragt, Länderansage aus den Dateien, neuer Name nur bei eingeschalteter Automatik; Einstellungsfeld in versteckter Testkopie vorhanden. Nicht geprüft: echte Inworld-Antwort im LINEAR16-Format, Klang, Handy-Paket mit neuen Aufnahmen.
 
 ## 2026-12-03 – Claude Code – Build 125: ganze Ansage als Regel, Demo-Fenster, Rosen-Herzen, kürzere Rundenpause
