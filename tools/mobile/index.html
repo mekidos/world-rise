@@ -157,9 +157,17 @@
   }
   addLine('TikTok', 'Willkommen bei TikTok LIVE! Viel Spaß beim Interagieren mit anderen Nutzer*innen in Echtzeit. Denk daran, unsere Community-Richtlinien einzuhalten.', '♪');
   // paused or an edit mode: the fingers go to the single things in the game (mascot, banners ...), not to "move the whole picture"
+  // the game sends its status again and again: what frees the fingers is remembered (pause, an edit mode, placing the mascot)
+  let held = false, editMode = false, placing = false;
   HUB.onSpy((kind, role, m) => {
-    if (kind !== 'ctl' || !m) return; const free = on => { $('drag').style.pointerEvents = on ? 'none' : 'auto'; };
-    if (role === 'game' && m.type === 'status') free(!!m.paused); else if (role === 'game' && m.type === 'ready') free(false); else if (m.type === 'layoutEdit' || m.type === 'coverEdit' || m.type === 'liveEdit') free(m.on !== false);
+    if (kind !== 'ctl' || !m) return;
+    if (role === 'game' && m.type === 'status') held = !!m.paused;
+    else if (role === 'game' && m.type === 'ready') held = editMode = placing = false;
+    else if (role === 'game' && m.type === 'mascotMoved') placing = false;
+    else if (m.type === 'mascotPlace') placing = m.op === 'set';
+    else if (m.type === 'layoutEdit' || m.type === 'coverEdit' || m.type === 'liveEdit') editMode = m.on !== false;
+    else return;
+    $('drag').style.pointerEvents = held || editMode || placing ? 'none' : 'auto';
   });
   HUB.onSpy((kind, role, m) => {
     if (kind === 'ctl' && role === 'control' && m && m.type === 'command' && m.text) addLine(m.user || 'Gast', m.text);

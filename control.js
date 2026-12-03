@@ -820,7 +820,9 @@ function demoTick() {
   if ($('demoGift').checked && Math.random() * 100 < pc('demoGiftPct')) demoGiftSend(user);
   if ($('demoMon').checked && r < pc('demoMonPct')) api.ctl({ type: 'monGift', n: 1, user, uid: 'demo-' + user });      // (a demo viewer sends a rose)
   else {
-    const fav = $('demoFav').value.trim(), name = fav && Math.random() * 100 < pc('demoFavPct') ? fav : demoLast && Math.random() < 0.22 ? demoLast : nextDemoCountry();
+    const fav = $('demoFav').value.trim(), same = n => n.toLowerCase() === demoLast.toLowerCase();
+    let name = fav && !same(fav) && Math.random() * 100 < pc('demoFavPct') ? fav : nextDemoCountry();
+    for (let i = 0; i < 8 && same(name); i++) name = nextDemoCountry();      // (never the same country twice in a row)
     demoLast = name; sendToGame(user, name, 'test');
   }
   demoTimer = setTimeout(demoTick, parseFloat($('demoSpeed').value) * 1000 * (0.6 + Math.random() * 0.8));

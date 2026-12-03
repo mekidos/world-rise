@@ -3,6 +3,12 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-03 – Claude Code – Build 123: Länder nie doppelt, eigene Plätze fürs Maskottchen
+
+- Geändert: `src/game.js` (Bots nie dasselbe Land nacheinander, `getSituation`, `mascotPlace`), `control.js` (Demo ebenso), `src/mascot.js` (`places`: ceremony/wait/monster, weicher Flug, Position wird sofort beim Loslassen gespeichert), `control.html`/`moderator-ui.js` (Reiter 1), `tools/mobile/index.html`.
+- Status: Windows 123 installiert (buildinfo geprüft), Rückfall `dist-old` = 122. Android-App neu installiert.
+- Geprüft: unsichtbar am PC (Handy-Web-Teil): Demo 36 Länder ohne Wiederholung; Plätze Siegerehrung und Wartemodus gespeichert und angeflogen. Fertiges Windows-Paket: Start, Knöpfe vorhanden. Nicht geprüft: Monster-Platz, Bot-Spieler im Lauf, Bedienung am Handy und im Windows-Spiel.
+
 ## 2026-12-03 – Claude Code – Android: Verschieben und Sprache aus Aufnahmen
 
 - Geändert: `tools/mobile/index.html` (bei Pause/Bearbeiten gibt die Bildverschiebe-Fläche die Finger frei), neu `tools/mobile/mobile-voice.js` und `tools/pack-voice.js` (gespeicherte Aufnahmen und Sprach-Schalter vom PC), `tools/build-android.js`, `mobile-api.js`, `voice.js` (nur zwei Zusatzfunktionen `_setHost`, `_mobile` fürs Packen). Windows nicht neu gebaut (bleibt 122).

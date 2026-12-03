@@ -682,6 +682,10 @@
       <div class="row"><span>Größe</span><input type="range" id="mascotSize" min="25" max="400" step="5" value="100" style="width:180px"><span id="mascotSizeV"></span><span>%</span></div>
       <div class="row"><span>Lippen-Empfindlichkeit (Schwelle)</span><input type="range" id="mascotThresh" min="0" max="0.9" step="0.05" value="0.1" style="width:180px"><span id="mascotThreshV"></span><span>(höher = Mund öffnet erst bei lauterer Stimme)</span></div>
       <div class="row"><button class="sec" id="mascotHome">Position zurücksetzen</button><span class="hint">Verschieben: im Spiel das Spiel pausieren (oder den Bearbeiten-Modus öffnen) und das Maskottchen mit der Maus ziehen. Mausrad = Größe, Pfeiltasten = Feinarbeit, Doppelklick = Standard.</span></div>
+      <p class="hint" style="margin-top:8px"><b>Eigene Plätze:</b> Das Maskottchen schwebt in diesen Situationen dorthin und danach zurück. „Platz festlegen“ drücken, dann im Spiel das Maskottchen an die Stelle ziehen und loslassen (auf dem Handy vorher die Einstellungen mit ✕ schließen).</p>
+      <div class="row"><span style="min-width:120px">Siegerehrung</span><button class="sec" data-mp="set" data-k="ceremony">Platz festlegen</button><button class="sec" data-mp="clear" data-k="ceremony">Löschen</button><span data-mpinfo="ceremony" class="hint">wie normal</span></div>
+      <div class="row"><span style="min-width:120px">Wartemodus</span><button class="sec" data-mp="set" data-k="wait">Platz festlegen</button><button class="sec" data-mp="clear" data-k="wait">Löschen</button><span data-mpinfo="wait" class="hint">wie normal</span></div>
+      <div class="row"><span style="min-width:120px">Monsterangriff</span><button class="sec" data-mp="set" data-k="monster">Platz festlegen</button><button class="sec" data-mp="clear" data-k="monster">Löschen</button><span data-mpinfo="monster" class="hint">wie normal</span></div>
       <p class="row" id="modStatus"></p>
       <p class="row" id="modWarn" style="color:#ff8a5a;font-weight:600"></p>
 </div></section>

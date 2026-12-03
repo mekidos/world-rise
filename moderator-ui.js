@@ -39,6 +39,10 @@
     api.loadConfig().then(c => { cur = { ...cur, ...((c && c.moderatorMascot) || {}) }; on.checked = cur.on !== false; size.value = cur.size; th.value = cur.thresh; old.checked = cur.oldVoice === true; show(); });
     on.addEventListener('change', () => save()); old.addEventListener('change', () => save()); size.addEventListener('input', () => save()); th.addEventListener('input', () => save());
     $m('mascotHome').onclick = () => save({ x: null, y: null });
+    const places = () => document.querySelectorAll('[data-mpinfo]').forEach(e => { e.textContent = cur.places && cur.places[e.dataset.mpinfo] ? 'eigener Platz' : 'wie normal'; });
+    document.querySelectorAll('[data-mp]').forEach(b => { b.onclick = () => api.ctl({ type: 'mascotPlace', op: b.dataset.mp, key: b.dataset.k }); });
+    api.loadConfig().then(c => { cur.places = ((c && c.moderatorMascot) || {}).places; places(); });
+    api.onCtl(m => { if (m && m.type === 'mascotMoved' && m.o) { cur.places = m.o.places; places(); } });
     api.onCtl(m => { if (m && m.type === 'mascotMoved' && m.o) { cur = { ...cur, x: m.o.x, y: m.o.y, size: m.o.size }; if (m.o.size != null) size.value = m.o.size; show(); } });
   }
   refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 5000);

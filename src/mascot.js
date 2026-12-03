@@ -71,7 +71,7 @@ const SHOW_LOOKS = {
 
 const load = name => { const i = new Image(); i.src = 'assets/mascot/' + name + '.webp'; return i; };
 
-export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle }) {
+export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle, getSituation }) {
   let cfg = { on: true, size: 100, thresh: 0.1, x: null, y: null, oldVoice: false };
   // oldVoice: the mascot is also shown without the AI moderator and talks with the old speech output (bots included)
   const audio = createMascotAudio(() => cfg.oldVoice === true);
@@ -132,9 +132,23 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle }
 
   function sizePct() { return Math.max(SMIN, Math.min(SMAX, +cfg.size || 100)); }
   function sizePx() { return Math.round(BASE * sizePct() / 100); }
+  // own places for some situations (cfg.places: ceremony / wait / monster); without one the normal place (cfg.x, cfg.y) is used
+  const PLACE_NAMES = { ceremony: 'Siegerehrung', wait: 'Wartemodus', monster: 'Monsterangriff' };
+  let situation = '', placing = null;
+  const tag = document.createElement('div');
+  tag.style.cssText = 'position:fixed;z-index:100002;left:50%;top:40%;transform:translateX(-50%);font:700 14px sans-serif;color:#04170a;background:#38ff5e;border-radius:8px;padding:6px 10px;pointer-events:none;display:none;white-space:nowrap';
+  function spot() { const k = placing || situation, p = k && cfg.places && cfg.places[k]; return p || cfg; }      // the place that counts now (and that dragging changes)
+  function placeCmd(op, key) {
+    if (!PLACE_NAMES[key]) return;
+    const places = { ...(cfg.places || {}) };
+    if (op === 'clear') { delete places[key]; placing = null; cfg.places = places; glide(); if (onMoved) onMoved({ ...cfg }); }
+    else { if (!places[key]) { currentPos(); const p = spot(); places[key] = { x: p.x, y: p.y }; } cfg.places = places; placing = key; glide(); }
+    sync();
+  }
+  function glide() { cv.style.transition = 'right 1.2s ease-in-out, bottom 1.2s ease-in-out'; place(); }
   function place() {
-    const s = sizePx(); cv.style.width = cv.style.height = s + 'px';
-    if (cfg.x != null && cfg.y != null) { cv.style.right = (100 - cfg.x) + 'vw'; cv.style.bottom = (100 - cfg.y) + 'vh'; }
+    const s = sizePx(), p = spot(); cv.style.width = cv.style.height = s + 'px';
+    if (p.x != null && p.y != null) { cv.style.right = (100 - p.x) + 'vw'; cv.style.bottom = (100 - p.y) + 'vh'; }
     else { cv.style.right = '1.2vw'; cv.style.bottom = 'calc(1.2vw + 3.4vw)'; }      // (standard: just above the "AI Moderator" sign)
     placeDot();
   }
@@ -406,10 +420,13 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle }
 
   // ---- moving and sizing it ----
   function sync() {
-    if (!cv.isConnected && document.body) { document.body.appendChild(cv); document.body.appendChild(dot); }
+    if (!cv.isConnected && document.body) { document.body.appendChild(cv); document.body.appendChild(dot); document.body.appendChild(tag); }
+    const now = (getSituation && getSituation()) || '';
+    if (now !== situation && !drag && !sz) { situation = now; if (running) glide(); }
+    tag.style.display = placing ? 'block' : 'none'; if (placing) tag.textContent = 'Platz für ' + PLACE_NAMES[placing] + ': Maskottchen hinziehen';
     const show = !!(cfg.on !== false && (isActive() || cfg.oldVoice === true));
     cv.style.display = show ? 'block' : 'none';
-    const edit = show && isEditing();
+    const edit = show && canEdit();
     if (!edit) picked = false;
     editOn = edit; dot.style.display = edit ? 'block' : 'none'; if (edit) placeDot();
     cv.style.zIndex = edit ? '100000' : '51';      // (above the green frames of the layout editor, which cover the whole picture)
@@ -418,15 +435,17 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle }
     if (!show) running = false;
   }
   const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { if (onMoved) onMoved({ ...cfg }); }, 300); };
+  const canEdit = () => !!placing || isEditing();
+  const saveNow = () => { clearTimeout(saveTimer); if (onMoved) onMoved({ ...cfg }); };      // (at once: while paused the game clock holds timers back)
   const clampPos = v => Math.max(5, Math.min(100, v));
   const setSize = v => { cfg.size = Math.round(Math.max(SMIN, Math.min(SMAX, v))); resize(); save(); };
-  function currentPos() { const r = parseFloat(getComputedStyle(cv).right) || 0, b = parseFloat(getComputedStyle(cv).bottom) || 0; if (cfg.x == null || cfg.y == null) { cfg.x = clampPos(100 - r / innerWidth * 100); cfg.y = clampPos(100 - b / innerHeight * 100); } }
-  cv.addEventListener('pointerdown', e => { if (!isEditing()) return; e.preventDefault(); e.stopPropagation(); currentPos(); picked = true; drag = { x: e.clientX, y: e.clientY, x0: cfg.x, y0: cfg.y }; cv.setPointerCapture(e.pointerId); });
-  cv.addEventListener('pointermove', e => { if (!drag) return; cfg.x = clampPos(drag.x0 + (e.clientX - drag.x) / innerWidth * 100); cfg.y = clampPos(drag.y0 + (e.clientY - drag.y) / innerHeight * 100); place(); });
-  cv.addEventListener('pointerup', () => { if (!drag) return; drag = null; save(); });
+  function currentPos() { const r = parseFloat(getComputedStyle(cv).right) || 0, b = parseFloat(getComputedStyle(cv).bottom) || 0; const p = spot(); if (p.x == null || p.y == null) { p.x = clampPos(100 - r / innerWidth * 100); p.y = clampPos(100 - b / innerHeight * 100); } }
+  cv.addEventListener('pointerdown', e => { if (!canEdit()) return; e.preventDefault(); e.stopPropagation(); cv.style.transition = ''; currentPos(); picked = true; drag = { x: e.clientX, y: e.clientY, x0: spot().x, y0: spot().y }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (!drag) return; const p = spot(); p.x = clampPos(drag.x0 + (e.clientX - drag.x) / innerWidth * 100); p.y = clampPos(drag.y0 + (e.clientY - drag.y) / innerHeight * 100); place(); });
+  cv.addEventListener('pointerup', () => { if (!drag) return; drag = null; saveNow(); if (placing) { placing = null; glide(); sync(); } });
   cv.addEventListener('click', e => e.stopPropagation());
-  cv.addEventListener('wheel', e => { if (!isEditing()) return; e.preventDefault(); e.stopPropagation(); setSize(sizePct() * (e.deltaY < 0 ? 1.06 : 1 / 1.06)); }, { passive: false });
-  cv.addEventListener('dblclick', e => { if (!isEditing()) return; e.stopPropagation(); cfg.x = null; cfg.y = null; cfg.size = 100; resize(); save(); });
+  cv.addEventListener('wheel', e => { if (!canEdit()) return; e.preventDefault(); e.stopPropagation(); setSize(sizePct() * (e.deltaY < 0 ? 1.06 : 1 / 1.06)); }, { passive: false });
+  cv.addEventListener('dblclick', e => { if (!canEdit()) return; e.stopPropagation(); cfg.x = null; cfg.y = null; cfg.size = 100; resize(); save(); });
   // the green dot: drag away from the middle = bigger, towards it = smaller
   dot.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); currentPos(); const r = cv.getBoundingClientRect(); sz = { cx: r.left + r.width / 2, cy: r.top + r.height / 2, d0: Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) || 1, s0: sizePct() }; dot.setPointerCapture(e.pointerId); });
   dot.addEventListener('pointermove', e => { if (!sz) return; cfg.size = Math.round(Math.max(SMIN, Math.min(SMAX, sz.s0 * Math.hypot(e.clientX - sz.cx, e.clientY - sz.cy) / sz.d0))); resize(); });
@@ -434,9 +453,9 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle }
   dot.addEventListener('click', e => e.stopPropagation());
   window.addEventListener('pointerdown', e => { if (e.target !== cv) picked = false; }, true);
   window.addEventListener('keydown', e => {
-    if (!picked || !isEditing() || !/^Arrow(Left|Right|Up|Down)$/.test(e.key)) return;
-    e.preventDefault(); e.stopImmediatePropagation(); currentPos(); const st = e.shiftKey ? 1 : e.altKey ? 0.05 : 0.25;
-    if (e.key === 'ArrowLeft') cfg.x = clampPos(cfg.x - st); else if (e.key === 'ArrowRight') cfg.x = clampPos(cfg.x + st); else if (e.key === 'ArrowUp') cfg.y = clampPos(cfg.y - st); else cfg.y = clampPos(cfg.y + st);
+    if (!picked || !canEdit() || !/^Arrow(Left|Right|Up|Down)$/.test(e.key)) return;
+    e.preventDefault(); e.stopImmediatePropagation(); cv.style.transition = ''; currentPos(); const p = spot(); const st = e.shiftKey ? 1 : e.altKey ? 0.05 : 0.25;
+    if (e.key === 'ArrowLeft') p.x = clampPos(p.x - st); else if (e.key === 'ArrowRight') p.x = clampPos(p.x + st); else if (e.key === 'ArrowUp') p.y = clampPos(p.y - st); else p.y = clampPos(p.y + st);
     place(); save();
   }, true);
   window.addEventListener('resize', () => { if (running) resize(); });
@@ -458,6 +477,7 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle }
     event(kind, ms) { if (SHOW_LOOKS[kind]) { const now = performance.now(); event = { kind, at: now, until: now + (ms || 6000) }; joyUntil = 0; } },
     /** the destroyed globe has come together again */
     cheer() { wake(); healed = true; joyAt = performance.now(); joyUntil = joyAt + 5200; event = null; react = null; hand = null; },
+    placeCmd,
     get: () => ({ ...cfg }), stats, el: cv,
     /** for the hidden tests only: pretend to have been quiet for a while / show one gesture */
     testQuiet(ms) { busyAt = realNow() - ms; },

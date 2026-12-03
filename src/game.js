@@ -199,6 +199,7 @@ const moderator = createModerator({ api: window.api, getX: () => opts.x, onSpeak
 // the mascot (a little globe with a face) talks with the moderator's voice; only while the AI moderator is on. Settings: config.json "moderatorMascot"
 const mascot = createMascot({ isActive: () => opts.x.modOn === true, isEditing: () => editing || !!(layout && layout.isLive()),
   isIdle: () => standbyOn || likeWait || titleWait || coverKind === 'title',
+  getSituation: () => (round.doomed || (round.state === 'play' && globe && globe.monsterActive())) ? 'monster' : (standbyOn || likeWait || titleWait || coverKind === 'title') ? 'wait' : (round.state === 'over' || round.state === 'results' || coverKind === 'ending') ? 'ceremony' : '',
   getThreat: () => globe ? { kind: globe.monsterKind(), active: globe.monsterActive(), doomed: !!round.doomed } : null, onMoved: o => { try { window.api.saveConfig({ moderatorMascot: o }); window.api.ctl({ type: 'mascotMoved', o }); } catch (e) { /* only the place */ } } });
 try { window.api.loadConfig().then(c => mascot.set(c && c.moderatorMascot)).catch(() => {}); } catch (e) { /* standard settings */ }
 if (window.api && window.api.testMode) { window.__wrMod = moderator; window.__wrMascot = mascot; }
@@ -681,7 +682,12 @@ const bot = {
     }
     return (this.last = this.order[this.pos++]);
   },
-  country() {
+  lastC: null,
+  country() {      // never the same country twice in a row
+    let c = this.anyCountry(); for (let i = 0; i < 20 && c.id === this.lastC; i++) c = i < 10 ? this.anyCountry() : bigPick();
+    this.lastC = c.id; return c;
+  },
+  anyCountry() {
     const x = opts.x;
     if (x.botCountries && Math.random() < 0.6) { const l = String(x.botCountries).split(/[,;\n]/).map(s => s.trim()).filter(Boolean); if (l.length) { const c = findCountry(l[Math.floor(Math.random() * l.length)]); if (c && isBigEnough(c)) return c; } }
     const pick = () => bigPick();
@@ -1736,6 +1742,7 @@ api.onCtl(m => {
   else if (m.type === 'member') moderator.event('welcome', { name: m.name });      // someone entered the LIVE room
   else if (m.type === 'modTest') moderator.test();
   else if (m.type === 'mascot') mascot.set(m.o);
+  else if (m.type === 'mascotPlace') mascot.placeCmd(m.op, m.key);
   else if (m.type === 'show') { if (m.kind === 'city') { if (standbyOn && round.state === 'ended') { focusId = null; cityShow(m.iso); } } else if (round.state === 'play' && !round.doomed) testShow(m.kind); }      // test button in the settings window
   else if (m.type === 'endRound') endRound();
 });

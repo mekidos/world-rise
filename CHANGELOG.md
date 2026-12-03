@@ -1,5 +1,10 @@
 # CHANGELOG – World Rise
 
+## 2026-12-03 – Build 123
+
+- Bots und Demo nennen nie zweimal hintereinander dasselbe Land.
+- Reiter 1: eigene Plätze fürs Maskottchen für Siegerehrung, Wartemodus und Monsterangriff; es schwebt dorthin und zurück.
+
 ## 2026-12-03 – Android: Sprache und Verschieben
 
 - Die Handy-App spricht jetzt mit den am PC gespeicherten Aufnahmen (Länder, Begrüßungen, Bots). Ohne Aufnahme bleibt es still bzw. kommt die allgemeine Begrüßung; „Willkommen zurück“ gibt es am Handy nicht.
