@@ -6,10 +6,9 @@ const state = { running: false, done: 0, total: 0, error: '' };
 function init(helpers) { H = helpers; }
 const voiceName = () => String(H.opts().modVoice || 'Trevor').replace(/[^A-Za-z]/g, '') || 'Trevor';
 const norm = t => String(t || '').replace(/\s+/g, ' ').trim();
-const folder = () => path.join(H.dir('stimme'), 'inworld', voiceName());
-const file = t => path.join(folder(), crypto.createHash('sha1').update(norm(t)).digest('hex').slice(0, 20) + '.pcm');
+const file = (t, v = voiceName()) => path.join(H.dir('stimme'), 'inworld', v, crypto.createHash('sha1').update(norm(t).toLowerCase()).digest('hex').slice(0, 20) + '.pcm');
 const on = () => !!H && H.opts().voiceNew === true;
-function get(text) { if (!H || !norm(text)) return null; try { const b = fs.readFileSync(file(text)); return b.length ? b : null; } catch { return null; } }
+function get(text, v) { if (!H || !norm(text)) return null; try { const b = fs.readFileSync(file(text, v)); return b.length ? b : null; } catch { return null; } }
 /** the sound without the WAV header (every piece of the streamed answer carries its own) */
 function bare(buf) {
   const out = []; let at = 0;
@@ -24,11 +23,11 @@ function bare(buf) {
 }
 const pending = new Map();
 /** records one sentence (costs money once); a sentence that is already saved is never asked for again */
-function make(text) {
-  const have = get(text); if (have) return Promise.resolve({ ok: true, pcm: have, saved: true });
-  const f = file(text); if (pending.has(f)) return pending.get(f);
+function make(text, v = voiceName()) {
+  const have = get(text, v); if (have) return Promise.resolve({ ok: true, pcm: have, saved: true });
+  const f = file(text, v); if (pending.has(f)) return pending.get(f);
   const p = (async () => {
-    const r = await H.tts(norm(text), voiceName());
+    const r = await H.tts(norm(text), v);
     if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'error' };
     const pcm = bare(Buffer.from(r.audio)); if (pcm.length < 2400) return { ok: false, error: 'no audio' };
     try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.tmp', pcm); fs.renameSync(f + '.tmp', f); } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
@@ -36,16 +35,17 @@ function make(text) {
   })().finally(() => pending.delete(f));
   pending.set(f, p); return p;
 }
-function plan(texts) { const all = [...new Set(texts.map(norm).filter(Boolean))], todo = all.filter(t => !get(t)); return { all: all.length, todo: todo.length, chars: todo.reduce((n, t) => n + t.length, 0), voice: voiceName(), running: state.running, done: state.done, total: state.total, error: state.error }; }
+const unique = texts => [...new Map(texts.map(norm).filter(Boolean).map(t => [t.toLowerCase(), t])).values()];
+function plan(texts) { const all = unique(texts), todo = all.filter(t => !get(t)); return { all: all.length, todo: todo.length, chars: todo.reduce((n, t) => n + t.length, 0), voice: voiceName(), running: state.running, done: state.done, total: state.total, error: state.error }; }
 /** records everything that is still missing, one after the other; stops after three failures in a row */
 async function makeAll(texts) {
   if (state.running) return { ok: false, error: 'running' };
-  const todo = [...new Set(texts.map(norm).filter(Boolean))].filter(t => !get(t));
+  const todo = unique(texts).filter(t => !get(t));
   Object.assign(state, { running: true, done: 0, total: todo.length, error: '' });
-  let fails = 0;
+  let fails = 0; const v = voiceName();      // (the voice chosen at the start, for the whole run)
   try {
     for (const t of todo) {
-      const r = await make(t);
+      const r = await make(t, v);
       if (r.ok) { fails = 0; state.done++; } else { state.error = r.error; if (++fails >= 3 || r.error === 'nokey' || r.error === 'limit') break; }
     }
   } finally { state.running = false; }

@@ -3,6 +3,12 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-10 – Claude Code – Build 127: Behebungen aus dem Prüfbericht
+
+- Geändert: `main.js` (Overlay-Zustand beim Beenden), `src/game.js` (Begrüßung weicht im Andrang), `voice.js`/`newvoice.js` (alte Stimme als Rückfall, keine Aufnahme bei Moderator an, Groß-/Kleinschreibung, feste Stimme je Durchlauf), `tools/mobile/index.html` (Schnellwörter). Bericht: `pruefbericht/Pruefbericht_2026-12-03.md`.
+- Status: Windows 127 übernommen (buildinfo geprüft), Rückfall `dist-old`. Android-APK gebaut, aber NICHT installiert: kein Handy angeschlossen.
+- Geprüft: die Behebungen einzeln unsichtbar am PC (siehe Bericht), nicht am fertigen Paket.
+
 ## 2026-12-03 – Claude Code – Build 126: alte Ansagen in der Inworld-Stimme aus gespeicherten Aufnahmen
 
 - Neu `newvoice.js`; geändert `voice.js`, `inworld.js` (LINEAR16 auf Wunsch), `main.js`, `preload.js`, `control.html`, `moderator-ui.js`, `tools/pack-voice.js`, `tools/build-android.js`. Aufnahmen in `stimme/inworld/<Stimme>/` (nicht in Git, nicht im Paket).

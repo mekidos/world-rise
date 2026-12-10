@@ -203,6 +203,7 @@ app.on('quit', () => {
 let ovWin = null, ovPopup = null, ovPopupTimer = null, overlayFps = null, gameStatus = null, roundSince = 0, lastRoundState = '', ovStates = {};
 const appStart = Date.now();
 const OV_FULL = { w: 920, h: 34 }, OV_SMALL = { w: 130, h: 34 };      // the bar: full size, or only the lamp area (double click)
+let quitting = false;
 function ovCfg() { const c = readCfg(); return { on: !!ovWin && !ovWin.isDestroyed(), vertical: false, top: true, collapsed: !!c.overlayCollapsed }; }
 function ovPush() {
   if (!ovWin || ovWin.isDestroyed()) return;
@@ -224,7 +225,7 @@ function ovOpen() {
   ovWin.setMenuBarVisibility(false); ovWin.on('page-title-updated', e => e.preventDefault());
   ovWin.loadFile('overlay.html'); ovWin.webContents.once('did-finish-load', ovPush);
   toGame('ctl', { type: 'overlayFps', on: true });
-  ovWin.on('closed', () => { if (ovPopup && !ovPopup.isDestroyed()) ovPopup.close(); ovPopup = null; ovWin = null; overlayFps = null; toGame('ctl', { type: 'overlayFps', on: false }); writeCfg({ overlayOn: false }); ovTell(); });
+  ovWin.on('closed', () => { if (ovPopup && !ovPopup.isDestroyed()) ovPopup.close(); ovPopup = null; ovWin = null; overlayFps = null; toGame('ctl', { type: 'overlayFps', on: false }); if (!quitting) writeCfg({ overlayOn: false }); ovTell(); });      // (closing with the whole program is not "switched off")
   writeCfg({ overlayOn: true }); ovTell();
 }
 function ovClose() { if (ovWin && !ovWin.isDestroyed()) ovWin.close(); }
@@ -801,7 +802,7 @@ ipcMain.handle('voice:serverState', () => voice.serverState());
 ipcMain.handle('voice:autoStart', () => voice.autoStart());
 ipcMain.handle('voice:serverStop', () => voice.serverStop());
 ipcMain.handle('voice:pickDir', async () => { const r = await dialog.showOpenDialog(ctlWin, { title: 'Ordner des Sprachservers (VibeVoice) wählen', properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0]; });
-app.on('before-quit', () => { try { if (!process.env.WR_HIDDEN) voice.serverStopQuiet(); } catch { /* quitting */ } });      // (a server that was started from here ends with the program)
+app.on('before-quit', () => { quitting = true; try { if (!process.env.WR_HIDDEN) voice.serverStopQuiet(); } catch { /* quitting */ } });      // (a server that was started from here ends with the program)
 ipcMain.on('voice:note', (_e, t) => { try { voice.note(String(t || '')); } catch { /* optional */ } });
 ipcMain.on('perf:log', (_e, line) => {      // one line every 10 seconds from the FPS display: written to messung/spiel_<date>.log together with the graphics card values
   try {

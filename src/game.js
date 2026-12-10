@@ -658,7 +658,7 @@ function pumpVoice() {
       if (!opts.x.botsOn && v.kind in botVoiceQueues) return;
       if (opts.x.modOn === true) return;      // the AI moderator is on: the old speech output stays silent
       mascot.mood(v.kind);
-      await playPcm(v.pcm, v.rate, v.vol, v.kind === 'country' ? 'country' : v.kind === 'botCountry' ? 'botCountry' : v.kind in botVoiceQueues ? 'bot' : '');
+      await playPcm(v.pcm, v.rate, v.vol, v.kind === 'country' ? 'country' : v.kind === 'botCountry' ? 'botCountry' : v.kind in botVoiceQueues ? 'bot' : v.kind === 'greet' ? 'greet' : '');
     } finally { if (v.kind in botVoiceEnd) botVoiceEnd[v.kind] = performance.now(); voiceBusy = false; voiceNowToken = null; pumpVoice(); }
   })();
 }
@@ -1644,7 +1644,7 @@ api.onCtl(m => {
     if (m.countryToken === voiceAwait) voiceAwait = null;
     if (m.kind === 'botCountry') { const gap = botCountryGap(opts.x); if (botVoiceEnd.botCountry && performance.now() - botVoiceEnd.botCountry < gap) return; botVoiceQueues.botCountry.length = 0; botVoiceQueues.botCountry.push(m); }
     else if (m.kind in botVoiceQueues) { botVoiceQueues[m.kind].push(m); }
-    else if (m.kind === 'country') { for (let i = voiceQ.length - 1; i >= 0; i--) if (voiceQ[i].kind === 'country') voiceQ.splice(i, 1); m.at = performance.now(); voiceQ.unshift(m); if (crowded()) { stopPcm('bot'); stopPcm(''); } }
+    else if (m.kind === 'country') { for (let i = voiceQ.length - 1; i >= 0; i--) if (voiceQ[i].kind === 'country') voiceQ.splice(i, 1); m.at = performance.now(); voiceQ.unshift(m); if (crowded()) { stopPcm('bot'); stopPcm('greet'); } }
     else { voiceQ.push(m); if (voiceQ.length > 6) voiceQ.shift(); }
     pumpVoice();
   }

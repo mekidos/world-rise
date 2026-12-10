@@ -1,5 +1,9 @@
 # CHANGELOG – World Rise
 
+## Build 127 (2026-12-10)
+
+- Overlay-Fenster kommt nach dem Neustart wieder; Begrüßungen weichen im Andrang; mehrere Fehler der neuen Stimme behoben; Handy behält alle Schnellwörter.
+
 ## Build 126 (2026-12-03)
 
 - Die bisherigen Ansagen lassen sich einmal mit der Inworld-Stimme aufnehmen und danach kostenlos abspielen.

@@ -241,7 +241,7 @@
     if (edit) {
       const i = document.createElement('input'); i.value = quick.join(', '); i.placeholder = 'MON, Germany, ...';
       const ok = document.createElement('button'); ok.textContent = 'OK';
-      ok.onclick = () => { quick = i.value.split(',').map(s => s.trim()).filter(Boolean).slice(0, 14); if (!quick.length) quick = DEF; store('wr_quick', JSON.stringify(quick)); drawQuick(false); };
+      ok.onclick = () => { quick = i.value.split(',').map(s => s.trim()).filter(Boolean); if (!quick.length) quick = DEF; store('wr_quick', JSON.stringify(quick)); drawQuick(false); };
       q.append(i, ok); return;
     }
     for (const w of quick) { const b = document.createElement('button'); b.textContent = w; b.onmousedown = e => e.preventDefault(); b.onclick = () => { if (w === '\u{1F339}') $('tRose').click(); else if (/^mon$/i.test(w)) HUB.toGame({ type: 'monPct', pct: 25 }); else send(w); }; q.appendChild(b); }
