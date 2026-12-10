@@ -783,8 +783,24 @@ const inworld = require('./inworld.js');      // AI moderator (Inworld TTS): the
 inworld.init({ readCfg, writeCfg, dir: () => userDir('einstellungen') });
 const newVoice = require('./newvoice.js');      // the old sentences in the Inworld voice, recorded once
 newVoice.init({ dir: n => userDir(n), opts: () => readCfg().xopts || {}, tts: (t, v) => inworld.say(t, v, 'LINEAR16') });
-ipcMain.handle('nv:plan', () => newVoice.plan(voice.newVoiceTexts()));
-ipcMain.handle('nv:make', () => newVoice.makeAll(voice.newVoiceTexts()));
+ipcMain.handle('nv:plan', () => ({ ...newVoice.plan(voice.newVoiceTexts()), groups: voice.newVoiceGroups().map(g => { const p = newVoice.plan(g.texts); return { id: g.id, label: g.label, all: p.all, todo: p.todo, chars: p.chars }; }) }));
+ipcMain.handle('nv:make', (_e, ids) => newVoice.makeAll(voice.newVoiceTexts(Array.isArray(ids) ? ids.map(String) : undefined)));
+// the AI moderator from saved pieces: fixed pieces must be saved, names and countries are recorded once when they are needed (and saved)
+ipcMain.handle('mod:sayParts', async (_e, parts, voiceName) => {
+  try {
+    if (!Array.isArray(parts) || !parts.length || parts.length > 12) return { ok: false, error: 'parts' };
+    const v = String(voiceName || 'Trevor').replace(/[^A-Za-z]/g, '') || 'Trevor', pcms = [];
+    for (const p of parts) {
+      const t = String(p && p.t || '').slice(0, 80); if (!t) return { ok: false, error: 'parts' };
+      let b = newVoice.get(t, v);
+      if (!b) { if (!p.live) return { ok: false, error: 'missing' }; const r = await newVoice.make(t, v); if (!r.ok) return { ok: false, error: r.error || 'make' }; b = r.pcm; }
+      pcms.push(b);
+    }
+    const gap = Buffer.alloc(24000 * 2 * 0.12), pcm = Buffer.concat(pcms.flatMap((b, i) => i ? [gap, b] : [b])), h = Buffer.alloc(44);
+    h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(24000, 24); h.writeUInt32LE(48000, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
+    return { ok: true, audio: new Uint8Array(Buffer.concat([h, pcm])), saved: true };
+  } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+});
 ipcMain.handle('mod:say', (_e, text, voice) => inworld.say(text, voice));
 ipcMain.handle('mod:status', () => inworld.status());
 ipcMain.handle('mod:setKey', (_e, k) => inworld.setKey(k));

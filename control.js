@@ -12,16 +12,18 @@ const cfgReady = api.loadConfig().then(c => { cfg = c || {}; return cfg; });
 const mkTab = (id, name, cols, top) => ({ id, name, cols: cols.map(b => ({ b, w: null })), top: (top || []).map(b => ({ cols: [{ b: [b], w: null, full: true }] })), blocks: [...(top || []), ...cols.flat()] });
 const DEFAULT_TABS = [
   mkTab('__gear', '\u2699', [['gear', 'overlay']]),
-  mkTab('betrieb', 'Betrieb', [['chat', 'round'], ['layout']]),
-  mkTab('globus', 'Globus', [['sceneBands', 'borders', 'sat', 'landfx', 'hit'], ['avatar', 'texts']]),
-  mkTab('anzeigen', 'Anzeigen', [['rknew', 'duel2', 'ideas'], ['details', 'globeev']]),
-  mkTab('monster', 'Monster und Rad', [['doom', 'wheelfx', 'monbar'], ['wheelicons']]),
+  mkTab('betrieb', 'Betrieb', [['chat', 'round', 'konto'], ['waitev', 'ideas']]),
+  mkTab('bots', 'Bots', [['botmain', 'botrun', 'botgift'], ['botland', 'botvoices', 'voice_bots', 'bottest']]),
+  mkTab('stimme', 'Stimme', [['voice', 'voice_wer', 'voicerec', 'countryvoices'], ['moderator', 'voice_server', 'voice_hoertest', 'freeVoiceTest', 'voice_aufraeumen']]),
+  mkTab('ton', 'Ton', [['music', 'sounds'], ['audioout']]),
+  mkTab('globus', 'Globus', [['sceneBands', 'borders', 'sat', 'landfx', 'hit'], ['avatar', 'boomfx', 'golemelastic']]),
+  mkTab('anzeigen', 'Anzeigen', [['layout', 'rknew', 'duel2', 'texts'], ['custominfo', 'details', 'globeev']]),
+  mkTab('monster', 'Monster und Rad', [['doom', 'wheelfx', 'monbar'], ['wheelicons', 'giftmon', 'roses']]),
   mkTab('titel', 'Titel und Abschluss', [['covers']]),
-  mkTab('tonsprache', 'Ton und Sprache', [['music', 'sounds', 'audioout'], ['voice', 'voice_server', 'voice_wer', 'voice_hoertest', 'voice_bots', 'voice_aufraeumen']]),
-  mkTab('testbots', 'Test und Bots', [['test', 'showall', 'demoset'], ['bots', 'bottest']]),
-  mkTab('auswertung', 'Auswertung', [['fps', 'livestats', 'roses'], ['chatlog', 'history2']]),
+  mkTab('testdemo', 'Test und Demo', [['test', 'showall', 'demoset'], ['fps']]),
+  mkTab('auswertung', 'Auswertung', [['livestats', 'chatlog'], ['history2', 'history']]),
   mkTab('bilder', 'Bilder', [['cloudpics']], ['picedit']),
-  mkTab('new1', '1', [['freeVoiceTest', 'custominfo', 'botvoices', 'countryvoices', 'golemelastic', 'giftmon', 'konto'], ['moderator', 'history', 'waitev']])      // everything that is new is first put into the tab called "1" (there it is easy to find)
+  mkTab('new1', '1', [])      // everything that is new is first put into the tab called "1" (there it is easy to find)
 ];
 const folded = {};      // blocks the user folded up: { blockId: true }
 const HIDE = new Set((window.MOBILE && window.MOBILE.hide) || []);      // blocks that do not exist in the phone / tablet version
@@ -111,7 +113,7 @@ function normalize(saved) {
   if (!t.find(x => x.id === '__gear')) t.unshift({ id: '__gear', name: '\u2699', cols: [], top: [], back: {} });
   for (const d of DEFAULT_TABS) for (const b of d.blocks) if (!seen.has(b) && !HIDE.has(b)) {      // new blocks go to the tab where they belong by default, or the first tab
     if (b === 'freeVoiceTest' || b === 'golemelastic' || b === 'countryvoices' || b === 'botvoices' || b === 'custominfo') { const tab = t.find(q => q.name.trim() === '1') || t.find(q => q.id === 'new1') || t[0]; if (!tab.cols.length) tab.cols.push({ b: [], w: null }); tab.cols[0].b.unshift(b); seen.add(b); continue; }
-    const x = (['duel2', 'landfx', 'rknew', 'borders', 'sat', 'fps', 'giftmon', 'konto'].includes(b) && t.find(q => q.name.trim() === '1')) || (['bots', 'bottest'].includes(b) && t.find(q => /bot/i.test(q.name))) || (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (['doom', 'wheelicons'].includes(b) && t.find(q => /^doom$/i.test(q.name))) || (b === 'covers' && t.find(q => /^aussehen$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
+    const x = (['duel2', 'landfx', 'rknew', 'borders', 'sat', 'fps', 'giftmon', 'konto'].includes(b) && t.find(q => q.name.trim() === '1')) || (/^bot/.test(b) && t.find(q => /bot/i.test(q.name))) || (b === 'showall' && t.find(q => /^test$/i.test(q.name) && q.id !== 'test')) || (['doom', 'wheelicons'].includes(b) && t.find(q => /^doom$/i.test(q.name))) || (b === 'covers' && t.find(q => /^aussehen$/i.test(q.name))) || t.find(q => q.id === d.id) || t[0]; if (!x.cols.length) x.cols.push({ b: [], w: null }); x.cols[x.cols.length - 1].b.push(b); seen.add(b);
   }
   const gi = t.findIndex(x => x.id === '__gear'); if (gi > 0) t.unshift(...t.splice(gi, 1));
   t[0].name = '\u2699';
@@ -239,7 +241,7 @@ function draw() {
   if ($('gearRestore')) $('gearRestore').onclick = async () => {
     const c = await api.loadConfig(), bk = c && c.tabsLayoutBackup;
     if (!bk) { alert('Es ist keine frühere Anordnung gespeichert.'); return; }
-    if (!confirm('Die Anordnung von vor der Sortierung nach Themen wiederherstellen?')) return;
+    if (!confirm('Die Anordnung von vor der letzten Neuordnung der Tabs wiederherstellen?')) return;
     tabs = normalize(bk); heights = (bk.heights && typeof bk.heights === 'object') ? bk.heights : {}; widths = (bk.widths && typeof bk.widths === 'object') ? bk.widths : {};
     for (const id of blockEls.keys()) applySize(id); activeTab = bk.active || tabs[0].id; draw(); saveTabs();
   };
@@ -365,9 +367,14 @@ $('search').addEventListener('input', () => applySearch(true));
 tabs = normalize(null); activeTab = tabs[0].id; draw();
 cfgReady.then(c => {
   const sv = c.tabsLayout;
-  if (!sv) { if (!c.layoutThemed1) api.saveConfig({ layoutThemed1: true }); return; }
+  if (!sv) { if (!c.layoutThemed1 || !c.layoutThemed2) api.saveConfig({ layoutThemed1: true, layoutThemed2: true }); return; }
   if (!c.layoutThemed1) {      // once: the blocks are sorted by topic (the arrangement the user had is saved and can be restored with a button in the first tab)
-    api.saveConfig({ layoutThemed1: true, tabsLayoutBackup: sv });
+    api.saveConfig({ layoutThemed1: true, layoutThemed2: true, tabsLayoutBackup: sv });
+    tabs = normalize(null); heights = {}; widths = {}; for (const id of blockEls.keys()) applySize(id);
+    activeTab = tabs.find(q => q.id === 'betrieb') ? 'betrieb' : tabs[0].id; draw(); setTimeout(saveTabs, 300); return;
+  }
+  if (!c.layoutThemed2) {      // once: the new order (own tabs for the bots and for the voice); the arrangement the user had is saved and can be restored with a button in the first tab
+    api.saveConfig({ layoutThemed2: true, tabsLayoutBackup: sv });
     tabs = normalize(null); heights = {}; widths = {}; for (const id of blockEls.keys()) applySize(id);
     activeTab = tabs.find(q => q.id === 'betrieb') ? 'betrieb' : tabs[0].id; draw(); setTimeout(saveTabs, 300); return;
   }
@@ -1925,3 +1932,13 @@ if ($('cvEditT')) {
     status.textContent = result.ok ? 'Ton erneut an das Spiel gesendet.' : result.message;
   };
 }
+// ================= bot system: one switch with three positions (off / only in the LIVE / always) on top of the two old settings botsOn + botScope =================
+(() => {
+  const g = document.getElementById('botMode'); if (!g) return;
+  const f = k => document.querySelector('[data-xo="' + k + '"]'), fire = e => e.dispatchEvent(new Event('change', { bubbles: true }));
+  const HINT = { off: 'Aus: das Spiel läuft ohne Bots (keine Bot-Länder, keine Bot-Stimmen, keine Bot-Geschenke).', live: 'Nur im Live: die Bots spielen nur, solange TikTok LIVE verbunden ist.', always: 'Immer: die Bots spielen auch ohne TikTok-Verbindung (zum Ausprobieren).' };
+  const get = () => { const on = f('botsOn'), sc = f('botScope'); return !on || !on.checked ? 'off' : (sc && sc.value === 'live' ? 'live' : 'always'); };
+  const paint = () => { const m = get(); g.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); const h = document.getElementById('botModeHint'); if (h) h.textContent = HINT[m]; };
+  g.querySelectorAll('button').forEach(b => { b.onclick = () => { const m = b.dataset.m, on = f('botsOn'), sc = f('botScope'); if (!on || !sc) return; if (m !== 'off' && sc.value !== m) { sc.value = m; fire(sc); } if (on.checked !== (m !== 'off')) { on.checked = m !== 'off'; fire(on); } paint(); }; });
+  setInterval(paint, 600); paint();
+})();

@@ -474,7 +474,7 @@ async function play(ev, backlog) {
       if (voiceToken !== countryVoiceToken || focusId !== c.id || isPaused()) return;
       countryVoiceShown = true; countryVoiceId = c.id;
       if (!isPaused() && opts.x.voiceCountries === true && (!(window.api && window.api.testMode) || window.__wrVoiceTest === true)) {
-        if (!ev.isBot || botCountryShouldSpeak()) try { voiceAwait = voiceToken; Promise.resolve(window.api.voiceSay(c.name, c.id, 'country', !!ev.isBot, voiceToken, 'points', crowded())).then(ok => { if (ok === false && voiceAwait === voiceToken) voiceAwait = null; }, () => {}); } catch (e) { /* optional */ }
+        if (!ev.isBot || (opts.x.botVoice !== false && botCountryShouldSpeak())) try { voiceAwait = voiceToken; Promise.resolve(window.api.voiceSay(c.name, c.id, 'country', !!ev.isBot, voiceToken, 'points', crowded())).then(ok => { if (ok === false && voiceAwait === voiceToken) voiceAwait = null; }, () => {}); } catch (e) { /* optional */ }
       }
       { const x = opts.x, id = c.id; try {      // the extra optical actions on the country that rises (each can be switched on and off)
         if (!removedEffects.has('lfx_rim') && x.lfx_rim === true) globe.rimBlink(id);
@@ -512,7 +512,7 @@ function botCountryGap(x) { return x.voiceBotCountryMode === 'every' ? 0 : Math.
 async function handleMessage(m, real = false) {
   if (benchmark.active && !m.bot) return;
   if (m.bot && !opts.x.botsOn && !benchmark.active) return;
-  if (!benchmark.active && m.user && ((m.bot && opts.x.voiceBotThanks === true) || ((m.bot || m.demo) && (opts.x.voiceBots === true) && performance.now() - botVoicedAt > 2500))) { botVoicedAt = performance.now(); try { window.api.voiceBot(m.user, !!m.bot); } catch (e) { /* optional */ } }      // (test of the speech output with the names of the bots)
+  if (!benchmark.active && m.user && ((m.bot && opts.x.botVoice !== false && opts.x.voiceBotThanks === true) || ((m.bot || m.demo) && (opts.x.voiceBots === true) && performance.now() - botVoicedAt > 2500))) { botVoicedAt = performance.now(); try { window.api.voiceBot(m.user, !!m.bot); } catch (e) { /* optional */ } }      // (test of the speech output with the names of the bots)
   if (hist.id && m.text != null) { const e = histEv({ k: 'chat', u: String(m.user || ''), src: srcOfMsg(m), text: String(m.text).slice(0, 200) }); if (m.id) { hist.byMsg.set(m.id, e); if (hist.byMsg.size > 300) hist.byMsg.delete(hist.byMsg.keys().next().value); } }
   if (real && !m.bot) moderator.activity();
   if (real || m.boost) bot.noteReal();      // a real viewer (or the test field, or the viewer simulation) writes: the bots step back
@@ -655,7 +655,7 @@ function pumpVoice() {
     try {
       if (v.mark && v.mark.ticks) { for (let k = 0; k < v.mark.ticks; k++) { sfx('tick'); await sleep(240); } await sleep(380); }
       if (v.mark && v.mark.name) { if (opts.x.voiceBotsMark !== false) { try { hud.banner({ kind: 'event', small: 'NEW FOLLOWER (TEST)', text: v.mark.name, ms: 2600 }); } catch (e) { /* decoration */ } } api.ctl({ type: 'voiceLog', kind: 'start', name: v.mark.name }); }
-      if (!opts.x.botsOn && v.kind in botVoiceQueues) return;
+      if ((!opts.x.botsOn || opts.x.botVoice === false) && v.kind in botVoiceQueues) return;
       if (opts.x.modOn === true) return;      // the AI moderator is on: the old speech output stays silent
       mascot.mood(v.kind);
       await playPcm(v.pcm, v.rate, v.vol, v.kind === 'country' ? 'country' : v.kind === 'botCountry' ? 'botCountry' : v.kind in botVoiceQueues ? 'bot' : v.kind === 'greet' ? 'greet' : '');
@@ -1639,7 +1639,7 @@ api.onCtl(m => {
   else if (m.type === 'command') handleMessage(m);
   else if (m.type === 'voiceMark') { if (opts.x.botsOn && m.kind === 'trigger') sfx('tick'); }      // (test of the speech output: the bot has just written)
   else if (m.type === 'voice') {
-    if (!opts.x.botsOn && m.kind in botVoiceQueues) return;
+    if ((!opts.x.botsOn || opts.x.botVoice === false) && m.kind in botVoiceQueues) return;
     if ((m.kind === 'country' || m.kind === 'botCountry') && (!countryVoiceShown || focusId !== countryVoiceId || round.state !== 'play' || round.doomed || m.countryToken !== countryVoiceToken || isPaused())) return;
     if (m.countryToken === voiceAwait) voiceAwait = null;
     if (m.kind === 'botCountry') { const gap = botCountryGap(opts.x); if (botVoiceEnd.botCountry && performance.now() - botVoiceEnd.botCountry < gap) return; botVoiceQueues.botCountry.length = 0; botVoiceQueues.botCountry.push(m); }

@@ -1,5 +1,12 @@
 # CHANGELOG – World Rise
 
+## Build 128 (2026-12-10)
+
+- Die Tabs sind neu geordnet: eigener Tab „Bots“ und eigener Tab „Stimme“, dazu Betrieb, Ton, Globus, Anzeigen, Monster und Rad, Test und Demo. Deine alte Anordnung bleibt gesichert (Knopf im Zahnrad-Tab stellt sie wieder her). Der Tab „1“ ist leer für Neues.
+- Bots: Hauptschalter mit drei Stellungen (Aus / Nur im Live / Immer) und ein eigener Schalter für Bot-Stimmen; der große Bot-Block ist in vier Blöcke geteilt.
+- Neuer Block „Sätze aufnehmen“ (Tab „Stimme“): Moderator-Sätze, Ländernamen, Begrüßungen und Bot-Namen gruppenweise einmal aufnehmen. Der AI Moderator spricht gespeicherte Sätze kostenlos; bei Sätzen mit Namen wird nur der Name einmal aufgenommen.
+
+
 ## Build 127 (2026-12-10)
 
 - Overlay-Fenster kommt nach dem Neustart wieder; Begrüßungen weichen im Andrang; mehrere Fehler der neuen Stimme behoben; Handy behält alle Schnellwörter.

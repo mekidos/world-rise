@@ -219,14 +219,19 @@ function sayNew(parts, kind, countryToken, old) {      // old: says the same wit
   return true;
 }
 /** everything the old voice can say, as texts */
-function newVoiceTexts() {
-  const out = [];
-  for (const kind of ['intro', 'outro', 'cintro', 'follow']) { let rows = []; try { rows = libRead(kind).rows; } catch { rows = []; } for (const r of rows) if (r.use || r.tour) out.push(r.text); }
-  for (const c of H.countries()) out.push(c.name + '.');
-  out.push('Hi friend, great to see you!', tplB());
-  for (const [sl] of Object.entries(readChoices())) out.push(sl.replace(/_/g, ' ').replace(/\b\w/g, m => m.toUpperCase()) + '!');
-  return out;
+/** everything that can be recorded, in groups (the block "Sätze aufnehmen" shows them one by one) */
+function newVoiceGroups() {
+  const rowsOf = kinds => { const o = []; for (const kind of kinds) { let rows = []; try { rows = libRead(kind).rows; } catch { rows = []; } for (const r of rows) if (r.use || r.tour) o.push(r.text); } return o; };
+  const bots = ['Hi friend, great to see you!', tplB()]; for (const [sl] of Object.entries(readChoices())) bots.push(sl.replace(/_/g, ' ').replace(/\b\w/g, m => m.toUpperCase()) + '!');
+  return [
+    { id: 'mod', label: 'Moderator: Sätze und feste Satzteile (Englisch)', texts: require('./modlines.js').fixedTexts() },
+    { id: 'countries', label: 'Ländernamen', texts: H.countries().map(c => c.name + '.') },
+    { id: 'intro', label: 'Begrüßung: Einleitung, Schlusssatz, Folgen-Dank', texts: rowsOf(['intro', 'outro', 'follow']) },
+    { id: 'cintro', label: 'Länder-Einleitungen', texts: rowsOf(['cintro']) },
+    { id: 'bots', label: 'Bot-Namen und feste Begrüßung', texts: bots },
+  ];
 }
+function newVoiceTexts(ids) { return newVoiceGroups().filter(g => !ids || ids.includes(g.id)).flatMap(g => g.texts); }
 /** makes the variants of one bot name (clean ones only), saves them, and puts the best one (by the chosen rule) in place as the name sound */
 /** a short overview of the sound library (for the settings file that can be read from outside) */
 function summaryLib() {
@@ -753,7 +758,8 @@ module.exports = {
     if (!freeVoiceLast) return {ok:false, message:'Bitte zuerst einen Satz erzeugen.'};
     playPcm(freeVoiceLast); return {ok:true};
   },
-  newVoiceTexts() { return newVoiceTexts(); },
+  newVoiceTexts(ids) { return newVoiceTexts(ids); },
+  newVoiceGroups() { return newVoiceGroups().map(g => ({ id: g.id, label: g.label, texts: g.texts })); },
   testGreet(name) { return say(greetParts(cleanName(name, opts().voiceBlock)), 'greet'); },
   /** a country name (fixed text: the sound is made once and kept in the folder "stimme") */
   country(id, name, bot = false, countryToken, scene = 'points', short = false) {      // short: much is going on, only the name

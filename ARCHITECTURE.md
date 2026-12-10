@@ -40,6 +40,8 @@ Stand: Commit `cd18cc1`, 22.11.2026. Sicherheit der Angaben: **[gemessen]**, **[
 ## 3. Module und ihre Verantwortung (je Datei)
 | Datei | Verantwortung |
 |---|---|
+| `modlines.js` | Sätze des AI Moderators (eine Liste für Spiel und Aufnahme-Block); `split()` zerlegt sie in feste Teile, Name und Land; `fixedTexts()` liefert, was aufgenommen wird. Spielseitig `src/moderator.js` (spielt zuerst gespeicherte Teile über `mod:sayParts` in `main.js`, sonst den ganzen Satz live), Aufnahmen über `newvoice.js`. |
+| `newvoice.js` | Einmal aufgenommene Sätze der Inworld-Stimme (`stimme/inworld/<Stimme>/`); `voice.newVoiceGroups()` gruppiert sie für den Block „Sätze aufnehmen“. |
 | `main.js` | Fenster, IPC (86 `ipcMain.handle`, 11 `ipcMain.on`) [gemessen], Chat-Anbindung (`startChat`), Konfiguration (`readCfg/writeCfg`, `cfgFile`), Einstellungs-Export (`snapNow`) und Fern-Umstellung (`applyOverride`), Statistik pro Tag, Musik-/Ton-/Bilder-Verwaltung, Auswahl der Profilbilder (nur TikTok-Hosts), Statistik, Sprachmodul-Anbindung, Konto-Datei |
 | `preload.js` | `contextBridge.exposeInMainWorld('api', …)`: 96 `invoke/send` + 12 `on`-Einträge [gemessen]; `api.testMode` = `WR_MUTE` oder `WR_DATADIR` gesetzt und `WR_TESTLIKES` nicht gesetzt |
 | `safefile.js` | `readJson`/`writeJson`: atomares Schreiben (Hilfsdatei + Umbenennen), `.bak` der neuesten guten Fassung, beschädigte Datei als `.broken-<Zeit>` aufbewahren, Meldung an den Benutzer |

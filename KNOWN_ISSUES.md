@@ -83,3 +83,5 @@ Im Programmcode (`main.js`, `voice.js`, `control.js`, `voicelib.js`, `konto.js`,
 - **Build 76:** Physische Mausbewegung vom ▶-Knopf in das Rundendauer-Popup und Monitorränder sowie Reihenfolge nach echtem Neustart noch nicht am normalen Benutzerfenster geprüft.
 
 - **Golem-Effekt Build 77:** Die Formänderung wirkt auf den gesamten Globus entlang der Aufprallachse; sie bildet keine lokal begrenzte Delle ab. Die optische Abstimmung muss der Benutzer im Spiel beurteilen.
+
+- **Build 128 (10.12.2026):** Das Layout wird beim ersten Start einmalig auf die neue Tab-Ordnung gesetzt (Sicherung `tabsLayoutBackup`, Knopf im Zahnrad-Tab). Die Hinweistexte nennen 25 Bots, der Block „Bot-Namen“ zeigt 20: ungeklärt. `history` und `history2` tragen denselben Titel. Der Klang zusammengesetzter Moderator-Sätze (feste Teile plus Name, 120 ms Pause) ist ungehört; das Format der echten Inworld-LINEAR16-Antwort ist weiter unbestätigt.

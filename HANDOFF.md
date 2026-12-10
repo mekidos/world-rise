@@ -1,5 +1,34 @@
 # World Rise – Aktuelle Übergabe
 
+## 10.12.2026 · Claude Code · Build 128
+
+Windows 128 installiert, Rückfall `dist-old` = 127. Neue Tab-Ordnung (`DEFAULT_TABS` in `control.js`, einmalig `layoutThemed2`, alte Anordnung in `tabsLayoutBackup`), Bot-Tab mit Hauptschalter (`#botMode` setzt `botsOn` + `botScope`, neu `botVoice`), Block `voicerec` mit Gruppen aus `voice.newVoiceGroups()`. Moderator: `modlines.js` + IPC `mod:sayParts` (gespeicherte Teile, Name wird einmal aufgenommen; Schalter `modSaved`). APK auf dem Handy d5868a0 (Display war gesperrt, nicht angesehen), Tablet absichtlich alt. Offen: echte Inworld-Aufnahme und Hörprobe, Ansicht der neuen Tabs durch den Benutzer. Die Bot-Texte nennen „25 Bots“, die Tabelle zeigt 20: prüfen.
+
+
+## 10.12.2026 · Claude Code · Build 127
+
+Windows 127 installiert. APK wurde danach mit Build 128 auf dem Handy installiert. Offene Entscheidungen im Prüfbericht.
+
+## 03.12.2026 · Claude Code · Prüfauftrag: 8 Behebungen im Quellstand (nicht gebaut, nicht committet)
+
+Bericht: `pruefbericht/Pruefbericht_2026-12-03.md`. Installiert ist weiter Build 126 ohne diese Änderungen. Nächster Schritt nach „Bau“: Windows-Paket und APK, BUILD_LOG, Commit.
+
+## 03.12.2026 · Claude Code · Build 126 (übernommen)
+
+Windows 126 ist übernommen. Als Nächstes nimmt der Benutzer die Sätze selbst auf (Knopf im Block AI Moderator) und prüft den Klang; erst dann APK neu bauen, damit das Handy die neue Stimme bekommt. Inworld-Nutzungsbedingungen zum Speichern sind nicht geprüft.
+
+## 03.12.2026 · Claude Code · Build 125
+
+Windows 125 und APK installiert. Offen: Prüfung durch den Benutzer (Demo-Fenster, Ansagen, Rosen). Länder haben keinen Schlusssatz; der wäre eine neue Funktion.
+
+## 03.12.2026 · Claude Code · Build 124: Ansagen bei Andrang
+
+Windows 124 und APK installiert. Offen: Hörprobe auf Handy und PC durch den Benutzer; einmal beobachtete fehlende Ansage bei Andrang (nicht reproduziert).
+
+## 03.12.2026 · Claude Code · Handy: Demo und Geschenk-Auswahl
+
+Nur `tools/mobile/index.html`, APK installiert, Windows weiter Build 123. Offen: Prüfung auf dem Handy durch den Benutzer. Solange die Demo läuft, beginnt auch nach einem Rundenende im Wartezustand wieder eine Runde.
+
 Stand 03.12.2026 · Claude Code · Build 123 installiert, Android-App gleich. Maskottchen-Plätze (`cfg.places`, Reiter 1), Länder nie doppelt. Offen: Ansicht durch den Benutzer, Monster-Platz ungetestet. Rückfall `dist-old` = Build 122.
 
 Stand 03.12.2026 · Claude Code · Android-App neu installiert: Verschieben bei Pause und Sprache aus Aufnahmen (`tools/pack-voice.js`, `tools/mobile/mobile-voice.js`, Logik an `voice.js` angelehnt: bei Änderungen dort mitziehen). Am Handy geprüft: drei Ansagen abgespielt, Maskottchen und Zeitanzeige per Wischen (adb) verschoben und zurückgesetzt. Maskottchen-Position wird erst beim Weiterspielen gespeichert. Offen: Hörprobe durch den Benutzer. Die APK enthält Aufnahmen mit Namen: nicht weitergeben. Windows unverändert 122.
@@ -195,27 +224,3 @@ Stand 23.11.2026 · Codex · Build 80
 - **Sprache:** Sieben einzeln verschiebbare Blöcke; der bestehende Block Sprachbausteine behält seine Position. Dort liegen Schalter für echten Folgen-Dank und den neuen Bot-Folgen-Dank. Er verwendet gewählte gespeicherte Folgen-Dank-Töne, einmal je Bot und Programmstart. Erfolgreich einzeln neu erzeugte Varianten erhalten für die Sitzung einen lila Rahmen.
 - **Geprüft:** Syntax, Paket und installierte Buildnummer; isolierte Testkopie: sieben Sprachblöcke, Schalter, Overlay-Popup und Anzahl seiner Elemente, dazu bestehende Rose-/Rad-/MON- und Overlay-Prüfungen. Nicht praktisch geprüft: Auswahl einzelner Monster/Ereignisse, echte TikTok-Follows, hörbare Bot-Folgen-Dank-Wiedergabe und Neugenerierung mit Sprachserver. Diese Abläufe und das tatsächliche Layout bitte als nächste Schritte prüfen.
 - **Quellstand:** enthält bestehende uncommittete Änderungen. Betroffen: control.html, control.js, voice.js, voicelib.js, src/game.js, main.js, preload.js, overlay.html, overlay-monster.html, buildinfo.json. Änderungen sind nicht committed.
-## 10.12.2026 · Claude Code · Build 127
-
-Windows 127 installiert. APK liegt in `../worldrise-android/WorldRise-debug.apk`, noch nicht auf dem Handy (nicht angeschlossen): später `adb install -r`. Offene Entscheidungen im Prüfbericht.
-
-## 03.12.2026 · Claude Code · Prüfauftrag: 8 Behebungen im Quellstand (nicht gebaut, nicht committet)
-
-Bericht: `pruefbericht/Pruefbericht_2026-12-03.md`. Installiert ist weiter Build 126 ohne diese Änderungen. Nächster Schritt nach „Bau“: Windows-Paket und APK, BUILD_LOG, Commit.
-
-## 03.12.2026 · Claude Code · Build 126 (übernommen)
-
-Windows 126 ist übernommen. Als Nächstes nimmt der Benutzer die Sätze selbst auf (Knopf im Block AI Moderator) und prüft den Klang; erst dann APK neu bauen, damit das Handy die neue Stimme bekommt. Inworld-Nutzungsbedingungen zum Speichern sind nicht geprüft.
-
-## 03.12.2026 · Claude Code · Build 125
-
-Windows 125 und APK installiert. Offen: Prüfung durch den Benutzer (Demo-Fenster, Ansagen, Rosen). Länder haben keinen Schlusssatz; der wäre eine neue Funktion.
-
-## 03.12.2026 · Claude Code · Build 124: Ansagen bei Andrang
-
-Windows 124 und APK installiert. Offen: Hörprobe auf Handy und PC durch den Benutzer; einmal beobachtete fehlende Ansage bei Andrang (nicht reproduziert).
-
-## 03.12.2026 · Claude Code · Handy: Demo und Geschenk-Auswahl
-
-Nur `tools/mobile/index.html`, APK installiert, Windows weiter Build 123. Offen: Prüfung auf dem Handy durch den Benutzer. Solange die Demo läuft, beginnt auch nach einem Rundenende im Wartezustand wieder eine Runde.
-

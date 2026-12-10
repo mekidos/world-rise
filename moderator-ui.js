@@ -48,16 +48,33 @@
   refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 5000);
 })();
 
-// the old sentences in the new voice: show what is missing, record on a click (after asking, because it costs money once)
+// recording block: show the groups of sentences and what is missing, record the ticked ones on a click (after asking, because it costs money once)
 (() => {
-  const btn = document.getElementById('nvMake'), info = document.getElementById('nvInfo'); if (!btn || !window.api || !window.api.nvPlan) return;
-  const show = p => { if (!p) return; info.textContent = p.running ? 'Aufnahme läuft: ' + p.done + ' von ' + p.total : p.todo ? p.todo + ' von ' + p.all + ' Sätzen fehlen (' + p.chars + ' Zeichen, Stimme ' + p.voice + ')' + (p.error ? ' – letzter Fehler: ' + p.error : '') : 'Alle ' + p.all + ' Sätze sind aufgenommen (Stimme ' + p.voice + ')'; };
+  const btn = document.getElementById('nvMake'), info = document.getElementById('nvInfo'), box = document.getElementById('nvGroups'); if (!btn || !box || !window.api || !window.api.nvPlan) return;
+  const ticked = new Set(); let seen = false, last = null;
+  const show = p => {
+    if (!p) return; last = p;
+    if (!seen && p.groups) { seen = true; for (const g of p.groups) if (g.todo) ticked.add(g.id); }
+    if (!box.contains(document.activeElement)) {
+      box.textContent = '';
+      for (const g of p.groups || []) {
+        const row = document.createElement('label'); row.className = 'sw';
+        row.innerHTML = '<input type="checkbox"><span class="tr"><i></i></span><em></em>';
+        const cb = row.querySelector('input'); cb.checked = ticked.has(g.id); cb.onchange = () => { if (cb.checked) ticked.add(g.id); else ticked.delete(g.id); };
+        row.querySelector('em').textContent = g.label + ': ' + (g.todo ? g.todo + ' von ' + g.all + ' fehlen (' + g.chars + ' Zeichen)' : 'alle ' + g.all + ' aufgenommen');
+        box.appendChild(row);
+      }
+    }
+    info.textContent = p.running ? 'Aufnahme läuft: ' + p.done + ' von ' + p.total : (p.error ? 'Letzter Fehler: ' + p.error + ' · ' : '') + 'Stimme ' + p.voice;
+  };
   const refresh = () => window.api.nvPlan().then(show).catch(() => {});
   btn.onclick = async () => {
-    const p = await window.api.nvPlan(); if (!p || p.running) return; if (!p.todo) { show(p); return; }
-    if (!confirm(p.todo + ' Sätze (' + p.chars + ' Zeichen) einmal bei Inworld aufnehmen? Das kann Geld kosten.')) return;
+    const p = await window.api.nvPlan(); if (!p || p.running) return; show(p);
+    const g = (p.groups || []).filter(x => ticked.has(x.id) && x.todo); if (!g.length) { info.textContent = 'Nichts markiert oder alles schon aufgenommen.'; return; }
+    const n = g.reduce((t, x) => t + x.todo, 0), c = g.reduce((t, x) => t + x.chars, 0);
+    if (!confirm(n + ' Sätze (' + c + ' Zeichen) einmal bei Inworld aufnehmen? Das kann Geld kosten.')) return;
     btn.disabled = true; const t = setInterval(refresh, 1000);
-    try { await window.api.nvMake(); } finally { clearInterval(t); btn.disabled = false; refresh(); }
+    try { await window.api.nvMake(g.map(x => x.id)); } finally { clearInterval(t); btn.disabled = false; refresh(); }
   };
-  btn.addEventListener('mouseenter', refresh); setTimeout(refresh, 1500); document.addEventListener('change', e => { if (e.target && e.target.dataset && e.target.dataset.xo === 'modVoice') setTimeout(refresh, 800); });
+  btn.addEventListener('mouseenter', refresh); setTimeout(refresh, 1500); setInterval(() => { if (!document.hidden) refresh(); }, 15000); document.addEventListener('change', e => { if (e.target && e.target.dataset && e.target.dataset.xo === 'modVoice') setTimeout(refresh, 800); });
 })();

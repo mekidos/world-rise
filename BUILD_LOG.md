@@ -3,6 +3,14 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-10 – Claude Code – Build 128: neue Tab-Ordnung, Bot-Tab, Sätze aufnehmen
+
+- Neu `modlines.js` (Moderator-Sätze, Zerlegung in feste Teile / Name / Land). Geändert: `control.js` (neue `DEFAULT_TABS`, einmalige Umstellung `layoutThemed2` mit Sicherung in `tabsLayoutBackup`, Bot-Schalter mit drei Stellungen), `control.html` (Block `bots` geteilt in `botmain`, `botrun`, `botgift`, `botland`; neuer Block `voicerec`), `moderator-ui.js` (Aufnahme-Gruppen), `src/moderator.js` (gespeicherte Teile zuerst), `src/game.js` (Schalter `botVoice`), `voice.js` (`newVoiceGroups`), `main.js` (`mod:sayParts`, `nv:plan` mit Gruppen, `nv:make` mit Auswahl), `preload.js`, `tools/mobile/mobile-api.js` (Block `voicerec` auf dem Handy aus).
+- Status: Windows 128 übernommen (buildinfo und `modlines.js` im Paket geprüft), Rückfall `dist-old` = 127. APK gebaut und auf dem Handy (d5868a0) installiert; das Tablet bleibt auf Wunsch unverändert. Das Handy-Display war gesperrt: App gestartet, aber nicht angesehen.
+- Geprüft (unsichtbare, stumme Testkopie aus dem Quellordner, eigener Datenordner, Inworld-Attrappe): 13 Tabs, jeder der 58 Blöcke genau einmal; Bot-Schalter Aus/Live/Immer setzt `botsOn`/`botScope` und wird gespeichert; Gruppe „Moderator“ 50 Sätze, jeder genau einmal angefragt (LINEAR16), zweiter Lauf 0 Anfragen; `mod:sayParts` mit Namen: nur der Name neu, zweites Mal 0; fehlender fester Teil: Fehler ohne Anfrage; WAV gültig; Moderator-Begrüßung im Spiel: nur der Name angefragt, mit `modSaved` aus der ganze Satz live (MP3); Umstellung eines alten Layouts: Sicherung vorhanden; Bilder von Bot- und Stimme-Tab angesehen. Nicht am fertigen Paket getestet.
+- Nicht geprüft: echte Inworld-Antwort (Format, Klang, Kosten, Nutzungsbedingungen zum Speichern), Klang der zusammengesetzten Sätze, Handy-Oberfläche, `botVoice` im laufenden Spiel (nur Code), Länder-Gruppe in der Moderator-Wiedergabe mit echtem Land.
+
+
 ## 2026-12-10 – Claude Code – Build 127: Behebungen aus dem Prüfbericht
 
 - Geändert: `main.js` (Overlay-Zustand beim Beenden), `src/game.js` (Begrüßung weicht im Andrang), `voice.js`/`newvoice.js` (alte Stimme als Rückfall, keine Aufnahme bei Moderator an, Groß-/Kleinschreibung, feste Stimme je Durchlauf), `tools/mobile/index.html` (Schnellwörter). Bericht: `pruefbericht/Pruefbericht_2026-12-03.md`.

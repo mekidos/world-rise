@@ -676,13 +676,7 @@
       <div class="row"><span>Stimme</span><select data-xo="modVoice" style="width:auto"><option value="Trevor">Trevor (Commentator, sportlich)</option><option value="Piper">Piper (Friend, locker)</option><option value="Chloe">Chloe (Companion, warm)</option><option value="Edward">Edward (Fitness coach, motivierend)</option><option value="Theodore">Theodore (Storyteller, erzählend)</option><option value="Victor">Victor (Narrator, seriös)</option><option value="Oliver">Oliver (Language tutor, deutlich)</option><option value="Serena">Serena (Wellness guide, ruhig)</option></select><button class="sec" id="modVoiceCheck">Stimmen bei Inworld prüfen</button><span id="modVoiceMsg"></span></div>
       <div class="row"><span>Lautstärke Moderator</span><input type="range" data-xo="modVol" min="0" max="100" step="1" value="80" style="width:180px"><span class="rv"></span><span>%</span></div>
       <div class="row"><button class="sec" id="modTest">Test Moderator (3 Beispielsätze)</button><span id="modLast"></span></div>
-      <div id="nvBox" style="margin-top:8px">
-        <b>Alte Ansagen mit der neuen Stimme (einmal aufnehmen, danach kostenlos)</b>
-        <p class="hint">Dafür den AI Moderator ausschalten. Die gewählte Stimme von oben wird benutzt. Beim Aufnehmen berechnet Inworld die Zeichen einmal; ob dein Tarif das Speichern erlaubt, steht in den Nutzungsbedingungen von Inworld.</p>
-        <div class="row"><button class="sec" id="nvMake">Sätze jetzt aufnehmen</button><span id="nvInfo" class="hint"></span></div>
-        <label class="sw"><input type="checkbox" data-xo="voiceNew"><span class="tr"><i></i></span><em>Ansagen aus diesen Aufnahmen abspielen (fehlt eine Aufnahme, spricht die alte Stimme)</em></label>
-        <label class="sw"><input type="checkbox" data-xo="voiceNewAuto"><span class="tr"><i></i></span><em>Neue Zuschauernamen bei der Begrüßung automatisch einmal aufnehmen (kostet je Name wenig)</em></label>
-      </div>
+      <p class="hint" style="margin-top:8px">Sätze des Moderators und alte Ansagen mit dieser Stimme speichern: Tab „Stimme“, Block „Sätze aufnehmen“.</p>
       <div class="row" style="flex-wrap:wrap;margin-top:6px"><b style="width:100%">Maskottchen (Globus mit Gesicht, unten rechts im Spiel: mit dem AI Moderator oder, wenn der zweite Schalter an ist, mit der alten Sprachausgabe)</b>
         <label class="sw"><input type="checkbox" id="mascotOn" checked><span class="tr"><i></i></span><em>Show Moderator Mascot</em></label>
         <label class="sw"><input type="checkbox" id="mascotOld"><span class="tr"><i></i></span><em>Maskottchen spricht mit der alten Stimme (auch ohne AI Moderator, auch bei Bots, ohne Inworld-Kosten)</em></label></div>
@@ -695,6 +689,14 @@
       <div class="row"><span style="min-width:120px">Monsterangriff</span><button class="sec" data-mp="set" data-k="monster">Platz festlegen</button><button class="sec" data-mp="clear" data-k="monster">Löschen</button><span data-mpinfo="monster" class="hint">wie normal</span></div>
       <p class="row" id="modStatus"></p>
       <p class="row" id="modWarn" style="color:#ff8a5a;font-weight:600"></p>
+</div></section>
+<section class="blk " data-blk="voicerec" data-title="Sätze aufnehmen (Stimme speichern)"><div class="bb" id="nvBox">
+      <p class="hint">Jeder Satz wird <b>einmal</b> mit der Inworld-Stimme aufgenommen (Stimme: siehe Block „AI Moderator“) und danach kostenlos aus der Datei abgespielt. Bei Sätzen mit Namen oder Land werden die festen Teile aufgenommen; Länder stehen in der Gruppe „Ländernamen“, der Name eines Zuschauers wird beim ersten Mal aufgenommen (wenige Zeichen) und bleibt gespeichert. Aufgenommen wird nur nach deinem Klick. Ob dein Inworld-Tarif das Speichern erlaubt, steht in deren Nutzungsbedingungen.</p>
+      <div id="nvGroups"></div>
+      <div class="row"><button class="sec" id="nvMake">Markierte Sätze aufnehmen</button><span id="nvInfo" class="hint"></span></div>
+      <label class="sw"><input type="checkbox" data-xo="modSaved" checked><span class="tr"><i></i></span><em>AI Moderator: gespeicherte Sätze zuerst benutzen (fehlt ein fester Satzteil, wird der ganze Satz wie bisher live gesprochen)</em></label>
+      <label class="sw"><input type="checkbox" data-xo="voiceNew"><span class="tr"><i></i></span><em>Alte Ansagen (Begrüßung, Länder) aus diesen Aufnahmen abspielen, wenn der AI Moderator aus ist (fehlt eine Aufnahme, spricht die alte Stimme)</em></label>
+      <label class="sw"><input type="checkbox" data-xo="voiceNewAuto"><span class="tr"><i></i></span><em>Neue Zuschauernamen bei der alten Begrüßung automatisch einmal aufnehmen (kostet je Name wenig)</em></label>
 </div></section>
 <section class="blk " data-blk="history" data-title="Spielverlauf (letzte Spiele nachlesen)"><div class="bb hsroot">
       <p class="hint">Aufgezeichnet werden nur Spiele, in denen Geschenke gegeben wurden und die mindestens eine Minute liefen, mit Chat, Geschenken, Punkte-Buchungen und Runden, auch von Bots und Tests (markiert: echt, Bot, Test). Die Dateien liegen im Ordner „spielverlauf“ neben dem Programm (nicht im Paket) und brauchen nur wenige KB je Spiel. Dieselbe Liste steht im Reiter „1“ und im Reiter „Auswertung“.</p>
@@ -714,14 +716,18 @@
       <div data-hs="list" class="hslist"></div>
       <div data-hs="detail" class="hsdetail"></div>
 </div></section>
-<section class="blk " data-blk="bots" data-title="Bot-Spieler (virtuelle Zuschauer)"><div class="bb">
+<section class="blk " data-blk="botmain" data-title="Bot-System: Ein / Aus"><div class="bb">
       <div class="status" id="botMonitor">Bot-Monitor: aus</div>
       <p class="hint">Es gibt genau 25 verschiedene Bots mit Namen und einem von zehn kleinen Profilbildern. Sie schreiben abwechselnd in gemischter Reihenfolge ein Land (nie derselbe Bot zweimal hintereinander). Jede Eingabe gibt 10 Punkte, Bots verschenken nichts. Sie laufen im Spiel selbst, das Einstellungsfenster muss nicht offen sein.</p>
-      <label class="sw"><input type="checkbox" data-xo="botsOn"><span class="tr"><i></i></span><em>Bot-Spieler aktiv</em></label>
+      <b class="eh">Bot-System</b>
+      <div class="choice" id="botMode"><button type="button" data-m="off">Aus</button><button type="button" data-m="live">Nur im Live</button><button type="button" data-m="always">Immer</button></div>
+      <p class="hint" id="botModeHint"></p>
+      <label class="sw" style="display:none"><input type="checkbox" data-xo="botsOn"><span class="tr"><i></i></span><em>Bot-Spieler aktiv</em></label>
+      <label class="sw"><input type="checkbox" data-xo="botVoice" checked><span class="tr"><i></i></span><em>Bot-Stimmen: Begrüßung, Länderansagen und Folgen-Dank der Bots (aus = die Bots schreiben, sprechen aber nie)</em></label>
       <label class="sw"><input type="checkbox" data-xo="kontoBots"><span class="tr"><i></i></span><em>Bots auch in der Top-10-Spielerliste am Rundenende zeigen (Rückseite der großen Liste; zum Ausprobieren, im echten Live am besten aus). Dieselbe Einstellung wie im Block „Spielerkonto“</em></label>
-      <b class="eh">Wann dürfen die Bots mitspielen?</b>
       <input type="hidden" data-xo="botScope" value="always">
-      <div class="choice" data-for="botScope"><button type="button" data-v="always">Immer</button><button type="button" data-v="live">Nur im Live (TikTok verbunden)</button></div>
+      </div></section>
+<section class="blk " data-blk="botrun" data-title="Bots: Tempo und Pausen"><div class="bb">
       <b class="eh">Intensität</b>
       <input type="hidden" data-xo="botLevel" value="normal"><input type="hidden" data-xo="botSpeed" value="6">
       <div class="choice" data-for="botLevel"><button type="button" data-v="calm">Ruhig</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="lively">Lebhaft</button></div>
@@ -735,12 +741,16 @@
       <b class="eh">Ruhepausen</b>
       <label class="sw"><input type="checkbox" data-xo="botPauseOn" checked><span class="tr"><i></i></span><em>Die Bots machen Pausen: der Globus wird ganz gezeigt und kleine Ereignisse kommen (Mutterschiff mit Kühen, Raumschiff, ein Monster, das sich nur vorstellt)</em></label>
       <div class="row"><span>Schreiben</span><input type="number" data-xo="botActive" min="5" max="3600" value="40" style="width:70px"><span>Sekunden, dann Pause</span><input type="number" data-xo="botPause" min="1" max="600" value="15" style="width:70px"><span>Sekunden</span></div>
+      </div></section>
+<section class="blk " data-blk="botgift" data-title="Bots: Rosen und MON-Leiste"><div class="bb">
       <b class="eh">MON-Leiste</b>
       <label class="sw"><input type="checkbox" data-xo="botMon"><span class="tr"><i></i></span><em>Die Bots schenken auch Rosen (füllen die MON-Leiste)</em></label>
       <input type="hidden" data-xo="botMonLevel" value="mid"><input type="hidden" data-xo="botMonPct" value="10">
       <div class="choice" data-for="botMonLevel"><button type="button" data-v="soft">Sanft</button><button type="button" data-v="mid">Mittel</button><button type="button" data-v="strong">Stark</button></div>
       <label class="sw"><input type="checkbox" data-xo="botMonCapOn" checked><span class="tr"><i></i></span><em>Obergrenze: die Bots füllen die MON-Leiste nur bis zu diesem Stand (den Rest müssen echte Zuschauer schaffen, damit das Glücksrad nicht zu früh kommt)</em></label>
       <div class="row"><span>Höchstens</span><input type="number" data-xo="botMonCap" min="1" max="100" value="70" style="width:70px"><span>% der Leiste</span></div>
+      </div></section>
+<section class="blk " data-blk="botland" data-title="Bots: Länder und Wellen"><div class="bb">
       <b class="eh">Welche Länder?</b>
       <label class="sw"><input type="checkbox" data-xo="botBigOnly" checked><span class="tr"><i></i></span><em>Alle künstlichen Spieler (Bots und Demo) vergeben Punkte nur an große Länder. Kleine Länder und kleine Inseln sehen von der Kamera gezeigt nicht gut aus.</em></label>
       <div class="row"><span>Größtes zusammenhängendes Stück mindestens</span><input type="number" data-xo="botMinArea" min="1" max="100000" value="300" style="width:80px"><span>km² (Andorra ≈ 440 ist noch dabei, Aruba ≈ 150 nicht; mehrere kleine Inseln zählen als klein)</span></div>
