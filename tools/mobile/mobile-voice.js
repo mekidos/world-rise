@@ -50,8 +50,31 @@ window.mobileVoice = function ({ cfg, saveCfg, toGame }) {
     const rows = tour ? man.tour : man.intro, prefix = !short && c.name && o().voicePartCountry !== false && libOn(rows) ? weighted(rows).f : null;
     speak([prefix, c.name || c.sentence], bot ? 'botCountry' : 'country', token); return true;
   }
+  // ---- the AI moderator: saved pieces only (same file names as on the PC: sha1 of the text, lower case, first 20 characters)
+  const modHave = new Set((man && man.mod && man.mod.files) || []);
+  const norm = t => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  async function sha20(t) { const d = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(norm(t))); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 20); }
+  async function modSayParts(parts) {
+    try {
+      if (!man || !Array.isArray(parts) || !parts.length || parts.length > 12) return { ok: false, error: 'parts' };
+      const pcms = [];
+      for (const p of parts) {
+        const t = String(p && p.t || '').slice(0, 80); if (!t) return { ok: false, error: 'parts' };
+        const h = await sha20(t); if (!modHave.has(h)) return { ok: false, error: 'missing' };
+        let b = new Uint8Array(await (await fetch('voice/inworld/' + h + '.pcm')).arrayBuffer());
+        if (p.trim) { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let e = (b.length >> 1) - 1; while (e > 0 && Math.abs(v.getInt16(e * 2, true)) < 700) e--; b = b.subarray(0, Math.min(b.length, (e + 1 + 2400) * 2)); }
+        pcms.push(b);
+      }
+      const gap = 24000 * 2 * 0.12, total = pcms.reduce((s, b) => s + b.length, 0) + gap * (pcms.length - 1), out = new Uint8Array(44 + total), dv = new DataView(out.buffer);
+      const w = (o, s) => { for (let i = 0; i < s.length; i++) out[o + i] = s.charCodeAt(i); };
+      w(0, 'RIFF'); dv.setUint32(4, 36 + total, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, 24000, true); dv.setUint32(28, 48000, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, total, true);
+      let at = 44; pcms.forEach((b, i) => { if (i) at += gap; out.set(b, at); at += b.length; });
+      return { ok: true, audio: out, saved: true };
+    } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  }
   return {
     api: {
+      modSayParts,
       voiceSay: async (text, key, kind, bot, token, scene, short) => (kind === 'country' ? country(String(key || ''), !!bot, token, scene, !!short) : false),
       voiceBot: async (name, bot) => botName(name, !!bot),
       voiceHello: name => { hello(name); }

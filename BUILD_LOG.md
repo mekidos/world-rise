@@ -3,6 +3,13 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-11 – Claude Code – Handy-Version umgebaut (nur privat, mit Bots, Moderator immer an)
+
+- Anlass: Benutzer: Handy nur zum privaten Spielen mit den Bots, Bots immer an, alle Moderator-Sätze der PC-Version sollen gesprochen werden, TikTok-Reste raus. Ursache der Stille: `pack-voice.js` packte nur die alten Aufnahmen; die Inworld-Teile (`stimme/inworld/Theodore`, 599 Dateien, 55 MB) fehlten, und `api.modSayParts` gab es am Handy nicht.
+- Geändert: `tools/pack-voice.js` (kopiert alle Teile der Moderator-Stimme nach `voice/inworld/<Hash>.pcm`, Liste in `manifest.json` unter `mod`), `tools/mobile/mobile-voice.js` (`modSayParts`: Hash = sha1 des Textes in Kleinschrift, erste 20 Zeichen, wie am PC; setzt die Teile mit 0,12 s Pause zu einer WAV zusammen, `trim` schneidet die Stille ab; fehlendes Teil = `missing`), `tools/mobile/mobile-api.js` (`force()`: `modOn`, `modSaved`, `modVoice=Theodore`, `botsOn`, `botScope=always` immer gesetzt, `igOn` aus; Blöcke `giftmon` und `konto` ausgeblendet), `tools/mobile/index.html` (Nachbildung der TikTok-Oberfläche entfernt, Knopf „TikTok-Oberfläche“ versteckt und die Oberfläche fest aus).
+- Status: APK gebaut (156 MB) und auf dem Handy d5868a0 installiert. Tablet unverändert.
+- Geprüft am Handy (Fernzugriff auf die App): Einstellungen erzwungen; `modSayParts` liefert „Five!“, „Germany.“ und „Let's go!“; eine Runde mit Rundenende: Zahlen 5 bis 1, „Let's go!“ und zwei Moderator-Sätze wurden laut Protokoll abgespielt; Bildschirmfoto der Oberfläche angesehen (keine TikTok-Nachbildung mehr). Nicht geprüft: Klang, Lautstärke, Länderansagen mit Namen, Bots im längeren Spiel.
+
 ## 2026-12-11 – Claude Code – Handy-APK auf Stand Build 141
 
 - Auf Zeichen des Benutzers (Handy d5868a0 angeschlossen): `npm run sync` und `gradlew assembleDebug` (JDK 21) in `..\worldrise-android`, APK per `adb -s d5868a0 install -r` installiert (Success), App gestartet, läuft (Prozess vorhanden). Im Protokoll nur die bekannte Meldung „Error injecting safe area CSS“ des Capacitor-Starts.

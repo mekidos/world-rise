@@ -28,6 +28,9 @@
     const saveCfg = () => { try { localStorage.setItem('wr_cfg', JSON.stringify(cfg)); } catch (e) { /* full */ } };
     // first start: the mascot is shown although there is no Inworld voice on the device
     if (!cfg.moderatorMascot) cfg.moderatorMascot = { on: true, size: 100, thresh: 0.1, x: 99, y: 78, oldVoice: true };      /* above the rows of buttons */
+    // the phone version is only for playing alone with the bots: the AI moderator (saved pieces) and the bots are always on
+    const force = () => { const x = cfg.xopts = cfg.xopts || {}; Object.assign(x, { modOn: true, igOn: false, modSaved: true, modVoice: 'Theodore', botsOn: true, botScope: 'always' }); if (x.modVol == null) x.modVol = 80; };
+    force(); saveCfg();
     let lastReady = null;
     const later = fn => setTimeout(fn, 0);
     const voice = window.mobileVoice({ cfg: () => cfg, saveCfg, toGame: m => toGame(m) });
@@ -61,8 +64,8 @@
       apiFor(r, doc) {      // (hub = this object)
         const no = () => Promise.resolve(null);
         const own = {
-          loadConfig: async () => JSON.parse(JSON.stringify(cfg)),
-          saveConfig: async c => { Object.assign(cfg, c); saveCfg(); return cfg; },
+          loadConfig: async () => { force(); return JSON.parse(JSON.stringify(cfg)); },
+          saveConfig: async c => { Object.assign(cfg, c); force(); saveCfg(); return cfg; },
           startChat: async () => false, stopChat: async () => false,
           getQuality: async () => hub.quality(), reloadGame: () => hub.reloadGame(),
           musicList: async () => musicInfo(),
@@ -133,7 +136,7 @@
 
   if (isTop) { window.HUB = makeHub(); return; }
   const hub = window.parent.HUB;
-  window.MOBILE = { hide: ['livestats', 'chat', 'chatlog', 'audioout', 'overlay', 'voice', 'voice_server', 'voice_hoertest', 'voice_bots', 'voice_aufraeumen', 'voicerec', 'modlines', 'botvoices', 'countryvoices', 'history', 'history2', 'custominfo', 'freeVoiceTest'] };      // blocks that exist only in the PC version
+  window.MOBILE = { hide: ['livestats', 'chat', 'giftmon', 'konto', 'chatlog', 'audioout', 'overlay', 'voice', 'voice_server', 'voice_hoertest', 'voice_bots', 'voice_aufraeumen', 'voicerec', 'modlines', 'botvoices', 'countryvoices', 'history', 'history2', 'custominfo', 'freeVoiceTest'] };      // blocks that exist only in the PC version
   document.documentElement.classList.add('mobile');
   window.api = hub.apiFor(role, document);
 })();

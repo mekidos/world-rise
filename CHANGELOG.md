@@ -1,5 +1,9 @@
 # CHANGELOG – World Rise
 
+## Handy-Version (2026-12-11)
+
+- Die Handy-Version spricht jetzt alle Moderator-Sätze der PC-Version (Zahlen, Rad, Monster, Siegerehrung, Länder, Bots), der Moderator und die Bots sind immer an. Die Nachbildung der TikTok-Oberfläche ist entfernt, Geschenke- und Konto-Einstellungen sind ausgeblendet.
+
 ## Build 141 (2026-12-11)
 
 - Der Duellbalken ist jetzt schmaler (72 % statt 90 % der Bildbreite). Beim Verschieben der Rahmen ändert der Ziehpunkt (oder das Mausrad) beim Duellbalken nur noch die Breite.

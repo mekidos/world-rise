@@ -1,5 +1,9 @@
 # World Rise – Aktuelle Übergabe
 
+## 11.12.2026 · Claude Code · Handy-Version umgebaut
+
+APK (156 MB) auf Handy d5868a0, Tablet weiter alt. Neue Aufnahmen kommen mit `npm run sync` in `..\worldrise-android` mit (`pack-voice.js` kopiert `stimme/inworld/<modVoice>`). Offen: Hörprobe, Bots im längeren Spiel. Die APK enthält Namen: nicht weitergeben.
+
 ## 11.12.2026 · Claude Code · Handy-APK Stand Build 141
 
 Handy d5868a0 mit neuer APK aktualisiert (installiert, gestartet). Tablet weiter alt. Offen: Hörprobe/Ansicht am Handy durch den Benutzer.

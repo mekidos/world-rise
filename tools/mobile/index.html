@@ -72,19 +72,6 @@
   <iframe id="gameF" allow="autoplay"></iframe>
   <div id="drag"></div>
   <div id="tt">
-    <!-- top row: profile, join, viewers, close -->
-    <div class="pill" style="left:3.1cqw;width:53.8cqw;top:4.1%;height:4.5%">
-      <div class="av" style="width:9.8cqw;height:9.8cqw;margin-left:0.4cqw"></div>
-      <div style="margin-left:2.6cqw;line-height:1.1"><div class="t" style="font-size:4cqw">Euro90…</div><div style="font-size:3.1cqw;opacity:.9">&#9829; 190</div></div>
-      <div style="margin-left:auto;margin-right:0.8cqw;background:#fff;color:#ff7a2d;font-weight:800;font-size:3.7cqw;border-radius:99px;padding:1.6cqw 3cqw">&#129505; Beitreten</div>
-    </div>
-    <div class="pill" style="left:67cqw;width:21cqw;top:4.6%;height:3.5%;justify-content:flex-end;padding-right:3cqw;font-size:3.9cqw;font-weight:700"><span class="av" style="position:absolute;left:0.4cqw;width:6.6cqw;height:6.6cqw"></span><span class="av" style="position:absolute;left:4.4cqw;width:6.6cqw;height:6.6cqw;background:#9ab"></span>62</div>
-    <div class="abs" style="right:3.6cqw;top:4.2%;font-size:7cqw;line-height:1">&#10005;</div>
-    <!-- second row -->
-    <div class="pill" style="left:3.1cqw;width:26.5cqw;top:9.35%;height:2.9%;font-size:2.6cqw;font-weight:700;padding-left:1.6cqw">&#128293;&nbsp;Tägliche Rangliste</div>
-    <div class="pill" style="left:31cqw;width:6.4cqw;top:9.35%;height:2.9%;justify-content:center;color:#ff4d8d;font-size:3.5cqw">&#9835;</div>
-    <div class="pill" style="left:41.3cqw;width:25.5cqw;top:9.35%;height:2.9%;font-size:3.4cqw;padding:0 2.6cqw;justify-content:space-between">Galerie<span>0/9</span></div>
-    <div class="pill" style="left:68.5cqw;width:28.2cqw;top:9.35%;height:2.9%;font-size:2.8cqw;font-weight:800;padding-left:2.4cqw">LIVE FEST 2…</div>
     <!-- chat area -->
     <div id="chatBox"></div>
     <div class="cb" style="left:63.7cqw" id="tRose">&#127801;</div>
@@ -100,7 +87,7 @@
   <button id="bSet" title="Einstellungen">&#9881;</button>
   <button id="bPause" title="Pause / Weiter">&#10074;&#10074;</button>
   <button id="bDemo" title="Demo">&#9654;&#65039;</button>
-  <button id="bTT" title="TikTok-Oberfläche als Overlay ein / aus">&#128241;</button>
+  <button id="bTT" style="display:none" title="TikTok-Oberfläche als Overlay ein / aus">&#128241;</button>
   <button id="bKey" title="Als Zuschauer ins Spiel tippen">&#9000;</button>
 </div>
 <div id="giftPop"></div>
@@ -216,7 +203,7 @@
   $('gameF').addEventListener('load', () => $('gameF').contentWindow.addEventListener('pointerdown', () => $('giftPop').classList.remove('on')));
   // ---- buttons
   const tog = (id, cls, el, on) => { el.classList.toggle(cls, on); $(id).classList.toggle('on', on); };
-  let ttOn = store('wr_tt') === '1';
+  let ttOn = false;      // (no TikTok LIVE surface on the phone: it is only for playing alone with the bots)
   const setTT = on => { if (!on) $('giftPop').classList.remove('on'); ttOn = on; store('wr_tt', on ? '1' : '0'); tog('bTT', 'on', $('tt'), on); $('msgRow').classList.toggle('plain', !on); phone.classList.toggle('tt', on); };
   setTT(ttOn); $('bTT').onclick = () => setTT(!ttOn);
   // the game frame with the picture quality
