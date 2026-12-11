@@ -67,6 +67,8 @@ contextBridge.exposeInMainWorld('api', {
   voiceFreeSpeak: text => ipcRenderer.invoke('voice:freeSpeak', text),
   modSay: (text, voice) => ipcRenderer.invoke('mod:say', text, voice),
   modSayParts: (parts, voice) => ipcRenderer.invoke('mod:sayParts', parts, voice),
+  modLinesInfo: lines => ipcRenderer.invoke('mod:linesInfo', lines),
+  modPreview: (tpl, voice) => ipcRenderer.invoke('mod:preview', tpl, voice),
   modStatus: () => ipcRenderer.invoke('mod:status'),
   modSetKey: k => ipcRenderer.invoke('mod:setKey', k),
   modVoices: () => ipcRenderer.invoke('mod:voices'),

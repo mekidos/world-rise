@@ -78,3 +78,56 @@
   };
   btn.addEventListener('mouseenter', refresh); setTimeout(refresh, 1500); setInterval(() => { if (!document.hidden) refresh(); }, 15000); document.addEventListener('change', e => { if (e.target && e.target.dataset && e.target.dataset.xo === 'modVoice') setTimeout(refresh, 800); });
 })();
+
+// sentence editor of the AI moderator (tab "Sätze"): the sentences are kept in the settings field modLines; what is not changed stays standard
+(() => {
+  const list = document.getElementById('mlList'); if (!list || !window.api || !window.api.modLinesInfo) return;
+  const KINDS = [['welcome', 'Neuer Zuschauer wird begrüßt', '{name}'], ['score', 'Ein Zuschauer vergibt Punkte', '{name} und {country}'], ['lead', 'Führungswechsel', '{country}'], ['start', 'Rundenstart', 'keine Platzhalter'], ['end', 'Rundenende', 'keine Platzhalter'], ['almost', 'Ein Land gewinnt gleich', '{country}'], ['gift', 'Geschenk', '{name}'], ['bigGift', 'Großes Geschenk (ab 100 Münzen)', '{name}'], ['rose', 'Rosen', '{name}'], ['idle', 'Ruhige Phase (Einladung zum Mitspielen)', 'keine Platzhalter']];
+  const $ = id => document.getElementById(id), field = () => document.querySelector('[data-xo="modLines"]'), msg = t => { $('mlMsg').textContent = t || ''; };
+  let cur = {}, info = null, dirty = false, tm = null, audio = null;
+  const clean = () => { const o = {}; for (const [k] of KINDS) o[k] = (cur[k] || []).map(s => String(s).replace(/\s+/g, ' ').trim()).filter(Boolean); return o; };
+  const statusOf = (k, i) => { const idx = (cur[k] || []).map((s, j) => [String(s).trim(), j]).filter(x => x[0]).map(x => x[1]).indexOf(i); return idx >= 0 && info && info.kinds[k] ? info.kinds[k][idx] : null; };
+  async function load() { info = await window.api.modLinesInfo(); cur = {}; for (const [k] of KINDS) cur[k] = (info.kinds[k] || []).map(x => x.tpl); dirty = false; draw(); }
+  async function refresh() { info = await window.api.modLinesInfo(clean()); draw(true); }
+  function draw(keepFocus) {
+    const act = keepFocus && document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.at : '';
+    list.textContent = '';
+    for (const [k, label, ph] of KINDS) {
+      const box = document.createElement('div'); box.style.cssText = 'margin:10px 0;padding:8px;border:1px solid var(--line);border-radius:8px';
+      const hd = document.createElement('b'); hd.textContent = label; const sm = document.createElement('span'); sm.className = 'hint'; sm.textContent = '  (' + ph + ')'; box.append(hd, sm);
+      (cur[k] || []).forEach((tpl, i) => {
+        const st = statusOf(k, i), row = document.createElement('div'); row.className = 'row'; row.style.cssText = 'gap:6px;flex-wrap:nowrap;align-items:center';
+        const inp = document.createElement('input'); inp.type = 'text'; inp.value = tpl; inp.maxLength = 160; inp.style.cssText = 'flex:1;min-width:200px'; inp.dataset.at = k + ':' + i;
+        inp.oninput = () => { cur[k][i] = inp.value; dirty = true; clearTimeout(tm); tm = setTimeout(refresh, 500); };
+        const stt = document.createElement('span'); stt.style.cssText = 'min-width:150px;font-size:12px';
+        if (!st) stt.textContent = ''; else if (st.err) { stt.textContent = 'Fehler: ' + st.err; stt.style.color = '#ff8a5a'; } else if (!st.missing) { stt.textContent = '✔ aufgenommen'; stt.style.color = '#4fd37a'; } else { stt.textContent = st.missing + ' von ' + st.pieces.length + ' Teilen fehlen'; stt.style.color = '#ffb56b'; stt.title = 'Fehlt: ' + st.pieces.filter(p => !p.have).map(p => '„' + p.t + '“').join(', '); }
+        const play = document.createElement('button'); play.className = 'sec'; play.textContent = '▶ Anhören'; play.style.padding = '3px 8px';
+        play.onclick = async () => { const t = String(cur[k][i] || '').trim(); if (!t) return; msg('Spiele …'); const r = await window.api.modPreview(t, (document.querySelector('[data-xo="modVoice"]') || {}).value || 'Trevor'); if (!r || !r.ok) { msg(r && r.error === 'missing' ? 'Dieser Satz ist noch nicht ganz aufgenommen: erst „Fehlende Teile aufnehmen“.' : r && r.error === 'nokey' ? 'Es ist kein Inworld-Schlüssel gespeichert.' : 'Nicht möglich: ' + (r && r.error)); return; } msg(''); try { if (audio) audio.pause(); audio = new Audio(URL.createObjectURL(new Blob([new Uint8Array(Object.values(r.audio))], { type: 'audio/wav' }))); audio.volume = Math.max(0, Math.min(1, (+((document.querySelector('[data-xo="modVol"]') || {}).value) || 80) / 100)); audio.play(); } catch (e) { msg('Abspielen nicht möglich'); } };
+        const del = document.createElement('button'); del.className = 'sec'; del.textContent = '✕'; del.title = 'Satz löschen'; del.style.padding = '3px 8px'; del.disabled = (cur[k] || []).length <= 1;
+        del.onclick = () => { cur[k].splice(i, 1); dirty = true; refresh(); };
+        row.append(inp, stt, play, del); box.appendChild(row);
+      });
+      const add = document.createElement('button'); add.className = 'sec'; add.textContent = '+ Satz hinzufügen'; add.disabled = (cur[k] || []).length >= 12; add.style.marginTop = '4px';
+      add.onclick = () => { cur[k].push(''); dirty = true; draw(); const e = list.querySelector('[data-at="' + k + ':' + (cur[k].length - 1) + '"]'); if (e) e.focus(); };
+      box.appendChild(add); list.appendChild(box);
+    }
+    if (act) { const e = list.querySelector('[data-at="' + act + '"]'); if (e) { e.focus(); try { e.setSelectionRange(e.value.length, e.value.length); } catch (x) { /* optional */ } } }
+    if (info) $('mlSummary').textContent = 'Feste Teile: ' + info.all + ' · aufgenommen: ' + (info.all - info.missing) + ' · fehlen: ' + info.missing + (info.missing ? ' (' + info.chars + ' Zeichen)' : '') + (dirty ? ' · noch nicht übernommen' : '') + ' · Stimme ' + info.voice;
+  }
+  $('mlApply').onclick = async () => {
+    const o = clean(); info = await window.api.modLinesInfo(o); const bad = [];
+    for (const [k, label] of KINDS) (info.kinds[k] || []).forEach(x => { if (x.err) bad.push(label + ': „' + x.tpl.slice(0, 40) + '“ – ' + x.err); });
+    if (bad.length) { msg('Nicht übernommen. ' + bad.join(' | ')); draw(true); return; }
+    const f = field(); f.value = JSON.stringify(o); f.dispatchEvent(new Event('change', { bubbles: true })); dirty = false; msg('Übernommen. Der Moderator benutzt jetzt diese Sätze.'); setTimeout(load, 300);
+  };
+  $('mlReset').onclick = async () => { if (!confirm('Alle Moderator-Sätze wieder auf die Standardsätze setzen? Aufnahmen bleiben gespeichert.')) return; const f = field(); f.value = ''; f.dispatchEvent(new Event('change', { bubbles: true })); msg('Auf Standard zurückgesetzt.'); setTimeout(load, 300); };
+  $('mlRec').onclick = async () => {
+    if (dirty) { msg('Erst „Änderungen übernehmen“.'); return; }
+    const p = await window.api.nvPlan(); if (!p || p.running) return; const g = (p.groups || []).find(x => x.id === 'mod');
+    if (!g || !g.todo) { msg('Alles aufgenommen.'); refresh(); return; }
+    if (!confirm(g.todo + ' Satzteile (' + g.chars + ' Zeichen) einmal bei Inworld aufnehmen? Das kann Geld kosten.')) return;
+    $('mlRec').disabled = true; msg('Aufnahme läuft …'); const t = setInterval(refresh, 2000);
+    try { const r = await window.api.nvMake(['mod']); msg(r && r.ok ? 'Fertig.' : 'Nicht vollständig: ' + (r && r.error || '')); } finally { clearInterval(t); $('mlRec').disabled = false; refresh(); }
+  };
+  setTimeout(load, 1800); document.addEventListener('change', e => { if (e.target && e.target.dataset && e.target.dataset.xo === 'modVoice') setTimeout(() => { if (!dirty) load(); }, 800); });
+})();

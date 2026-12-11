@@ -698,6 +698,14 @@
       <label class="sw"><input type="checkbox" data-xo="voiceNew"><span class="tr"><i></i></span><em>Alte Ansagen (Begrüßung, Länder) aus diesen Aufnahmen abspielen, wenn der AI Moderator aus ist (fehlt eine Aufnahme, spricht die alte Stimme)</em></label>
       <label class="sw"><input type="checkbox" data-xo="voiceNewAuto"><span class="tr"><i></i></span><em>Neue Zuschauernamen bei der alten Begrüßung automatisch einmal aufnehmen (kostet je Name wenig)</em></label>
 </div></section>
+<section class="blk wide" data-blk="modlines" data-title="Moderator-Sätze: ansehen und bearbeiten"><div class="bb" id="mlBox">
+      <input type="hidden" data-xo="modLines" value="">
+      <p class="hint">Das sind die Sätze, die der AI Moderator sagt. <b>{name}</b> wird durch den Zuschauernamen ersetzt, <b>{country}</b> durch das Land (nicht bei jedem Anlass möglich, die Hinweise stehen bei den Überschriften). Ändere einen Satz, drücke „Änderungen übernehmen“ und dann „Fehlende Teile aufnehmen“: aufgenommen wird nur, was neu ist; alte Aufnahmen bleiben. Namen und Länder werden beim ersten Gebrauch einmal aufgenommen und gespeichert (wenige Zeichen). „Anhören“ spielt den Satz mit „Anna“ bzw. „Germany“ und nimmt diese beiden dafür einmal auf, falls sie fehlen; feste Teile, die noch nicht aufgenommen sind, werden dafür nicht aufgenommen.</p>
+      <div class="row"><b id="mlSummary"></b></div>
+      <div class="row" style="flex-wrap:wrap"><button class="sec" id="mlApply">Änderungen übernehmen</button><button class="sec" id="mlRec">Fehlende Teile aufnehmen</button><button class="sec" id="mlReset">Alle Sätze auf Standard zurück</button></div>
+      <p class="row" id="mlMsg" style="font-weight:600"></p>
+      <div id="mlList"></div>
+</div></section>
 <section class="blk " data-blk="history" data-title="Spielverlauf (letzte Spiele nachlesen)"><div class="bb hsroot">
       <p class="hint">Aufgezeichnet werden nur Spiele, in denen Geschenke gegeben wurden und die mindestens eine Minute liefen, mit Chat, Geschenken, Punkte-Buchungen und Runden, auch von Bots und Tests (markiert: echt, Bot, Test). Die Dateien liegen im Ordner „spielverlauf“ neben dem Programm (nicht im Paket) und brauchen nur wenige KB je Spiel. Dieselbe Liste steht im Reiter „1“ und im Reiter „Auswertung“.</p>
       <div class="row"><button class="sec" data-hs="refresh">Aktualisieren</button><button class="sec" data-hs="folder">Ordner öffnen</button><button class="sec" data-hs="kontoReset" title="Löscht alle gesammelten Punkte der Spielerkonten (Bots, Test und echte)">Spielerkonten zurücksetzen</button></div>
@@ -718,7 +726,7 @@
 </div></section>
 <section class="blk " data-blk="botmain" data-title="Bot-System: Ein / Aus"><div class="bb">
       <div class="status" id="botMonitor">Bot-Monitor: aus</div>
-      <p class="hint">Es gibt genau 25 verschiedene Bots mit Namen und einem von zehn kleinen Profilbildern. Sie schreiben abwechselnd in gemischter Reihenfolge ein Land (nie derselbe Bot zweimal hintereinander). Jede Eingabe gibt 10 Punkte, Bots verschenken nichts. Sie laufen im Spiel selbst, das Einstellungsfenster muss nicht offen sein.</p>
+      <p class="hint">Es gibt genau 20 verschiedene Bots mit Namen und einem von zehn kleinen Profilbildern. Sie schreiben abwechselnd in gemischter Reihenfolge ein Land (nie derselbe Bot zweimal hintereinander). Jede Eingabe gibt 10 Punkte, Bots verschenken nichts. Sie laufen im Spiel selbst, das Einstellungsfenster muss nicht offen sein.</p>
       <b class="eh">Bot-System</b>
       <div class="choice" id="botMode"><button type="button" data-m="off">Aus</button><button type="button" data-m="live">Nur im Live</button><button type="button" data-m="always">Immer</button></div>
       <p class="hint" id="botModeHint"></p>

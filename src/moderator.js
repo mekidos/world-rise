@@ -4,7 +4,7 @@
 // (gifts > new viewers > game events > inactivity); of each kind only the newest waits. When anything fails: silence.
 import { playMp3 } from './audio.js';      // (its sound runs through its own channel there; the mascot reads the loudness from it: modAnalyser())
 
-import { LINES, split } from '../modlines.js';      // (the sentences: one list for the game and for the recording block)
+import { effective, split } from '../modlines.js';      // (the sentences: one list for the game and for the recording block)
 const PRI = { gift: 4, bigGift: 4, rose: 4, welcome: 3, score: 2, lead: 2, start: 2, end: 2, almost: 2, idle: 1, test: 5 };
 const KEEP_MS = { gift: 20000, bigGift: 20000, rose: 20000, welcome: 15000, idle: 4000, test: 60000 };      // older than this: not worth saying any more (default 6 s)
 const GAP_MS = 3000;
@@ -15,7 +15,7 @@ export function createModerator({ api, getX, onSpeak }) {
   const welcomed = new Set(); const recent = {};      // recent: the last line of each kind (never the same twice in a row)
   const on = () => getX().modOn === true;
   const vol = () => Math.max(0, Math.min(100, Number(getX().modVol ?? 80))) / 100;
-  function pick(kind) { const l = LINES[kind]; let i = Math.floor(Math.random() * l.length); if (l.length > 1 && i === recent[kind]) i = (i + 1) % l.length; recent[kind] = i; return l[i]; }
+  function pick(kind) { const l = effective(getX().modLines)[kind]; let i = Math.floor(Math.random() * l.length); if (l.length > 1 && i === recent[kind]) i = (i + 1) % l.length; recent[kind] = i; return l[i]; }
   function fill(t, d) { return t.replace('{name}', clean(d.name) || 'friend').replace('{country}', clean(d.country) || 'that country'); }
   function clean(s) { return String(s || '').replace(/[^\p{L}\p{N} ._'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24); }      // (emoji and odd signs out: they would be read aloud strangely)
   function push(kind, text, parts) {
@@ -54,7 +54,7 @@ export function createModerator({ api, getX, onSpeak }) {
     { const tpl = pick(kind); push(kind, fill(tpl, d), split(tpl).map(p => p.t ? { t: p.t, live: false } : p.name ? { t: (clean(d.name) || 'friend') + '!', live: true } : { t: (clean(d.country) || 'that country') + '.', live: true })); }
   }
   /** test button: three example lines (also when the switch is off) */
-  function test() { for (const t of LINES.test) push('test', t, [{ t, live: false }]); }
+  function test() { for (const t of effective('').test) push('test', t, [{ t, live: false }]); }
   // inactivity: after 30..60 seconds without anything happening, one line that invites the viewers
   setInterval(() => {
     if (!on() || busy || q.length) return;

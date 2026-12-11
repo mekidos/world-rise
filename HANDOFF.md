@@ -1,5 +1,10 @@
 # World Rise – Aktuelle Übergabe
 
+## 11.12.2026 · Claude Code · Build 129
+
+Windows 129 installiert, Rückfall `dist-old` = 128. Satz-Editor: Block `modlines` im Tab „Sätze“ (`moderator-ui.js`), Daten im Einstellungsfeld `modLines` (JSON `{Anlass:[Sätze]}`, leer = Standard aus `modlines.js`), Prüfung `modlines.check`, IPC `mod:linesInfo` und `mod:preview`. Aufnahme-Gruppen jetzt `mod`, `countries`, `intro`, `cintro`, `botnames`, `botgreet`. APK gebaut, NICHT installiert (Handy nicht verbunden): später `adb -s d5868a0 install -r ../worldrise-android/WorldRise-debug.apk`; das Tablet ist absichtlich noch alt. Offen: echte Inworld-Aufnahme und Hörprobe.
+
+
 ## 10.12.2026 · Claude Code · Build 128
 
 Windows 128 installiert, Rückfall `dist-old` = 127. Neue Tab-Ordnung (`DEFAULT_TABS` in `control.js`, einmalig `layoutThemed2`, alte Anordnung in `tabsLayoutBackup`), Bot-Tab mit Hauptschalter (`#botMode` setzt `botsOn` + `botScope`, neu `botVoice`), Block `voicerec` mit Gruppen aus `voice.newVoiceGroups()`. Moderator: `modlines.js` + IPC `mod:sayParts` (gespeicherte Teile, Name wird einmal aufgenommen; Schalter `modSaved`). APK auf dem Handy d5868a0 (Display war gesperrt, nicht angesehen), Tablet absichtlich alt. Offen: echte Inworld-Aufnahme und Hörprobe, Ansicht der neuen Tabs durch den Benutzer. Die Bot-Texte nennen „25 Bots“, die Tabelle zeigt 20: prüfen.

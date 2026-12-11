@@ -15,6 +15,7 @@ const DEFAULT_TABS = [
   mkTab('betrieb', 'Betrieb', [['chat', 'round', 'konto'], ['waitev', 'ideas']]),
   mkTab('bots', 'Bots', [['botmain', 'botrun', 'botgift'], ['botland', 'botvoices', 'voice_bots', 'bottest']]),
   mkTab('stimme', 'Stimme', [['voice', 'voice_wer', 'voicerec', 'countryvoices'], ['moderator', 'voice_server', 'voice_hoertest', 'freeVoiceTest', 'voice_aufraeumen']]),
+  mkTab('saetze', 'Sätze', [['modlines']]),
   mkTab('ton', 'Ton', [['music', 'sounds'], ['audioout']]),
   mkTab('globus', 'Globus', [['sceneBands', 'borders', 'sat', 'landfx', 'hit'], ['avatar', 'boomfx', 'golemelastic']]),
   mkTab('anzeigen', 'Anzeigen', [['layout', 'rknew', 'duel2', 'texts'], ['custominfo', 'details', 'globeev']]),
@@ -379,6 +380,11 @@ cfgReady.then(c => {
     activeTab = tabs.find(q => q.id === 'betrieb') ? 'betrieb' : tabs[0].id; draw(); setTimeout(saveTabs, 300); return;
   }
   tabs = normalize(sv);
+  if (blockEls.has('modlines') && !c.saetzeTab && !tabs.some(q => q.id === 'saetze')) {      // once: the sentence editor gets a tab of its own (right behind "Stimme")
+    for (const q of tabs) for (const col of allCols(q)) col.b = col.b.filter(b => b !== 'modlines'); for (const q of tabs) dropEmptyCols(q);
+    { const at = tabs.findIndex(q => q.id === 'stimme'); tabs.splice(at >= 0 ? at + 1 : tabs.length, 0, { id: 'saetze', name: 'Sätze', cols: [{ b: ['modlines'], w: null }], top: [], back: {} }); }
+    api.saveConfig({ saetzeTab: true }); setTimeout(saveTabs, 300);
+  }
   if (!c.fpsMoved) {      // once: the FPS block belongs to the tab "Auswertung"
     const at = tabs.find(q => /^auswertung$/i.test(q.name));
     if (at && !blocksOf(at).includes('fps')) { for (const q of tabs) for (const col of allCols(q)) col.b = col.b.filter(b => b !== 'fps'); for (const q of tabs) dropEmptyCols(q); if (!at.cols.length) at.cols.push({ b: [], w: null }); at.cols[0].b.unshift('fps'); setTimeout(saveTabs, 300); }

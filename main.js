@@ -786,7 +786,7 @@ newVoice.init({ dir: n => userDir(n), opts: () => readCfg().xopts || {}, tts: (t
 ipcMain.handle('nv:plan', () => ({ ...newVoice.plan(voice.newVoiceTexts()), groups: voice.newVoiceGroups().map(g => { const p = newVoice.plan(g.texts); return { id: g.id, label: g.label, all: p.all, todo: p.todo, chars: p.chars }; }) }));
 ipcMain.handle('nv:make', (_e, ids) => newVoice.makeAll(voice.newVoiceTexts(Array.isArray(ids) ? ids.map(String) : undefined)));
 // the AI moderator from saved pieces: fixed pieces must be saved, names and countries are recorded once when they are needed (and saved)
-ipcMain.handle('mod:sayParts', async (_e, parts, voiceName) => {
+async function sayPartsOf(parts, voiceName) {
   try {
     if (!Array.isArray(parts) || !parts.length || parts.length > 12) return { ok: false, error: 'parts' };
     const v = String(voiceName || 'Trevor').replace(/[^A-Za-z]/g, '') || 'Trevor', pcms = [];
@@ -800,7 +800,16 @@ ipcMain.handle('mod:sayParts', async (_e, parts, voiceName) => {
     h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(24000, 24); h.writeUInt32LE(48000, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
     return { ok: true, audio: new Uint8Array(Buffer.concat([h, pcm])), saved: true };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+}
+ipcMain.handle('mod:sayParts', (_e, parts, voiceName) => sayPartsOf(parts, voiceName));
+// the sentence editor: which pieces of each sentence are already recorded, and a listening sample (names and countries are recorded once when needed)
+const modLinesLib = require('./modlines.js');
+ipcMain.handle('mod:linesInfo', (_e, lines) => {
+  const v = String((readCfg().xopts || {}).modVoice || 'Trevor').replace(/[^A-Za-z]/g, '') || 'Trevor', L = lines && typeof lines === 'object' ? modLinesLib.effective(lines) : modLinesLib.effective((readCfg().xopts || {}).modLines), kinds = {}, seen = new Set(); let missing = 0, chars = 0, all = 0;
+  for (const [k, list] of Object.entries(L)) kinds[k] = list.map(tpl => { const err = modLinesLib.check(k, tpl), pieces = modLinesLib.split(tpl).filter(p => p.t).map(p => { const have = !!newVoice.get(p.t, v); if (!seen.has(p.t.toLowerCase())) { seen.add(p.t.toLowerCase()); all++; if (!have) { missing++; chars += p.t.length; } } return { t: p.t, have }; }); return { tpl, err, pieces, missing: pieces.filter(p => !p.have).length }; });
+  return { voice: v, kinds, all, missing, chars };
 });
+ipcMain.handle('mod:preview', (_e, tpl, voiceName) => { const parts = modLinesLib.split(String(tpl || '')).map(p => p.t ? { t: p.t, live: false } : p.name ? { t: 'Anna!', live: true } : { t: 'Germany.', live: true }); return sayPartsOf(parts, voiceName); });
 ipcMain.handle('mod:say', (_e, text, voice) => inworld.say(text, voice));
 ipcMain.handle('mod:status', () => inworld.status());
 ipcMain.handle('mod:setKey', (_e, k) => inworld.setKey(k));

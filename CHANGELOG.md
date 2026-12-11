@@ -1,5 +1,11 @@
 # CHANGELOG – World Rise
 
+## Build 129 (2026-12-11)
+
+- Neuer Tab „Sätze“: alle Moderator-Sätze lassen sich ansehen, ändern, löschen und ergänzen. Neben jedem Satz steht, ob er aufgenommen ist; „Anhören“ spielt ihn, „Fehlende Teile aufnehmen“ nimmt nur Neues auf.
+- Der Hinweis im Bot-Tab nennt jetzt die richtige Zahl (20 Bots); im Block „Sätze aufnehmen“ sind Bot-Namen und die zwei festen Begrüßungssätze getrennt.
+
+
 ## Build 128 (2026-12-10)
 
 - Die Tabs sind neu geordnet: eigener Tab „Bots“ und eigener Tab „Stimme“, dazu Betrieb, Ton, Globus, Anzeigen, Monster und Rad, Test und Demo. Deine alte Anordnung bleibt gesichert (Knopf im Zahnrad-Tab stellt sie wieder her). Der Tab „1“ ist leer für Neues.

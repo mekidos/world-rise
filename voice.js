@@ -224,11 +224,12 @@ function newVoiceGroups() {
   const rowsOf = kinds => { const o = []; for (const kind of kinds) { let rows = []; try { rows = libRead(kind).rows; } catch { rows = []; } for (const r of rows) if (r.use || r.tour) o.push(r.text); } return o; };
   const bots = ['Hi friend, great to see you!', tplB()]; for (const [sl] of Object.entries(readChoices())) bots.push(sl.replace(/_/g, ' ').replace(/\b\w/g, m => m.toUpperCase()) + '!');
   return [
-    { id: 'mod', label: 'Moderator: Sätze und feste Satzteile (Englisch)', texts: require('./modlines.js').fixedTexts() },
+    { id: 'mod', label: 'Moderator: Sätze und feste Satzteile (Englisch)', texts: require('./modlines.js').fixedTexts(require('./modlines.js').effective(opts().modLines)) },
     { id: 'countries', label: 'Ländernamen', texts: H.countries().map(c => c.name + '.') },
     { id: 'intro', label: 'Begrüßung: Einleitung, Schlusssatz, Folgen-Dank', texts: rowsOf(['intro', 'outro', 'follow']) },
     { id: 'cintro', label: 'Länder-Einleitungen', texts: rowsOf(['cintro']) },
-    { id: 'bots', label: 'Bot-Namen und feste Begrüßung', texts: bots },
+    { id: 'botnames', label: 'Bot-Namen', texts: bots.slice(2) },
+    { id: 'botgreet', label: 'Feste Begrüßung der Bots (2 Sätze)', texts: bots.slice(0, 2) },
   ];
 }
 function newVoiceTexts(ids) { return newVoiceGroups().filter(g => !ids || ids.includes(g.id)).flatMap(g => g.texts); }

@@ -3,6 +3,14 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-11 – Claude Code – Build 129: Satz-Editor, 20 Bots, getrennte Gruppen
+
+- Geändert: `modlines.js` (`effective`, `check`, Platzhalter-Regeln), `src/moderator.js` (nimmt `modLines` aus den Einstellungen), `voice.js` (Gruppen `botnames` und `botgreet` statt `bots`, Moderator-Gruppe aus bearbeiteten Sätzen), `main.js` (`mod:linesInfo`, `mod:preview`, gemeinsame `sayPartsOf`), `preload.js`, `moderator-ui.js` (Editor), `control.html` (Block `modlines`, Hinweis „genau 20 Bots“), `control.js` (Tab „Sätze“, einmalige Umstellung `saetzeTab`), `tools/mobile/mobile-api.js` (`modlines` auf dem Handy aus).
+- Status: Windows 129 übernommen (buildinfo und `modlines.js` im Paket geprüft), Rückfall `dist-old` = 128. APK gebaut, aber NICHT installiert: das Handy war nicht mehr verbunden.
+- Geprüft (unsichtbare, stumme Testkopie aus dem Quellordner, Inworld-Attrappe): Tab „Sätze“ vorhanden; 30 Sätze, 50 feste Teile; ungültiger Platzhalter wird gemeldet und nicht gespeichert; Löschen des letzten Satzes gesperrt; Änderung gespeichert, nur die 3 neuen Teile aufgenommen; Moderator nutzt den bearbeiteten Satz (gespeichert: nur Name neu; live: neuer Satz); Anhören; Zurücksetzen; altes Layout ohne den Tab bekommt ihn einmal; Neustart ohne Doppelung. Bild des Tabs angesehen. Nicht am fertigen Paket getestet.
+- Nicht geprüft: echte Inworld-Antwort und Klang, Handy-Oberfläche.
+
+
 ## 2026-12-10 – Claude Code – Build 128: neue Tab-Ordnung, Bot-Tab, Sätze aufnehmen
 
 - Neu `modlines.js` (Moderator-Sätze, Zerlegung in feste Teile / Name / Land). Geändert: `control.js` (neue `DEFAULT_TABS`, einmalige Umstellung `layoutThemed2` mit Sicherung in `tabsLayoutBackup`, Bot-Schalter mit drei Stellungen), `control.html` (Block `bots` geteilt in `botmain`, `botrun`, `botgift`, `botland`; neuer Block `voicerec`), `moderator-ui.js` (Aufnahme-Gruppen), `src/moderator.js` (gespeicherte Teile zuerst), `src/game.js` (Schalter `botVoice`), `voice.js` (`newVoiceGroups`), `main.js` (`mod:sayParts`, `nv:plan` mit Gruppen, `nv:make` mit Auswahl), `preload.js`, `tools/mobile/mobile-api.js` (Block `voicerec` auf dem Handy aus).

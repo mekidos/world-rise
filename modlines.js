@@ -25,10 +25,31 @@ function split(tpl) {
   const rest = tpl.slice(at).trim(); if (rest) out.push({ t: rest });
   return out;
 }
+/** the sentences that are really used: the defaults, or what the user changed in the sentence editor (settings field modLines, a JSON text { kind: [sentences] }); the kind "test" is never changed */
+const MAXN = 12, MAXLEN = 160;
+function effective(json) {
+  let o = {}; try { o = typeof json === 'string' ? JSON.parse(json || '{}') : (json || {}); } catch { o = {}; }
+  const out = {};
+  for (const k of Object.keys(LINES)) { const a = k !== 'test' && o && Array.isArray(o[k]) ? o[k].map(x => String(x).replace(/\s+/g, ' ').trim().slice(0, MAXLEN)).filter(Boolean).slice(0, MAXN) : []; out[k] = a.length ? a : LINES[k].slice(); }
+  return out;
+}
+/** the place holders each kind of event can fill (the others would be read as "friend" / "that country") */
+const ALLOWED = { welcome: ['name'], score: ['name', 'country'], lead: ['country'], start: [], end: [], almost: ['country'], gift: ['name'], bigGift: ['name'], rose: ['name'], idle: [], test: [] };
+/** checks one sentence: returns an error text or '' */
+function check(kind, tpl) {
+  const t = String(tpl || '').trim(); if (!t) return 'leer';
+  if (t.length > MAXLEN) return 'zu lang (höchstens ' + MAXLEN + ' Zeichen)';
+  const used = [...t.matchAll(/\{([^}]*)\}/g)].map(m => m[1]), ok = ALLOWED[kind] || [];
+  for (const u of used) if (u !== 'name' && u !== 'country') return 'unbekannter Platzhalter {' + u + '}';
+  for (const u of used) if (!ok.includes(u)) return 'der Platzhalter {' + u + '} gibt es bei diesem Anlass nicht';
+  for (const p of split(t)) if (p.t && p.t.length > 80) return 'ein Satzteil ist länger als 80 Zeichen (Platzhalter {name} oder {country} dazwischen setzen)';
+  if (!split(t).some(p => p.t)) return 'es fehlt fester Text';
+  return '';
+}
 /** the fixed pieces of all sentences (for recording): whole sentences and the fixed pieces between the place holders */
-function fixedTexts() {
+function fixedTexts(lines = LINES) {
   const s = new Set();
-  for (const l of Object.values(LINES)) for (const tpl of l) for (const p of split(tpl)) if (p.t) s.add(p.t);
+  for (const l of Object.values(lines)) for (const tpl of l) for (const p of split(tpl)) if (p.t) s.add(p.t);
   return [...s];
 }
-module.exports = { LINES, split, fixedTexts };
+module.exports = { LINES, split, fixedTexts, effective, check, ALLOWED, MAXN, MAXLEN };
