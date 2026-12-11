@@ -1,5 +1,9 @@
 # CHANGELOG – World Rise
 
+## Build 135 (2026-12-11)
+
+- Das Maskottchen hat jetzt zum Countdown vor der neuen Runde (5 bis 1) je einen eigenen Ausdruck und beim Start ein „Let's go!“ mit Fäusten, Schrei-Mund und Stern-Augen. Das gilt, wenn der Inworld-Moderator an und nicht stumm ist.
+
 ## Build 134 (2026-12-11)
 
 - Während ein Ereignis läuft (Astronaut, UFO, Kühe, Weihnachtsmann, Außerirdische), zoomt die Kamera nicht mehr auf ein Land.

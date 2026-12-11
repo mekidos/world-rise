@@ -1,5 +1,9 @@
 # World Rise – Aktuelle Übergabe
 
+## 11.12.2026 · Claude Code · Build 135
+
+Windows 135 installiert (Spiel war geschlossen; Build 134 ist darin enthalten). Handy-APK weiter Stand 130. Neu: `assets/mascot/cd01–cd16.webp`, Mimik `cd5…cd1`/`go` in `SHOW_LOOKS` (`src/mascot.js`), Auslöser in `src/game.js` neben `moderator.count/letsGo`. Offen: Benutzer nimmt im Tab „Sätze“ die 6 Zahlen-Teile auf, Hörprobe und Ansicht im echten Spiel. Nach dem Wunsch des Benutzers kommen Maskottchen-Bildaufträge künftig immer als 4x4-Bilderblatt (siehe Gedächtnis).
+
 ## 11.12.2026 · Claude Code · Build 134
 
 Build 134 liegt in `dist-next` (das Spiel lief, Übernahme steht aus; installiert ist 133, Rückfall `dist-old` = 132). Handy-APK weiter Stand 130. Neu: `showHoldUntil` wird in `specialBegin` fest gesetzt (vorher wirkungslos), `moderator.count/letsGo` mit `COUNT` in `modlines.js`. Offen: Benutzer schließt das Spiel (dann Übernahme prüfen: `dist\WorldRise-win32-x64\resources\app.asar` → buildinfo 134), nimmt die 6 Zahlen-Teile im Tab „Sätze“ auf, Hörprobe. Außerdem wartet der Benutzer mit neuen Maskottchen-Bildern (4x4-Bilderblatt, Prompt gegeben) – Einbau erst nach „Bau“.

@@ -66,6 +66,13 @@ const SHOW_LOOKS = {
   cows: s => s % 3.2 < 1.8 ? { e: 'eyesFlat', m: 'mouthPout', rot: -6, hand: s > 3.2 ? HAND.face : null } : { e: 'eyesStunned', m: 10, fearHand: 'handCheeks', rot: 4 },      // (not amused, then stunned)
   astronaut: s => ({ e: s % 4 < 2.4 ? 'eyesSkeptic' : 'eyesSuspicious', m: 'mouthSkeptic', question: s % 5 > 3.4, rot: Math.sin(s * 0.55) * 10, sx: Math.sin(s * 0.55) * 5 }),
   invaders: s => ({ e: 'eyesSuspicious', m: s % 3 < 2 ? 'mouthSkeptic' : 'mouthHmm', fearHand: 'handShade', rot: Math.sin(s * 1.3) * 8 }),
+  // the countdown before a new round (the game calls event('cd5') ... event('cd1') with the spoken number, then event('go'))
+  cd5: s => ({ e: 'cd01', m: 'cd10', fearHand: 'cd15', rot: Math.sin(s * 18) * 1.2 }),
+  cd4: s => ({ e: 'cd04', m: 'cd10', sx: Math.sin(s * 42) * 1.3, rot: Math.sin(s * 30) }),
+  cd3: s => ({ e: 'cd06', m: 'cd11', rot: Math.sin(s * 6) * 3 }),
+  cd2: s => ({ e: 'cd07', m: 'cd10', rot: Math.sin(s * 6) * -3 }),
+  cd1: s => ({ e: 'cd03', m: 'cd10', fearHand: 'cd14', rot: Math.sin(s * 14) * 2 }),
+  go: s => s < 0.9 ? { e: 'cd05', m: 'cd09', fearHand: 'cd13', rot: Math.sin(s * 22) * 2.5 } : s < 1.8 ? { e: 'cd02', m: 'cd12', fearHand: 'cd16', rot: Math.sin(s * 9) * 3 } : { e: 'cd08', m: 'cd12', rot: Math.sin(s * 5) * 3 },
   cat: s => ({ e: 'eyesHearts', m: 'mouthJoy', hand: HAND.heart, hearts: true, rot: Math.sin(s * 3) * 5 }),
 };
 
@@ -85,6 +92,7 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle, 
     'mouthOpen', 'tongue', 'mouthYawn', 'mouthDrool', 'eyesTired', 'eyesSleep', 'shades', 'zzz', 'hatParty', 'hatSanta', 'confetti', 'crown',
     'eyesAngry', 'eyesFurious', 'eyesRage', 'eyesGlare', 'mouthTeeth', 'mouthRoar', 'mouthFrown', 'mouthHey', 'fistShake', 'fistsTwo', 'steamL', 'steamR', 'anger',
     'eyesBoredL', 'eyesBoredR', 'eyesRoll', 'eyesAsk', 'eyesBig', 'eyesCurious', 'eyesPlead', 'eyesCross', 'mouthCrooked', 'mouthSigh', 'mouthWhistle', 'mouthAsk', 'notes', 'handChin', 'handKnock', 'handsDrum', 'handLookout']) fear[n] = load(n);
+  for (let i = 1; i <= 16; i++) fear['cd' + String(i).padStart(2, '0')] = load('cd' + String(i).padStart(2, '0'));      // the countdown sheet: 01-08 eyes, 09-12 mouths, 13-16 hands
   const cv = document.createElement('canvas'); cv.id = 'mascot';
   cv.style.cssText = 'position:fixed;z-index:51;display:none;pointer-events:none;transform-origin:50% 85%;will-change:transform';
   const ctx = cv.getContext('2d');
@@ -190,7 +198,7 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle, 
     for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + s * 150, cy + 45, 34, 20, 0, 0, Math.PI * 2); ctx.fill(); }
     // eyes (anchored at the eyebrows, so they stay in place while blinking)
     const e = typeof f.eyes === 'string' ? fear[f.eyes] : img.eyes[f.eyes];
-    if (ready(e)) { const z = /^eyes(Tired|Sleep|Angry|Furious|Rage|Glare|BoredL|BoredR|Roll|Ask|Big|Curious|Plead|Cross)$/.test(f.eyes) ? 262 / e.naturalWidth : 1.8, w = e.naturalWidth * z, h = e.naturalHeight * z; ctx.drawImage(e, cx - w / 2, cy - 148, w, h); }
+    if (ready(e)) { const z = /^(eyes(Tired|Sleep|Angry|Furious|Rage|Glare|BoredL|BoredR|Roll|Ask|Big|Curious|Plead|Cross)|cd0[1-8])$/.test(f.eyes) ? 262 / e.naturalWidth : 1.8, w = e.naturalWidth * z, h = e.naturalHeight * z; ctx.drawImage(e, cx - w / 2, cy - 148, w, h); }
     if (f.eyes === 'eyesEmpty' && f.roll != null) {      // rolling eyes: the pupils run round and round inside the empty eyeballs
       const ex = (36.5 - 75) * 1.8, ey = cy - 148 + 65 * 1.8, rr = 24;
       for (const s of [ex, -ex - 1]) {
@@ -214,6 +222,7 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle, 
     else if (f.mouth === 'mouthSigh') wide(m, cx + 45, cy + 108, 220);
     else if (f.mouth === 'mouthWhistle') wide(m, cx, cy + 105, 80);
     else if (f.mouth === 'mouthAsk') wide(m, cx, cy + 108, 85);
+    else if (/^cd(09|1[0-2])$/.test(f.mouth)) wide(m, cx, cy + 100, { cd09: 210, cd10: 170, cd11: 95, cd12: 200 }[f.mouth]);
     else part(m, cx, cy + 100, 1.3, 1, f.stretch);
     if (f.notes != null) wide(fear.notes, cx + 115 + f.notes, cy + 80 - f.notes * 2, 95, f.notes / 100);
     if (f.steam != null) { for (const s of [-1, 1]) wide(fear[s < 0 ? 'steamL' : 'steamR'], cx + s * (235 + f.steam), cy - 150 - f.steam, 150 + f.steam); wide(fear.anger, cx + 135, cy - 185, 100 + f.steam * 0.5); }
@@ -240,6 +249,8 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle, 
     }
     else if (f.fearHand === 'fistsTwo') for (const side of [0, 1]) { const i = fear.fistsTwo; if (!ready(i)) continue; const w = i.naturalWidth / 2; ctx.drawImage(i, side * w, 0, w, i.naturalHeight, cx + (side ? 120 : -300), cy + 55, 180, 180 * i.naturalHeight / w); }      // (one fist on each side, the mouth stays free)
     else if (f.fearHand === 'fistShake') wide(fear.fistShake, cx + 232, cy + 55, 200, f.fist);
+    else if (f.fearHand === 'cd13') { const i = fear.cd13; if (ready(i)) for (const side of [0, 1]) { const w = i.naturalWidth / 2, dw = 150, dh = dw * i.naturalHeight / w; ctx.drawImage(i, side * w, 0, w, i.naturalHeight, cx + (side ? 105 : -255), cy + 218 - dh, dw, dh); } }      // (both fists beside the globe, so the shouting mouth stays free)
+    else if (/^cd1[3-6]$/.test(f.fearHand)) { const P = { cd13: [0, 165, 330], cd14: [225, 95, 170], cd15: [225, 110, 215], cd16: [225, 120, 225] }[f.fearHand]; wide(fear[f.fearHand], cx + P[0], cy + P[1], P[2]); }      // (the countdown hands)
     else if (f.fearHand === 'handsNervous') wide(img.hand[HAND.nervous], cx, cy + 165, 310);
     else if (f.fearHand === 'handShade') part(fear.handShade, cx - 60, cy - 150, 1.9);
     else if (f.fearHand) { if (f.fearHand === 'handCover') part(fear.handCover, cx, cy - 50, 2.0); else part(fear.handCheeks, cx, cy + 70, 2.5); }

@@ -751,7 +751,7 @@ setInterval(() => { try { bot.tick(); } catch (e) { console.error(e); } }, 250);
 
 // ---- rounds ----
 function startRound(forceLets) {
-  if (!benchmark.active) { if (round.state === 'results' || forceLets === true) moderator.letsGo(); moderator.event('start'); } round.modAlmost = false;      // (after a result screen: first "Let's go!", then the sentence about the new round)
+  if (!benchmark.active) { if (round.state === 'results' || forceLets === true) { moderator.letsGo(); if (opts.x.modOn === true && opts.x.modMute !== true) mascot.event('go', 2600); } moderator.event('start'); } round.modAlmost = false;      // (after a result screen: first "Let's go!", then the sentence about the new round)
   standbyOn = false; hud.setSpecial(false); clearTimeout(specT); if (hud) hud.rankBig(false); roseQ = 0;
   const fromResults = round.state === 'results' || forceLets === true; if (hitFx) hitFx.reloadExtras();      // (forceLets: after the wait for likes the round starts like after a result screen, with "LET'S GO")
   hud.hideTimerBox(false); round.lastRound = false;
@@ -1027,7 +1027,7 @@ async function start() {
       if (benchmark.active && now - benchmark.resultAt >= 1000) { benchmark.resultAt = 0; startRound(); return; }
       if (!round.lastRound) hud.setNext(left);
       const sec = Math.ceil(left);      // the last five seconds are counted down in huge numbers
-      if (!round.lastRound && sec <= 5 && sec >= 1 && sec !== round.lastTick) { round.lastTick = sec; hud.bigNumber(sec); sfx('tick'); if (!benchmark.active) moderator.count(sec); }
+      if (!round.lastRound && sec <= 5 && sec >= 1 && sec !== round.lastTick) { round.lastTick = sec; hud.bigNumber(sec); sfx('tick'); if (!benchmark.active) { moderator.count(sec); if (opts.x.modOn === true && opts.x.modMute !== true) mascot.event('cd' + sec, 1100); } }
       if (left <= 0) { if (!benchmark.active && shouldEnd()) endGame(); else startRound(); }
     }
     if (round.double && round.state !== 'play' && !editing) { round.double = false; hud.setDouble(false); }      // (the sign only belongs to a running round)

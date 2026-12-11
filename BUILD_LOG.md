@@ -3,6 +3,13 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-11 – Claude Code – Build 135: Maskottchen-Mimik für Countdown und „Let's go!“
+
+- Anlass: Der Benutzer lieferte ein 4x4-Bilderblatt (Augen, Münder, Hände) für den Countdown. Das Blatt war schon transparent.
+- Geändert: `assets/mascot/cd01.webp` bis `cd16.webp` (aus dem Blatt zugeschnitten, ca. 290 KB; 01–08 Augen, 09–12 Münder, 13–16 Hände), `src/mascot.js` (Teile laden, Zeichnung der Münder und Hände, `SHOW_LOOKS` `cd5` bis `cd1` und `go`; die Fäuste beim „Go“ erscheinen links und rechts neben dem Globus), `src/game.js` (`mascot.event('cd'+sec)` bei jeder Zahl, `mascot.event('go')` beim Start; nur wenn der Inworld-Moderator an und nicht stumm ist).
+- Status: Windows 135 am gewohnten Pfad installiert (buildinfo geprüft, Spiel war geschlossen), Rückfall `dist-old` = 134 (inzwischen = 133 durch die Rotation; siehe Ordner). Handy-APK unverändert (Stand 130).
+- Geprüft (unsichtbare, stumme Testkopie): Bilder des Maskottchens während des Countdowns aufgenommen und angesehen: Zahlen 5 bis 1 mit eigener Mimik, beim Start Stern-Augen, Schrei-Mund und Fäuste. Nicht geprüft: im echten Spiel zusammen mit der Stimme, Zeitgefühl.
+
 ## 2026-12-11 – Claude Code – Build 134: Zoom-Sperre bei Ereignissen, gesprochener Countdown, „Let's go!“
 
 - Anlass: Benutzer: Das Spiel zoomte auf ein Land, während der Astronaut noch flog; der Moderator soll den Countdown 5 bis 1 auf Englisch mitzählen und beim Start „Let's go!“ vor dem Rundensatz sagen.
