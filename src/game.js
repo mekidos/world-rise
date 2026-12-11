@@ -676,7 +676,7 @@ const KIND_PICS = { astronaut: ['astronaut'], cat: ['cat_head', 'cat_paw'], inva
 function picSoundsFor(pics) { const no = round.no; for (const p of pics || []) for (const e of picSnd[p] || []) setTimeout(() => { if (round.no === no && round.state !== 'results') sfx(e.key, 1); }, Math.max(0, +e.delay || 0) * 1000); }
 { const x = new XMLHttpRequest(); x.open('GET', 'buildinfo.json'); x.responseType = 'json';      // the version number stands in the corner for the first seconds after the start only (the picture goes to the viewers)
   x.onload = () => { const b = x.response; if (!b) return; const e = document.createElement('div'); e.textContent = 'Version ' + b.build + '  ' + b.time; e.style.cssText = 'position:fixed;left:1vw;bottom:0.8vw;z-index:99;font:700 2.4vw "Segoe UI",sans-serif;color:#fff;background:#000a;padding:0.3vw 1.2vw;border-radius:1vw;pointer-events:none;transition:opacity 1.5s'; document.body.appendChild(e); setTimeout(() => { e.style.opacity = '0'; }, 8000); setTimeout(() => e.remove(), 10000); }; x.send(); }
-if (window.api && window.api.testMode) window.__wr = { modSpeaking: () => modSpeaking(), waitReset: () => { waitEv.next = 0; }, testTour: () => idleTour(), testCountryMode: () => ({ allowed: botCountryShouldSpeak(), gap: botCountryGap(opts.x) }), testMonHint: on => hud.monHint(on ? [{gift:'🐕',emoji:'👾'}] : null), testCountryVoice: () => ({ token: countryVoiceToken, shown: countryVoiceShown, id: countryVoiceId, voiceBusy }), testTourInfo: () => ({ busy, touring, queued: queue.length, focusId, tourScoreId }), waitDbg: () => ({ standbyOn, coverKind, kinds: waitKinds(), fly: globe.isFlying(), mon: globe.monsterActive(), paused: isPaused(), likeWait, titleWait, editing, warmMode, state: round.state, opt: opts.x.waitEvents, last: waitEv.last, next: Math.round(waitEv.next - performance.now()) }), standby: () => standby(), kontoAdd: (u, n, p) => kontoAdd(u, n, p), stats: () => globe.stats(), doom: k => doom(k), frostTest: fire => { window.__frostCues = []; return globe.monster('frost', fire ? 'fire' : 'charge', n => { window.__frostCues.push(n); sfx(n); }); }, timeUp: () => timeUp(), round, acct, queue: () => queue.length, focus: () => focusId, summon: k => summonMonster(k, null), handleMessage, scores: () => scores, bonus: () => duelBonus };      // (only in test copies: lets the tests feed the game)
+if (window.api && window.api.testMode) window.__wr = { st: () => round.state + (round.doomed ? '+doomed' : '') + (isPaused() ? '+paused' : ''), focus: () => focusId, holdLeft: () => showHoldUntil - performance.now(), modSpeaking: () => modSpeaking(), waitReset: () => { waitEv.next = 0; }, testTour: () => idleTour(), testCountryMode: () => ({ allowed: botCountryShouldSpeak(), gap: botCountryGap(opts.x) }), testMonHint: on => hud.monHint(on ? [{gift:'🐕',emoji:'👾'}] : null), testCountryVoice: () => ({ token: countryVoiceToken, shown: countryVoiceShown, id: countryVoiceId, voiceBusy }), testTourInfo: () => ({ busy, touring, queued: queue.length, focusId, tourScoreId }), waitDbg: () => ({ standbyOn, coverKind, kinds: waitKinds(), fly: globe.isFlying(), mon: globe.monsterActive(), paused: isPaused(), likeWait, titleWait, editing, warmMode, state: round.state, opt: opts.x.waitEvents, last: waitEv.last, next: Math.round(waitEv.next - performance.now()) }), standby: () => standby(), kontoAdd: (u, n, p) => kontoAdd(u, n, p), stats: () => globe.stats(), doom: k => doom(k), frostTest: fire => { window.__frostCues = []; return globe.monster('frost', fire ? 'fire' : 'charge', n => { window.__frostCues.push(n); sfx(n); }); }, timeUp: () => timeUp(), round, acct, queue: () => queue.length, focus: () => focusId, summon: k => summonMonster(k, null), handleMessage, scores: () => scores, bonus: () => duelBonus };      // (only in test copies: lets the tests feed the game)
 let duelBonus = null, duelBonusCool = 0;      // the comeback bonus of the duel: { id, until }
 setInterval(() => { if (duelBonus && performance.now() > duelBonus.until) { duelBonus = null; rankDirty = true; } else if (duelBonus) rankDirty = true; }, 1000);
 const BOT_STATES = { aus: 'aus', write: 'schreiben', pause: 'Pause (kleine Ereignisse)', quiet: 'still: echte Zuschauer schreiben', brake: 'Bremse: Länder warten auf ihre Anzeige', low: 'still: genug Länder werden genannt', wait: 'Spiel wartet / Rundenstart', scope: 'aus: nicht im gewählten Einsatz (Live / Test)' };
@@ -751,7 +751,7 @@ setInterval(() => { try { bot.tick(); } catch (e) { console.error(e); } }, 250);
 
 // ---- rounds ----
 function startRound(forceLets) {
-  if (!benchmark.active) moderator.event('start'); round.modAlmost = false;
+  if (!benchmark.active) { if (round.state === 'results' || forceLets === true) moderator.letsGo(); moderator.event('start'); } round.modAlmost = false;      // (after a result screen: first "Let's go!", then the sentence about the new round)
   standbyOn = false; hud.setSpecial(false); clearTimeout(specT); if (hud) hud.rankBig(false); roseQ = 0;
   const fromResults = round.state === 'results' || forceLets === true; if (hitFx) hitFx.reloadExtras();      // (forceLets: after the wait for likes the round starts like after a result screen, with "LET'S GO")
   hud.hideTimerBox(false); round.lastRound = false;
@@ -1020,14 +1020,14 @@ async function start() {
       if (!round.modAlmost && left <= 20 && left > 4 && round.leader && !round.doomed && !benchmark.active) { round.modAlmost = true; const ls = scores.get(round.leader); if (ls) moderator.event('almost', { country: ls.c.name }); }      // the last 20 seconds: the leader is about to win
       if (left <= 0) timeUp();
       else if (focusId && !busy && !touring && now - lastActive > 6000) { focusId = null; globe.focus(null); globe.overview(); round.showAt = now + 3200; idleRef = now; }
-      else if (!focusId && !touring && !busy && !queue.length && !round.doomed && !editing && !warmMode && scores.size && left > 8 && now - Math.max(lastActive, idleRef, round.endsAt - round.durationSec * 1000) > 10000) idleTour();      // nobody types for 10 seconds: the camera visits the countries of the ranking
+      else if (!focusId && !touring && !busy && !queue.length && now >= showHoldUntil && !round.doomed && !editing && !warmMode && scores.size && left > 8 && now - Math.max(lastActive, idleRef, round.endsAt - round.durationSec * 1000) > 10000) idleTour();      // nobody types for 10 seconds: the camera visits the countries of the ranking
     } else if (round.state === 'results') {
       const left = benchmark.active ? Math.min(1, (round.resultsUntil - now) / 1000) : (round.resultsUntil - now) / 1000;
       if (benchmark.active && !benchmark.resultAt) benchmark.resultAt = now;
       if (benchmark.active && now - benchmark.resultAt >= 1000) { benchmark.resultAt = 0; startRound(); return; }
       if (!round.lastRound) hud.setNext(left);
       const sec = Math.ceil(left);      // the last five seconds are counted down in huge numbers
-      if (!round.lastRound && sec <= 5 && sec >= 1 && sec !== round.lastTick) { round.lastTick = sec; hud.bigNumber(sec); sfx('tick'); }
+      if (!round.lastRound && sec <= 5 && sec >= 1 && sec !== round.lastTick) { round.lastTick = sec; hud.bigNumber(sec); sfx('tick'); if (!benchmark.active) moderator.count(sec); }
       if (left <= 0) { if (!benchmark.active && shouldEnd()) endGame(); else startRound(); }
     }
     if (round.double && round.state !== 'play' && !editing) { round.double = false; hud.setDouble(false); }      // (the sign only belongs to a running round)
@@ -1296,7 +1296,7 @@ function specialBegin(kind) {
   const ms = kind === 'santa' ? Math.round((window.innerWidth + 450) / 235 * 1000) + 300 : (SHOWS[kind] || 6000);      // (the sleigh flies 235 px per second: gone after that time)
   hud.setSpecial(true); clearTimeout(specT);
   specT = setTimeout(() => { hud.setSpecial(false); if (kind === 'santa') stopSfx('santasnd', 0.3); if (kind === 'ufo' || kind === 'cows') { stopSfx('ufofly', 0.3); stopSfx('cowsnd', 0.3); } }, ms);
-  showHoldUntil = Math.min(showHoldUntil, performance.now() + ms + 400);
+  showHoldUntil = performance.now() + ms + 400;      // (a plain min() with the start value 0 never held anything: the camera zoomed to a country while the astronaut was still flying)
 }
 /** wait mode: the camera flies to a country, a card shows the capital, the flag and the number of people, then back to the whole globe (no points, nothing scores) */
 let cityBag = [], capPics = new Set();      // capPics: the countries (ISO2) that have a picture of their capital in assets/capitals (list.json); it is loaded only for its card and given back with it

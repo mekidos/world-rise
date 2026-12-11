@@ -1,5 +1,11 @@
 # CHANGELOG – World Rise
 
+## Build 134 (2026-12-11)
+
+- Während ein Ereignis läuft (Astronaut, UFO, Kühe, Weihnachtsmann, Außerirdische), zoomt die Kamera nicht mehr auf ein Land.
+- Der Moderator zählt den Countdown vor der neuen Runde auf Englisch mit (Five bis One) und ruft beim Start „Let's go!“, danach folgt der Satz zur neuen Runde.
+- Im Tab „Sätze“ „Fehlende Teile aufnehmen“ drücken (6 neue kurze Teile).
+
 ## Build 133 (2026-12-11)
 
 - Siegerehrung: Der Moderator sagt auf Englisch das Siegerland und seine Hauptstadt an (5 Varianten; ohne Hauptstadt 5 weitere).

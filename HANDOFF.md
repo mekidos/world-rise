@@ -1,5 +1,9 @@
 # World Rise – Aktuelle Übergabe
 
+## 11.12.2026 · Claude Code · Build 134
+
+Build 134 liegt in `dist-next` (das Spiel lief, Übernahme steht aus; installiert ist 133, Rückfall `dist-old` = 132). Handy-APK weiter Stand 130. Neu: `showHoldUntil` wird in `specialBegin` fest gesetzt (vorher wirkungslos), `moderator.count/letsGo` mit `COUNT` in `modlines.js`. Offen: Benutzer schließt das Spiel (dann Übernahme prüfen: `dist\WorldRise-win32-x64\resources\app.asar` → buildinfo 134), nimmt die 6 Zahlen-Teile im Tab „Sätze“ auf, Hörprobe. Außerdem wartet der Benutzer mit neuen Maskottchen-Bildern (4x4-Bilderblatt, Prompt gegeben) – Einbau erst nach „Bau“.
+
 ## 11.12.2026 · Claude Code · Build 133
 
 Windows 133 installiert, Rückfall `dist-old` = 132; Handy-APK weiter Stand 130. Neu: `winner_cap`/`winner` in `modlines.js` (Auslöser in `endRound`, ersetzt dort `end` wenn es einen Sieger gibt), Aufnahmegruppe `capitals`, `voiceStale`/`voiceDropped` (Diagnose), Maskottchen-Auftritt nur bei `focusId == null` (Weihnachtsmann ausgenommen). Offen: Benutzer nimmt „Hauptstädte“ und „Moderator“ im Tab „Sätze“ auf (fehlende Hauptstädte werden live nachgesprochen); Hörprobe; Ursache der einen verschluckten Länderansage über das Diagnosefeld prüfen.

@@ -95,9 +95,11 @@ function check(kind, tpl) {
   return '';
 }
 /** the fixed pieces of all sentences (for recording): whole sentences and the fixed pieces between the place holders */
+/** the spoken countdown before a round and the shout at its start (short pieces, recorded once like the others) */
+const COUNT = { 5: 'Five!', 4: 'Four!', 3: 'Three!', 2: 'Two!', 1: 'One!', go: 'Let\'s go!' };
 function fixedTexts(lines = LINES) {
-  const s = new Set();
+  const s = new Set(Object.values(COUNT));
   for (const l of Object.values(lines)) for (const tpl of l) for (const p of split(tpl)) if (p.t) s.add(p.t);
   return [...s];
 }
-module.exports = { LINES, split, fixedTexts, effective, check, ALLOWED, MAXN, MAXLEN };
+module.exports = { COUNT, LINES, split, fixedTexts, effective, check, ALLOWED, MAXN, MAXLEN };

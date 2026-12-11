@@ -5,7 +5,7 @@
 import { playMp3, setModLevel, stopMod, modSpeaking } from './audio.js';
 import { realNow, realTimeout, isPaused } from './clock.js';      // (NOT performance.now(): that is the game clock and stands still while the game is paused: the 3-second pause between sentences would never end)      // (its sound runs through its own channel there; the mascot reads the loudness from it: modAnalyser())
 
-import { effective, split } from '../modlines.js';      // (the sentences: one list for the game and for the recording block)
+import { effective, split, COUNT } from '../modlines.js';      // (the sentences: one list for the game and for the recording block)
 const PRI = { gift: 4, bigGift: 4, rose: 4, welcome: 3, score: 2, lead: 2, start: 2, end: 2, almost: 2, idle: 1, test: 5 };
 const priOf = k => PRI[k] ?? (/^(doom_|burst|pick_|winner)/.test(k) ? 4 : /^(come_|wheel)/.test(k) ? 3 : /^(show_|city|rebuild)/.test(k) ? 2 : 1);      // (the dramatic things first, then arrivals, then the rest)
 const KEEP_MS = { gift: 20000, bigGift: 20000, rose: 20000, welcome: 15000, idle: 4000, test: 60000 };      // older than this: not worth saying any more (default 6 s)
@@ -66,6 +66,20 @@ export function createModerator({ api, getX, onSpeak, onStep, isVoiceBusy }) {
     if (kind === 'gift') kind = d.rose ? 'rose' : (Number(d.coins) || 0) >= 100 ? 'bigGift' : 'gift';
     { const tpl = pick(kind); if (!tpl) return; push(kind, fill(tpl, d), split(tpl).map(p => p.t ? { t: p.t, live: false } : p.name ? { t: (clean(d.name) || 'friend') + '!', live: true } : p.capital ? { t: (clean(d.capital) || 'its capital') + '.', live: true } : { t: (clean(d.country) || 'that country') + '.', live: true })); }
   }
+  /** a short shout that does not wait for the 3-second gap (countdown number, "Let's go!"): only the saved recording, nothing is made live (it would come too late); it never cuts a sentence that is speaking */
+  async function quick(text) {
+    if (!on() || muted() || isPaused() || busy || modSpeaking()) return;
+    busy = true;
+    try {
+      const r = api.modSayParts ? await withTimeout(api.modSayParts([{ t: text, live: false }], getX().modVoice || 'Trevor'), 4000, 'Aufnahme laden') : null;
+      if (r && r.ok && r.audio) { if (onSpeak) onSpeak(text, '', 'count'); step('Ansage ' + short(text) + ': wird abgespielt'); await playMp3(r.audio, vol()); }
+      else step('Ansage ' + short(text) + ': nicht aufgenommen, ausgelassen');
+    } catch (e) { step('Ansage ' + short(text) + ': Fehler – ' + (e && e.message || e)); }
+    finally { busy = false; lastStart = Math.max(lastStart, realNow() - GAP_MS + 500); pump(); }
+  }
+  /** the last seconds before a new round: the number is spoken; waiting sentences are dropped so that nothing talks in between */
+  function count(n) { const t = COUNT[n]; if (!t || !on() || muted()) return; q.length = 0; quick(t); }
+  function letsGo() { quick(COUNT.go); }
   /** test button: three example lines (also when the switch is off) */
   function test() { for (const t of effective('').test) push('test', t, [{ t, live: false }]); }
   // inactivity: after 30..60 seconds without anything happening, one line that invites the viewers
@@ -75,5 +89,5 @@ export function createModerator({ api, getX, onSpeak, onStep, isVoiceBusy }) {
     if (!on() || muted() || busy || q.length) return;
     if (realNow() - lastActivity > idleGap) { lastActivity = realNow(); idleGap = 30000 + Math.random() * 30000; event('idle'); }
   }, 1000);
-  return { event, test, applyLevel: () => setModLevel(vol()), activity: () => { lastActivity = realNow(); }, busy: () => busy, pending: () => q.length > 0, queue: () => q.map(x => x.kind), stats };
+  return { event, test, count, letsGo, applyLevel: () => setModLevel(vol()), activity: () => { lastActivity = realNow(); }, busy: () => busy, pending: () => q.length > 0, queue: () => q.map(x => x.kind), stats };
 }

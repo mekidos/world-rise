@@ -3,6 +3,15 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-11 – Claude Code – Build 134: Zoom-Sperre bei Ereignissen, gesprochener Countdown, „Let's go!“
+
+- Anlass: Benutzer: Das Spiel zoomte auf ein Land, während der Astronaut noch flog; der Moderator soll den Countdown 5 bis 1 auf Englisch mitzählen und beim Start „Let's go!“ vor dem Rundensatz sagen.
+- Ursache Zoom: `specialBegin` setzte `showHoldUntil = Math.min(showHoldUntil, jetzt + Dauer)`; mit dem Startwert 0 ergab das immer 0, die Sperre griff nie. Jetzt feste Zuweisung; auch die Länder-Rundfahrt (`idleTour`) wartet darauf.
+- Geändert: `src/game.js` (Sperre, `moderator.count(sec)` bei der großen Zahl, `moderator.letsGo()` vor dem Start-Satz nach der Ergebnisanzeige, Testhilfen `__wr.st/focus/holdLeft` nur im Testmodus), `src/moderator.js` (`quick`/`count`/`letsGo`: nur gespeicherte Aufnahme, nichts live, schneidet keinen laufenden Satz ab, verwirft wartende Sätze), `modlines.js` (`COUNT`: 6 feste Teile, jetzt 301).
+- Status: Windows 134 liegt in `dist-next` (buildinfo geprüft), weil WorldRise.exe lief; Übernahme beim Beenden des Spiels bzw. nach dem Schließen. Installiert ist weiter 133. Handy-APK unverändert (Stand 130).
+- Geprüft (unsichtbare, stumme Testkopie, Inworld-Attrappe): Astronaut: Sperre 16,5 s, keine Zoomfahrt während des Flugs; Zahlen Five bis One im Sekundentakt, danach „Let's go!“, danach „A new round begins!“; keine Fehler. Ein erster Lauf mit 3-Sekunden-Attrappe übersprang Zahlen (Attrappe zu lang, kein Fehler).
+- Nicht geprüft: Klang, echte Aufnahmen (Zahlen müssen im Tab „Sätze“ aufgenommen werden), Verhalten im echten Spiel.
+
 ## 2026-12-11 – Claude Code – Build 133: Siegerehrung mit Land und Hauptstadt, Fragezeichen nur bei Totalansicht, Diagnose verworfener Ansagen
 
 - Anlass: Benutzer: einmal wurde ein Land nicht gesprochen; das Fragezeichen des Maskottchens kam bei Zoom auf ein Land, obwohl der Besucher nicht zu sehen war; Wunsch: Siegerland und Hauptstadt ansagen (englisch, 5 Varianten).
