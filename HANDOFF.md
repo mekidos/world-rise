@@ -1,5 +1,9 @@
 # World Rise – Aktuelle Übergabe
 
+## 11.12.2026 · Claude Code · Build 140
+
+Windows 140 installiert, Rückfall `dist-old` = 139. `gaze()` in `src/mascot.js` (Blickrichtung zu `.bg-num`, nur Countdown). Offen: Ansicht im echten Spiel.
+
 ## 11.12.2026 · Claude Code · Build 139
 
 Windows 139 installiert, Rückfall `dist-old` = 138. Nur `src/mascot.js`: Augengröße `cd30` (Zahl 2). Offen: Ansicht und Hörprobe des Countdowns im echten Spiel.

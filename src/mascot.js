@@ -139,6 +139,20 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle, 
     showHand(moodHand(mood, now), now, 60000); hopAt = now;
   }
 
+  /** the eyes look at the big countdown number: the direction from the mascot to the number, chosen from the pictures that have a direction (about six) */
+  let gazeLast = null;
+  function gaze() {
+    const n = document.querySelector('.bg-num');
+    if (n) {
+      const a = n.getBoundingClientRect(), b = cv.getBoundingClientRect();
+      if (a.width && b.width) {
+        const dx = a.left + a.width / 2 - (b.left + b.width / 2), dy = a.top + a.height / 2 - (b.top + b.height * 0.45), ang = Math.atan2(dy, dx) * 180 / Math.PI;      // (0 = right, 90 = down, -90 = up)
+        gazeLast = Math.hypot(dx, dy) < b.width * 0.15 ? EYES.open : ang > -22.5 && ang <= 22.5 ? EYES.right : ang > 22.5 && ang <= 67.5 ? EYES.right : ang > -67.5 && ang <= -22.5 ? EYES.up : ang > -112.5 && ang <= -67.5 ? EYES.up : ang > 67.5 && ang <= 112.5 ? EYES.open : ang > 112.5 && ang <= 157.5 ? 'cd30' : ang > -157.5 && ang <= -112.5 ? 'cd06' : EYES.left;
+      }
+    }
+    return gazeLast;
+  }
+
   function sizePct() { return Math.max(SMIN, Math.min(SMAX, +cfg.size || 100)); }
   function sizePx() { return Math.round(BASE * sizePct() / 100); }
   // own places for some situations (cfg.places: ceremony / wait / monster); without one the normal place (cfg.x, cfg.y) is used
@@ -366,7 +380,8 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle, 
       show = null; fearHand = null; sweat = sweat3 = alarm = isFear = false; roll = null; sx = Math.sin(j * 3.5) * 3; sy = 0; rot = Math.sin(j * 7) * 6; hopY = -Math.abs(Math.sin(j * 5.5)) * 11;
     } else if (event && !threat) {
       const l = SHOW_LOOKS[event.kind]((gt - event.at) / 1000);
-      eyes = l.e; if (!talking) mouth = l.m; show = l.hand ?? null; fearHand = l.fearHand || null; question = !!l.question; rot = l.rot || 0; sx = l.sx || 0;
+      eyes = l.e; if (/^cd[1-5]$/.test(event.kind)) { const g = gaze(); if (g != null) eyes = g; } else gazeLast = null;      // (the countdown: the eyes follow the number)
+      if (!talking) mouth = l.m; show = l.hand ?? null; fearHand = l.fearHand || null; question = !!l.question; rot = l.rot || 0; sx = l.sx || 0;
       if (show != null) { handSide = show >= HAND.heart ? 0 : 1; pop = 1; wave = show === HAND.wave ? Math.sin(t * 11) * 0.28 : 0; }
       both = !!l.both; if (both) { show = null; swing = Math.round(Math.sin(t * 9) * 22) / 100; }
       hat = l.hat || null;

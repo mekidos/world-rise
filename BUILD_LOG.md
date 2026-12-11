@@ -3,6 +3,13 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-11 – Claude Code – Build 140: Maskottchen schaut auf die Countdown-Zahl
+
+- Anlass: Benutzer: bei der Zahl 2 Blick nach unten links; Wunsch: Blick auf die laufende Zahl, sonst nach oben links.
+- Geändert: `src/mascot.js` (`gaze()`: misst die Richtung vom Maskottchen zum Element `.bg-num` und wählt unter den Augenbildern mit Richtung; gilt nur für die Zahlen `cd5…cd1`).
+- Status: Windows 140 am gewohnten Pfad installiert (buildinfo 140, Spiel geschlossen), Rückfall `dist-old` = 139.
+- Geprüft (Testkopie, Bilder des Countdowns): bei allen Zahlen schauen die Augen nach oben zur Zahl (die Zahl steht oben in der Bildschirmmitte). Nicht geprüft: andere Lagen der Zahl (zum Beispiel anderes Fensterformat) und der Eindruck im echten Spiel.
+
 ## 2026-12-11 – Claude Code – Build 139: Augengröße bei der Zahl 2
 
 - Anlass: Benutzer: Bei der Zahl 2 sahen die Augen vergrößert/doppelt aus. Befund per Bildaufnahme: die Augen (`cd30`) wurden in Standardgröße (Faktor 1,8, fast dreimal zu groß) gezeichnet, weil die Größenregel in `src/mascot.js` nur `cd31`/`cd32` abdeckte.

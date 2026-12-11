@@ -1,5 +1,9 @@
 # CHANGELOG – World Rise
 
+## Build 140 (2026-12-11)
+
+- Beim Countdown schaut das Maskottchen auf die große Zahl, die gerade zählt.
+
 ## Build 139 (2026-12-11)
 
 - Bei der Zahl 2 des Countdowns haben die Augen des Maskottchens jetzt die richtige Größe.
