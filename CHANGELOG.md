@@ -1,5 +1,9 @@
 # CHANGELOG – World Rise
 
+## Build 141 (2026-12-11)
+
+- Der Duellbalken ist jetzt schmaler (72 % statt 90 % der Bildbreite). Beim Verschieben der Rahmen ändert der Ziehpunkt (oder das Mausrad) beim Duellbalken nur noch die Breite.
+
 ## Build 140 (2026-12-11)
 
 - Beim Countdown schaut das Maskottchen auf die große Zahl, die gerade zählt.

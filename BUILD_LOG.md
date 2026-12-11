@@ -3,6 +3,13 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-11 – Claude Code – Build 141: Duellbalken schmaler und in der Breite einstellbar
+
+- Anlass: Benutzer: Duellbalken auf 80 % der Breite kürzen; Breite beim Verschieben selbst einstellbar.
+- Geändert: `src/round.js` (`.duel` links/rechts 14 % statt 5 %: 72 % statt 90 % der Bildbreite), `src/layout.js` (für `duel` bedeutet der Größenwert nur die Breite: `left/right = 50 − 36·s` %, Höhe und Schrift bleiben; Kappung 0,2–1,38, also bis 100 % der Bildbreite; Ziehpunkt und Mausrad im Pausen-/Verschiebemodus wirken dadurch auf die Breite).
+- Status: Windows 141 liegt in `dist-next`, weil das Spiel lief; installiert ist 140.
+- Geprüft (Testkopie): Standard 339 von 471 px = 72 %; s = 1,38 → 468 px (99 %); s = 0,5 → 170 px; s = 4 wird gekappt; Höhe unverändert 28 px. Nicht geprüft: Ziehen mit der Maus im Verschiebemodus und Anzeige im echten Spiel; ein bereits gespeicherter Wert für den Duellbalken (falls vorhanden) wirkt nun als Breite statt als Größe.
+
 ## 2026-12-11 – Claude Code – Build 140: Maskottchen schaut auf die Countdown-Zahl
 
 - Anlass: Benutzer: bei der Zahl 2 Blick nach unten links; Wunsch: Blick auf die laufende Zahl, sonst nach oben links.

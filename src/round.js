@@ -187,7 +187,7 @@ const CSS = `
   .rd-x2.on { display:block; }
   @keyframes rd-x2 { from { transform:translateX(-50%) scale(1); } to { transform:translateX(-50%) scale(1.12); box-shadow:0 0 3vw #ff2a00; } }
   /* duel of the two leading countries */
-  .duel { position:absolute; left:5%; right:5%; top:10.2%; height:5.2vw; border-radius:2.6vw; overflow:hidden; display:none; background:#070b1e; border:0.4vw solid #ffe9a8; box-shadow:0 0 2.4vw #ffb30088, 0 0.6vw 1.4vw #000c, inset 0 0 1.2vw #000a; font:900 2.5vw "Segoe UI",sans-serif; color:#fff; }
+  .duel { position:absolute; left:14%; right:14%; top:10.2%; height:5.2vw; border-radius:2.6vw; overflow:hidden; display:none; background:#070b1e; border:0.4vw solid #ffe9a8; box-shadow:0 0 2.4vw #ffb30088, 0 0.6vw 1.4vw #000c, inset 0 0 1.2vw #000a; font:900 2.5vw "Segoe UI",sans-serif; color:#fff; }
   .duel::after { content:""; position:absolute; inset:0 0 50% 0; background:linear-gradient(#ffffff55,#ffffff00); pointer-events:none; border-radius:2.6vw 2.6vw 0 0; }
   .duel.on { display:block; }
   .duel .gp { display:none; position:absolute; bottom:0.7vw; left:50%; transform:translateX(-50%); z-index:3; padding:0.1vw 1.4vw; border-radius:2vw; background:#0b1026dd; border:0.2vw solid #ffe9a8; font:800 2vw "Segoe UI",sans-serif; color:#ffe9a8; white-space:nowrap; text-shadow:0 0.15vw 0.3vw #000; box-shadow:0 0.3vw 0.8vw #000a; transition:left .6s cubic-bezier(.2,.9,.3,1); }

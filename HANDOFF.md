@@ -1,5 +1,9 @@
 # World Rise – Aktuelle Übergabe
 
+## 11.12.2026 · Claude Code · Build 141
+
+Build 141 liegt in `dist-next` (Spiel lief), installiert ist 140. Duellbalken: Standard 72 % der Bildbreite (`src/round.js`), im Verschiebemodus Breite per Größen-Ziehpunkt (`src/layout.js`, Sonderfall `duel`). Nächster Schritt: Spiel schließen → Übernahme prüfen (buildinfo 141).
+
 ## 11.12.2026 · Claude Code · Build 140
 
 Windows 140 installiert, Rückfall `dist-old` = 139. `gaze()` in `src/mascot.js` (Blickrichtung zu `.bg-num`, nur Countdown). Offen: Ansicht im echten Spiel.

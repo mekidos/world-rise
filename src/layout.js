@@ -65,7 +65,8 @@ export function createLayout(hud, o) {
     let css = '';
     for (const [k, sel] of LAYOUT_ITEMS) {
       const v = lay[k]; if (!sel || !v) continue;
-      css += `#hud ${sel} { translate:${v.x.toFixed(2)}vw ${v.y.toFixed(2)}vh; scale:${v.s.toFixed(3)}; }\n`;
+      if (k === 'duel') { const m = (50 - 36 * Math.min(v.s, 1.38)).toFixed(2); css += `#hud ${sel} { translate:${v.x.toFixed(2)}vw ${v.y.toFixed(2)}vh; left:${m}%; right:${m}%; }\n`; }      // (the duel bar: size = width only, the height and the text stay as they are; 1 = 72 % of the picture)
+      else css += `#hud ${sel} { translate:${v.x.toFixed(2)}vw ${v.y.toFixed(2)}vh; scale:${v.s.toFixed(3)}; }\n`;
     }
     if (!edit || edit.live) for (const [k, sel] of LAYOUT_ITEMS) if (sel && hid[k]) css += `#hud ${sel} { display:none !important; }\n`;
     rules.textContent = css;
@@ -74,7 +75,7 @@ export function createLayout(hud, o) {
   function setHidden(h) { hid = {}; for (const [k] of LAYOUT_ITEMS) if (h && h[k]) hid[k] = true; apply(); }
   function set(l) {
     lay = {};
-    for (const [k] of LAYOUT_ITEMS) { const v = l && l[k]; if (v && [v.x, v.y, v.s].every(Number.isFinite)) lay[k] = { x: v.x, y: v.y, s: Math.max(0.2, Math.min(4, v.s)) }; }
+    for (const [k] of LAYOUT_ITEMS) { const v = l && l[k]; if (v && [v.x, v.y, v.s].every(Number.isFinite)) lay[k] = { x: v.x, y: v.y, s: Math.max(0.2, Math.min(k === 'duel' ? 1.38 : 4, v.s)) }; }
     apply(); for (const [k, sel] of LAYOUT_ITEMS) if (!sel) o.move3d(k);
   }
   function put(k, v) {
@@ -139,13 +140,13 @@ export function createLayout(hud, o) {
         const H = hud.getBoundingClientRect(), v0 = { ...get(k) }, x0 = ev.clientX, y0 = ev.clientY, sizing = ev.target.tagName === 'I';
         const r = box.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, d0 = Math.hypot(x0 - cx, y0 - cy) || 1;
         const move = e2 => {
-          if (sizing) put(k, { ...v0, s: Math.max(0.2, Math.min(4, v0.s * Math.hypot(e2.clientX - cx, e2.clientY - cy) / d0)) });
+          if (sizing) put(k, { ...v0, s: Math.max(0.2, Math.min(k === 'duel' ? 1.38 : 4, v0.s * Math.hypot(e2.clientX - cx, e2.clientY - cy) / d0)) });
           else put(k, { ...v0, x: v0.x + (e2.clientX - x0) / H.width * 100, y: v0.y + (e2.clientY - y0) / H.height * 100 });
         };
         const up = () => { box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', up); box.classList.remove('drag'); o.changed(lay); };
         box.addEventListener('pointermove', move); box.addEventListener('pointerup', up);
       });
-      box.addEventListener('wheel', ev => { ev.preventDefault(); const v = get(k); put(k, { ...v, s: Math.max(0.2, Math.min(4, v.s * (ev.deltaY < 0 ? 1.05 : 1 / 1.05))) }); edit.wLast = Date.now(); edit.wDirty = true;      // saved a moment after the last turn of the wheel: with a real clock (the game clock stands still while the game is paused, the size would not be saved)
+      box.addEventListener('wheel', ev => { ev.preventDefault(); const v = get(k); put(k, { ...v, s: Math.max(0.2, Math.min(k === 'duel' ? 1.38 : 4, v.s * (ev.deltaY < 0 ? 1.05 : 1 / 1.05))) }); edit.wLast = Date.now(); edit.wDirty = true;      // saved a moment after the last turn of the wheel: with a real clock (the game clock stands still while the game is paused, the size would not be saved)
         if (!edit.wIv) { const ed = edit; ed.wIv = setInterval(() => { if (ed.wDirty && Date.now() - ed.wLast > 300) { ed.wDirty = false; clearInterval(ed.wIv); ed.wIv = null; o.changed(lay); } }, 100); } }, { passive: false });
       box.addEventListener('dblclick', () => { put(k, { x: 0, y: 0, s: 1 }); o.changed(lay); });
       root.appendChild(box); edit.boxes[k] = box;
