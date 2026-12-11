@@ -1,5 +1,9 @@
 # CHANGELOG – World Rise
 
+## Build 136 (2026-12-11)
+
+- Im Tab „Sätze“ zählt die Anzeige „Feste Teile … fehlen“ jetzt auch die Zahlen (Five bis One) und „Let's go!“. „Fehlende Teile aufnehmen“ nimmt sie damit auf.
+
 ## Build 135 (2026-12-11)
 
 - Das Maskottchen hat jetzt zum Countdown vor der neuen Runde (5 bis 1) je einen eigenen Ausdruck und beim Start ein „Let's go!“ mit Fäusten, Schrei-Mund und Stern-Augen. Das gilt, wenn der Inworld-Moderator an und nicht stumm ist.

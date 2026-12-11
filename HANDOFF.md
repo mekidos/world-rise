@@ -1,5 +1,9 @@
 # World Rise – Aktuelle Übergabe
 
+## 11.12.2026 · Claude Code · Build 136
+
+Build 136 liegt in `dist-next` (Spiel lief), installiert ist 135. Fehler behoben: `mod:linesInfo` ignorierte `COUNT`, daher „fehlen: 0“ und keine Aufnahme der Zahlen. Nächster Schritt: Spiel schließen → Übernahme prüfen; Benutzer drückt „Fehlende Teile aufnehmen“ (6 Teile), dann Hörprobe.
+
 ## 11.12.2026 · Claude Code · Build 135
 
 Windows 135 installiert (Spiel war geschlossen; Build 134 ist darin enthalten). Handy-APK weiter Stand 130. Neu: `assets/mascot/cd01–cd16.webp`, Mimik `cd5…cd1`/`go` in `SHOW_LOOKS` (`src/mascot.js`), Auslöser in `src/game.js` neben `moderator.count/letsGo`. Offen: Benutzer nimmt im Tab „Sätze“ die 6 Zahlen-Teile auf, Hörprobe und Ansicht im echten Spiel. Nach dem Wunsch des Benutzers kommen Maskottchen-Bildaufträge künftig immer als 4x4-Bilderblatt (siehe Gedächtnis).

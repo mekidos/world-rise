@@ -808,6 +808,7 @@ const modLinesLib = require('./modlines.js');
 ipcMain.handle('mod:linesInfo', (_e, lines) => {
   const v = String((readCfg().xopts || {}).modVoice || 'Trevor').replace(/[^A-Za-z]/g, '') || 'Trevor', L = lines && typeof lines === 'object' ? modLinesLib.effective(lines) : modLinesLib.effective((readCfg().xopts || {}).modLines), kinds = {}, seen = new Set(); let missing = 0, chars = 0, all = 0;
   for (const [k, list] of Object.entries(L)) kinds[k] = list.map(tpl => { const err = modLinesLib.check(k, tpl), pieces = modLinesLib.split(tpl).filter(p => p.t).map(p => { const have = !!newVoice.get(p.t, v); if (!seen.has(p.t.toLowerCase())) { seen.add(p.t.toLowerCase()); all++; if (!have) { missing++; chars += p.t.length; } } return { t: p.t, have }; }); return { tpl, err, pieces, missing: pieces.filter(p => !p.have).length }; });
+  for (const t of Object.values(modLinesLib.COUNT)) if (!seen.has(t.toLowerCase())) { seen.add(t.toLowerCase()); all++; if (!newVoice.get(t, v)) { missing++; chars += t.length; } }      // (the spoken countdown and "Let's go!" count as well)
   return { voice: v, kinds, all, missing, chars };
 });
 ipcMain.handle('mod:preview', (_e, tpl, voiceName) => { const parts = modLinesLib.split(String(tpl || '')).map(p => p.t ? { t: p.t, live: false } : p.name ? { t: 'Anna!', live: true } : p.capital ? { t: 'Berlin.', live: true } : { t: 'Germany.', live: true }); return sayPartsOf(parts, voiceName); });

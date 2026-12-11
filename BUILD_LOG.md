@@ -3,6 +3,13 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-11 – Claude Code – Build 136: Zahlen-Teile werden im Satz-Editor mitgezählt
+
+- Anlass: Benutzer: „Feste Teile: 295 · fehlen: 0“, die Zahlen (Five bis One, Let's go!) wurden nicht gesprochen. Ursache: `mod:linesInfo` in `main.js` zählte nur die Teile der Sätze, nicht `COUNT`; die Anzeige zeigte „fehlen: 0“ und der Benutzer nahm nichts auf.
+- Geändert: `main.js` (`mod:linesInfo` zählt `COUNT` mit: jetzt 301 Teile, vor der Aufnahme 6 fehlend).
+- Status: Windows 136 liegt in `dist-next` (buildinfo 136 geprüft), weil das Spiel lief; installiert ist 135. Übernahme nach dem Schließen des Spiels.
+- Geprüft (Testkopie, Attrappe): Anzeige 301/301 fehlen vor der Aufnahme, nach „Moderator“-Aufnahme 0 fehlen. Nicht geprüft: echte Aufnahme und Stimme.
+
 ## 2026-12-11 – Claude Code – Build 135: Maskottchen-Mimik für Countdown und „Let's go!“
 
 - Anlass: Der Benutzer lieferte ein 4x4-Bilderblatt (Augen, Münder, Hände) für den Countdown. Das Blatt war schon transparent.
