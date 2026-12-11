@@ -1,5 +1,14 @@
 # CHANGELOG – World Rise
 
+## Build 132 (2026-12-11)
+
+- Die neue Stimme (Länder, Bot-Namen, Begrüßungen) läuft jetzt auf dem Kanal „Moderator“ und folgt dessen Lautstärke und Stumm-Schalter, nicht mehr den Effekten. Auch wenn Musik und Effekte auf 0 % stehen, ist sie zu hören.
+- Pause: Der Moderator verstummt sofort und sagt nichts, solange das Spiel pausiert ist. Der Test-Knopf spricht trotzdem.
+- Glücksrad: Sobald das Monster feststeht, sagt der Moderator, welches es ist (neun Monster, je drei Sätze).
+- Oben im Einstellungsfenster neben Musik und Effekte: Regler „Moderator“ und Kästchen „Moderator stumm“.
+- Maskottchen: Bei Angst (Monster, Zerstörung) bewegt sich der Mund mit der Sprache.
+- Nach dem Update im Tab „Sätze“ „Fehlende Teile aufnehmen“ drücken (27 neue Sätze für das Rad).
+
 ## Build 131 (2026-12-11)
 
 - Der Inworld-Moderator kommentiert jetzt viel mehr: Auftritt jedes Monsters, Superheld und Glückskatze; die Zerstörung des Globus (mit „Game over“); das Platzen und den Neuaufbau; das Glücksrad; Besucher wie Weihnachtsmann, UFO, Kühe, Astronaut und Space Invaders; die Hauptstadt-Karte im Wartemodus. Dazu mehr Satzvarianten für Begrüßung, Punkte, Führung, Geschenke und ruhige Phasen. Alles auf Englisch, jeder Anlass im Tab „Sätze“ änderbar (bis 30 Sätze).

@@ -2,12 +2,12 @@
 // (main process: inworld.js, the key stays there). Settings in opts.x: modOn (on/off), modVoice, modVol (0..100).
 // Rules: at most one line every 3 seconds; a small queue that keeps only the most important things
 // (gifts > new viewers > game events > inactivity); of each kind only the newest waits. When anything fails: silence.
-import { playMp3, setModLevel } from './audio.js';
-import { realNow, realTimeout } from './clock.js';      // (NOT performance.now(): that is the game clock and stands still while the game is paused: the 3-second pause between sentences would never end)      // (its sound runs through its own channel there; the mascot reads the loudness from it: modAnalyser())
+import { playMp3, setModLevel, stopMod, modSpeaking } from './audio.js';
+import { realNow, realTimeout, isPaused } from './clock.js';      // (NOT performance.now(): that is the game clock and stands still while the game is paused: the 3-second pause between sentences would never end)      // (its sound runs through its own channel there; the mascot reads the loudness from it: modAnalyser())
 
 import { effective, split } from '../modlines.js';      // (the sentences: one list for the game and for the recording block)
 const PRI = { gift: 4, bigGift: 4, rose: 4, welcome: 3, score: 2, lead: 2, start: 2, end: 2, almost: 2, idle: 1, test: 5 };
-const priOf = k => PRI[k] ?? (/^(doom_|burst)/.test(k) ? 4 : /^(come_|wheel)/.test(k) ? 3 : /^(show_|city|rebuild)/.test(k) ? 2 : 1);      // (the dramatic things first, then arrivals, then the rest)
+const priOf = k => PRI[k] ?? (/^(doom_|burst|pick_)/.test(k) ? 4 : /^(come_|wheel)/.test(k) ? 3 : /^(show_|city|rebuild)/.test(k) ? 2 : 1);      // (the dramatic things first, then arrivals, then the rest)
 const KEEP_MS = { gift: 20000, bigGift: 20000, rose: 20000, welcome: 15000, idle: 4000, test: 60000 };      // older than this: not worth saying any more (default 6 s)
 const keepOf = k => KEEP_MS[k] ?? (/^(doom_|burst)/.test(k) ? 8000 : 6000);
 const GAP_MS = 3000;
@@ -39,10 +39,11 @@ export function createModerator({ api, getX, onSpeak, onStep, isVoiceBusy }) {
     for (let i = q.length - 1; i >= 0; i--) if (now - q[i].at > keepOf(q[i].kind)) q.splice(i, 1);
     if (!q.length) return;
     const wait = lastStart + GAP_MS - now; if (wait > 0) { realTimeout(pump, wait + 20); return; }
+    if (isPaused() && q[0] && q[0].kind !== 'test') { realTimeout(pump, 400); return; }      // paused: he keeps quiet (the test button still speaks)
     if (isVoiceBusy && isVoiceBusy()) { if (q[0] !== waitNote) { waitNote = q[0]; step('wartet: eine Länder- oder Bot-Ansage spricht gerade'); } realTimeout(pump, 300); return; }      // one voice at a time: a country or bot announcement is playing
     const it = q.shift(); if (muted()) { q.length = 0; step('Der Moderator ist stumm geschaltet: nichts gesagt'); return; }
     if (it.kind !== 'test' && !on()) { q.length = 0; return; }
-    busy = true; lastStart = now;
+    busy = true; lastStart = now; curKind = it.kind;
     const dog = realTimeout(() => { if (busy) { busy = false; step('Abbruch: ' + short(it.text) + ' hing mehr als 40 s, der Moderator macht weiter'); pump(); } }, 40000);      // (watchdog: a stuck step never blocks the queue)
     (async () => {
       try {
@@ -67,6 +68,8 @@ export function createModerator({ api, getX, onSpeak, onStep, isVoiceBusy }) {
   /** test button: three example lines (also when the switch is off) */
   function test() { for (const t of effective('').test) push('test', t, [{ t, live: false }]); }
   // inactivity: after 30..60 seconds without anything happening, one line that invites the viewers
+  let curKind = '';
+  setInterval(() => { if (isPaused() && modSpeaking() && curKind !== 'test') stopMod(); }, 200);      // the game is paused: a sentence that is just being spoken stops at once
   setInterval(() => {
     if (!on() || muted() || busy || q.length) return;
     if (realNow() - lastActivity > idleGap) { lastActivity = realNow(); idleGap = 30000 + Math.random() * 30000; event('idle'); }

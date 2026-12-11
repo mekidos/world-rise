@@ -1,5 +1,9 @@
 # World Rise – Aktuelle Übergabe
 
+## 11.12.2026 · Claude Code · Build 132
+
+Windows 132 installiert, Rückfall `dist-old` = 131; Handy-APK weiter Stand 130. Neue Stimme (`nv`-Pakete) läuft über `playModPcm` auf dem Moderator-Kanal (nicht mehr Effekte). Pause: `src/moderator.js` wartet/stoppt (`isPaused`), Test ausgenommen. `pick_<Monster>` beim Radstopp. Regler/Kästchen `quickMod`/`quickModMute` oben in `control.html`. Offen: Benutzer nimmt die 27 neuen Rad-Sätze auf; Hörprobe; Maskottchen-Angst-Mimik und Overlay-Regler am echten Gerät prüfen.
+
 ## 11.12.2026 · Claude Code · Build 131
 
 Windows 131 installiert, Rückfall `dist-old` = 130; Handy-APK weiter Stand 130. Neue Anlässe in `modlines.js` (`come_*`, `doom_*`, `burst`, `rebuild`, `wheel`, `show_*`, `city`), Auslöser in `src/game.js` (`moderator.event(...)`), Vorrang in `priOf`. Schalter `modMute` (Moderator stumm), Overlay-Popup mit Regler `mod`. Offen: Benutzer muss im Tab „Sätze“ die neuen Teile aufnehmen (256 feste Teile, 8.063 Zeichen insgesamt, davon ca. 50 schon vorhanden); Hörprobe; `rebuild`, Rad, Stadt und Overlay-Regler nur im Code geprüft.

@@ -252,6 +252,20 @@ export function modDuck(depth = 0.35, hold = 0.3) { const g = modDuckG.gain, t =
 /** the moderator volume changed while a sentence is playing: takes effect at once */
 export function setModLevel(vol) { if (modSrc) modGain.gain.value = Math.max(0, Math.min(1.5, +vol || 0)); }
 export function stopMod() { if (modSrc) { try { modSrc.stop(); } catch {} modSrc = null; } }
+/** the recordings of the new voice (countries, bot names, greetings) on the moderator channel: its own volume, not the effects volume */
+export function playModPcm(bytes, rate = 24000, vol = 0.8, tag = '') {
+  return new Promise(res => {
+    try {
+      const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), n = Math.floor(u8.byteLength / 2), dv = new DataView(u8.buffer, u8.byteOffset, n * 2);
+      const buf = actx.createBuffer(1, n, rate), ch = buf.getChannelData(0); for (let i = 0; i < n; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
+      if (actx.state === 'suspended') actx.resume();
+      stopMod(); modGain.gain.value = Math.max(0, Math.min(1.5, +vol || 0)); bus.duck(0.45, 0.09, buf.duration + 0.25);
+      const src = actx.createBufferSource(); src.buffer = buf; src.connect(modPre); modSrc = src; if (tag) activePcm.set(tag, src);
+      let done = false; const fin = () => { if (done) return; done = true; if (modSrc === src) modSrc = null; if (tag && activePcm.get(tag) === src) activePcm.delete(tag); res(); };
+      src.onended = fin; src.start(); setTimeout(fin, buf.duration * 1000 + 2500);
+    } catch (e) { console.error('[moderator] pcm', e); res(); }
+  });
+}
 export async function playMp3(bytes, vol = 0.8) {
   try {
     const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);

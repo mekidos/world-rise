@@ -3,6 +3,14 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-11 – Claude Code – Build 132: eigener Moderator-Kanal, Stille bei Pause, Rad-Satz, Regler oben
+
+- Anlass: Beim Benutzer standen Musik und Effekte auf 0 %. Die Länder-/Bot-Ansagen der neuen Stimme liefen über den Kanal „Effekte“ (`playPcm` → `bus.sfxGain`) und waren still, das Maskottchen bewegte den Mund trotzdem (Analyser vor der Lautstärke).
+- Geändert: `src/audio.js` (`playModPcm`: Aufnahmen der neuen Stimme über `modPre`/`modGain`, Lautstärke = Moderator), `src/game.js` (`v.nv` → `playModPcm`, still bei `modMute` und Pause; `pick_<Monster>` beim Anhalten des Rades; `__wr.modSpeaking` nur im Testmodus), `src/moderator.js` (Pause: wartet und stoppt einen laufenden Satz nach höchstens 200 ms, der Test-Knopf ist ausgenommen; Vorrang für `pick_`), `modlines.js` (9 neue Anlässe `pick_*` mit je 3 Sätzen: jetzt 47 Anlässe, 250 Sätze, 283 feste Teile), `moderator-ui.js` (Anlässe im Editor), `src/mascot.js` (bei Angst folgt der Mund der Sprache), `control.html` / `control.js` (Regler „Moderator“ und Kästchen „Moderator stumm“ neben Musik und Effekte oben).
+- Status: Windows 132 übernommen (buildinfo geprüft), Rückfall `dist-old` = 131. Handy-APK unverändert (Stand 130).
+- Geprüft (unsichtbare, stumme Testkopie, Inworld-Attrappe, Effekte 0 %): neue Stimme (Bot-Begrüßung) klingt auf dem Moderator-Kanal; stumm schweigt auch sie; Regler und Kästchen oben speichern; Pause: neuer Satz wird nicht gesprochen, ein laufender Satz stoppt sofort (< 0,7 s), der Test-Knopf spricht auch in der Pause; Rad mit Kraken: `wheel`-Satz, `pick_kraken`, Zerstörung, Platzen, Neuaufbau und Rundenende wurden gesprochen; Editor 46 Überschriften; Regression Build 130 (13 Punkte); keine Fehler im Protokoll.
+- Nicht geprüft: Klang, echte Inworld-Antwort, Maskottchen-Mimik bei Angst im laufenden Spiel (nur Code), Overlay-Regler (Popup).
+
 ## 2026-12-11 – Claude Code – Build 131: neue Moderator-Sätze, Stumm-Schalter, Moderator-Regler im Overlay
 
 - Neu in `modlines.js`: 28 neue Anlässe (Auftritt und Zerstörung je Monster inkl. Superheld und Glückskatze, `burst`, `rebuild`, `wheel`, Besucher `show_santa/ufo/cows/astronaut/invaders`, `city` mit {country}) und mehr Sätze für die alten Anlässe: zusammen 220 Sätze, 256 feste Teile (8.063 Zeichen). `MAXN` 12 → 30. `LEGACY`: ein gespeicherter Anlass, der noch genau den alten Standard enthält, nimmt die neuen Standardsätze (bei dir: alle 10 alten Anlässe).

@@ -40,6 +40,15 @@ const LINES = {
   show_astronaut: ['An astronaut is floating by! Hello up there!', 'Look, a real astronaut is passing by!', 'Houston, we have a visitor! An astronaut!', 'An astronaut is waving at us! Wave back!', 'A tiny astronaut is drifting past the globe!'],
   show_invaders: ['Space invaders! They are coming for the globe!', 'Retro aliens are marching in!', 'The invaders have arrived! Pew pew pew!', 'Aliens in rows! It\'s a classic invasion!', 'Look out! The space invaders are here!'],
   city: ['Let\'s take a look at the capital of {country}!', 'Time for a quick trip to {country}!', 'Now flying to {country}!', 'Let\'s visit {country} while we wait!', 'Next stop: {country}!'],
+  pick_kraken: ['The wheel has chosen the Kraken!', 'It\'s the Kraken! Oh no!', 'The Kraken is coming for us!'],
+  pick_golem: ['The wheel picked the Golem!', 'It\'s the Golem! Brace yourselves!', 'Here comes the mighty Golem!'],
+  pick_worm: ['The wheel stopped on the Worm!', 'It\'s the giant Worm! Look out!', 'The Worm has been chosen!'],
+  pick_maw: ['The wheel picked the hungry Maw!', 'It\'s the Maw! Run!', 'The Maw has been chosen! Oh no!'],
+  pick_frost: ['The wheel chose the Frost Guardian!', 'It\'s the Frost Guardian! Brrr!', 'Ice is coming! The Frost Guardian it is!'],
+  pick_meteor: ['The wheel picked the Meteor!', 'It\'s the Meteor! Look up!', 'A meteor it is! Hold on!'],
+  pick_station: ['The wheel chose the Battle Station!', 'It\'s the Battle Station! Danger!', 'The Battle Station has been picked!'],
+  pick_hero: ['The wheel picked the Hero! Lucky us!', 'It\'s the Hero! Hooray!', 'The Hero has been chosen!'],
+  pick_cat: ['The wheel chose the Lucky Cat!', 'It\'s the Lucky Cat! Meow!', 'Lucky Cat, here we go!'],
   test: ['Hi, I\'m your AI moderator for World Rise!', 'Germany takes the lead! Exciting!', 'Thanks for the gift, tester! Appreciate it!'],
 };
 /** the default sentences of Build 129 and before: a saved list that is still exactly this was never changed by the user and takes the (longer) new defaults */

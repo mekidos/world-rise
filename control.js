@@ -1693,6 +1693,12 @@ if ($('cvEditT')) {
   b.addEventListener('click', syncQuick);
   cfgReady.then(() => setTimeout(syncQuick, 150)); api.musicState().then(() => setTimeout(syncQuick, 150)); syncQuick();
   cfgReady.then(c => { saved = c.volBeforeMute || null; }); api.musicState().then(() => setTimeout(upd, 50)); upd();
+  // the moderator: quick slider and mute box next to music and effects (the same settings as in the block "Inworld-Moderator")
+  { const q = $('quickMod'), qm = $('quickModMute'), vf = () => document.querySelector('[data-xo="modVol"]'), mf = () => document.querySelector('[data-xo="modMute"]');
+    const sync = () => { const v = vf(), m = mf(); if (v && document.activeElement !== q) { q.value = v.value; } $('quickModPct').textContent = Math.round(+q.value || 0) + ' %'; if (m) qm.checked = m.checked; };
+    q.addEventListener('input', () => { const v = vf(); if (v) { v.value = q.value; v.dispatchEvent(new Event('input', { bubbles: true })); v.dispatchEvent(new Event('change', { bubbles: true })); } $('quickModPct').textContent = Math.round(+q.value || 0) + ' %'; });
+    qm.addEventListener('change', () => { const m = mf(); if (m) { m.checked = qm.checked; m.dispatchEvent(new Event('change', { bubbles: true })); } });
+    cfgReady.then(() => setTimeout(sync, 200)); setInterval(sync, 700); sync(); }
 }
 
 // ================= live display of the optimisation run (only here, never in the game picture) =================

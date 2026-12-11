@@ -323,11 +323,11 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle, 
       const st = fearStep % 4;
       if (threat === 'heroDoom') {      // the hero races round the globe: the eyes run round after him, now and then they are dizzy
         eyes = st === 3 ? 'eyesDizzy' : 'eyesEmpty'; roll = t * 9;
-        mouth = ['mouthScream', 'mouthWobble', 'mouthScream', 'mouthClench'][st];
+        if (!talking) mouth = ['mouthScream', 'mouthWobble', 'mouthScream', 'mouthClench'][st];
         fearHand = st === 3 ? 'handCheeks' : null;
       } else {
         eyes = st < 2 ? 'eyesScared' : 'eyesCry';
-        mouth = ['mouthScream', 'mouthWobble', 'mouthScream', 'mouthClench'][st];
+        if (!talking) mouth = ['mouthScream', 'mouthWobble', 'mouthScream', 'mouthClench'][st];      // (while it speaks, the mouth follows the voice: scared and speaking)
         fearHand = st === 1 ? 'handCover' : st === 3 ? 'handCheeks' : null;
       }
       sweat = true; sweat3 = true; alarm = true;
