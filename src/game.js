@@ -888,6 +888,7 @@ function endRound() {
   const turned = !!(res.konto && res.konto.length && hud.rankIsBig() && hud.rankFlip(res.konto));      // the big list turns round: its back shows the ten best players
   if (!turned) hud.rankBig(false);
   hud.showResults(res, { turned }); lastRes = res;
+  if (!benchmark.active) moderator.warm();
   if (!benchmark.active) { if (res.winner) moderator.event('winner', { country: res.winner.name, capital: res.winner.capital }); else moderator.event('end'); }      // (with a winner: the winner and the capital; the plain round-end line only when nobody won)
   if (!res.winner) globe.overview(1.2);
   else {

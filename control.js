@@ -1656,6 +1656,24 @@ if ($('cvEditT')) {
   window.__spkUpd = upd;
 }
 
+// ================= the bar in the settings window (under the name): the same lamp, times and buttons as the overlay window; the button next to it pulls the overlay out as its own window =================
+{
+  const E = id => document.getElementById(id);
+  const mmss = s => { s = Math.max(0, Math.floor(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+  const hms = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+  if (api.onOverlay) api.onOverlay(d => {
+    E('eLamp').classList.toggle('on', !!d.running); E('eState').textContent = d.paused ? 'Spiel pausiert' : d.running ? 'Spiel läuft' : 'Kein Spiel';
+    E('eViewers').textContent = d.viewers == null ? '-' : String(d.viewers); E('eRound').textContent = d.running ? mmss(d.roundSec) : '--:--'; E('eUp').textContent = hms(d.upSec);
+    E('eWheel').setAttribute('aria-disabled', String(!d.wheelReady)); E('eMonster').setAttribute('aria-disabled', String(!d.wheelReady));
+    E('eFps').textContent = d.fps && Number.isFinite(d.fps.fps) ? Math.round(d.fps.fps) + ' FPS' : '-- FPS'; E('eActivity').textContent = ' · ' + (d.fps?.state || 'wird gemessen');
+    const s = d.states || {}, srv = E('eServer'); srv.classList.toggle('on', s.server === 'on'); srv.classList.toggle('act', s.server === 'starting'); srv.title = s.server === 'on' ? 'Sprachserver läuft – klicken zum Stoppen' : s.server === 'starting' ? 'Sprachserver startet – klicken zum Stoppen' : 'Sprachserver aus – klicken zum Starten'; E('eBots').classList.toggle('on', !!s.bots);
+    const pa = E('ePause'); pa.classList.remove('on', 'wait'); pa.textContent = d.running ? '\u25B6' : '\u275A\u275A'; if (!d.paused) pa.classList.add(d.waiting ? 'wait' : 'on');
+  });
+  for (const [id, a] of [['eServer', 'serverToggle'], ['eSound', 'soundToggle'], ['eStart', 'start'], ['eBots', 'bots'], ['ePause', 'pause'], ['eWheel', 'wheelDoom'], ['eEnd', 'endRound']]) E(id).onclick = () => { if (E(id).getAttribute('aria-disabled') !== 'true' && window.__ovAct) window.__ovAct(a); };
+  const pop = (btn, kind) => { const open = () => { if (btn.getAttribute('aria-disabled') === 'true') return; const r = btn.getBoundingClientRect(); api.overlayPopup(kind, { x: r.left + r.width / 2, y: r.bottom }); }; btn.addEventListener('pointerenter', open); btn.addEventListener('pointerleave', () => api.overlayPopup('leave')); return open; };
+  pop(E('eSound'), 'showSound'); pop(E('eServer'), 'showServer'); pop(E('eStart'), 'show'); const openMon = pop(E('eMonster'), 'showMonster'); E('eMonster').addEventListener('click', openMon);
+}
+
 // ================= overlay window: one switch in the block, one button in the header (next to the speaker) =================
 {
   const upd = o => {
@@ -1886,7 +1904,7 @@ if ($('cvEditT')) {
 {
   const sw = k => document.querySelector('[data-xo="' + k + '"]');
   $('allBots').onclick = () => sw('botsOn').click();
-  if (api.onOverlayAct) api.onOverlayAct(a => {
+  const ovAct = a => {
     if (a === 'pause') setFrozen(!frozen);
     else if (a === 'endRound') $('endRoundBtn').click();
     else if (a === 'start') $('newRoundBtn').click();
@@ -1899,7 +1917,9 @@ if ($('cvEditT')) {
     else if (a === 'serverAuto') { const f = sw('voiceServerAuto'); if (f) { f.checked = !f.checked; f.dispatchEvent(new Event('change', { bubbles: true })); } }
     else if (a && a.type === 'duration' && [180, 300, 480].includes(a.seconds)) { setRoundFields(a.seconds); saveOpts(); }
     else if (a === 'bots') { const f = sw('botsOn'); if (f) { f.checked = !f.checked; f.dispatchEvent(new Event('change', { bubbles: true })); } }
-  });
+    else if (a === 'wheelDoom') api.ctl({ type: 'overlayWheel' });
+  };
+  window.__ovAct = ovAct; if (api.onOverlayAct) api.onOverlayAct(ovAct);
   let last = '';
   setInterval(() => { const b = sw('botsOn'); const music = +$('musicVol').value || 0, sfx = +$('sfxVol').value || 0; const st = { bots: !!(b && b.checked), music, sfx, mod: (+(sw('modVol') || {}).value || 0) / 100, modMute: !!(sw('modMute') && sw('modMute').checked), soundOn: !!(music || sfx), server: window.__voiceServerState || 'off', serverAuto: !!sw('voiceServerAuto')?.checked }, j = JSON.stringify(st); if (j !== last) { last = j; const btn = $('allBots'); btn.textContent = st.bots ? 'Alle Bot-Aktivitäten: AN' : 'Alle Bot-Aktivitäten: AUS'; btn.setAttribute('aria-pressed', String(st.bots)); btn.style.background = st.bots ? '#187348' : '#a02e40'; try { api.overlayStates(st); } catch (e) { /* optional */ } } }, 500);
 }

@@ -206,10 +206,13 @@ const OV_FULL = { w: 920, h: 34 }, OV_SMALL = { w: 130, h: 34 };      // the bar
 let quitting = false;
 function ovCfg() { const c = readCfg(); return { on: !!ovWin && !ovWin.isDestroyed(), vertical: false, top: true, collapsed: !!c.overlayCollapsed }; }
 function ovPush() {
-  if (!ovWin || ovWin.isDestroyed()) return;
+  const toBar = !!ovWin && !ovWin.isDestroyed(), toCtl = !!ctlWin && !ctlWin.isDestroyed();      // (the bar in the settings window gets the same data as the overlay window)
+  if (!toBar && !toCtl) return;
   const running = !!gameStatus && ['play', 'results'].includes(gameStatus.round) && !gameStatus.paused;
   const cfg = readCfg();
-  ovWin.webContents.send('overlay', { running, viewers: chatLive ? lastViewers : null, roundSec: running ? (Date.now() - roundSince) / 1000 : 0, upSec: (Date.now() - appStart) / 1000, collapsed: !!cfg.overlayCollapsed, states: ovStates, fps: overlayFps, order: cfg.overlayOrder || [], duration: cfg.roundSec || 600, wheelReady: !!gameStatus?.wheelReady, paused: !!(gameStatus && gameStatus.paused), waiting: !gameStatus || !['play', 'results'].includes(gameStatus.round) });
+  const ovData = { running, viewers: chatLive ? lastViewers : null, roundSec: running ? (Date.now() - roundSince) / 1000 : 0, upSec: (Date.now() - appStart) / 1000, collapsed: !!cfg.overlayCollapsed, states: ovStates, fps: overlayFps, order: cfg.overlayOrder || [], duration: cfg.roundSec || 600, wheelReady: !!gameStatus?.wheelReady, paused: !!(gameStatus && gameStatus.paused), waiting: !gameStatus || !['play', 'results'].includes(gameStatus.round) };
+  if (toBar) ovWin.webContents.send('overlay', ovData);
+  if (toCtl) ctlWin.webContents.send('overlay', ovData);
 }
 function ovSize() { if (!ovWin || ovWin.isDestroyed()) return; const s = readCfg().overlayCollapsed ? OV_SMALL : OV_FULL; ovWin.setContentSize(s.w, s.h); }
 function ovTell() { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-state', ovCfg()); }
@@ -232,7 +235,8 @@ function ovClose() { if (ovWin && !ovWin.isDestroyed()) ovWin.close(); }
 setInterval(ovPush, 1000);
 function schedulePopupClose() { clearTimeout(ovPopupTimer); ovPopupTimer = setTimeout(() => { if (ovPopup && !ovPopup.isDestroyed()) ovPopup.hide(); }, 500); }
 ipcMain.on('ov:popup', (e, action, data) => {
-  const fromBar = ovWin && !ovWin.isDestroyed() && e.sender === ovWin.webContents;
+  const fromCtl = !!ctlWin && !ctlWin.isDestroyed() && e.sender === ctlWin.webContents && ['show','showMonster','showServer','showSound','leave'].includes(action);      // (the bar in the settings window)
+  const fromBar = fromCtl || (ovWin && !ovWin.isDestroyed() && e.sender === ovWin.webContents);
   const fromPopup = ovPopup && !ovPopup.isDestroyed() && e.sender === ovPopup.webContents;
   if (!fromBar && !fromPopup) return;
   if (action === 'hold') { clearTimeout(ovPopupTimer); return; }
@@ -259,18 +263,19 @@ ipcMain.on('ov:popup', (e, action, data) => {
   if (fromPopup && ['serverAuto','serverToggle','modMute'].includes(action)) { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-act', action); return; }
   if (!['show','showMonster','showServer','showSound'].includes(action) || !fromBar) return;
   const popupKind = action, monsterPopup = action === 'showMonster', serverPopup = action === 'showServer', soundPopup = action === 'showSound';
-  if (ovPopup && !ovPopup.isDestroyed() && ovPopup._popupKind !== popupKind) { const old = ovPopup; ovPopup = null; old.close(); }
+  if (ovPopup && !ovPopup.isDestroyed() && (ovPopup._popupKind !== popupKind || !!ovPopup._fromCtl !== fromCtl)) { const old = ovPopup; ovPopup = null; old.close(); }
   clearTimeout(ovPopupTimer);
   if (!ovPopup || ovPopup.isDestroyed()) {
-    ovPopup = new BrowserWindow({ parent: ovWin, show:false, frame:false, thickFrame:false, resizable:false, skipTaskbar:true, width:180, height:74, alwaysOnTop:true, backgroundColor:'#0b0e1a', webPreferences:{ preload:path.join(__dirname,'preload.js') } });
+    ovPopup = new BrowserWindow({ parent: fromCtl ? ctlWin : ovWin, show:false, frame:false, thickFrame:false, resizable:false, skipTaskbar:true, width:180, height:74, alwaysOnTop:true, backgroundColor:'#0b0e1a', webPreferences:{ preload:path.join(__dirname,'preload.js') } });
     ovPopup.setAlwaysOnTop(true, 'screen-saver');
     try { ovPopup.setContentProtection(true); } catch {}
-    ovPopup._popupKind = popupKind;
+    ovPopup._popupKind = popupKind; ovPopup._fromCtl = fromCtl;
     ovPopup.loadFile(soundPopup ? 'overlay-sound.html' : serverPopup ? 'overlay-server.html' : monsterPopup ? 'overlay-monster.html' : 'overlay-time.html');
     ovPopup.webContents.once('did-finish-load', () => { if (ovPopup && !ovPopup.isDestroyed()) ovPopup.webContents.send('overlay', { duration: readCfg().roundSec || 600, states: ovStates }); });
     const thisPopup = ovPopup; ovPopup.on('closed', () => { if (ovPopup === thisPopup) ovPopup = null; });
   }
-  const parent = ovWin.getBounds(), display = screen.getDisplayMatching(parent).workArea;
+  const cb = fromCtl ? ctlWin.getContentBounds() : null, parent = fromCtl ? { x: cb.x, y: cb.y + Math.round(Number(data && data.y) || 0), width: cb.width, height: 0 } : ovWin.getBounds(), display = screen.getDisplayMatching(parent).workArea;
+  if (fromCtl) data = Number(data && data.x) || 0;
   const pw = monsterPopup ? 320 : serverPopup || soundPopup ? 220 : 180, ph = monsterPopup ? 176 : serverPopup ? 94 : soundPopup ? 142 : 110; ovPopup.setSize(pw, ph);
   const x = Math.max(display.x, Math.min(display.x + display.width - pw, parent.x + Math.round(Number(data) || 0) - pw / 2));
   const below = parent.y + parent.height;
@@ -795,6 +800,7 @@ async function sayPartsOf(parts, voiceName) {
       const t = String(p && p.t || '').slice(0, 80); if (!t) return { ok: false, error: 'parts' };
       let b = newVoice.get(t, v);
       if (!b) { if (!p.live) return { ok: false, error: 'missing' }; const r = await newVoice.make(t, v); if (!r.ok) return { ok: false, error: r.error || 'make' }; b = r.pcm; }
+      if (p.trim) { let e = Math.floor(b.length / 2) - 1; while (e > 0 && Math.abs(b.readInt16LE(e * 2)) < 700) e--; b = b.subarray(0, Math.min(b.length, (e + 1 + 2400) * 2)); }      // (the short shouts: the silence at the end is cut off, so that one number does not run into the next)
       pcms.push(b);
     }
     const gap = Buffer.alloc(24000 * 2 * 0.12), pcm = Buffer.concat(pcms.flatMap((b, i) => i ? [gap, b] : [b])), h = Buffer.alloc(44);

@@ -3,6 +3,15 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-11 – Claude Code – Build 137: alle Zahlen gesprochen, Finger-Handschuh, Overlay-Leiste fest im Einstellungsfenster
+
+- Anlass: Benutzer: nur 5, 3 und 1 wurden gesprochen; Wunsch: alle Zahlen, Handschuh zeigt die Zahl mit den Fingern; Overlay fest unter dem Namen des Spiels, daneben der Knopf zum Herausziehen.
+- Ursache der fehlenden Zahlen: die gespeicherten Aufnahmen dauern 0,85–1,07 s, davon 0,39–0,49 s Stille am Ende (gemessen); `quick` übersprang jede zweite Zahl, solange die vorige noch „lief“.
+- Geändert: `main.js` (`sayPartsOf`: `trim` schneidet die Stille am Ende ab; `ovPush` sendet die Leistendaten auch an das Einstellungsfenster; `ov:popup` akzeptiert die Leiste im Einstellungsfenster, Auswahlfenster klappen dort auf), `src/moderator.js` (`quick` lässt eine neue Zahl die vorige ablösen, Zwischenspeicher, `warm()` lädt die 6 Aufnahmen vor), `src/game.js` (`moderator.warm()` beim Rundenende), `src/mascot.js` (Bilder `cd17–cd32`; `cd5…cd1` zeigen 5…1 Finger, passende Augen und Münder), `assets/mascot/cd17.webp…cd32.webp` (aus dem zweiten Bilderblatt), `control.html`/`control.js` (Leiste `#ovEmb` unter dem Titel mit Lampe, Zuschauer, Rundenzeit, Spielzeit, FPS und den 8 Knöpfen; Knopf „Herausziehen“ = `hdrOv`; `__ovAct` gemeinsam mit dem Overlay-Fenster).
+- Status: Windows 137 am gewohnten Pfad installiert (buildinfo 137, Spiel war geschlossen), Rückfall `dist-old` = 136. Handy-APK unverändert (Stand 130).
+- Geprüft (Testkopie, Attrappe mit 0,5 s Ton + 0,5 s Stille): alle fünf Zahlen und „Let's go!“ gesprochen; Leiste vorhanden, Daten kommen an; Ton-Fenster öffnet sich an der Leiste; Pause-Knopf pausiert (mit laufender Runde); „Herausziehen“ öffnet das Overlay-Fenster; Regression Build 130 (13 Punkte); keine Fehler. Bildschirmfoto der Leiste angesehen.
+- Nicht geprüft: echter Klang und Takt mit den echten Aufnahmen, Lage der Auswahlfenster auf dem echten Bildschirm (Skalierung), Reihenfolge-Ziehen der Knöpfe (nur im Overlay-Fenster).
+
 ## 2026-12-11 – Claude Code – Build 136: Zahlen-Teile werden im Satz-Editor mitgezählt
 
 - Anlass: Benutzer: „Feste Teile: 295 · fehlen: 0“, die Zahlen (Five bis One, Let's go!) wurden nicht gesprochen. Ursache: `mod:linesInfo` in `main.js` zählte nur die Teile der Sätze, nicht `COUNT`; die Anzeige zeigte „fehlen: 0“ und der Benutzer nahm nichts auf.

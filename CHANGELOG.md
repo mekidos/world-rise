@@ -1,5 +1,11 @@
 # CHANGELOG – World Rise
 
+## Build 137 (2026-12-11)
+
+- Der Moderator zählt jetzt alle Zahlen 5, 4, 3, 2, 1 mit (die Stille am Ende der Aufnahmen wird abgeschnitten, eine neue Zahl löst die vorige ab).
+- Das Maskottchen zeigt die Zahl mit den Fingern des Handschuhs (5 bis 1) passend zur großen Zahl.
+- Die Overlay-Leiste (Lampe, Zuschauer, Rundenzeit, Spielzeit, FPS, Knöpfe) ist fest unter dem Namen im Einstellungsfenster; daneben der Knopf „Herausziehen“ für das eigene Overlay-Fenster. Beide dürfen gleichzeitig laufen.
+
 ## Build 136 (2026-12-11)
 
 - Im Tab „Sätze“ zählt die Anzeige „Feste Teile … fehlen“ jetzt auch die Zahlen (Five bis One) und „Let's go!“. „Fehlende Teile aufnehmen“ nimmt sie damit auf.

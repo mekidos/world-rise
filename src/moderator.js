@@ -67,16 +67,24 @@ export function createModerator({ api, getX, onSpeak, onStep, isVoiceBusy }) {
     { const tpl = pick(kind); if (!tpl) return; push(kind, fill(tpl, d), split(tpl).map(p => p.t ? { t: p.t, live: false } : p.name ? { t: (clean(d.name) || 'friend') + '!', live: true } : p.capital ? { t: (clean(d.capital) || 'its capital') + '.', live: true } : { t: (clean(d.country) || 'that country') + '.', live: true })); }
   }
   /** a short shout that does not wait for the 3-second gap (countdown number, "Let's go!"): only the saved recording, nothing is made live (it would come too late); it never cuts a sentence that is speaking */
+  const qCache = new Map(); let qSeq = 0;      // the short shouts are loaded once (the silence at the end is cut off by the main process) and kept: no delay when the number appears
+  async function quickAudio(text) {
+    const voice = getX().modVoice || 'Trevor', key = voice + '|' + text; if (qCache.has(key)) return qCache.get(key);
+    const r = api.modSayParts ? await withTimeout(api.modSayParts([{ t: text, live: false, trim: true }], voice), 4000, 'Aufnahme laden') : null;
+    if (r && r.ok && r.audio) { qCache.set(key, r.audio); return r.audio; } return null;
+  }
   async function quick(text) {
-    if (!on() || muted() || isPaused() || busy || modSpeaking()) return;
-    busy = true;
+    if (!on() || muted() || isPaused()) return;
+    if (busy ? curKind !== 'count' : modSpeaking()) return;      // a normal sentence that is speaking is never cut; the previous number is (a new number always wins)
+    const my = ++qSeq; busy = true; curKind = 'count';
     try {
-      const r = api.modSayParts ? await withTimeout(api.modSayParts([{ t: text, live: false }], getX().modVoice || 'Trevor'), 4000, 'Aufnahme laden') : null;
-      if (r && r.ok && r.audio) { if (onSpeak) onSpeak(text, '', 'count'); step('Ansage ' + short(text) + ': wird abgespielt'); await playMp3(r.audio, vol()); }
+      const audio = await quickAudio(text); if (my !== qSeq) return;
+      if (audio) { if (onSpeak) onSpeak(text, '', 'count'); step('Ansage ' + short(text) + ': wird abgespielt'); await playMp3(audio, vol()); }
       else step('Ansage ' + short(text) + ': nicht aufgenommen, ausgelassen');
     } catch (e) { step('Ansage ' + short(text) + ': Fehler – ' + (e && e.message || e)); }
-    finally { busy = false; lastStart = Math.max(lastStart, realNow() - GAP_MS + 500); pump(); }
+    finally { if (my === qSeq) { busy = false; curKind = ''; lastStart = Math.max(lastStart, realNow() - GAP_MS + 500); pump(); } }
   }
+  function warm() { if (!on() || muted()) return; for (const t of Object.values(COUNT)) quickAudio(t).catch(() => {}); }
   /** the last seconds before a new round: the number is spoken; waiting sentences are dropped so that nothing talks in between */
   function count(n) { const t = COUNT[n]; if (!t || !on() || muted()) return; q.length = 0; quick(t); }
   function letsGo() { quick(COUNT.go); }
@@ -89,5 +97,5 @@ export function createModerator({ api, getX, onSpeak, onStep, isVoiceBusy }) {
     if (!on() || muted() || busy || q.length) return;
     if (realNow() - lastActivity > idleGap) { lastActivity = realNow(); idleGap = 30000 + Math.random() * 30000; event('idle'); }
   }, 1000);
-  return { event, test, count, letsGo, applyLevel: () => setModLevel(vol()), activity: () => { lastActivity = realNow(); }, busy: () => busy, pending: () => q.length > 0, queue: () => q.map(x => x.kind), stats };
+  return { event, test, count, letsGo, warm, applyLevel: () => setModLevel(vol()), activity: () => { lastActivity = realNow(); }, busy: () => busy, pending: () => q.length > 0, queue: () => q.map(x => x.kind), stats };
 }
