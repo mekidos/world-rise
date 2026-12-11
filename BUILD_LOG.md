@@ -3,6 +3,15 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-11 – Claude Code – Build 133: Siegerehrung mit Land und Hauptstadt, Fragezeichen nur bei Totalansicht, Diagnose verworfener Ansagen
+
+- Anlass: Benutzer: einmal wurde ein Land nicht gesprochen; das Fragezeichen des Maskottchens kam bei Zoom auf ein Land, obwohl der Besucher nicht zu sehen war; Wunsch: Siegerland und Hauptstadt ansagen (englisch, 5 Varianten).
+- Befund Land: alle 244 Länder-Aufnahmen vorhanden und unauffällig (kürzeste 0,8 s, Pegel normal); wahrscheinlich wurde die Ansage verworfen (Land/Token/Pause). Ursache nicht bewiesen.
+- Geändert: `modlines.js` (neue Anlässe `winner_cap` mit {country} und {capital}, `winner` ohne Hauptstadt, je 5 Sätze; Platzhalter {capital}; jetzt 49 Anlässe, 295 feste Teile), `src/moderator.js` (Platzhalter, Vorrang 4, Haltezeit 14 s, Hauptstadt als Live-Teil „Name.“), `src/game.js` (`endRound`: bei Sieger `winner`, sonst `end`; `voiceStale`/`voiceDropped` schreiben den Grund verworfener Länderansagen ins Diagnosefeld; Maskottchen-Auftritt nur bei Totalansicht oder Weihnachtsmann), `voice.js` (Aufnahmegruppe „capitals“, 197 Hauptstädte), `main.js` (Länderkatalog mit Hauptstadt, Vorschau), `moderator-ui.js` (zwei Anlässe im Editor).
+- Status: Windows 133 übernommen (buildinfo geprüft), Rückfall `dist-old` = 132. Handy-APK unverändert (Stand 130).
+- Geprüft (unsichtbare, stumme Testkopie): Editor 48 Überschriften; Gruppe „Hauptstädte“ fordert 197 Aufnahmen an; Rundenende mit Sieger sprach „Round winner: … Capital city: …“ (Hauptstadt live aufgenommen); keine Fehler; Regression Build 130 (13 Punkte). Lauf des Build-132-Tests: zwei Zeitpunkte (Test-Satz, Pause mitten im Satz) schwankten wegen zufälliger Bot-Sätze davor, kein Fehler im Code gefunden.
+- Nicht geprüft: Klang, Fragezeichen bei Zoom im echten Spiel (nur Code), Hauptstadt-Satz für ein Land ohne Hauptstadt, Länderansage-Verwerfen im echten Spiel.
+
 ## 2026-12-11 – Claude Code – Build 132: eigener Moderator-Kanal, Stille bei Pause, Rad-Satz, Regler oben
 
 - Anlass: Beim Benutzer standen Musik und Effekte auf 0 %. Die Länder-/Bot-Ansagen der neuen Stimme liefen über den Kanal „Effekte“ (`playPcm` → `bus.sfxGain`) und waren still, das Maskottchen bewegte den Mund trotzdem (Analyser vor der Lautstärke).

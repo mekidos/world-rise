@@ -1,5 +1,9 @@
 # World Rise – Aktuelle Übergabe
 
+## 11.12.2026 · Claude Code · Build 133
+
+Windows 133 installiert, Rückfall `dist-old` = 132; Handy-APK weiter Stand 130. Neu: `winner_cap`/`winner` in `modlines.js` (Auslöser in `endRound`, ersetzt dort `end` wenn es einen Sieger gibt), Aufnahmegruppe `capitals`, `voiceStale`/`voiceDropped` (Diagnose), Maskottchen-Auftritt nur bei `focusId == null` (Weihnachtsmann ausgenommen). Offen: Benutzer nimmt „Hauptstädte“ und „Moderator“ im Tab „Sätze“ auf (fehlende Hauptstädte werden live nachgesprochen); Hörprobe; Ursache der einen verschluckten Länderansage über das Diagnosefeld prüfen.
+
 ## 11.12.2026 · Claude Code · Build 132
 
 Windows 132 installiert, Rückfall `dist-old` = 131; Handy-APK weiter Stand 130. Neue Stimme (`nv`-Pakete) läuft über `playModPcm` auf dem Moderator-Kanal (nicht mehr Effekte). Pause: `src/moderator.js` wartet/stoppt (`isPaused`), Test ausgenommen. `pick_<Monster>` beim Radstopp. Regler/Kästchen `quickMod`/`quickModMute` oben in `control.html`. Offen: Benutzer nimmt die 27 neuen Rad-Sätze auf; Hörprobe; Maskottchen-Angst-Mimik und Overlay-Regler am echten Gerät prüfen.

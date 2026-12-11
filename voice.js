@@ -227,6 +227,7 @@ function newVoiceGroups() {
   return [
     { id: 'mod', label: 'Moderator: Sätze und feste Satzteile (Englisch)', texts: require('./modlines.js').fixedTexts(require('./modlines.js').effective(opts().modLines)) },
     { id: 'countries', label: 'Ländernamen', texts: H.countries().map(c => c.name + '.') },
+    { id: 'capitals', label: 'Hauptstädte (für die Siegerehrung)', texts: [...new Set(H.countries().map(c => String(c.capital || '').replace(/[^\p{L}\p{N} ._'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24)).filter(Boolean))].map(t => t + '.') },
     { id: 'intro', label: 'Begrüßung: Einleitung, Schlusssatz, Folgen-Dank', texts: rowsOf(['intro', 'outro', 'follow']) },
     { id: 'cintro', label: 'Länder-Einleitungen', texts: rowsOf(['cintro']) },
     { id: 'botnames', label: 'Bot-Namen', texts: bots.slice(2) },

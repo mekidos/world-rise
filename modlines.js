@@ -49,6 +49,8 @@ const LINES = {
   pick_station: ['The wheel chose the Battle Station!', 'It\'s the Battle Station! Danger!', 'The Battle Station has been picked!'],
   pick_hero: ['The wheel picked the Hero! Lucky us!', 'It\'s the Hero! Hooray!', 'The Hero has been chosen!'],
   pick_cat: ['The wheel chose the Lucky Cat!', 'It\'s the Lucky Cat! Meow!', 'Lucky Cat, here we go!'],
+  winner_cap: ['And the winner of this round is {country}! The capital is {capital}!', 'And the winner is... {country}! Its capital city is {capital}!', 'The crown goes to {country}! The capital is {capital}!', 'Congratulations, {country}! You win this round! Home of {capital}!', 'Round winner: {country}! Capital city: {capital}!'],
+  winner: ['And the winner of this round is {country}!', 'The crown goes to {country}!', 'Congratulations, {country}! You win this round!', 'Round over! {country} takes the victory!', 'And the winner is... {country}!'],
   test: ['Hi, I\'m your AI moderator for World Rise!', 'Germany takes the lead! Exciting!', 'Thanks for the gift, tester! Appreciate it!'],
 };
 /** the default sentences of Build 129 and before: a saved list that is still exactly this was never changed by the user and takes the (longer) new defaults */
@@ -66,8 +68,8 @@ const LEGACY = {
 };
 /** a template -> pieces: { t: fixed text } | { name: true } | { country: true }; a sign right behind a place holder is dropped (the piece brings its own) */
 function split(tpl) {
-  const out = []; const re = /\{(name|country)\}[!.,?]*/g; let at = 0, m;
-  while ((m = re.exec(tpl))) { const s = tpl.slice(at, m.index).trim(); if (s) out.push({ t: s }); out.push(m[1] === 'name' ? { name: true } : { country: true }); at = re.lastIndex; }
+  const out = []; const re = /\{(name|country|capital)\}[!.,?]*/g; let at = 0, m;
+  while ((m = re.exec(tpl))) { const s = tpl.slice(at, m.index).trim(); if (s) out.push({ t: s }); out.push(m[1] === 'name' ? { name: true } : m[1] === 'capital' ? { capital: true } : { country: true }); at = re.lastIndex; }
   const rest = tpl.slice(at).trim(); if (rest) out.push({ t: rest });
   return out;
 }
@@ -80,13 +82,13 @@ function effective(json) {
   return out;
 }
 /** the place holders each kind of event can fill (the others would be read as "friend" / "that country") */
-const ALLOWED = { welcome: ['name'], score: ['name', 'country'], lead: ['country'], start: [], end: [], almost: ['country'], gift: ['name'], bigGift: ['name'], rose: ['name'], idle: [], city: ['country'], test: [] };
+const ALLOWED = { welcome: ['name'], score: ['name', 'country'], lead: ['country'], start: [], end: [], almost: ['country'], gift: ['name'], bigGift: ['name'], rose: ['name'], idle: [], city: ['country'], winner_cap: ['country', 'capital'], winner: ['country'], test: [] };
 /** checks one sentence: returns an error text or '' */
 function check(kind, tpl) {
   const t = String(tpl || '').trim(); if (!t) return 'leer';
   if (t.length > MAXLEN) return 'zu lang (höchstens ' + MAXLEN + ' Zeichen)';
   const used = [...t.matchAll(/\{([^}]*)\}/g)].map(m => m[1]), ok = ALLOWED[kind] || [];
-  for (const u of used) if (u !== 'name' && u !== 'country') return 'unbekannter Platzhalter {' + u + '}';
+  for (const u of used) if (u !== 'name' && u !== 'country' && u !== 'capital') return 'unbekannter Platzhalter {' + u + '}';
   for (const u of used) if (!ok.includes(u)) return 'der Platzhalter {' + u + '} gibt es bei diesem Anlass nicht';
   for (const p of split(t)) if (p.t && p.t.length > 80) return 'ein Satzteil ist länger als 80 Zeichen (Platzhalter {name} oder {country} dazwischen setzen)';
   if (!split(t).some(p => p.t)) return 'es fehlt fester Text';

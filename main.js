@@ -778,7 +778,7 @@ const voice = require('./voice.js');
 { const c = readCfg(), o = c.xopts || {}; if (!c.voiceAutoAllV97 && o.voiceServerAuto) writeCfg({xopts:{...o,voiceServerWaitingOnly:false},voiceAutoAllV97:true}); }
 { const c = readCfg(), o = c.xopts || {}; if (!c.igOnV130 && o.igOn === undefined) writeCfg({ xopts: { ...o, igOn: o.modOn !== true }, igOnV130: true }); }      // In-Game moderator (old voice): on exactly when the Inworld moderator is off, as before
 let voiceCountryCatalog;
-voice.init({ base: () => (app.isPackaged ? path.resolve(path.dirname(process.execPath), '..', '..') : __dirname), cfg: () => readCfg(), toGame: (c, d) => toGame(c, d), send: (c, d) => send(c, d), dir: n => userDir(n), countries: () => voiceCountryCatalog ||= JSON.parse(fs.readFileSync(path.join(__dirname, 'assets', 'countries.min.json'), 'utf8')).map(c => ({ id: c.id, name: c.name })) });
+voice.init({ base: () => (app.isPackaged ? path.resolve(path.dirname(process.execPath), '..', '..') : __dirname), cfg: () => readCfg(), toGame: (c, d) => toGame(c, d), send: (c, d) => send(c, d), dir: n => userDir(n), countries: () => voiceCountryCatalog ||= JSON.parse(fs.readFileSync(path.join(__dirname, 'assets', 'countries.min.json'), 'utf8')).map(c => ({ id: c.id, name: c.name, capital: c.capital || '' })) });
 ipcMain.handle('voice:say', (_e, text, key, kind, bot, token, scene, short) => kind === 'country' ? voice.country(String(key || ''), String(text || ''), !!bot, token, scene === 'tour' ? 'tour' : 'points', !!short) : voice.testGreet(String(text || '')));
 const inworld = require('./inworld.js');      // AI moderator (Inworld TTS): the key and the daily budget live here
 inworld.init({ readCfg, writeCfg, dir: () => userDir('einstellungen') });
@@ -810,7 +810,7 @@ ipcMain.handle('mod:linesInfo', (_e, lines) => {
   for (const [k, list] of Object.entries(L)) kinds[k] = list.map(tpl => { const err = modLinesLib.check(k, tpl), pieces = modLinesLib.split(tpl).filter(p => p.t).map(p => { const have = !!newVoice.get(p.t, v); if (!seen.has(p.t.toLowerCase())) { seen.add(p.t.toLowerCase()); all++; if (!have) { missing++; chars += p.t.length; } } return { t: p.t, have }; }); return { tpl, err, pieces, missing: pieces.filter(p => !p.have).length }; });
   return { voice: v, kinds, all, missing, chars };
 });
-ipcMain.handle('mod:preview', (_e, tpl, voiceName) => { const parts = modLinesLib.split(String(tpl || '')).map(p => p.t ? { t: p.t, live: false } : p.name ? { t: 'Anna!', live: true } : { t: 'Germany.', live: true }); return sayPartsOf(parts, voiceName); });
+ipcMain.handle('mod:preview', (_e, tpl, voiceName) => { const parts = modLinesLib.split(String(tpl || '')).map(p => p.t ? { t: p.t, live: false } : p.name ? { t: 'Anna!', live: true } : p.capital ? { t: 'Berlin.', live: true } : { t: 'Germany.', live: true }); return sayPartsOf(parts, voiceName); });
 ipcMain.handle('mod:say', (_e, text, voice) => inworld.say(text, voice));
 ipcMain.handle('mod:status', () => inworld.status());
 ipcMain.handle('mod:setKey', (_e, k) => inworld.setKey(k));

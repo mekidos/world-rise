@@ -651,7 +651,7 @@ function pumpVoice() {
     soonest = Math.min(soonest, wait);
   }
   if (!v) { if (Number.isFinite(soonest)) botThanksTimer = setTimeout(pumpVoice, soonest); return; }
-  if ((v.kind === 'country' || v.kind === 'botCountry') && (!countryVoiceShown || focusId !== countryVoiceId || round.state !== 'play' || round.doomed || v.countryToken !== countryVoiceToken || isPaused())) { pumpVoice(); return; }
+  { const why = voiceStale(v); if (why) { voiceDropped(v, why); pumpVoice(); return; } }
   if (v.kind !== 'country' && v.kind !== 'botCountry' && crowded()) { pumpVoice(); return; }      // greetings and thanks wait for nobody while it is busy: they are left out
   voiceBusy = true; voiceNowToken = v.countryToken ?? null;
   (async () => {
@@ -662,7 +662,7 @@ function pumpVoice() {
       if (opts.x.modOn === true && v.kind === 'greet') return;      // (the Inworld moderator welcomes new viewers itself)
       if (v.nv ? opts.x.modOn !== true || opts.x.modMute === true || isPaused() : !igOn()) return;      // new-voice recordings need the Inworld moderator, the old voice needs the In-Game moderator
       { const t0 = performance.now(); while ((moderator.busy() || moderator.pending()) && performance.now() - t0 < 8000) await sleep(250); }      // one voice at a time: a moderator sentence is playing
-      if ((v.kind === 'country' || v.kind === 'botCountry') && (!countryVoiceShown || focusId !== countryVoiceId || round.state !== 'play' || round.doomed || v.countryToken !== countryVoiceToken || isPaused())) return;      // (the wait made it too late)
+      { const why = voiceStale(v); if (why) { voiceDropped(v, why + ' (nach dem Warten)'); return; } }
       mascot.mood(v.kind);
       voicePlaying = true; const ptag = v.kind === 'country' ? 'country' : v.kind === 'botCountry' ? 'botCountry' : v.kind in botVoiceQueues ? 'bot' : v.kind === 'greet' ? 'greet' : '';
       if (v.nv) await playModPcm(v.pcm, v.rate, Math.max(0, Math.min(100, Number(opts.x.modVol ?? 80))) / 100, ptag);      // (the new voice has its own channel: the moderator volume, not the effects volume)
@@ -868,9 +868,14 @@ function timeUp() {
   if (scores.size) { setTimeout(() => { if (round.state === 'over' && round.no === no) hud.rankBig(true, rankTopPlayers()); }, 900); setTimeout(() => { if (round.state === 'over' && round.no === no) endRound(); }, 4300); }      // (the list of top countries steps forward, big like the result table, and stands there for at least 3 s)
   else setTimeout(() => { if (round.state === 'over' && round.no === no) endRound(); }, 2150);
 }
+/** why a country announcement is no longer valid ('' = still fine); the reason is shown in the diagnosis of the moderator block */
+function voiceStale(v) {
+  if (v.kind !== 'country' && v.kind !== 'botCountry') return '';
+  return !countryVoiceShown ? 'das Land wird nicht mehr angezeigt' : focusId !== countryVoiceId ? 'die Kamera ist schon bei einem anderen Land' : round.state !== 'play' || round.doomed ? 'die Runde läuft nicht mehr' : v.countryToken !== countryVoiceToken ? 'eine neuere Ansage ersetzt sie' : isPaused() ? 'das Spiel ist pausiert' : '';
+}
+function voiceDropped(v, why) { try { api.ctl({ type: 'modStep', text: 'Länderansage verworfen (' + v.kind + '): ' + why }); } catch (e) { /* only a display */ } }
 function endRound() {
   if (round.state !== 'play' && round.state !== 'over') return;
-  if (!benchmark.active) moderator.event('end');
   round.lastTick = -1;
   round.lastRound = shouldEnd(); if (round.lastRound) hud.hideTimerBox(true);      // the game ends after this round: the result is shown, but no counter for a next round
   round.state = 'results'; round.resultsUntil = performance.now() + (opts.resultsSec + Math.max(0, +opts.x.resultsExtra || 0)) * 1000;      // (resultsExtra: a few seconds more, so the gift accounts on the podium can be read)
@@ -883,6 +888,7 @@ function endRound() {
   const turned = !!(res.konto && res.konto.length && hud.rankIsBig() && hud.rankFlip(res.konto));      // the big list turns round: its back shows the ten best players
   if (!turned) hud.rankBig(false);
   hud.showResults(res, { turned }); lastRes = res;
+  if (!benchmark.active) { if (res.winner) moderator.event('winner', { country: res.winner.name, capital: res.winner.capital }); else moderator.event('end'); }      // (with a winner: the winner and the capital; the plain round-end line only when nobody won)
   if (!res.winner) globe.overview(1.2);
   else {
     // the camera flies to the winner; there the country leaves the globe and flies to its place on the result screen
@@ -1313,7 +1319,7 @@ function cityShow(iso) {
   })().catch(e => console.error(e));
   return true;
 }
-function runShow(kind) { if (kind === 'city') return cityShow(); const ok = runShow0(kind); if (ok && kind !== 'mypic') { if (!benchmark.active) moderator.event(MONSTERS.includes(kind) || kind === 'hero' || kind === 'cat' ? 'come_' + kind : 'show_' + kind); picSoundsFor(KIND_PICS[kind]); specialBegin(kind); mascot.event(kind, kind === 'santa' ? Math.round((window.innerWidth + 450) / 235 * 1000) : kind === 'ufo' ? 5600 : SHOWS[kind]); } return ok; }
+function runShow(kind) { if (kind === 'city') return cityShow(); const ok = runShow0(kind); if (ok && kind !== 'mypic') { if (!benchmark.active) moderator.event(MONSTERS.includes(kind) || kind === 'hero' || kind === 'cat' ? 'come_' + kind : 'show_' + kind); picSoundsFor(KIND_PICS[kind]); specialBegin(kind); if (kind === 'santa' || focusId == null) mascot.event(kind, kind === 'santa' ? Math.round((window.innerWidth + 450) / 235 * 1000) : kind === 'ufo' ? 5600 : SHOWS[kind]); } return ok; }
 function runShow0(kind) {
   if (kind === 'mypic' && !hitFx.hasCustom()) return false;
   if (kind === 'hero') { globe.hero(false); heroSounds(7); warnSfx(); }
@@ -1650,7 +1656,7 @@ api.onCtl(m => {
   else if (m.type === 'voiceMark') { if (opts.x.botsOn && m.kind === 'trigger') sfx('tick'); }      // (test of the speech output: the bot has just written)
   else if (m.type === 'voice') {
     if ((!opts.x.botsOn || opts.x.botVoice === false) && m.kind in botVoiceQueues) return;
-    if ((m.kind === 'country' || m.kind === 'botCountry') && (!countryVoiceShown || focusId !== countryVoiceId || round.state !== 'play' || round.doomed || m.countryToken !== countryVoiceToken || isPaused())) return;
+    { const why = voiceStale(m); if (why) { voiceDropped(m, why); return; } }
     if (m.countryToken === voiceAwait) voiceAwait = null;
     if (m.kind === 'botCountry') { const gap = botCountryGap(opts.x); if (botVoiceEnd.botCountry && performance.now() - botVoiceEnd.botCountry < gap) return; botVoiceQueues.botCountry.length = 0; botVoiceQueues.botCountry.push(m); }
     else if (m.kind in botVoiceQueues) { botVoiceQueues[m.kind].push(m); }

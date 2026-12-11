@@ -1,5 +1,12 @@
 # CHANGELOG – World Rise
 
+## Build 133 (2026-12-11)
+
+- Siegerehrung: Der Moderator sagt auf Englisch das Siegerland und seine Hauptstadt an (5 Varianten; ohne Hauptstadt 5 weitere).
+- Das Maskottchen macht die Besucher-Reaktionen (z. B. Fragezeichen beim Astronauten) nur noch, wenn der Globus in der Totalen zu sehen ist.
+- Wird eine Länderansage verworfen, steht der Grund im Diagnosefeld des Moderator-Blocks.
+- Im Tab „Sätze“ neue Gruppe „Hauptstädte (für die Siegerehrung)“ und 10 neue Sätze zum Aufnehmen.
+
 ## Build 132 (2026-12-11)
 
 - Die neue Stimme (Länder, Bot-Namen, Begrüßungen) läuft jetzt auf dem Kanal „Moderator“ und folgt dessen Lautstärke und Stumm-Schalter, nicht mehr den Effekten. Auch wenn Musik und Effekte auf 0 % stehen, ist sie zu hören.
