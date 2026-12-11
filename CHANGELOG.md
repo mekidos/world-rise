@@ -1,5 +1,11 @@
 # CHANGELOG – World Rise
 
+## Build 131 (2026-12-11)
+
+- Der Inworld-Moderator kommentiert jetzt viel mehr: Auftritt jedes Monsters, Superheld und Glückskatze; die Zerstörung des Globus (mit „Game over“); das Platzen und den Neuaufbau; das Glücksrad; Besucher wie Weihnachtsmann, UFO, Kühe, Astronaut und Space Invaders; die Hauptstadt-Karte im Wartemodus. Dazu mehr Satzvarianten für Begrüßung, Punkte, Führung, Geschenke und ruhige Phasen. Alles auf Englisch, jeder Anlass im Tab „Sätze“ änderbar (bis 30 Sätze).
+- Neu: Schalter „Moderator stumm schalten“ und ein Regler „Moderator“ samt Stumm-Kästchen im Lautsprecher-Menü des Overlays. Die Lautstärke wirkt auch mitten im Satz.
+- Nach dem Update im Tab „Sätze“ „Fehlende Teile aufnehmen“ drücken (etwa 8.000 Zeichen).
+
 ## Build 130 (2026-12-11)
 
 - Zwei Sprecher mit klaren Namen: **Inworld-Moderator** (neue Stimme, spricht seine Sätze und dazu Ländernamen, Bot-Namen und Begrüßungen aus den gespeicherten Aufnahmen) und **In-Game-Moderator** (die alte Stimme als Notnagel). Beide haben einen eigenen Schalter: nur Inworld = alles neu; beide an = die alte Stimme springt nur ein, wenn eine Aufnahme fehlt; nur In-Game = wie früher.

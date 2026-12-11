@@ -3,6 +3,14 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-11 – Claude Code – Build 131: neue Moderator-Sätze, Stumm-Schalter, Moderator-Regler im Overlay
+
+- Neu in `modlines.js`: 28 neue Anlässe (Auftritt und Zerstörung je Monster inkl. Superheld und Glückskatze, `burst`, `rebuild`, `wheel`, Besucher `show_santa/ufo/cows/astronaut/invaders`, `city` mit {country}) und mehr Sätze für die alten Anlässe: zusammen 220 Sätze, 256 feste Teile (8.063 Zeichen). `MAXN` 12 → 30. `LEGACY`: ein gespeicherter Anlass, der noch genau den alten Standard enthält, nimmt die neuen Standardsätze (bei dir: alle 10 alten Anlässe).
+- Geändert: `src/moderator.js` (Vorrang `priOf`, Haltezeit `keepOf`, `modMute`, `applyLevel` für die Lautstärke während eines Satzes), `src/audio.js` (`setModLevel`), `src/game.js` (Auslöser: `runShow` → `come_*`/`show_*`, `doom` → `doom_*`, Platzen → `burst`, Neuaufbau → `rebuild`, Rad → `wheel`, `cityShow` → `city`, `xopts` → Lautstärke live), `moderator-ui.js` (alle Anlässe im Editor), `control.html` / `control.js` (Schalter `modMute`, Overlay-Aktionen `soundVolume` mit `mod` und `modMute`, Zustand `mod`/`modMute` ans Overlay), `main.js` (Popup erlaubt `mod`/`modMute`, Popup höher), `overlay-sound.html` (Regler „Moderator“, Kästchen „Moderator stumm“).
+- Status: Windows 131 übernommen (buildinfo geprüft), Rückfall `dist-old` = 130. Handy-APK nicht neu gebaut (der Moderator läuft dort nicht); sie bleibt Stand Build 130.
+- Geprüft (unsichtbare, stumme Testkopie aus dem Quellordner, Inworld-Attrappe, alte unveränderte `modLines`): Editor zeigt 220 Sätze, Begrüßung 12; Aufnahme fragt genau die 256 festen Teile an; Besucher Santa, Auftritte Kraken/Superheld/Katze, Zerstörung Kraken und Platzen sprechen je einen Satz aus der richtigen Liste; stumm: kein Satz, Einstellung gespeichert; Regressionstests von Build 130 (13 Prüfpunkte) bestehen; keine Fehler im Protokoll.
+- Nicht geprüft: Neuaufbau-Satz (`rebuild`) im Test nicht erreicht, weil dort kein Land Punkte hatte und das Spiel diesen Zweig überspringt; Wheel-, Rad- und Stadt-Sätze nur im Code; Overlay-Regler und Stumm-Kästchen (Popup nur auf Syntax geprüft); Klang und echte Inworld-Antwort.
+
 ## 2026-12-11 – Claude Code – Build 130: Inworld-Moderator und In-Game-Moderator, Moderator hing bei Pause
 
 - Anlass: Der Test-Knopf sprach nur den ersten von drei Sätzen; Länder und Bot-Namen blieben stumm, solange der AI Moderator an war. Ursache des Hängens: `src/moderator.js` maß die 3-Sekunden-Pause mit `performance.now()` und `setTimeout`, beide sind die Spieluhr (`src/clock.js`) und stehen bei Pause (Likes-/Titelwarten, Endzähler, manuelle Pause) still. Jetzt `realNow`/`realTimeout` (neu exportiert in `clock.js`).

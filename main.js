@@ -255,8 +255,8 @@ ipcMain.on('ov:popup', (e, action, data) => {
     if (ovPopup && !ovPopup.isDestroyed()) ovPopup.hide();
     return;
   }
-  if (fromPopup && (action === 'endRound' || (action === 'soundVolume' && data && ['music','sfx'].includes(data.kind) && Number.isFinite(data.value)))) { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-act', action === 'endRound' ? action : {type:'soundVolume',kind:data.kind,value:Math.max(0,Math.min(1,data.value))}); if (action === 'endRound') ovPopup.hide(); return; }
-  if (fromPopup && ['serverAuto','serverToggle'].includes(action)) { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-act', action); return; }
+  if (fromPopup && (action === 'endRound' || (action === 'soundVolume' && data && ['music','sfx','mod'].includes(data.kind) && Number.isFinite(data.value)))) { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-act', action === 'endRound' ? action : {type:'soundVolume',kind:data.kind,value:Math.max(0,Math.min(1,data.value))}); if (action === 'endRound') ovPopup.hide(); return; }
+  if (fromPopup && ['serverAuto','serverToggle','modMute'].includes(action)) { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-act', action); return; }
   if (!['show','showMonster','showServer','showSound'].includes(action) || !fromBar) return;
   const popupKind = action, monsterPopup = action === 'showMonster', serverPopup = action === 'showServer', soundPopup = action === 'showSound';
   if (ovPopup && !ovPopup.isDestroyed() && ovPopup._popupKind !== popupKind) { const old = ovPopup; ovPopup = null; old.close(); }
@@ -271,7 +271,7 @@ ipcMain.on('ov:popup', (e, action, data) => {
     const thisPopup = ovPopup; ovPopup.on('closed', () => { if (ovPopup === thisPopup) ovPopup = null; });
   }
   const parent = ovWin.getBounds(), display = screen.getDisplayMatching(parent).workArea;
-  const pw = monsterPopup ? 320 : serverPopup || soundPopup ? 220 : 180, ph = monsterPopup ? 176 : serverPopup || soundPopup ? 94 : 110; ovPopup.setSize(pw, ph);
+  const pw = monsterPopup ? 320 : serverPopup || soundPopup ? 220 : 180, ph = monsterPopup ? 176 : serverPopup ? 94 : soundPopup ? 142 : 110; ovPopup.setSize(pw, ph);
   const x = Math.max(display.x, Math.min(display.x + display.width - pw, parent.x + Math.round(Number(data) || 0) - pw / 2));
   const below = parent.y + parent.height;
   const y = below + ph <= display.y + display.height ? below : Math.max(display.y, parent.y - ph);

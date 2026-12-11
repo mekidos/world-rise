@@ -1887,13 +1887,15 @@ if ($('cvEditT')) {
     else if (a === 'demo') $('demoBtn').click();
     else if (a === 'soundToggle') $('hdrMute').click();
     else if (a && a.type === 'soundVolume' && ['music','sfx'].includes(a.kind)) { const f = $(a.kind === 'music' ? 'musicVol' : 'sfxVol'); f.value = a.value; f.dispatchEvent(new Event('input', {bubbles:true})); }
+    else if (a && a.type === 'soundVolume' && a.kind === 'mod') { const f = sw('modVol'); if (f) { f.value = Math.round(a.value * 100); f.dispatchEvent(new Event('input', {bubbles:true})); f.dispatchEvent(new Event('change', {bubbles:true})); } }
+    else if (a === 'modMute') { const f = sw('modMute'); if (f) { f.checked = !f.checked; f.dispatchEvent(new Event('change', { bubbles: true })); } }
     else if (a === 'serverToggle') { if (window.__voiceServerState === 'on' || window.__voiceServerState === 'starting') $('voiceSrvStop').click(); else $('voiceSrvStart').click(); }
     else if (a === 'serverAuto') { const f = sw('voiceServerAuto'); if (f) { f.checked = !f.checked; f.dispatchEvent(new Event('change', { bubbles: true })); } }
     else if (a && a.type === 'duration' && [180, 300, 480].includes(a.seconds)) { setRoundFields(a.seconds); saveOpts(); }
     else if (a === 'bots') { const f = sw('botsOn'); if (f) { f.checked = !f.checked; f.dispatchEvent(new Event('change', { bubbles: true })); } }
   });
   let last = '';
-  setInterval(() => { const b = sw('botsOn'); const music = +$('musicVol').value || 0, sfx = +$('sfxVol').value || 0; const st = { bots: !!(b && b.checked), music, sfx, soundOn: !!(music || sfx), server: window.__voiceServerState || 'off', serverAuto: !!sw('voiceServerAuto')?.checked }, j = JSON.stringify(st); if (j !== last) { last = j; const btn = $('allBots'); btn.textContent = st.bots ? 'Alle Bot-Aktivitäten: AN' : 'Alle Bot-Aktivitäten: AUS'; btn.setAttribute('aria-pressed', String(st.bots)); btn.style.background = st.bots ? '#187348' : '#a02e40'; try { api.overlayStates(st); } catch (e) { /* optional */ } } }, 500);
+  setInterval(() => { const b = sw('botsOn'); const music = +$('musicVol').value || 0, sfx = +$('sfxVol').value || 0; const st = { bots: !!(b && b.checked), music, sfx, mod: (+(sw('modVol') || {}).value || 0) / 100, modMute: !!(sw('modMute') && sw('modMute').checked), soundOn: !!(music || sfx), server: window.__voiceServerState || 'off', serverAuto: !!sw('voiceServerAuto')?.checked }, j = JSON.stringify(st); if (j !== last) { last = j; const btn = $('allBots'); btn.textContent = st.bots ? 'Alle Bot-Aktivitäten: AN' : 'Alle Bot-Aktivitäten: AUS'; btn.setAttribute('aria-pressed', String(st.bots)); btn.style.background = st.bots ? '#187348' : '#a02e40'; try { api.overlayStates(st); } catch (e) { /* optional */ } } }, 500);
 }
 
 {

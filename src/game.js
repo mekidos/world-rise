@@ -1244,7 +1244,7 @@ function startWheel(only = null, pick = null, test = false, bf = null, wx = null
   const cue = name => { if (name === 'alarm') { sfx('charge'); globe.shake(0.02, 1.8); } else if (name === 'impact') { sfx('boom'); globe.shake(0.05, 0.6); } else if (name === 'portal') sfx('suck'); else if (name === 'fanfare') sfx('cheer'); else if (name === 'intro') { black(false, 1.4); blackfx.end(1.4); sfx('roar', 0.8); globe.shake(0.03, 0.8); } };
   setTimeout(() => {
     if (round.no !== no) { round.doomed = false; globe.clearStage(false); black(false, 0.3); blackfx.off(); return; }
-    sfx('whoosh');
+    sfx('whoosh'); if (!benchmark.active) moderator.event('wheel');
     wheel.spin(kinds, win, { onTick: sp => { blackfx.tick(sp); if (opts.x.wheelSound !== false) sfx('tick', sp); }, onStop: () => { blackfx.stop(); if (opts.x.wheelSound !== false) sfx('lead'); }, onCue: cue, onGone: kind => { sfx('whoosh'); black(false, 0.3); blackfx.off(); if (round.no !== no || round.state !== 'play') { globe.clearStage(false); return; } round.doomed = false; if (only || test) { globe.clearStage(false); round.wheelDoom = false; monShow(); round.showAt = performance.now() + 15000; if (test) showWhenFree(kind, no); return; } doom(kind); } }, fx);   // the cat and every test only show the animation; nothing is destroyed
   }, fx.alarm ? 100 : 900);
 }
@@ -1300,6 +1300,7 @@ function cityShow(iso) {
   else if (!cityBag.length) { cityBag = [...byIso2.values()].filter(c => c.capital && c.iso2 && !c.fun); for (let i = cityBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cityBag[i], cityBag[j]] = [cityBag[j], cityBag[i]]; } }
   const c = cityBag.pop(); if (!c) return false;
   const no = round.no, gone = () => round.no !== no || !standbyOn || round.state !== 'ended';
+  if (!benchmark.active) moderator.event('city', { country: c.name });
   (async () => {
     focusId = c.id; globe.focus(c.id); globe.flyTo(c.id, opts.cam, 1.2); sfx('whoosh');
     const t0 = performance.now(); while (globe.isFlying() && !gone() && performance.now() - t0 < 6000) await sleep(60);
@@ -1311,7 +1312,7 @@ function cityShow(iso) {
   })().catch(e => console.error(e));
   return true;
 }
-function runShow(kind) { if (kind === 'city') return cityShow(); const ok = runShow0(kind); if (ok && kind !== 'mypic') { picSoundsFor(KIND_PICS[kind]); specialBegin(kind); mascot.event(kind, kind === 'santa' ? Math.round((window.innerWidth + 450) / 235 * 1000) : kind === 'ufo' ? 5600 : SHOWS[kind]); } return ok; }
+function runShow(kind) { if (kind === 'city') return cityShow(); const ok = runShow0(kind); if (ok && kind !== 'mypic') { if (!benchmark.active) moderator.event(MONSTERS.includes(kind) || kind === 'hero' || kind === 'cat' ? 'come_' + kind : 'show_' + kind); picSoundsFor(KIND_PICS[kind]); specialBegin(kind); mascot.event(kind, kind === 'santa' ? Math.round((window.innerWidth + 450) / 235 * 1000) : kind === 'ufo' ? 5600 : SHOWS[kind]); } return ok; }
 function runShow0(kind) {
   if (kind === 'mypic' && !hitFx.hasCustom()) return false;
   if (kind === 'hero') { globe.hero(false); heroSounds(7); warnSfx(); }
@@ -1541,18 +1542,19 @@ function doom(kind = 'station') {
   const afterBoom = () => {      // the globe bursts: GAME OVER stands there for about two seconds, after doomSec seconds the globe puts itself together again and the result screen follows
     if (round.no !== no || round.state !== 'play') return;
     round.state = 'over'; flushQueue(); hud.setHint('stop'); hud.setTimer(0); hud.setDouble(false); hud.setMon(null); clearTimeout(monHintT); hud.monHint(null); roseQ = 0;
-    hud.gameOver((x, y, col) => hitFx.pop(x, y, col, 9), opts.overOut); if (opts.x.gameOverSound !== false) sfx('gameover'); sfx('lead');
+    hud.gameOver((x, y, col) => hitFx.pop(x, y, col, 9), opts.overOut); if (opts.x.gameOverSound !== false) sfx('gameover'); sfx('lead'); if (!benchmark.active) moderator.event('burst');
     if (scores.size === 0) { setTimeout(() => { if (round.no === no && round.state === 'over') startRound(); }, 5000); return; }      // nobody scored: no ranking and no podium, the next game starts 5 seconds after the burst (the pieces fly together again in startRound)
     setTimeout(() => { if (round.no === no && round.state === 'over') hud.rankBig(true, rankTopPlayers()); }, 1200);      // the list of top countries steps forward, big like the result table
     setTimeout(() => {
       if (round.no !== no || round.state !== 'over') return;
-      if (globe.rebuild()) { sfx('rebuild'); mascot.cheer(); }
+      if (globe.rebuild()) { sfx('rebuild'); mascot.cheer(); if (!benchmark.active) moderator.event('rebuild'); }
       setTimeout(() => { if (round.no === no && round.state === 'over') endRound(); }, 2900 + 3000);      // (stands big for at least 3 s before the result table comes)
     }, opts.doomSec * 1000);
   };
   const pops = () => { for (let i = 0; i < 7; i++) setTimeout(() => hitFx.pop(0.5 + rndBetween(-0.22, 0.22), 0.5 + rndBetween(-0.13, 0.13), ['#ffffff', '#ffb347', '#ff5a1a', '#ffe066'][i % 4], 22), i * 70); };
   whenOverview(() => {
   if (round.no !== no || round.state !== 'play') return;
+  if (!benchmark.active && (MONSTERS.includes(kind) || kind === 'cat' || kind === 'hero')) moderator.event('doom_' + kind);      // (the dramatic sentence for this destroyer)
   if (MONSTERS.includes(kind)) {      // each monster destroys the globe in its own way and calls for its sounds itself
     globe.setMawLead(opts.x.mawLead ?? 0.4); globe.setStationDelay(opts.x.stationDelay ?? 0);
     const ok = globe.monster(kind, 'fire', n => { if (!still()) return; if (n === 'roar' && WARN_KINDS.includes(kind)) { warnSfx(); return; } if (kind === 'station' && ['lead', 'charge', 'laser', 'whoosh'].includes(n)) return; if (kind === 'station' && ['crack', 'boom'].includes(n) && opts.x.stationOld === false) { if (n === 'boom') { pops(); afterBoom(); } return; } if (n === 'bang') { sfx('boom'); return; } sfx(n);      // (the battle station has its own complete sound: the single sounds stay quiet)
@@ -1702,7 +1704,7 @@ api.onCtl(m => {
   else if (m.type === 'warm') { if (m.on) runWarmup(); else if (warmMode) { warmToken++; warmMode = false; hud.warmPanel(null); hitFx.clear(); startRound(); api.ctl({ type: 'warmDone', ms: 0, cancelled: true }); } }
   else if (m.type === 'sceneBandImage') { if (m.side === 'top' || m.side === 'bottom') { sceneBandImages[m.side] = typeof m.url === 'string' && /^data:image\/(png|jpeg|webp);base64,/i.test(m.url) ? m.url : null; updateSceneBands(); } }
   else if (m.type === 'customInfoImage') { customInfoImage = typeof m.url === 'string' && /^data:image\/(png|jpeg|webp);base64,/i.test(m.url) ? m.url : null; updateCustomInfo(); }
-  else if (m.type === 'xopts') { Object.assign(opts.x, m.o || {}); boomFxSync();
+  else if (m.type === 'xopts') { Object.assign(opts.x, m.o || {}); moderator.applyLevel(); boomFxSync();
     if (!opts.x.botsOn) {
       for (const q of Object.values(botVoiceQueues)) q.length = 0;
       for (let i = queue.length - 1; i >= 0; i--) if (queue[i].isBot) queue.splice(i, 1);

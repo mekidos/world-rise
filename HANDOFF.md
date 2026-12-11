@@ -1,5 +1,9 @@
 # World Rise – Aktuelle Übergabe
 
+## 11.12.2026 · Claude Code · Build 131
+
+Windows 131 installiert, Rückfall `dist-old` = 130; Handy-APK weiter Stand 130. Neue Anlässe in `modlines.js` (`come_*`, `doom_*`, `burst`, `rebuild`, `wheel`, `show_*`, `city`), Auslöser in `src/game.js` (`moderator.event(...)`), Vorrang in `priOf`. Schalter `modMute` (Moderator stumm), Overlay-Popup mit Regler `mod`. Offen: Benutzer muss im Tab „Sätze“ die neuen Teile aufnehmen (256 feste Teile, 8.063 Zeichen insgesamt, davon ca. 50 schon vorhanden); Hörprobe; `rebuild`, Rad, Stadt und Overlay-Regler nur im Code geprüft.
+
 ## 11.12.2026 · Claude Code · Build 130
 
 Windows 130 installiert, Rückfall `dist-old` = 129; APK auf dem Handy d5868a0 installiert (Tablet absichtlich alt). Neue Schalter `modOn` = Inworld-Moderator und `igOn` = In-Game-Moderator (alte Stimme; ohne gespeicherten Wert gilt: an, wenn `modOn` aus). `newvoice.on()` = `modOn`; `voiceNew`/`voiceNewAuto` entfallen. Ursache des Moderator-Hängens: Spieluhr (`performance.now`, `setTimeout` in `src/clock.js`) steht bei Pause; Moderator nutzt `realNow`/`realTimeout`. Offen: Hörprobe im echten Spiel mit Länder-/Bot-Ansagen in Theodore (nur Einzeltest, keine echte Inworld-Antwort), Handy-Hörprobe, Klang der zusammengesetzten Sätze.

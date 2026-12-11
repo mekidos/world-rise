@@ -2,12 +2,14 @@
 // (main process: inworld.js, the key stays there). Settings in opts.x: modOn (on/off), modVoice, modVol (0..100).
 // Rules: at most one line every 3 seconds; a small queue that keeps only the most important things
 // (gifts > new viewers > game events > inactivity); of each kind only the newest waits. When anything fails: silence.
-import { playMp3 } from './audio.js';
+import { playMp3, setModLevel } from './audio.js';
 import { realNow, realTimeout } from './clock.js';      // (NOT performance.now(): that is the game clock and stands still while the game is paused: the 3-second pause between sentences would never end)      // (its sound runs through its own channel there; the mascot reads the loudness from it: modAnalyser())
 
 import { effective, split } from '../modlines.js';      // (the sentences: one list for the game and for the recording block)
 const PRI = { gift: 4, bigGift: 4, rose: 4, welcome: 3, score: 2, lead: 2, start: 2, end: 2, almost: 2, idle: 1, test: 5 };
+const priOf = k => PRI[k] ?? (/^(doom_|burst)/.test(k) ? 4 : /^(come_|wheel)/.test(k) ? 3 : /^(show_|city|rebuild)/.test(k) ? 2 : 1);      // (the dramatic things first, then arrivals, then the rest)
 const KEEP_MS = { gift: 20000, bigGift: 20000, rose: 20000, welcome: 15000, idle: 4000, test: 60000 };      // older than this: not worth saying any more (default 6 s)
+const keepOf = k => KEEP_MS[k] ?? (/^(doom_|burst)/.test(k) ? 8000 : 6000);
 const GAP_MS = 3000;
 
 export function createModerator({ api, getX, onSpeak, onStep, isVoiceBusy }) {
@@ -15,17 +17,18 @@ export function createModerator({ api, getX, onSpeak, onStep, isVoiceBusy }) {
   const stats = { played: 0 };      // (for the tests: how many lines were really played)
   let waitNote = null; const welcomed = new Set(); const recent = {};      // recent: the last line of each kind (never the same twice in a row)
   const on = () => getX().modOn === true;
+  const muted = () => getX().modMute === true;      // quiet: nothing is said, nothing is recorded, nothing piles up
   const step = t => { try { if (onStep) onStep(t); } catch (e) { /* only a display */ } };      // (diagnosis: the settings window shows the last steps)
   const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => realTimeout(() => rej(new Error(what + ': Zeitgrenze von ' + Math.round(ms / 1000) + ' s überschritten')), ms))]);
   const short = t => '„' + String(t).slice(0, 38) + (String(t).length > 38 ? '…' : '') + '“';
   const vol = () => Math.max(0, Math.min(100, Number(getX().modVol ?? 80))) / 100;
-  function pick(kind) { const l = effective(getX().modLines)[kind]; let i = Math.floor(Math.random() * l.length); if (l.length > 1 && i === recent[kind]) i = (i + 1) % l.length; recent[kind] = i; return l[i]; }
+  function pick(kind) { const l = effective(getX().modLines)[kind]; if (!l || !l.length) return null; let i = Math.floor(Math.random() * l.length); if (l.length > 1 && i === recent[kind]) i = (i + 1) % l.length; recent[kind] = i; return l[i]; }
   function fill(t, d) { return t.replace('{name}', clean(d.name) || 'friend').replace('{country}', clean(d.country) || 'that country'); }
   function clean(s) { return String(s || '').replace(/[^\p{L}\p{N} ._'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24); }      // (emoji and odd signs out: they would be read aloud strangely)
   function push(kind, text, parts) {
     const now = realNow();
     for (let i = q.length - 1; i >= 0; i--) if (q[i].kind === kind && kind !== 'test') q.splice(i, 1);      // of each kind only the newest waits
-    q.push({ kind, text, parts, pri: PRI[kind] || 1, at: now });
+    q.push({ kind, text, parts, pri: priOf(kind), at: now });
     q.sort((a, b) => b.pri - a.pri || a.at - b.at);
     while (q.length > 4) q.pop();      // too much at once: the least important goes
     pump();
@@ -33,11 +36,12 @@ export function createModerator({ api, getX, onSpeak, onStep, isVoiceBusy }) {
   function pump() {
     if (busy || !q.length) return;
     const now = realNow();
-    for (let i = q.length - 1; i >= 0; i--) if (now - q[i].at > (KEEP_MS[q[i].kind] || 6000)) q.splice(i, 1);
+    for (let i = q.length - 1; i >= 0; i--) if (now - q[i].at > keepOf(q[i].kind)) q.splice(i, 1);
     if (!q.length) return;
     const wait = lastStart + GAP_MS - now; if (wait > 0) { realTimeout(pump, wait + 20); return; }
     if (isVoiceBusy && isVoiceBusy()) { if (q[0] !== waitNote) { waitNote = q[0]; step('wartet: eine Länder- oder Bot-Ansage spricht gerade'); } realTimeout(pump, 300); return; }      // one voice at a time: a country or bot announcement is playing
-    const it = q.shift(); if (it.kind !== 'test' && !on()) { q.length = 0; return; }
+    const it = q.shift(); if (muted()) { q.length = 0; step('Der Moderator ist stumm geschaltet: nichts gesagt'); return; }
+    if (it.kind !== 'test' && !on()) { q.length = 0; return; }
     busy = true; lastStart = now;
     const dog = realTimeout(() => { if (busy) { busy = false; step('Abbruch: ' + short(it.text) + ' hing mehr als 40 s, der Moderator macht weiter'); pump(); } }, 40000);      // (watchdog: a stuck step never blocks the queue)
     (async () => {
@@ -55,17 +59,17 @@ export function createModerator({ api, getX, onSpeak, onStep, isVoiceBusy }) {
   /** kind: welcome, score, lead, start, end, almost, gift (d.coins, d.rose), idle; d: { name, country } */
   function event(kind, d = {}) {
     if (kind !== 'idle') lastActivity = realNow();
-    if (!on()) return;
+    if (!on() || muted()) return;
     if (kind === 'welcome') { const k = clean(d.name).toLowerCase(); if (!k || welcomed.has(k)) return; welcomed.add(k); if (welcomed.size > 2000) welcomed.clear(); }
     if (kind === 'gift') kind = d.rose ? 'rose' : (Number(d.coins) || 0) >= 100 ? 'bigGift' : 'gift';
-    { const tpl = pick(kind); push(kind, fill(tpl, d), split(tpl).map(p => p.t ? { t: p.t, live: false } : p.name ? { t: (clean(d.name) || 'friend') + '!', live: true } : { t: (clean(d.country) || 'that country') + '.', live: true })); }
+    { const tpl = pick(kind); if (!tpl) return; push(kind, fill(tpl, d), split(tpl).map(p => p.t ? { t: p.t, live: false } : p.name ? { t: (clean(d.name) || 'friend') + '!', live: true } : { t: (clean(d.country) || 'that country') + '.', live: true })); }
   }
   /** test button: three example lines (also when the switch is off) */
   function test() { for (const t of effective('').test) push('test', t, [{ t, live: false }]); }
   // inactivity: after 30..60 seconds without anything happening, one line that invites the viewers
   setInterval(() => {
-    if (!on() || busy || q.length) return;
+    if (!on() || muted() || busy || q.length) return;
     if (realNow() - lastActivity > idleGap) { lastActivity = realNow(); idleGap = 30000 + Math.random() * 30000; event('idle'); }
   }, 1000);
-  return { event, test, activity: () => { lastActivity = realNow(); }, busy: () => busy, pending: () => q.length > 0, queue: () => q.map(x => x.kind), stats };
+  return { event, test, applyLevel: () => setModLevel(vol()), activity: () => { lastActivity = realNow(); }, busy: () => busy, pending: () => q.length > 0, queue: () => q.map(x => x.kind), stats };
 }

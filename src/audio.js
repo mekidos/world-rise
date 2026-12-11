@@ -249,6 +249,8 @@ export const modAnalyser = () => modAn;
 export const modSpeaking = () => !!modSrc;
 let modSrc = null;
 export function modDuck(depth = 0.35, hold = 0.3) { const g = modDuckG.gain, t = actx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(1 - depth, t, 0.01); g.setTargetAtTime(1, t + hold, 0.15); }
+/** the moderator volume changed while a sentence is playing: takes effect at once */
+export function setModLevel(vol) { if (modSrc) modGain.gain.value = Math.max(0, Math.min(1.5, +vol || 0)); }
 export function stopMod() { if (modSrc) { try { modSrc.stop(); } catch {} modSrc = null; } }
 export async function playMp3(bytes, vol = 0.8) {
   try {
