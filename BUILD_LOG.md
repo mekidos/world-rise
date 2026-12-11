@@ -3,6 +3,13 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-11 – Claude Code – Build 139: Augengröße bei der Zahl 2
+
+- Anlass: Benutzer: Bei der Zahl 2 sahen die Augen vergrößert/doppelt aus. Befund per Bildaufnahme: die Augen (`cd30`) wurden in Standardgröße (Faktor 1,8, fast dreimal zu groß) gezeichnet, weil die Größenregel in `src/mascot.js` nur `cd31`/`cd32` abdeckte.
+- Geändert: `src/mascot.js` (Regel `cd3[0-2]` an beiden Stellen).
+- Status: Windows 139 am gewohnten Pfad installiert (buildinfo 139, Spiel geschlossen), Rückfall `dist-old` = 138. Handy-APK unverändert.
+- Geprüft (Testkopie, Bilder des Maskottchens im Countdown): Zahlen 4, 3, 2, 1 mit richtiger Augengröße. Nicht geprüft: Wirkung im echten Spiel.
+
 ## 2026-12-11 – Claude Code – Build 138: Overlay-Leiste in eigener Zeile (Überlappung behoben)
 
 - Anlass: Benutzer: Die Leiste aus Build 137 überlappte bei ca. 1275 px Fensterbreite die Knöpfe (Ton, Pause, Verschieben, OPT, Start). Ursache: gleiche Kopfzeile, zu wenig Platz; in meinem Test nur eine Breite geprüft.

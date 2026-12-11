@@ -1,5 +1,9 @@
 # World Rise – Aktuelle Übergabe
 
+## 11.12.2026 · Claude Code · Build 139
+
+Windows 139 installiert, Rückfall `dist-old` = 138. Nur `src/mascot.js`: Augengröße `cd30` (Zahl 2). Offen: Ansicht und Hörprobe des Countdowns im echten Spiel.
+
 ## 11.12.2026 · Claude Code · Build 138
 
 Windows 138 installiert, Rückfall `dist-old` = 137. Nur CSS in `control.html`: Leiste `#ovEmb` in eigener Zeile (`header#top` mit `flex-wrap`, `#topL` `display:contents`). Offen: Ansicht durch den Benutzer, Hörprobe der Zahlen (Build 137).

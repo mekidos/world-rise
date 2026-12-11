@@ -1,5 +1,9 @@
 # CHANGELOG – World Rise
 
+## Build 139 (2026-12-11)
+
+- Bei der Zahl 2 des Countdowns haben die Augen des Maskottchens jetzt die richtige Größe.
+
 ## Build 138 (2026-12-11)
 
 - Die Overlay-Leiste steht in einer eigenen Zeile direkt unter dem Namen und überlappt die Knöpfe oben nicht mehr; bei schmalen Fenstern bricht sie um.

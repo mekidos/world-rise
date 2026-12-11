@@ -199,7 +199,7 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle, 
     for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + s * 150, cy + 45, 34, 20, 0, 0, Math.PI * 2); ctx.fill(); }
     // eyes (anchored at the eyebrows, so they stay in place while blinking)
     const e = typeof f.eyes === 'string' ? fear[f.eyes] : img.eyes[f.eyes];
-    if (ready(e)) { const z = /^(eyes(Tired|Sleep|Angry|Furious|Rage|Glare|BoredL|BoredR|Roll|Ask|Big|Curious|Plead|Cross)|cd0[1-8]|cd3[12])$/.test(f.eyes) ? (/^cd3[12]$/.test(f.eyes) ? 300 : 262) / e.naturalWidth : 1.8, w = e.naturalWidth * z, h = e.naturalHeight * z; ctx.drawImage(e, cx - w / 2, cy - 148, w, h); }
+    if (ready(e)) { const z = /^(eyes(Tired|Sleep|Angry|Furious|Rage|Glare|BoredL|BoredR|Roll|Ask|Big|Curious|Plead|Cross)|cd0[1-8]|cd3[0-2])$/.test(f.eyes) ? (/^cd3[0-2]$/.test(f.eyes) ? 300 : 262) / e.naturalWidth : 1.8, w = e.naturalWidth * z, h = e.naturalHeight * z; ctx.drawImage(e, cx - w / 2, cy - 148, w, h); }
     if (f.eyes === 'eyesEmpty' && f.roll != null) {      // rolling eyes: the pupils run round and round inside the empty eyeballs
       const ex = (36.5 - 75) * 1.8, ey = cy - 148 + 65 * 1.8, rr = 24;
       for (const s of [ex, -ex - 1]) {
