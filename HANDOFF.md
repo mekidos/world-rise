@@ -1,5 +1,9 @@
 # World Rise – Aktuelle Übergabe
 
+## 11.12.2026 · Claude Code · Handy-APK Stand Build 141
+
+Handy d5868a0 mit neuer APK aktualisiert (installiert, gestartet). Tablet weiter alt. Offen: Hörprobe/Ansicht am Handy durch den Benutzer.
+
 ## 11.12.2026 · Claude Code · Build 141
 
 Build 141 liegt in `dist-next` (Spiel lief), installiert ist 140. Duellbalken: Standard 72 % der Bildbreite (`src/round.js`), im Verschiebemodus Breite per Größen-Ziehpunkt (`src/layout.js`, Sonderfall `duel`). Nächster Schritt: Spiel schließen → Übernahme prüfen (buildinfo 141).

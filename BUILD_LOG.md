@@ -3,6 +3,11 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-11 – Claude Code – Handy-APK auf Stand Build 141
+
+- Auf Zeichen des Benutzers (Handy d5868a0 angeschlossen): `npm run sync` und `gradlew assembleDebug` (JDK 21) in `..\worldrise-android`, APK per `adb -s d5868a0 install -r` installiert (Success), App gestartet, läuft (Prozess vorhanden). Im Protokoll nur die bekannte Meldung „Error injecting safe area CSS“ des Capacitor-Starts.
+- Tablet ha75ce9hheirjn79 blieb absichtlich unberührt (kein Zeichen vom Benutzer). Nicht geprüft: Ton, Anzeige am Gerät, ob die Handy-Version die Moderator-Funktionen (Zahlen, Winner-Sätze) nutzt: sie hängt von `tools/mobile` ab, das seit Build 129 nicht geändert wurde.
+
 ## 2026-12-11 – Claude Code – Build 141: Duellbalken schmaler und in der Breite einstellbar
 
 - Anlass: Benutzer: Duellbalken auf 80 % der Breite kürzen; Breite beim Verschieben selbst einstellbar.
