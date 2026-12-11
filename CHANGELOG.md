@@ -1,5 +1,9 @@
 # CHANGELOG – World Rise
 
+## Build 138 (2026-12-11)
+
+- Die Overlay-Leiste steht in einer eigenen Zeile direkt unter dem Namen und überlappt die Knöpfe oben nicht mehr; bei schmalen Fenstern bricht sie um.
+
 ## Build 137 (2026-12-11)
 
 - Der Moderator zählt jetzt alle Zahlen 5, 4, 3, 2, 1 mit (die Stille am Ende der Aufnahmen wird abgeschnitten, eine neue Zahl löst die vorige ab).

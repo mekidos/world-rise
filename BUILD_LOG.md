@@ -3,6 +3,13 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-11 – Claude Code – Build 138: Overlay-Leiste in eigener Zeile (Überlappung behoben)
+
+- Anlass: Benutzer: Die Leiste aus Build 137 überlappte bei ca. 1275 px Fensterbreite die Knöpfe (Ton, Pause, Verschieben, OPT, Start). Ursache: gleiche Kopfzeile, zu wenig Platz; in meinem Test nur eine Breite geprüft.
+- Geändert: nur `control.html` (CSS): `header#top` umbricht, `#topL` ist `display:contents`, Reihenfolge Titel / Knöpfe / Leiste, Leiste `flex:1 1 100%` in eigener Zeile unter dem Namen und umbricht in sich.
+- Status: Windows 138 am gewohnten Pfad installiert (buildinfo 138, Spiel geschlossen), Rückfall `dist-old` = 137. Handy-APK unverändert.
+- Geprüft (Testkopie, Fensterbreiten 1275 / 1000 / 800 px, jeweils Bildschirmfoto und Rechteck-Messung): keine Überlappung von Leiste und Knöpfen, keine Teile außerhalb der Leiste, kein Querlauf. Nicht geprüft: sehr viel schmalere Fenster, Skalierung des Benutzers.
+
 ## 2026-12-11 – Claude Code – Build 137: alle Zahlen gesprochen, Finger-Handschuh, Overlay-Leiste fest im Einstellungsfenster
 
 - Anlass: Benutzer: nur 5, 3 und 1 wurden gesprochen; Wunsch: alle Zahlen, Handschuh zeigt die Zahl mit den Fingern; Overlay fest unter dem Namen des Spiels, daneben der Knopf zum Herausziehen.

@@ -1,5 +1,9 @@
 # World Rise – Aktuelle Übergabe
 
+## 11.12.2026 · Claude Code · Build 138
+
+Windows 138 installiert, Rückfall `dist-old` = 137. Nur CSS in `control.html`: Leiste `#ovEmb` in eigener Zeile (`header#top` mit `flex-wrap`, `#topL` `display:contents`). Offen: Ansicht durch den Benutzer, Hörprobe der Zahlen (Build 137).
+
 ## 11.12.2026 · Claude Code · Build 137
 
 Windows 137 installiert (Spiel war geschlossen), Rückfall `dist-old` = 136; Handy-APK weiter Stand 130. Neu: Leiste `#ovEmb` (control.html/js), `ovPush` sendet an `ctlWin`, `ov:popup` mit `fromCtl`; Zahlen: `trim` in `sayPartsOf`, `quick`/`warm` in `src/moderator.js`; Mimik `cd5…cd1` mit `cd17–cd32`. Offen: Hörprobe der Zahlen (Takt, Lautstärke), Lage der Auswahlfenster an der eingebauten Leiste, Ansicht der Leiste im echten Fenster.
