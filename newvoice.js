@@ -7,7 +7,7 @@ function init(helpers) { H = helpers; }
 const voiceName = () => String(H.opts().modVoice || 'Trevor').replace(/[^A-Za-z]/g, '') || 'Trevor';
 const norm = t => String(t || '').replace(/\s+/g, ' ').trim();
 const file = (t, v = voiceName()) => path.join(H.dir('stimme'), 'inworld', v, crypto.createHash('sha1').update(norm(t).toLowerCase()).digest('hex').slice(0, 20) + '.pcm');
-const on = () => !!H && H.opts().voiceNew === true;
+const on = () => !!H && H.opts().modOn === true;      // the Inworld moderator is on: everything is spoken from the recordings
 function get(text, v) { if (!H || !norm(text)) return null; try { const b = fs.readFileSync(file(text, v)); return b.length ? b : null; } catch { return null; } }
 /** the sound without the WAV header (every piece of the streamed answer carries its own) */
 function bare(buf) {

@@ -195,7 +195,10 @@ const POINTS = 10, COOLDOWN_MS = 5000;   // a viewer can score once every 5 seco
 const scores = new Map();   // country id -> { pts, at (time the current score was reached), c }
 const users = new Map();    // viewer id -> { name, avatar, pts, by: Map(country id -> pts), last }
 // AI moderator (Inworld TTS, settings: tab 1 "AI Moderator"): when it is on, the old speech output is muted (not removed)
-const moderator = createModerator({ api: window.api, getX: () => opts.x, onSpeak: (t, err, kind) => { if (t) mascot.mood(kind); try { window.api.ctl({ type: 'modSpoke', text: t, error: err || '' }); } catch (e) { /* only a display */ } } });
+const moderator = createModerator({ api: window.api, getX: () => opts.x, onSpeak: (t, err, kind) => { if (t) mascot.mood(kind); try { window.api.ctl({ type: 'modSpoke', text: t, error: err || '' }); } catch (e) { /* only a display */ } },
+  onStep: t => { try { window.api.ctl({ type: 'modStep', text: t }); } catch (e) { /* only a display */ } }, isVoiceBusy: () => voicePlaying });
+/** the In-Game moderator (the old voice): own switch; without a saved value it is on exactly when the Inworld moderator is off (as it was before) */
+const igOn = () => (opts.x.igOn !== undefined ? opts.x.igOn !== false : opts.x.modOn !== true);
 // the mascot (a little globe with a face) talks with the moderator's voice; only while the AI moderator is on. Settings: config.json "moderatorMascot"
 const mascot = createMascot({ isActive: () => opts.x.modOn === true, isEditing: () => editing || !!(layout && layout.isLive()),
   isIdle: () => standbyOn || likeWait || titleWait || coverKind === 'title',
@@ -203,7 +206,7 @@ const mascot = createMascot({ isActive: () => opts.x.modOn === true, isEditing: 
   getThreat: () => globe ? { kind: globe.monsterKind(), active: globe.monsterActive(), doomed: !!round.doomed } : null, onMoved: o => { try { window.api.saveConfig({ moderatorMascot: o }); window.api.ctl({ type: 'mascotMoved', o }); } catch (e) { /* only the place */ } } });
 try { window.api.loadConfig().then(c => mascot.set(c && c.moderatorMascot)).catch(() => {}); } catch (e) { /* standard settings */ }
 if (window.api && window.api.testMode) { window.__wrMod = moderator; window.__wrMascot = mascot; }
-{ const tag = document.createElement('div'); tag.id = 'modTag'; tag.textContent = 'AI Moderator';      // always in view while the AI moderator is on (it is an AI voice, and the viewers should know)
+{ const tag = document.createElement('div'); tag.id = 'modTag'; tag.textContent = 'Inworld Moderator';      // always in view while the AI moderator is on (it is an AI voice, and the viewers should know)
   tag.style.cssText = 'position:fixed;right:1.2vw;bottom:1.2vw;z-index:50;font:700 1.6vw "Segoe UI",sans-serif;color:#fff;background:#0008;border:1px solid #fff6;border-radius:0.8vw;padding:0.3vw 0.9vw;opacity:.7;pointer-events:none;display:none';
   const put = () => { if (document.body && !tag.isConnected) document.body.appendChild(tag); tag.style.display = opts.x.modOn === true || mascot.oldVoiceShown() ? 'block' : 'none'; };
   setInterval(put, 1000); }
@@ -628,7 +631,7 @@ function fpsTick(t) {
 }
 const voiceQ = [], botVoiceQueues = { botThanks: [], botGreeting: [], botCountry: [] };
 const botVoiceEnd = { botThanks: 0, botGreeting: 0, botCountry: 0 };
-let voiceBusy = false, botThanksTimer = null, voiceNowToken = null;
+let voiceBusy = false, voicePlaying = false, botThanksTimer = null, voiceNowToken = null;      // voicePlaying: a recording is really sounding (voiceBusy also covers the short wait for the moderator)
 // a crowd: more than five countries are waiting. Then only the country name is spoken until at most two are left; otherwise the whole sentence, and people wait.
 let crowdOn = false, voiceAwait = null;      // voiceAwait: the announcement that was asked for and has not arrived yet
 function crowded() { if (queue.length > 5) crowdOn = true; else if (queue.length <= 2) crowdOn = false; return crowdOn; }
@@ -656,10 +659,14 @@ function pumpVoice() {
       if (v.mark && v.mark.ticks) { for (let k = 0; k < v.mark.ticks; k++) { sfx('tick'); await sleep(240); } await sleep(380); }
       if (v.mark && v.mark.name) { if (opts.x.voiceBotsMark !== false) { try { hud.banner({ kind: 'event', small: 'NEW FOLLOWER (TEST)', text: v.mark.name, ms: 2600 }); } catch (e) { /* decoration */ } } api.ctl({ type: 'voiceLog', kind: 'start', name: v.mark.name }); }
       if ((!opts.x.botsOn || opts.x.botVoice === false) && v.kind in botVoiceQueues) return;
-      if (opts.x.modOn === true) return;      // the AI moderator is on: the old speech output stays silent
+      if (opts.x.modOn === true && v.kind === 'greet') return;      // (the Inworld moderator welcomes new viewers itself)
+      if (v.nv ? opts.x.modOn !== true : !igOn()) return;      // new-voice recordings need the Inworld moderator, the old voice needs the In-Game moderator
+      { const t0 = performance.now(); while ((moderator.busy() || moderator.pending()) && performance.now() - t0 < 8000) await sleep(250); }      // one voice at a time: a moderator sentence is playing
+      if ((v.kind === 'country' || v.kind === 'botCountry') && (!countryVoiceShown || focusId !== countryVoiceId || round.state !== 'play' || round.doomed || v.countryToken !== countryVoiceToken || isPaused())) return;      // (the wait made it too late)
       mascot.mood(v.kind);
+      voicePlaying = true;
       await playPcm(v.pcm, v.rate, v.vol, v.kind === 'country' ? 'country' : v.kind === 'botCountry' ? 'botCountry' : v.kind in botVoiceQueues ? 'bot' : v.kind === 'greet' ? 'greet' : '');
-    } finally { if (v.kind in botVoiceEnd) botVoiceEnd[v.kind] = performance.now(); voiceBusy = false; voiceNowToken = null; pumpVoice(); }
+    } finally { voicePlaying = false; if (v.kind in botVoiceEnd) botVoiceEnd[v.kind] = performance.now(); voiceBusy = false; voiceNowToken = null; pumpVoice(); }
   })();
 }
 // ---- extra sounds of the pictures (settings: picture editor): each starts some seconds after the appearance of its picture began ----

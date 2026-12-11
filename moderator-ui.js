@@ -1,16 +1,16 @@
-// Settings window: the block "AI Moderator" (Inworld TTS). The key goes straight to the main process and is never shown again
+// Settings window: the block "Inworld-Moderator und In-Game-Moderator" (Inworld TTS). The key goes straight to the main process and is never shown again
 // (only its last four characters). Shows which speech system is active, the connection, today's use and the warnings.
 (() => {
   const $m = id => document.getElementById(id);
   if (!$m('modStatus')) return;
-  const sw = document.querySelector('[data-xo="modOn"]'), voiceSel = document.querySelector('[data-xo="modVoice"]'), volR = document.querySelector('[data-xo="modVol"]');
+  const sw = document.querySelector('[data-xo="modOn"]'), ig = document.querySelector('[data-xo="igOn"]'), voiceSel = document.querySelector('[data-xo="modVoice"]'), volR = document.querySelector('[data-xo="modVol"]');
   const fmtN = n => Math.round(n).toLocaleString('de-DE');
   const ST = { connected: 'verbunden', disconnected: 'noch nicht verbunden (erster Satz baut die Verbindung auf)', error: 'Fehler', nokey: 'kein Schlüssel' };
   async function refresh() {
     let s; try { s = await api.modStatus(); } catch (e) { return; }
-    const on = !!(sw && sw.checked);
-    $m('modActive').textContent = on ? 'Aktiv: AI Moderator (Inworld, Stimme ' + (voiceSel ? voiceSel.value : '') + ', Lautstärke ' + (volR ? volR.value : '') + ' %). Der alte Sprachassistent ist stumm.' : 'Aktiv: alter Sprachassistent. Der AI Moderator ist aus.';
-    $m('modActive').style.color = on ? '#7dff9a' : '';
+    const on = !!(sw && sw.checked), old = !!(ig && ig.checked), vs = 'Stimme ' + (voiceSel ? voiceSel.value : '') + ', Lautstärke ' + (volR ? volR.value : '') + ' %';
+    $m('modActive').textContent = on && old ? 'Aktiv: Inworld-Moderator (' + vs + '). Der In-Game-Moderator (alte Stimme) springt nur ein, wenn eine Aufnahme fehlt.' : on ? 'Aktiv: nur der Inworld-Moderator (' + vs + '). Der In-Game-Moderator (alte Stimme) ist aus.' : old ? 'Aktiv: nur der In-Game-Moderator (alte Stimme). Der Inworld-Moderator ist aus.' : 'Beide aus: es wird nichts gesprochen.';
+    $m('modActive').style.color = on || old ? '#7dff9a' : '#ffb347';
     $m('modKeyHint').textContent = s.hasKey ? 'gespeichert (endet auf ' + s.keyHint + ')' : 'kein Schlüssel gespeichert';
     $m('modStatus').textContent = 'Verbindung: ' + (ST[s.status] || s.status) + (s.error ? ' – ' + s.error : '') + '  ·  heute verbraucht: ' + fmtN(s.used) + ' von ' + fmtN(s.limit) + ' Zeichen (' + s.calls + ' Sätze), verbleibend: ' + fmtN(s.left) + '  ·  Modell: ' + s.model;
     const w = [];
@@ -29,8 +29,9 @@
     $m('modVoiceMsg').textContent = r.ok ? 'vorhanden: ' + (r.have.join(', ') || 'keine') + (r.missing.length ? '  ·  nicht gefunden: ' + r.missing.join(', ') : '') + '  (' + r.total + ' englische Stimmen im Konto)' : 'Fehler: ' + r.error;
     refresh();
   };
+  const steps = []; api.onCtl(m => { if (m && m.type === 'modStep') { const d = new Date(), p = n => String(n).padStart(2, '0'); steps.push(p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()) + '  ' + m.text); while (steps.length > 12) steps.shift(); const el = $m('modSteps'); if (el) { el.textContent = steps.join('\n'); el.scrollTop = el.scrollHeight; } } });
   api.onCtl(m => { if (m && m.type === 'modSpoke') { $m('modLast').textContent = m.text ? 'Zuletzt: „' + m.text + '“' : 'Stumm geblieben (' + (m.error === 'nokey' ? 'kein Schlüssel' : m.error === 'limit' ? 'Tagesgrenze' : m.error || 'Fehler') + ')'; refresh(); } });
-  for (const f of [sw, voiceSel, volR]) if (f) f.addEventListener('change', () => setTimeout(refresh, 50));
+  for (const f of [sw, ig, voiceSel, volR]) if (f) f.addEventListener('change', () => setTimeout(refresh, 50));
   // the mascot: settings in config.json "moderatorMascot" (the game saves the place when it is dragged there)
   { const on = $m('mascotOn'), size = $m('mascotSize'), th = $m('mascotThresh'), old = $m('mascotOld');
     let cur = { on: true, size: 100, thresh: 0.1, x: null, y: null, oldVoice: false };

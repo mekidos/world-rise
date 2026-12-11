@@ -1,5 +1,13 @@
 # CHANGELOG – World Rise
 
+## Build 130 (2026-12-11)
+
+- Zwei Sprecher mit klaren Namen: **Inworld-Moderator** (neue Stimme, spricht seine Sätze und dazu Ländernamen, Bot-Namen und Begrüßungen aus den gespeicherten Aufnahmen) und **In-Game-Moderator** (die alte Stimme als Notnagel). Beide haben einen eigenen Schalter: nur Inworld = alles neu; beide an = die alte Stimme springt nur ein, wenn eine Aufnahme fehlt; nur In-Game = wie früher.
+- Neue Zuschauernamen nimmt der Inworld-Moderator einmal auf und speichert sie.
+- Behoben: Der Moderator sprach bei angehaltenem Spiel (Pause, Startbild) nur den ersten Satz. Länder- und Bot-Ansagen und Moderator-Sätze sprechen nie gleichzeitig.
+- Neu im Moderator-Block: Anzeige der letzten Schritte (lädt, spielt, fertig, Fehler) zur Fehlersuche.
+- Die Handy-App bekommt die neue Stimme für Länder, Bot-Namen und Begrüßungen (ohne die Moderator-Sätze).
+
 ## Build 129 (2026-12-11)
 
 - Neuer Tab „Sätze“: alle Moderator-Sätze lassen sich ansehen, ändern, löschen und ergänzen. Neben jedem Satz steht, ob er aufgenommen ist; „Anhören“ spielt ihn, „Fehlende Teile aufnehmen“ nimmt nur Neues auf.

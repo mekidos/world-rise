@@ -776,6 +776,7 @@ ipcMain.handle('stats:deleteDay', (_e, key) => {
 // ---------- Speech output (experiment, see voice.js) ----------
 const voice = require('./voice.js');
 { const c = readCfg(), o = c.xopts || {}; if (!c.voiceAutoAllV97 && o.voiceServerAuto) writeCfg({xopts:{...o,voiceServerWaitingOnly:false},voiceAutoAllV97:true}); }
+{ const c = readCfg(), o = c.xopts || {}; if (!c.igOnV130 && o.igOn === undefined) writeCfg({ xopts: { ...o, igOn: o.modOn !== true }, igOnV130: true }); }      // In-Game moderator (old voice): on exactly when the Inworld moderator is off, as before
 let voiceCountryCatalog;
 voice.init({ base: () => (app.isPackaged ? path.resolve(path.dirname(process.execPath), '..', '..') : __dirname), cfg: () => readCfg(), toGame: (c, d) => toGame(c, d), send: (c, d) => send(c, d), dir: n => userDir(n), countries: () => voiceCountryCatalog ||= JSON.parse(fs.readFileSync(path.join(__dirname, 'assets', 'countries.min.json'), 'utf8')).map(c => ({ id: c.id, name: c.name })) });
 ipcMain.handle('voice:say', (_e, text, key, kind, bot, token, scene, short) => kind === 'country' ? voice.country(String(key || ''), String(text || ''), !!bot, token, scene === 'tour' ? 'tour' : 'points', !!short) : voice.testGreet(String(text || '')));

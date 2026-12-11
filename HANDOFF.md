@@ -1,5 +1,9 @@
 # World Rise – Aktuelle Übergabe
 
+## 11.12.2026 · Claude Code · Build 130
+
+Windows 130 installiert, Rückfall `dist-old` = 129; APK auf dem Handy d5868a0 installiert (Tablet absichtlich alt). Neue Schalter `modOn` = Inworld-Moderator und `igOn` = In-Game-Moderator (alte Stimme; ohne gespeicherten Wert gilt: an, wenn `modOn` aus). `newvoice.on()` = `modOn`; `voiceNew`/`voiceNewAuto` entfallen. Ursache des Moderator-Hängens: Spieluhr (`performance.now`, `setTimeout` in `src/clock.js`) steht bei Pause; Moderator nutzt `realNow`/`realTimeout`. Offen: Hörprobe im echten Spiel mit Länder-/Bot-Ansagen in Theodore (nur Einzeltest, keine echte Inworld-Antwort), Handy-Hörprobe, Klang der zusammengesetzten Sätze.
+
 ## 11.12.2026 · Claude Code · Build 129
 
 Windows 129 installiert, Rückfall `dist-old` = 128. Satz-Editor: Block `modlines` im Tab „Sätze“ (`moderator-ui.js`), Daten im Einstellungsfeld `modLines` (JSON `{Anlass:[Sätze]}`, leer = Standard aus `modlines.js`), Prüfung `modlines.check`, IPC `mod:linesInfo` und `mod:preview`. Aufnahme-Gruppen jetzt `mod`, `countries`, `intro`, `cintro`, `botnames`, `botgreet`. APK gebaut, NICHT installiert (Handy nicht verbunden): später `adb -s d5868a0 install -r ../worldrise-android/WorldRise-debug.apk`; das Tablet ist absichtlich noch alt. Offen: echte Inworld-Aufnahme und Hörprobe.

@@ -2,24 +2,28 @@
 // (main process: inworld.js, the key stays there). Settings in opts.x: modOn (on/off), modVoice, modVol (0..100).
 // Rules: at most one line every 3 seconds; a small queue that keeps only the most important things
 // (gifts > new viewers > game events > inactivity); of each kind only the newest waits. When anything fails: silence.
-import { playMp3 } from './audio.js';      // (its sound runs through its own channel there; the mascot reads the loudness from it: modAnalyser())
+import { playMp3 } from './audio.js';
+import { realNow, realTimeout } from './clock.js';      // (NOT performance.now(): that is the game clock and stands still while the game is paused: the 3-second pause between sentences would never end)      // (its sound runs through its own channel there; the mascot reads the loudness from it: modAnalyser())
 
 import { effective, split } from '../modlines.js';      // (the sentences: one list for the game and for the recording block)
 const PRI = { gift: 4, bigGift: 4, rose: 4, welcome: 3, score: 2, lead: 2, start: 2, end: 2, almost: 2, idle: 1, test: 5 };
 const KEEP_MS = { gift: 20000, bigGift: 20000, rose: 20000, welcome: 15000, idle: 4000, test: 60000 };      // older than this: not worth saying any more (default 6 s)
 const GAP_MS = 3000;
 
-export function createModerator({ api, getX, onSpeak }) {
-  const q = []; let busy = false, lastStart = 0, lastActivity = performance.now(), idleGap = 45000;
+export function createModerator({ api, getX, onSpeak, onStep, isVoiceBusy }) {
+  const q = []; let busy = false, lastStart = 0, lastActivity = realNow(), idleGap = 45000;
   const stats = { played: 0 };      // (for the tests: how many lines were really played)
-  const welcomed = new Set(); const recent = {};      // recent: the last line of each kind (never the same twice in a row)
+  let waitNote = null; const welcomed = new Set(); const recent = {};      // recent: the last line of each kind (never the same twice in a row)
   const on = () => getX().modOn === true;
+  const step = t => { try { if (onStep) onStep(t); } catch (e) { /* only a display */ } };      // (diagnosis: the settings window shows the last steps)
+  const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => realTimeout(() => rej(new Error(what + ': Zeitgrenze von ' + Math.round(ms / 1000) + ' s überschritten')), ms))]);
+  const short = t => '„' + String(t).slice(0, 38) + (String(t).length > 38 ? '…' : '') + '“';
   const vol = () => Math.max(0, Math.min(100, Number(getX().modVol ?? 80))) / 100;
   function pick(kind) { const l = effective(getX().modLines)[kind]; let i = Math.floor(Math.random() * l.length); if (l.length > 1 && i === recent[kind]) i = (i + 1) % l.length; recent[kind] = i; return l[i]; }
   function fill(t, d) { return t.replace('{name}', clean(d.name) || 'friend').replace('{country}', clean(d.country) || 'that country'); }
   function clean(s) { return String(s || '').replace(/[^\p{L}\p{N} ._'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24); }      // (emoji and odd signs out: they would be read aloud strangely)
   function push(kind, text, parts) {
-    const now = performance.now();
+    const now = realNow();
     for (let i = q.length - 1; i >= 0; i--) if (q[i].kind === kind && kind !== 'test') q.splice(i, 1);      // of each kind only the newest waits
     q.push({ kind, text, parts, pri: PRI[kind] || 1, at: now });
     q.sort((a, b) => b.pri - a.pri || a.at - b.at);
@@ -28,26 +32,29 @@ export function createModerator({ api, getX, onSpeak }) {
   }
   function pump() {
     if (busy || !q.length) return;
-    const now = performance.now();
+    const now = realNow();
     for (let i = q.length - 1; i >= 0; i--) if (now - q[i].at > (KEEP_MS[q[i].kind] || 6000)) q.splice(i, 1);
     if (!q.length) return;
-    const wait = lastStart + GAP_MS - now; if (wait > 0) { setTimeout(pump, wait + 20); return; }
+    const wait = lastStart + GAP_MS - now; if (wait > 0) { realTimeout(pump, wait + 20); return; }
+    if (isVoiceBusy && isVoiceBusy()) { if (q[0] !== waitNote) { waitNote = q[0]; step('wartet: eine Länder- oder Bot-Ansage spricht gerade'); } realTimeout(pump, 300); return; }      // one voice at a time: a country or bot announcement is playing
     const it = q.shift(); if (it.kind !== 'test' && !on()) { q.length = 0; return; }
     busy = true; lastStart = now;
+    const dog = realTimeout(() => { if (busy) { busy = false; step('Abbruch: ' + short(it.text) + ' hing mehr als 40 s, der Moderator macht weiter'); pump(); } }, 40000);      // (watchdog: a stuck step never blocks the queue)
     (async () => {
       try {
+        step('Satz ' + short(it.text) + ': lade Aufnahme');
         const voice = getX().modVoice || 'Trevor'; let r = null;
-        if (getX().modSaved !== false && it.parts && api.modSayParts) { try { r = await api.modSayParts(it.parts, voice); } catch (e) { r = null; } }      // saved pieces first (free); missing ones: the whole sentence live as before
-        if (!(r && r.ok && r.audio)) r = await api.modSay(it.text, voice);
-        if (r && r.ok && r.audio) { if (onSpeak) onSpeak(it.text, '', it.kind); stats.played += (await playMp3(r.audio, vol())) ? 1 : 0; }
-        else if (onSpeak) onSpeak('', r && r.error);
-      } catch (e) { /* quiet */ }
-      finally { busy = false; lastStart = Math.max(lastStart, performance.now() - GAP_MS + 600); pump(); }      // (a short breath after each line)
+        if (getX().modSaved !== false && it.parts && api.modSayParts) { try { r = await withTimeout(api.modSayParts(it.parts, voice), 15000, 'Aufnahme laden'); } catch (e) { r = null; step('Aufnahme: ' + (e && e.message || e)); } }      // saved pieces first (free); missing ones: the whole sentence live as before
+        if (!(r && r.ok && r.audio)) { if (r && r.error) step('Aufnahmen unvollständig (' + r.error + '): der ganze Satz wird live gesprochen'); r = await withTimeout(api.modSay(it.text, voice), 25000, 'Live-Satz'); }
+        if (r && r.ok && r.audio) { if (onSpeak) onSpeak(it.text, '', it.kind); step('Satz ' + short(it.text) + ': wird abgespielt'); const played = await playMp3(r.audio, vol()); stats.played += played ? 1 : 0; step('Satz ' + short(it.text) + (played ? ': fertig' : ': Wiedergabe fehlgeschlagen')); }
+        else { if (onSpeak) onSpeak('', r && r.error); step('Satz ' + short(it.text) + ': stumm geblieben (' + ((r && r.error) || 'kein Ton') + ')'); }
+      } catch (e) { step('Satz ' + short(it.text) + ': Fehler – ' + (e && e.message || e)); }
+      finally { clearTimeout(dog); busy = false; lastStart = Math.max(lastStart, realNow() - GAP_MS + 600); pump(); }      // (a short breath after each line)
     })();
   }
   /** kind: welcome, score, lead, start, end, almost, gift (d.coins, d.rose), idle; d: { name, country } */
   function event(kind, d = {}) {
-    if (kind !== 'idle') lastActivity = performance.now();
+    if (kind !== 'idle') lastActivity = realNow();
     if (!on()) return;
     if (kind === 'welcome') { const k = clean(d.name).toLowerCase(); if (!k || welcomed.has(k)) return; welcomed.add(k); if (welcomed.size > 2000) welcomed.clear(); }
     if (kind === 'gift') kind = d.rose ? 'rose' : (Number(d.coins) || 0) >= 100 ? 'bigGift' : 'gift';
@@ -58,7 +65,7 @@ export function createModerator({ api, getX, onSpeak }) {
   // inactivity: after 30..60 seconds without anything happening, one line that invites the viewers
   setInterval(() => {
     if (!on() || busy || q.length) return;
-    if (performance.now() - lastActivity > idleGap) { lastActivity = performance.now(); idleGap = 30000 + Math.random() * 30000; event('idle'); }
+    if (realNow() - lastActivity > idleGap) { lastActivity = realNow(); idleGap = 30000 + Math.random() * 30000; event('idle'); }
   }, 1000);
-  return { event, test, activity: () => { lastActivity = performance.now(); }, busy: () => busy, queue: () => q.map(x => x.kind), stats };
+  return { event, test, activity: () => { lastActivity = realNow(); }, busy: () => busy, pending: () => q.length > 0, queue: () => q.map(x => x.kind), stats };
 }

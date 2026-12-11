@@ -3,6 +3,7 @@
 // This file must be imported before every other part of the game.
 export const realNow = performance.now.bind(performance);      // (not stopped by the pause, same timebase as requestAnimationFrame)
 const realClear = window.clearTimeout.bind(window);
+export const realTimeout = window.setTimeout.bind(window);      // (a timer that keeps running during the pause: for the moderator)
 let paused = false, off = 0, pausedAt = 0, seq = 1e9;
 const now = () => (paused ? pausedAt : realNow()) - off;
 const timers = new Map();
