@@ -6,9 +6,39 @@
   const sw = document.querySelector('[data-xo="modOn"]'), ig = document.querySelector('[data-xo="igOn"]'), voiceSel = document.querySelector('[data-xo="modVoice"]'), volR = document.querySelector('[data-xo="modVol"]');
   const fmtN = n => Math.round(n).toLocaleString('de-DE');
   const ST = { connected: 'verbunden', disconnected: 'noch nicht verbunden (erster Satz baut die Verbindung auf)', error: 'Fehler', nokey: 'kein Schlüssel' };
+  // language and German voice next to the test button: they mirror the saved fields (modLang in the tab "Sätze", modVoiceDe hidden here)
+  const langField = document.querySelector('[data-xo="modLang"]'), deField = document.querySelector('[data-xo="modVoiceDe"]'), langSel = $m('modLangQuick'), deSel = $m('modVoiceDeSel');
+  const langNow = () => (langField && langField.value === 'de' ? 'de' : 'en');
+  let deList = [];
+  const setField = (f, v) => { f.value = v; f.dispatchEvent(new Event('change', { bubbles: true })); };
+  function syncQuick() {
+    if (document.activeElement !== langSel) langSel.value = langNow();
+    const cur = deField.value, ids = ['', ...deList.map(v => v.id)]; if (cur && !ids.includes(cur)) ids.push(cur);
+    const key = ids.join('|') + '#' + (voiceSel ? voiceSel.value : '');
+    if (deSel.dataset.key !== key) {
+      deSel.dataset.key = key; deSel.textContent = '';
+      for (const id of ids) { const v = deList.find(x => x.id === id), o = document.createElement('option'); o.value = id;
+        o.textContent = id ? (v ? v.name + (v.gender ? ' (' + (v.gender === 'female' ? 'Frau' : v.gender === 'male' ? 'Mann' : v.gender) + ')' : '') + (v.own ? ' – eigene Stimme' : '') : id) : 'wie Englisch (' + (voiceSel ? voiceSel.value : '') + ')'; deSel.appendChild(o); }
+    }
+    if (document.activeElement !== deSel) deSel.value = cur;
+  }
+  async function loadDe() {
+    $m('modVoiceDeMsg').textContent = 'hole …';
+    const r = await api.modVoices().catch(e => ({ ok: false, error: String(e) }));
+    if (!r.ok) { $m('modVoiceDeMsg').textContent = r.error === 'nokey' ? 'Kein Inworld-Schlüssel gespeichert.' : 'Fehler: ' + r.error; return r; }
+    deList = r.de || []; api.saveConfig({ modVoicesDe: deList }); syncQuick();
+    $m('modVoiceDeMsg').textContent = deList.length ? deList.length + ' deutsche Stimmen gefunden, oben auswählen.' : 'Inworld nennt keine deutsche Stimme für dein Konto.';
+    return r;
+  }
+  $m('modVoiceDeLoad').onclick = loadDe;
+  langSel.onchange = () => { setField(langField, langSel.value); langSel.blur(); if (langSel.value === 'de' && !deList.length) loadDe(); };
+  deSel.onchange = () => { setField(deField, deSel.value); deSel.blur(); setTimeout(refresh, 50); };
+  api.loadConfig().then(c => { if (Array.isArray(c && c.modVoicesDe) && !deList.length) deList = c.modVoicesDe; syncQuick(); });
+  setInterval(syncQuick, 700);      // (the saved values arrive a moment after the start; the tab "Sätze" changes the language too)
+  if (langField) langField.addEventListener('change', () => { syncQuick(); setTimeout(refresh, 50); });
   async function refresh() {
     let s; try { s = await api.modStatus(); } catch (e) { return; }
-    const on = !!(sw && sw.checked), old = !!(ig && ig.checked), vs = 'Stimme ' + (voiceSel ? voiceSel.value : '') + ', Lautstärke ' + (volR ? volR.value : '') + ' %';
+    const de = langNow() === 'de', on = !!(sw && sw.checked), old = !!(ig && ig.checked), vs = (de ? 'Deutsch, Stimme ' : 'Englisch, Stimme ') + ((de && deField.value) || (voiceSel ? voiceSel.value : '')) + ', Lautstärke ' + (volR ? volR.value : '') + ' %';
     $m('modActive').textContent = on && old ? 'Aktiv: Inworld-Moderator (' + vs + '). Der In-Game-Moderator (alte Stimme) springt nur ein, wenn eine Aufnahme fehlt.' : on ? 'Aktiv: nur der Inworld-Moderator (' + vs + '). Der In-Game-Moderator (alte Stimme) ist aus.' : old ? 'Aktiv: nur der In-Game-Moderator (alte Stimme). Der Inworld-Moderator ist aus.' : 'Beide aus: es wird nichts gesprochen.';
     $m('modActive').style.color = on || old ? '#7dff9a' : '#ffb347';
     $m('modKeyHint').textContent = s.hasKey ? 'gespeichert (endet auf ' + s.keyHint + ')' : 'kein Schlüssel gespeichert';
@@ -85,7 +115,7 @@
     btn.disabled = true; const t = setInterval(refresh, 1000);
     try { await window.api.nvMake(g.map(x => x.id), lang()); } finally { clearInterval(t); btn.disabled = false; refresh(); }
   };
-  btn.addEventListener('mouseenter', refresh); setTimeout(refresh, 1500); setInterval(() => { if (!document.hidden) refresh(); }, 15000); document.addEventListener('change', e => { if (e.target && e.target.dataset && (e.target.dataset.xo === 'modVoice' || e.target.dataset.xo === 'modLang')) setTimeout(refresh, 800); });
+  btn.addEventListener('mouseenter', refresh); setTimeout(refresh, 1500); setInterval(() => { if (!document.hidden) refresh(); }, 15000); document.addEventListener('change', e => { if (e.target && e.target.dataset && ['modVoice', 'modVoiceDe', 'modLang'].includes(e.target.dataset.xo)) setTimeout(refresh, 800); });
 })();
 
 // sentence editor of the AI moderator (tab "Sätze"): every sentence in English and German. The English sentences are kept in the settings field
@@ -105,7 +135,7 @@
     for (const x of extra) set(x.en, x.de, x.standard);
     return o;
   };
-  const voice = () => (document.querySelector('[data-xo="modVoice"]') || {}).value || 'Trevor';
+  const voice = lang => (lang === 'de' && (document.querySelector('[data-xo="modVoiceDe"]') || {}).value) || (document.querySelector('[data-xo="modVoice"]') || {}).value || 'Trevor';
   function take() {      // the answer of the main process -> the fields (only after loading)
     for (const [k] of KINDS) { cur[k] = (info.kinds[k] || []).map(x => x.tpl); deRows[k] = (info.kinds[k] || []).map(x => ({ de: x.de.tpl, standard: x.deStandard })); }
     extra = (info.extra || []).map(x => ({ en: x.en, de: x.de, standard: x.standard, have: x.have }));
@@ -130,7 +160,7 @@
     const b = document.createElement('button'); b.className = 'sec'; b.textContent = '▶ Anhören'; b.style.padding = '3px 8px';
     b.onclick = async () => {
       const t = norm(text()); if (!t) return; msg('Spiele …');
-      const r = await window.api.modPreview(t, voice(), lang);
+      const r = await window.api.modPreview(t, voice(lang), lang);
       if (!r || !r.ok) { msg(r && r.error === 'missing' ? 'Dieser Satz ist noch nicht ganz aufgenommen: erst „Fehlende Teile aufnehmen“.' : r && r.error === 'nokey' ? 'Es ist kein Inworld-Schlüssel gespeichert.' : 'Geht nicht: ' + ((r && r.error) || 'Fehler')); return; }
       msg(''); const a = new Audio(URL.createObjectURL(new Blob([r.audio], { type: 'audio/wav' }))); a.play().catch(() => msg('Abspielen nicht möglich.')); refresh();
     };
@@ -178,7 +208,7 @@
     if (act) { const e = list.querySelector('[data-at="' + act + '"]'); if (e) { e.focus(); try { e.setSelectionRange(e.value.length, e.value.length); } catch (x) { /* optional */ } } }
     if (info) {
       const part = (name, t) => name + ': ' + (t.all - t.missing) + ' von ' + t.all + ' aufgenommen' + (t.missing ? ', ' + t.missing + ' fehlen (' + t.chars + ' Zeichen)' : '');
-      $('mlSummary').textContent = part('Englisch', info.totals.en) + '  ·  ' + part('Deutsch', info.totals.de) + (dirty ? '  ·  noch nicht übernommen' : '') + '  ·  Stimme ' + info.voice;
+      $('mlSummary').textContent = part('Englisch', info.totals.en) + '  ·  ' + part('Deutsch', info.totals.de) + (dirty ? '  ·  noch nicht übernommen' : '') + '  ·  Stimme ' + (info.voice === info.voiceDe ? info.voice : info.voice + ' / Deutsch ' + info.voiceDe);
     }
   }
   $('mlApply').onclick = async () => {
@@ -200,5 +230,5 @@
   }
   $('mlRec').onclick = () => record('en', $('mlRec'));
   $('mlRecDe').onclick = () => record('de', $('mlRecDe'));
-  setTimeout(load, 1800); document.addEventListener('change', e => { if (e.target && e.target.dataset && e.target.dataset.xo === 'modVoice') setTimeout(() => { if (!dirty) load(); }, 800); });
+  setTimeout(load, 1800); document.addEventListener('change', e => { if (e.target && e.target.dataset && ['modVoice', 'modVoiceDe'].includes(e.target.dataset.xo)) setTimeout(() => { if (!dirty) load(); }, 800); });
 })();

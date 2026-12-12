@@ -1,5 +1,10 @@
 # CHANGELOG – World Rise
 
+## Build 149 (2026-12-12)
+
+- Deutsche Stimmen: Im Tab „Stimme“ holt „Deutsche Stimmen von Inworld holen“ die Liste, bei „Stimme Deutsch“ wählst du eine aus. Ohne Auswahl spricht die englische Stimme auch Deutsch.
+- Die Sprache des Moderators lässt sich jetzt direkt neben dem Test-Knopf umstellen.
+
 ## Build 148 (2026-12-12)
 
 - Der Moderator kann Deutsch sprechen: Schalter „Sprache des Moderators“ im Tab „Sätze“. Jeder Satz steht dort auf Englisch und Deutsch, beide kannst du ändern, anhören und aufnehmen. Zahlen, „Los geht's!“, Länder und Hauptstädte sind auf Deutsch dabei. Die deutschen Aufnahmen liegen getrennt, die englischen bleiben.

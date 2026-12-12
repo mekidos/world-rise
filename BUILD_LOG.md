@@ -3,6 +3,13 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-12 – Claude Code – Build 149 (deutsche Stimmen, Sprachschalter beim Test)
+
+- **Geändert:** `inworld.js`, `modlines.js`, `newvoice.js`, `main.js`, `src/moderator.js`, `moderator-ui.js`, `control.html`, `tools/pack-voice.js`, `tools/build-android.js`.
+- **Geprüft:** versteckte Testkopie (Entwicklung und gepackt) mit nachgebautem Inworld: deutsche Stimmen in der Auswahl, Test-Knopf auf Deutsch mit gewählter Stimme, Aufnahmen in `<Stimme>_de`, Englisch weiter mit der englischen Stimme, Auswahl bleibt nach Neustart. app.asar 200 MB.
+- **Nicht geprüft:** echte Stimmenliste und Klang bei Inworld, sichtbares Spiel, Handy (APK nicht gebaut).
+- **Status:** vorbereitet in `dist-next`; das Spiel lief (148), Übernahme steht aus.
+
 ## 2026-12-12 – Claude Code – Build 148 (Moderator auf Deutsch)
 
 - **Geändert:** `modlines.js`, neu `modlines-de.js`, `newvoice.js`, `voice.js`, `main.js`, `preload.js`, `src/moderator.js`, `src/game.js`, `moderator-ui.js`, `control.html`, `tools/pack-voice.js`, `tools/mobile/mobile-voice.js`.

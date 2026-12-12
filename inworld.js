@@ -37,7 +37,7 @@ async function say(text, voice, encoding = 'MP3') {
   if (!text) return { ok: false, error: 'empty' };
   const k = key(); if (!k) { state.status = 'nokey'; return { ok: false, error: 'nokey' }; }
   if (usage().chars + text.length > DAY_LIMIT) return { ok: false, error: 'limit' };
-  const voiceId = VOICES.includes(voice) ? voice : VOICES[0];
+  const voiceId = require('./modlines.js').safeVoice(voice) || VOICES[0];      // (the eight English ones or a German voice of the account)
   const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 15000);
   try {
     const r = await fetch(url() + '/tts/v1/voice:stream', { method: 'POST', signal: ac.signal,
@@ -62,20 +62,26 @@ async function say(text, voice, encoding = 'MP3') {
   } finally { clearTimeout(timer); }
 }
 
-/** which of the eight voices the account really has (English system voices) */
+/** all voices of one language the account can use (lang: 'en' or 'de'); listing voices costs nothing */
+async function listVoices(k, filter) {
+  const found = new Map(); let page = '';
+  for (let n = 0; n < 20; n++) {
+    const q = new URLSearchParams({ filter }); if (page) q.set('pageToken', page);
+    const r = await fetch(url() + '/voices/v1/voices?' + q, { headers: { Authorization: auth(k) } });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json(); for (const v of j.voices || []) { const id = String(v.voiceId || v.displayName || ''); if (id) found.set(id, { id, name: String(v.displayName || id).slice(0, 60), gender: String(v.gender || '').slice(0, 20), own: !!v.source && v.source !== 'SYSTEM' }); }
+    page = j.nextPageToken || ''; if (!page) break;
+  }
+  return found;
+}
+/** which of the eight English voices the account really has, and which German voices there are */
 async function checkVoices() {
   const k = key(); if (!k) return { ok: false, error: 'nokey' };
   try {
-    const found = new Set(); let page = '';
-    for (let n = 0; n < 20; n++) {
-      const q = new URLSearchParams({ filter: 'source = "SYSTEM" AND lang_code = "en"' }); if (page) q.set('pageToken', page);
-      const r = await fetch(url() + '/voices/v1/voices?' + q, { headers: { Authorization: auth(k) } });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const j = await r.json(); for (const v of j.voices || []) found.add(String(v.voiceId || v.displayName || ''));
-      page = j.nextPageToken || ''; if (!page) break;
-    }
+    const found = await listVoices(k, 'source = "SYSTEM" AND lang_code = "en"');
+    const de = [...(await listVoices(k, 'lang_code = "de"')).values()].sort((x, y) => x.name.localeCompare(y.name, 'de'));
     state.status = 'connected'; state.error = '';
-    return { ok: true, have: VOICES.filter(v => found.has(v)), missing: VOICES.filter(v => !found.has(v)), total: found.size };
+    return { ok: true, have: VOICES.filter(v => found.has(v)), missing: VOICES.filter(v => !found.has(v)), total: found.size, de };
   } catch (e) { state.status = 'error'; state.error = String(e && e.message || e).slice(0, 200); return { ok: false, error: state.error }; }
 }
 

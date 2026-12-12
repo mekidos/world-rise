@@ -119,4 +119,7 @@ function translator(countries, user) {
 /** the sentences of one language: German = the translations of the English sentences in use */
 function inLang(lines, lang, user) { if (lang !== 'de') return lines; const out = {}; for (const k of Object.keys(lines)) out[k] = lines[k].map(t => german(t, user)).filter(Boolean); return out; }
 const countIn = (lang, user) => { const o = {}; for (const [k, v] of Object.entries(COUNT)) o[k] = lang === 'de' ? german(v, user) || v : v; return o; };
-module.exports = { germanUser, DE, german, translator, inLang, countIn, COUNT, LINES, split, fixedTexts, effective, check, ALLOWED, MAXN, MAXLEN };
+// the voice the moderator speaks with: in German the chosen German voice (modVoiceDe), without one the English voice
+const safeVoice = v => String(v || '').replace(/[^\p{L}\p{N}_-]/gu, '').slice(0, 80);
+const voiceFor = (o, lang) => (((lang || o.modLang) === 'de') && safeVoice(o.modVoiceDe)) || safeVoice(o.modVoice) || 'Trevor';
+module.exports = { safeVoice, voiceFor, germanUser, DE, german, translator, inLang, countIn, COUNT, LINES, split, fixedTexts, effective, check, ALLOWED, MAXN, MAXLEN };

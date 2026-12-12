@@ -30,9 +30,9 @@ module.exports = function packVoice(SRC, OUT) {
     if (choice[s]) { const f = put(V.botVarRead(s, choice[s])); if (f) man.botVariants[s] = f; }
   }
   // the AI moderator: every saved piece of the voice (file name = hash of the text), so the phone finds the sentences, numbers, countries and names like the PC
-  const mv = String(x.modVoice || 'Theodore').replace(/[^A-Za-z]/g, '') || 'Theodore', lang = x.modLang === 'de' ? 'de' : 'en', iw = path.join(SRC, 'stimme', 'inworld', mv + (lang === 'de' ? '_de' : '')), mod = [];
+  const lang = x.modLang === 'de' ? 'de' : 'en', mv = require(path.join(SRC, 'modlines.js')).voiceFor({ ...x, modVoice: x.modVoice || 'Theodore' }, lang), iw = path.join(SRC, 'stimme', 'inworld', mv + (lang === 'de' ? '_de' : '')), mod = [];
   if (fs.existsSync(iw)) { fs.mkdirSync(path.join(OUT, 'inworld'), { recursive: true }); for (const f of fs.readdirSync(iw)) if (/^[0-9a-f]{20}\.pcm$/.test(f) && fs.statSync(path.join(iw, f)).size > 400) { fs.copyFileSync(path.join(iw, f), path.join(OUT, 'inworld', f)); mod.push(f.slice(0, 20)); bytes += fs.statSync(path.join(iw, f)).size; } }
-  man.mod = { voice: mv, lang, files: mod }; man.texts = { modLang: lang, modLines: x.modLines || '', modDe: x.modDe || '' };      // (the phone speaks the language of the PC and the user's sentences)
+  man.mod = { voice: mv, lang, files: mod }; man.texts = { modVoiceDe: x.modVoiceDe || '', modLang: lang, modLines: x.modLines || '', modDe: x.modDe || '' };      // (the phone speaks the language of the PC and the user's sentences)
   fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify(man));
   console.log('speech: ' + n + ' recordings, ' + (bytes / 1048576).toFixed(1) + ' MB; countries ' + Object.keys(man.countries).length + ', names ' + Object.keys(man.names).length + ', bots ' + Object.keys(man.bots).length + ', intros ' + man.greet.length + ', outros ' + man.outro.length);
 };

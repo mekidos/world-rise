@@ -826,7 +826,7 @@ ipcMain.handle('nv:make', (_e, ids, lang) => newVoice.makeAll(voice.newVoiceText
 async function sayPartsOf(parts, voiceName, lang) {
   try {
     if (!Array.isArray(parts) || !parts.length || parts.length > 12) return { ok: false, error: 'parts' };
-    const v = String(voiceName || 'Trevor').replace(/[^A-Za-z]/g, '') || 'Trevor', pcms = [];
+    const v = require('./modlines.js').safeVoice(voiceName) || 'Trevor', pcms = [];
     for (const p of parts) {
       const t = String(p && p.t || '').slice(0, 80); if (!t) return { ok: false, error: 'parts' };
       let b = newVoice.get(t, v, lang);
@@ -843,17 +843,17 @@ ipcMain.handle('mod:sayParts', (_e, parts, voiceName) => sayPartsOf(parts, voice
 // the sentence editor: which pieces of each sentence are already recorded, and a listening sample (names and countries are recorded once when needed)
 const modLinesLib = require('./modlines.js');
 ipcMain.handle('mod:linesInfo', (_e, lines, de) => {
-  const x = readCfg().xopts || {}, v = String(x.modVoice || 'Trevor').replace(/[^A-Za-z]/g, '') || 'Trevor';
+  const x = readCfg().xopts || {}, vs = { en: modLinesLib.voiceFor(x, 'en'), de: modLinesLib.voiceFor(x, 'de') };
   const L = lines && typeof lines === 'object' ? modLinesLib.effective(lines) : modLinesLib.effective(x.modLines), user = de && typeof de === 'object' ? de : modLinesLib.germanUser(x.modDe);
   const totals = { en: { all: 0, missing: 0, chars: 0 }, de: { all: 0, missing: 0, chars: 0 } }, seen = { en: new Set(), de: new Set() };
-  const count = (lang, t) => { const k = t.toLowerCase(), have = !!newVoice.get(t, v, lang); if (!seen[lang].has(k)) { seen[lang].add(k); totals[lang].all++; if (!have) { totals[lang].missing++; totals[lang].chars += t.length; } } return have; };
+  const count = (lang, t) => { const k = t.toLowerCase(), have = !!newVoice.get(t, vs[lang], lang); if (!seen[lang].has(k)) { seen[lang].add(k); totals[lang].all++; if (!have) { totals[lang].missing++; totals[lang].chars += t.length; } } return have; };
   const sentence = (kind, tpl, lang) => { if (!tpl) return { tpl: '', err: '', pieces: [], missing: 0 }; const err = modLinesLib.check(kind, tpl), pieces = modLinesLib.split(tpl).filter(p => p.t).map(p => ({ t: p.t, have: count(lang, p.t) })); return { tpl, err, pieces, missing: pieces.filter(p => !p.have).length }; };
   const kinds = {};
   for (const [k, list] of Object.entries(L)) kinds[k] = list.map(tpl => ({ ...sentence(k, tpl, 'en'), de: sentence(k, modLinesLib.german(tpl, user), 'de'), deStandard: modLinesLib.DE[tpl] || '' }));
   for (const t of Object.values(modLinesLib.COUNT)) { count('en', t); count('de', modLinesLib.german(t, user) || t); }      // (the spoken countdown and "Let's go!" count as well)
   // the greetings and country introductions of the sound library: English there, the German text here
   const extra = voice.newVoiceGroups('en').filter(g => ['intro', 'cintro', 'botgreet'].includes(g.id)).flatMap(g => g.texts);
-  return { voice: v, kinds, totals, extra: [...new Set(extra)].map(t => ({ en: t, de: modLinesLib.german(t, user) || '', standard: modLinesLib.DE[t] || '', have: !!newVoice.get(t, v, 'de') })) };
+  return { voice: vs.en, voiceDe: vs.de, kinds, totals, extra: [...new Set(extra)].map(t => ({ en: t, de: modLinesLib.german(t, user) || '', standard: modLinesLib.DE[t] || '', have: !!newVoice.get(t, vs.de, 'de') })) };
 });
 ipcMain.handle('mod:preview', (_e, tpl, voiceName, lang) => { const de = lang === 'de', parts = modLinesLib.split(String(tpl || '')).map(p => p.t ? { t: p.t, live: false } : p.name ? { t: 'Anna!', live: true } : p.capital ? { t: 'Berlin.', live: true } : { t: de ? 'Deutschland.' : 'Germany.', live: true }); return sayPartsOf(parts, voiceName, lang); });
 ipcMain.handle('mod:say', (_e, text, voice) => inworld.say(text, voice));

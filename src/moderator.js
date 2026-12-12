@@ -5,7 +5,7 @@
 import { playMp3, setModLevel, stopMod, modSpeaking } from './audio.js';
 import { realNow, realTimeout, isPaused } from './clock.js';      // (NOT performance.now(): that is the game clock and stands still while the game is paused: the 3-second pause between sentences would never end)      // (its sound runs through its own channel there; the mascot reads the loudness from it: modAnalyser())
 
-import { effective, split, german, countIn } from '../modlines.js';      // (the sentences: one list for the game and for the recording block)
+import { effective, split, german, countIn, voiceFor } from '../modlines.js';      // (the sentences: one list for the game and for the recording block)
 const PRI = { gift: 4, bigGift: 4, rose: 4, welcome: 3, score: 2, lead: 2, start: 2, end: 2, almost: 2, idle: 1, test: 5 };
 const priOf = k => PRI[k] ?? (/^(doom_|burst|pick_|winner)/.test(k) ? 4 : /^(come_|wheel)/.test(k) ? 3 : /^(show_|city|rebuild)/.test(k) ? 2 : 1);      // (the dramatic things first, then arrivals, then the rest)
 const KEEP_MS = { gift: 20000, bigGift: 20000, rose: 20000, welcome: 15000, idle: 4000, test: 60000 };      // older than this: not worth saying any more (default 6 s)
@@ -52,7 +52,7 @@ export function createModerator({ api, getX, onSpeak, onStep, isVoiceBusy, count
     (async () => {
       try {
         step('Satz ' + short(it.text) + ': lade Aufnahme');
-        const voice = getX().modVoice || 'Trevor'; let r = null;
+        const voice = voiceFor(getX()); let r = null;
         if (getX().modSaved !== false && it.parts && api.modSayParts) { try { r = await withTimeout(api.modSayParts(it.parts, voice), 15000, 'Aufnahme laden'); } catch (e) { r = null; step('Aufnahme: ' + (e && e.message || e)); } }      // saved pieces first (free); missing ones: the whole sentence live as before
         if (!(r && r.ok && r.audio)) { if (r && r.error) step('Aufnahmen unvollständig (' + r.error + '): der ganze Satz wird live gesprochen'); r = await withTimeout(api.modSay(it.text, voice), 25000, 'Live-Satz'); }
         if (r && r.ok && r.audio) { if (onSpeak) onSpeak(it.text, '', it.kind); step('Satz ' + short(it.text) + ': wird abgespielt'); const played = await playMp3(r.audio, vol()); stats.played += played ? 1 : 0; step('Satz ' + short(it.text) + (played ? ': fertig' : ': Wiedergabe fehlgeschlagen')); }
@@ -73,7 +73,7 @@ export function createModerator({ api, getX, onSpeak, onStep, isVoiceBusy, count
   /** a short shout that does not wait for the 3-second gap (countdown number, "Let's go!"): only the saved recording, nothing is made live (it would come too late); it never cuts a sentence that is speaking */
   const qCache = new Map(); let qSeq = 0;      // the short shouts are loaded once (the silence at the end is cut off by the main process) and kept: no delay when the number appears
   async function quickAudio(text) {
-    const voice = getX().modVoice || 'Trevor', key = voice + '|' + (getX().modLang || 'en') + '|' + text; if (qCache.has(key)) return qCache.get(key);
+    const voice = voiceFor(getX()), key = voice + '|' + (getX().modLang || 'en') + '|' + text; if (qCache.has(key)) return qCache.get(key);
     const r = api.modSayParts ? await withTimeout(api.modSayParts([{ t: text, live: false, trim: true }], voice), 4000, 'Aufnahme laden') : null;
     if (r && r.ok && r.audio) { qCache.set(key, r.audio); return r.audio; } return null;
   }

@@ -1,5 +1,9 @@
 # World Rise – Aktuelle Übergabe
 
+## 12.12.2026 · Claude Code · Build 149 · deutsche Stimmen
+
+Build 149 liegt geprüft in `dist-next`, installiert ist 148 (Spiel lief). Nach dem Schließen übernehmen und buildinfo 149 prüfen. Neu: `xopts.modVoiceDe` (leer = englische Stimme), Stimmenliste in `config.modVoicesDe`, `voiceFor()` in `modlines.js` bestimmt die Stimme je Sprache; Abfrage `lang_code="de"` in `inworld.js` (Filter laut Inworld-Doku, mit echtem Konto nicht geprüft). **Offen:** Benutzer holt die Stimmen, wählt per Test-Knopf eine aus und nimmt erst dann alle Sätze auf.
+
 ## 12.12.2026 · Claude Code · Build 148 · Moderator auf Deutsch
 
 `dist` = 148, Rückfall `dist-old` = 147. Einstellungen `xopts.modLang` (`en`/`de`) und `xopts.modDe` (eigene deutsche Texte, Wörterbuch Englisch → Deutsch); Standardübersetzungen in `modlines-de.js`; deutsche Aufnahmen in `stimme/inworld/<Stimme>_de`. Das Handy bekommt Sprache und Sätze mit der nächsten APK. **Offen:** Benutzer nimmt erst ein paar Sätze auf und hört, ob Theodore Deutsch gut spricht (Aufruf hat keinen Sprachparameter, mit echtem Inworld nicht geprüft). Dieser Commit enthält auch die bis dahin nicht committeten Builds 142–147.
