@@ -3,6 +3,13 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-13 – Claude Code – Build 151 (Behebungen aus dem Prüfauftrag)
+
+- **Geändert:** `src/game.js`, `src/moderator.js`, `voice.js`, `main.js`, `newvoice.js`, `moderator-ui.js`, `control.js`, `tools/pack-voice.js`. Einzelheiten: `pruefbericht/Pruefbericht_2026-12-13.md`.
+- **Geprüft:** Quellstand in versteckten Testkopien (nachgebautes Inworld und TikTok), alle 11 Fehler nach der Behebung nicht mehr auslösbar; gepackter Build: Stimmenwahl, Test-Knopf, Neustart. app.asar 200 MB.
+- **Nicht geprüft:** echtes Inworld und TikTok, hörbarer Ton, sichtbares Fenster, Handy (APK nicht gebaut).
+- **Status:** übernommen (`dist` = 151, Rückfall `dist-old` = 150), nicht gestartet.
+
 ## 2026-12-12 – Claude Code – Build 150 (Deutsch ohne alte Stimme, neu aufnehmen)
 
 - **Ursache:** Deutsche Aufnahme brach ab (Länder ab „Russia“, Hauptstädte, Länder-Einleitungen fehlten); ohne Einleitung fiel `country()` auf die alten englischen Aufnahmen zurück, auch bei ausgeschalteter alter Stimme.

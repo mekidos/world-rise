@@ -218,7 +218,7 @@ function sayNew(parts, kind, countryToken, old) {      // old: says the same wit
   const have = texts.map(t => newVoice.get(t));
   if (have.every(Boolean)) { sendNew(have, kind, countryToken); return true; }
   if (opts().voiceNewAuto === false || (!de && kind !== 'greet' && kind !== 'botGreeting')) return de;      // (English: only greetings are recorded live, the old voice says the rest)
-  Promise.all(texts.map(t => newVoice.make(t))).then(r => { if (r.every(x => x.ok)) sendNew(r.map(x => x.pcm), kind, countryToken); else { H.send('voice-status', 'Neue Stimme: Aufnahme nicht möglich (' + (r.find(x => !x.ok) || {}).error + '), die alte Stimme übernimmt'); if (old) old(); } });
+  Promise.all(texts.map(t => newVoice.make(t))).then(r => { if (r.every(x => x.ok)) sendNew(r.map(x => x.pcm), kind, countryToken); else { H.send('voice-status', 'Neue Stimme: Aufnahme nicht möglich (' + (r.find(x => !x.ok) || {}).error + ')' + (old ? ', die alte Stimme übernimmt' : ', diese Ansage bleibt stumm')); if (old) old(); } });
   return true;
 }
 /** everything the old voice can say, as texts */
@@ -494,7 +494,7 @@ async function idleFill() {
   } finally { filling = false; }
 }
 function say(parts, kind, countryToken, oldOnly) {
-  if (kind === 'greet' && opts().modOn === true) return false;      // (the Inworld moderator welcomes new viewers itself: no second welcome)
+  if (kind === 'greet' && opts().modOn === true && !parts.some(p => p.follow)) return false;      // (the Inworld moderator welcomes new viewers itself: no second welcome. The thanks for a follow is something else and is spoken)
   if (!oldOnly && sayNew(parts, kind, countryToken, germanOnly() ? null : () => say(parts, kind, countryToken, true))) return true;
   if (!oldOnly && !igOn()) return false;      // the In-Game moderator is off: the old voice makes nothing
   const cachedAll = parts.every(p => p.pcm || (p.key && readCache(p.key, p.test)));
@@ -716,8 +716,9 @@ module.exports = {
       if (pcm) parts.push({ text: n, pcm });
       else H.send('voice-status', 'Kein ausgewählter Namens-Ton für Bot ' + n + '; Folgen-Dank wird ohne Namen abgespielt.');
     }
-    parts.push({ text: pick.label, pcm: pick.pcm });
+    parts.push({ text: pick.label, pcm: pick.pcm, follow: true });
     logLine('Follower-Dank' + (bot && name ? ' für ' + name : '') + ': ' + pick.label);
+    if (bot && germanOnly()) return say([...(cleanName(name, o.voiceBlock) ? [{ text: cleanName(name, o.voiceBlock) + '!' }] : []), { text: pick.label }], 'botThanks');      // (German: name and thanks from the German recordings; one joined sound has no text to translate)
     if (bot) return say([{ text: name + ': ' + pick.label, pcm: Buffer.concat(parts.map(p => finishPcm(p.pcm))) }], 'botThanks');
     return say(parts, 'greet');
   },

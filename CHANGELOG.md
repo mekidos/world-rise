@@ -1,5 +1,14 @@
 # CHANGELOG – World Rise
 
+## Build 151 (2026-12-13)
+
+- Lange Ländernamen wie „Democratic Republic of the Congo“ zählen für das richtige Land.
+- „0 = nie“ beim Spielverlauf löscht nichts mehr.
+- Ändert man einen englischen Moderator-Satz, bleibt der deutsche erhalten.
+- Der Folgen-Dank ist auch mit dem Inworld-Moderator wieder zu hören, auch für Bots auf Deutsch.
+- Lange eigene Sätze, lange Ländernamen, die Stimme des alten Servers und der Kuh-Ton bei 0 Sekunden verhalten sich richtig.
+- Handy auf Deutsch: keine alten englischen Aufnahmen mehr (ab der nächsten App).
+
 ## Build 150 (2026-12-12)
 
 - Ist der Moderator auf Deutsch, kommen keine alten englischen Aufnahmen mehr. Ein Land wird auch gesprochen, wenn die Einleitung davor noch fehlt.

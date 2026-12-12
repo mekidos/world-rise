@@ -214,7 +214,7 @@
         const del = document.createElement('button'); del.className = 'sec'; del.textContent = '✕'; del.title = 'Satz löschen (beide Sprachen)'; del.style.cssText = 'padding:3px 8px;width:30px'; del.disabled = (cur[k] || []).length <= 1;
         del.onclick = () => { cur[k].splice(i, 1); (deRows[k] || []).splice(i, 1); dirty = true; refresh(); };
         const rows = deRows[k] || (deRows[k] = []), r = rows[i] || (rows[i] = { de: '', standard: '' });
-        pair.append(inputRow('EN', tpl, k + ':' + i, v => { cur[k][i] = v; }, statusOf(k, i, 'en'), 'en', del), inputRow('DE', r.de, k + ':' + i + ':de', v => { r.de = v; }, statusOf(k, i, 'de'), 'de'));
+        pair.append(inputRow('EN', tpl, k + ':' + i, v => { cur[k][i] = v; r.standard = ''; /* the German text now belongs to the changed sentence and is saved with it */ }, statusOf(k, i, 'en'), 'en', del), inputRow('DE', r.de, k + ':' + i + ':de', v => { r.de = v; }, statusOf(k, i, 'de'), 'de'));
         box.appendChild(pair);
       });
       const add = document.createElement('button'); add.className = 'sec'; add.textContent = '+ Satz hinzufügen'; add.disabled = (cur[k] || []).length >= 12; add.style.marginTop = '4px';
@@ -249,13 +249,13 @@
     const p = await window.api.nvPlan(lang); if (!p || p.running) return;
     const g = (p.groups || []).filter(x => ALL.includes(x.id) && (redo || x.todo));
     if (!g.length) { msg('Alles aufgenommen.'); refresh(); return; }
-    const n = g.reduce((t, x) => t + (redo ? x.all : x.todo), 0), c = redo ? null : g.reduce((t, x) => t + x.chars, 0);
+    const go = redo && p.resume, n = redo ? (p.resume || p.all) : p.todo, c = redo ? (p.resume ? p.resumeChars : p.allChars) : p.chars;
     const what = (lang === 'de' ? 'auf Deutsch' : 'auf Englisch') + ' (Sätze, Zahlen, Länder, Hauptstädte, Begrüßungen, Bot-Namen)';
-    if (!confirm(redo ? 'Alle ' + n + ' Teile ' + what + ' mit der Stimme ' + p.voice + ' NEU aufnehmen? Die bisherigen Aufnahmen dieser Stimme werden ersetzt. Das kostet Geld (grob 15.000 Zeichen).' : n + ' Teile ' + what + ' (' + c + ' Zeichen) einmal bei Inworld aufnehmen? Das kann Geld kosten.')) return;
+    if (!confirm(redo ? (go ? 'Den abgebrochenen Durchlauf fortsetzen: noch ' + n + ' von ' + p.all + ' Teilen ' : 'Alle ' + n + ' Teile ') + what + ' mit der Stimme ' + p.voice + ' NEU aufnehmen? Die bisherigen Aufnahmen dieser Stimme werden ersetzt. Das kostet Geld (' + c + ' Zeichen).' : n + ' Teile ' + what + ' (' + c + ' Zeichen) einmal bei Inworld aufnehmen? Das kann Geld kosten.')) return;
     button.disabled = true; msg('Aufnahme läuft … Programm dabei offen lassen.'); const t = setInterval(async () => { const s = await window.api.nvState(); if (s && s.running) msg('Aufnahme läuft: ' + s.done + ' von ' + s.total + (s.error ? ' (neuer Versuch: ' + why(s.error) + ')' : '') + ' … Programm offen lassen.'); }, 2000);
     try {
       const r = await window.api.nvMake(g.map(x => x.id), lang, !!redo); clearInterval(t);
-      msg(r && r.ok ? 'Fertig: ' + r.done + ' Teile aufgenommen.' : 'ABGEBROCHEN: nur ' + ((r && r.done) || 0) + ' von ' + ((r && r.total) || 0) + ' aufgenommen. Grund: ' + why(r && r.error) + '. Denselben Knopf noch einmal drücken, er macht dort weiter.');
+      msg(r && r.ok ? 'Fertig: ' + r.done + ' Teile aufgenommen.' : 'ABGEBROCHEN: nur ' + ((r && r.done) || 0) + ' von ' + ((r && r.total) || 0) + ' aufgenommen. Grund: ' + why(r && r.error) + '. Denselben Knopf noch einmal drücken, er macht dort weiter' + (redo ? ' (solange das Programm offen bleibt).' : '.'));
     } finally { clearInterval(t); button.disabled = false; refresh(); }
   }
   $('mlRec').onclick = () => record('en', $('mlRec'));

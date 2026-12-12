@@ -1541,7 +1541,7 @@ if ($('optQuality') && api.getQuality) {
   for (const f of fields) f.addEventListener('change', push);
   { let t = null; for (const f of fields) if (/^(rk|bd|landSat|avRing|golemSquash|sceneBand)/.test(f.dataset.xo) && (f.type === 'range' || f.type === 'color')) f.addEventListener('input', () => { clearTimeout(t); t = setTimeout(push, 60); }); }      // (the list is seen while a slider or a colour moves)
   window.__xoPush = () => api.ctl({ type: 'xopts', o: collect() });
-  cfgReady.then(c => { const o = { ...(c.xopts || {}) }; if (!c.countryAlwaysV96) { o.voiceBotCountryMode = 'every'; api.saveConfig({ xopts: o, countryAlwaysV96: true }); } if (o.botScope === 'test') o.botScope = 'always'; for (const f of fields) if (o[f.dataset.xo] !== undefined) { if (f.type === 'checkbox') f.checked = !!o[f.dataset.xo]; else f.value = o[f.dataset.xo]; if (f.type === 'range') rv(f); } rkSaved = rkNow(); window.__xoPush(); });
+  cfgReady.then(c => { const o = { ...(c.xopts || {}) }; if (!c.countryAlwaysV96) { o.voiceBotCountryMode = 'every'; api.saveConfig({ xopts: o, countryAlwaysV96: true }); } if (o.botScope === 'test') o.botScope = 'always'; for (const f of fields) if (o[f.dataset.xo] !== undefined) { if (f.type === 'checkbox') f.checked = !!o[f.dataset.xo]; else { if (f.dataset.xo === 'voiceName' && o.voiceName && ![...f.options].some(x => x.value === o.voiceName)) f.add(new Option(o.voiceName, o.voiceName)); /* a voice only the server knows: without its entry the field would be empty and the next change would save that */ f.value = o[f.dataset.xo]; } if (f.type === 'range') rv(f); } rkSaved = rkNow(); window.__xoPush(); });
 }
 
 // Explicitly resolve duplicate gift assignments without deleting either gift name.

@@ -827,14 +827,14 @@ ipcMain.handle('nv:plan', (_e, lang) => ({ ...newVoice.plan(voice.newVoiceTexts(
 const nvChanged = r => { toGame('ctl', { type: 'nvChanged' }); return r; };      // (the game drops the short shouts it has loaded)
 ipcMain.handle('nv:make', (_e, ids, lang, redo) => newVoice.makeAll(voice.newVoiceTexts(Array.isArray(ids) ? ids.map(String) : undefined, lang), lang, redo === true).then(nvChanged));
 ipcMain.handle('nv:state', () => newVoice.progress());      // (cheap: asked every two seconds while recording)
-ipcMain.handle('nv:redo', (_e, texts, lang) => (Array.isArray(texts) && texts.length && texts.length <= 12 ? newVoice.makeAll(texts.map(t => String(t).slice(0, 80)), lang === 'de' ? 'de' : 'en', 'one').then(nvChanged) : { ok: false, error: 'texts' }));
+ipcMain.handle('nv:redo', (_e, texts, lang) => (Array.isArray(texts) && texts.length && texts.length <= 12 ? newVoice.makeAll(texts.map(t => String(t).slice(0, 400)), lang === 'de' ? 'de' : 'en', 'one').then(nvChanged) : { ok: false, error: 'texts' }));
 // the AI moderator from saved pieces: fixed pieces must be saved, names and countries are recorded once when they are needed (and saved)
 async function sayPartsOf(parts, voiceName, lang) {
   try {
     if (!Array.isArray(parts) || !parts.length || parts.length > 12) return { ok: false, error: 'parts' };
     const v = require('./modlines.js').safeVoice(voiceName) || 'Trevor', pcms = [];
     for (const p of parts) {
-      const t = String(p && p.t || '').slice(0, 80); if (!t) return { ok: false, error: 'parts' };
+      const t = String(p && p.t || '').slice(0, 400); if (!t) return { ok: false, error: 'parts' };      // (a sentence of the sound library may have up to 200 characters: never cut, the recording is found by the whole text)
       let b = newVoice.get(t, v, lang);
       if (!b) { if (!p.live) return { ok: false, error: 'missing' }; const r = await newVoice.make(t, v, lang); if (!r.ok) return { ok: false, error: r.error || 'make' }; b = r.pcm; }
       if (p.trim) { let e = Math.floor(b.length / 2) - 1; while (e > 0 && Math.abs(b.readInt16LE(e * 2)) < 700) e--; b = b.subarray(0, Math.min(b.length, (e + 1 + 2400) * 2)); }      // (the short shouts: the silence at the end is cut off, so that one number does not run into the next)
@@ -905,7 +905,7 @@ ipcMain.handle('voice:openBotFolder', async (_e, names) => { const r = await voi
 // ---------- Game history: one file per game (one JSON line per event) in the folder "spielverlauf". Only games with gifts that ran at least a minute are kept; files older than N days (setting, 7 by default) are removed ----------
 const histId = s => /^[0-9T-]{10,30}$/.test(String(s)) ? String(s) : null;
 const histDir = () => userDir('spielverlauf');
-const histKeepDays = () => Math.max(0, Math.min(365, Math.round(+((readCfg().xopts || {}).histDays) || 7)));
+const histKeepDays = () => { const v = (readCfg().xopts || {}).histDays, n = Number(v); return v === undefined || v === null || v === '' || !Number.isFinite(n) ? 7 : Math.max(0, Math.min(365, Math.round(n))); };      // (0 = never delete)
 function histAppend(id, evs) {
   id = histId(id); if (!id || !Array.isArray(evs) || !evs.length) return false;
   const f = path.join(histDir(), id + '.jsonl');

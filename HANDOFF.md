@@ -1,5 +1,9 @@
 # World Rise – Aktuelle Übergabe
 
+## 13.12.2026 · Claude Code · Build 151 · Behebungen aus dem Prüfauftrag
+
+Build 151 übernommen (`dist` = 151, Rückfall `dist-old` = 150), nicht gestartet. Bericht: `pruefbericht/Pruefbericht_2026-12-13.md` (11 Behebungen, offene Entscheidungen dort). **Offen:** Benutzer hört Follow-Dank, langen Ländernamen und ein Land auf Deutsch; APK erst mit dem nächsten Handy-Bau.
+
 ## 12.12.2026 · Claude Code · Build 150 · Deutsch ohne alte Stimme, neu aufnehmen
 
 `dist` = 150, Rückfall `dist-old` = 149. `germanOnly()` in `voice.js`; `nv:make(ids, lang, redo)`, `nv:redo`, `nv:state`; `xoNow()` in `main.js` puffert die Stimm-Einstellungen 1 s. **Offen:** Benutzer wählt die neue Stimme und nimmt alles auf („Deutsch: fehlende Teile“).

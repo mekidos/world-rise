@@ -15,7 +15,7 @@ const GAP_MS = 3000;
 export function createModerator({ api, getX, onSpeak, onStep, isVoiceBusy, countryDe }) {
   const isDe = () => getX().modLang === 'de';      // German: the English sentence is chosen, its German translation is spoken
   const tr = t => (isDe() ? german(t, getX().modDe) || t : t);
-  const land = n => (isDe() && countryDe && countryDe(n)) || clean(n);      // (the full German name, like the recording of the country)
+  const land = n => (isDe() && countryDe && countryDe(n)) || clean(n, 80);      // (the full name, like the recording of the country)
   const q = []; let busy = false, lastStart = 0, lastActivity = realNow(), idleGap = 45000;
   const stats = { played: 0 };      // (for the tests: how many lines were really played)
   let waitNote = null; const welcomed = new Set(); const recent = {};      // recent: the last line of each kind (never the same twice in a row)
@@ -28,7 +28,7 @@ export function createModerator({ api, getX, onSpeak, onStep, isVoiceBusy, count
   function pick(kind) { let l = effective(getX().modLines)[kind]; if (l && isDe()) l = l.filter(t => german(t, getX().modDe)); if (!l || !l.length) return null; let i = Math.floor(Math.random() * l.length); if (l.length > 1 && i === recent[kind]) i = (i + 1) % l.length; recent[kind] = i; return l[i]; }
   function fill(t, d) { return t.replace('{name}', clean(d.name) || (isDe() ? 'Freund' : 'friend')).replace('{country}', land(d.country) || (isDe() ? 'dieses Land' : 'that country')).replace('{capital}', cap(d.capital)); }
   const cap = c => { const n = clean(c); return n ? (isDe() ? (german(n + '.', getX().modDe) || n + '.').slice(0, -1) : n) : (isDe() ? 'die Hauptstadt' : 'its capital'); };
-  function clean(s) { return String(s || '').replace(/[^\p{L}\p{N} ._'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24); }      // (emoji and odd signs out: they would be read aloud strangely)
+  function clean(s, max = 24) { return String(s || '').replace(/[^\p{L}\p{N} ._'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, max); }      // (emoji and odd signs out: they would be read aloud strangely)
   function push(kind, text, parts) {
     const now = realNow();
     for (let i = q.length - 1; i >= 0; i--) if (q[i].kind === kind && kind !== 'test') q.splice(i, 1);      // of each kind only the newest waits

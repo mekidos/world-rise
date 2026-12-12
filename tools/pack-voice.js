@@ -11,22 +11,23 @@ module.exports = function packVoice(SRC, OUT) {
   let n = 0, bytes = 0;
   const newVoice = require(path.join(SRC, 'newvoice.js'));
   newVoice.init({ dir: n => path.join(SRC, n), opts: () => x, tts: async () => ({ ok: false }), de: require(path.join(SRC, 'modlines.js')).translator(countries, x.modDe) });      // (only reading: nothing is recorded while packing)
-  const put = (pcm, text) => { if (!pcm || !pcm.length) return null; const better = newVoice.on() ? newVoice.get(text || pcm.t) : null; const out = V.finish(better || pcm), f = 'v' + (++n) + '.pcm'; fs.writeFileSync(path.join(OUT, f), out); bytes += out.length; return f; };
+  const german = newVoice.on() && x.modLang === 'de';      // German: the old recordings are English and never go to the phone
+  const put = (pcm, text) => { const t = text || (pcm && pcm.t), better = newVoice.on() && t ? newVoice.get(t) : null, src = better || (german ? null : pcm); if (!src || !src.length) return null; const out = V.finish(src), f = 'v' + (++n) + '.pcm'; fs.writeFileSync(path.join(OUT, f), out); bytes += out.length; return f; };
   const man = { switches: {}, countries: {}, intro: [], tour: [], greet: [], outro: [], follow: [], friend: null, tail: null, names: {}, bots: {}, botVariants: {} };
   for (const k of ['voiceFollow', 'voiceCountries', 'voiceBots', 'voiceBotsSpeak', 'voiceBotThanks', 'voiceBotsMark', 'voiceThanksFollow', 'voiceIntroOn', 'voicePartIntro', 'voicePartCountry', 'voicePartOutro', 'voiceVol', 'voiceBotGreetSec', 'voiceBotThanksSec', 'voiceBotCountrySec', 'voiceBotCountryMode', 'voiceBotCountryEvery']) if (x[k] !== undefined) man.switches[k] = x[k];
   for (const c of countries) {
-    const k = V.countrySelected(c.id), name = k ? put(V.countryVariantPcm(c.id, k), c.name + '.') : null;
+    const k = V.countrySelected(c.id), name = put(k ? V.countryVariantPcm(c.id, k) : null, c.name + '.');      // (a new recording counts also without an old one)
     const sentence = name ? null : put(V.tplList().map(t => V.readCache(V.countryKey(c.id, t))).find(Boolean));
     if (name || sentence) man.countries[c.id] = { name, sentence };
   }
-  const rows = (kind, scene) => V.libChosen(kind, scene).map(r => ({ f: put(r.pcm), weight: r.weight || 1 }));
+  const rows = (kind, scene) => V.libChosen(kind, scene).map(r => ({ f: put(r.pcm), weight: r.weight || 1 })).filter(r => r.f);
   man.intro = rows('cintro', 'points'); man.tour = rows('cintro', 'tour'); man.greet = rows('intro'); man.outro = rows('outro'); man.follow = rows('follow');
-  man.friend = put(V.readCache(V.gkey('')), 'Hi friend, great to see you!'); man.tail = put(V.readCache(V.tail().key));
+  man.friend = put(V.readCache(V.gkey('')), 'Hi friend, great to see you!'); man.tail = put(V.readCache(V.tail().key), V.tail().text);
   const known = Object.values(V.loadKnown()).map(v => v.n), choice = V.readChoices();
   const testDir = path.join(SRC, 'stimme', 'test'), botSlugs = fs.existsSync(testDir) ? fs.readdirSync(testDir).map(f => (/^g4-(.+?)-[a-z]{2}-.+\.pcm$/.exec(f) || [])[1]).filter(Boolean) : [];
   for (const raw of known) { const nm = V.cleanName(raw); if (!nm) continue; const full = V.readCache(V.gkey(nm)), short = V.readCache(V.nameKey4(nm)); if (full || short) man.names[V.slug(nm)] = { name: put(short, nm + '!'), full: put(full) }; }
   for (const s of new Set([...botSlugs, ...Object.keys(choice)])) {
-    const nameSound = V.readCache('g4-' + s, true); if (nameSound) man.bots[s] = put(nameSound);
+    const nameSound = V.readCache('g4-' + s, true); const botFile = put(nameSound, s.replace(/_/g, ' ') + '!'); if (botFile) man.bots[s] = botFile;
     if (choice[s]) { const f = put(V.botVarRead(s, choice[s])); if (f) man.botVariants[s] = f; }
   }
   // the AI moderator: every saved piece of the voice (file name = hash of the text), so the phone finds the sentences, numbers, countries and names like the PC

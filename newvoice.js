@@ -42,10 +42,10 @@ function make(text, v, lang, force) {      // force: record again, the old file 
   pending.set(f, p); return p;
 }
 const unique = texts => [...new Map(texts.map(norm).filter(Boolean).map(t => [t.toLowerCase(), t])).values()];
-function plan(texts, lang) { const all = unique(texts), todo = all.filter(t => !has(t, undefined, lang)); return { all: all.length, todo: todo.length, chars: todo.reduce((n, t) => n + say(t, lang).length, 0), lang: langOf(lang), voice: voiceName(lang), running: state.running, done: state.done, total: state.total, error: state.error }; }
+function plan(texts, lang) { const all = unique(texts), todo = all.filter(t => !has(t, undefined, lang)), size = l => l.reduce((n, t) => n + say(t, lang).length, 0), open = rest && rest.id === langOf(lang) + '|' + voiceName(lang) ? rest.texts : []; return { all: all.length, todo: todo.length, chars: size(todo), allChars: size(all), resume: open.length, resumeChars: size(open), lang: langOf(lang), voice: voiceName(lang), running: state.running, done: state.done, total: state.total, error: state.error }; }
 /** records everything that is still missing (redo: everything again), one after the other. After a failure it waits and goes on; it stops after six failures in a row.
  *  A broken off "again" run is continued by the next one. */
-let rest = null;
+let rest = null;      // (also read by plan: the question before recording says how much is really left)
 async function makeAll(texts, lang, redo) {
   if (state.running) return { ok: false, error: 'running' };
   const v = voiceName(lang), id = langOf(lang) + '|' + v;      // (the voice chosen at the start, for the whole run)
