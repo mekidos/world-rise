@@ -1774,6 +1774,7 @@ api.onCtl(m => {
   else if (m.type === 'restartGame') restartGame();
   else if (m.type === 'member') moderator.event('welcome', { name: m.name });      // someone entered the LIVE room
   else if (m.type === 'modTest') moderator.test();
+  else if (m.type === 'nvChanged') moderator.forget();
   else if (m.type === 'mascot') mascot.set(m.o);
   else if (m.type === 'mascotPlay') { const f = mascot.preview; if (f) f(m.name); }      // (preview of one animation: only the figure player has it)
   else if (m.type === 'mascotPlace') mascot.placeCmd(m.op, m.key);

@@ -210,12 +210,14 @@ const igOn = () => (opts().igOn !== undefined ? opts().igOn !== false : opts().m
 const gameKind = k => (k === 'countryParts' ? 'country' : k === 'botCountryParts' ? 'botCountry' : k || '');
 const sendNew = (list, kind, countryToken) => H.toGame('ctl', { type: 'voice', nv: true, kind: gameKind(kind), mark: null, countryToken, pcm: Buffer.concat(list.map(b => normPcm(trimSilence(b)))), rate: RATE, vol: vol() });
 /** true = taken over by the new voice; false = a recording is missing, the old voice goes on as before */
+// in German the old voice and its recordings are never used (they are English): what is missing is recorded now, or it stays silent
+const germanOnly = () => newVoice.on() && opts().modLang === 'de';
 function sayNew(parts, kind, countryToken, old) {      // old: says the same with the old voice
   if (!newVoice.on()) return false;      // (Inworld moderator off: the old voice speaks as before)
-  const texts = parts.map(textOf); if (texts.some(t => !t)) return false;
+  const de = germanOnly(), texts = parts.map(textOf); if (texts.some(t => !t)) return de;
   const have = texts.map(t => newVoice.get(t));
   if (have.every(Boolean)) { sendNew(have, kind, countryToken); return true; }
-  if (opts().voiceNewAuto === false || (kind !== 'greet' && kind !== 'botGreeting')) return false;      // (only greetings: a new viewer name is recorded once)
+  if (opts().voiceNewAuto === false || (!de && kind !== 'greet' && kind !== 'botGreeting')) return de;      // (English: only greetings are recorded live, the old voice says the rest)
   Promise.all(texts.map(t => newVoice.make(t))).then(r => { if (r.every(x => x.ok)) sendNew(r.map(x => x.pcm), kind, countryToken); else { H.send('voice-status', 'Neue Stimme: Aufnahme nicht möglich (' + (r.find(x => !x.ok) || {}).error + '), die alte Stimme übernimmt'); if (old) old(); } });
   return true;
 }
@@ -493,7 +495,7 @@ async function idleFill() {
 }
 function say(parts, kind, countryToken, oldOnly) {
   if (kind === 'greet' && opts().modOn === true) return false;      // (the Inworld moderator welcomes new viewers itself: no second welcome)
-  if (!oldOnly && sayNew(parts, kind, countryToken, () => say(parts, kind, countryToken, true))) return true;
+  if (!oldOnly && sayNew(parts, kind, countryToken, germanOnly() ? null : () => say(parts, kind, countryToken, true))) return true;
   if (!oldOnly && !igOn()) return false;      // the In-Game moderator is off: the old voice makes nothing
   const cachedAll = parts.every(p => p.pcm || (p.key && readCache(p.key, p.test)));
   if (queue.length >= MAX_QUEUE || (kind === 'country' && (queue.length >= (cachedAll ? 3 : 2) || (busy && !cachedAll)))) return false;      // (a country name that is already saved is cheap: it is not dropped only because the server is busy)      // (nothing piles up: when it is too much, the new one is dropped)
@@ -776,8 +778,9 @@ module.exports = {
     if (newVoice.on()) {      // introduction and name from the saved recordings of the new voice
       let rows = []; try { rows = libRead('cintro').rows.filter(r => (tour ? r.tour : r.use) && newVoice.get(r.text)).map(r => ({ text: r.text, weight: Math.max(1, Number(r.weight) || 100) })); } catch { rows = []; }
       const wanted = withIntro && introOn('country', tour ? 'tour' : 'points'), row = wanted ? weightedPick(rows) : null;
-      if ((!wanted || row) && sayNew((row ? [{ text: row.text }] : []).concat({ text: name + '.' }), kind, countryToken)) return true;
+      if (sayNew((row ? [{ text: row.text }] : []).concat({ text: name + '.' }), kind, countryToken)) return true;      // (no recorded introduction: the name alone)
     }
+    if (germanOnly()) return false;
     const prefix = withIntro && introOn('country', tour ? 'tour' : 'points') ? introPick('country', tour ? 'tour' : 'points') : null;
     if (namePcm) { const pcm = prefix ? Buffer.concat([finishPcm(prefix), finishPcm(namePcm)]) : namePcm; H.toGame('ctl', {type:'voice', kind, countryToken, pcm: prefix ? pcm : finishPcm(pcm), rate:RATE, vol:vol()}); return true; }
     if (!withIntro) return say([{text:name+'.',key:countryNameKey(id)}], kind, countryToken);

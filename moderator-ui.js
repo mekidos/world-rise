@@ -124,7 +124,7 @@
   const list = document.getElementById('mlList'); if (!list || !window.api || !window.api.modLinesInfo) return;
   const KINDS = [['welcome', 'Neuer Zuschauer wird begrüßt', '{name}'], ['score', 'Ein Zuschauer vergibt Punkte', '{name} und {country}'], ['lead', 'Führungswechsel', '{country}'], ['start', 'Rundenstart', 'keine Platzhalter'], ['end', 'Rundenende', 'keine Platzhalter'], ['winner_cap', 'Siegerehrung: Siegerland und Hauptstadt', '{country} und {capital}'], ['winner', 'Siegerehrung: Siegerland (ohne Hauptstadt)', '{country}'], ['almost', 'Ein Land gewinnt gleich', '{country}'], ['gift', 'Geschenk', '{name}'], ['bigGift', 'Großes Geschenk (ab 100 Münzen)', '{name}'], ['rose', 'Rosen', '{name}'], ['idle', 'Ruhige Phase (Einladung zum Mitspielen)', 'keine Platzhalter'], ['come_kraken', 'Auftritt: Kraken', 'keine Platzhalter'], ['come_golem', 'Auftritt: Golem', 'keine Platzhalter'], ['come_worm', 'Auftritt: Sandwurm', 'keine Platzhalter'], ['come_maw', 'Auftritt: Schlund', 'keine Platzhalter'], ['come_frost', 'Auftritt: Frostwesen', 'keine Platzhalter'], ['come_meteor', 'Auftritt: Meteor', 'keine Platzhalter'], ['come_station', 'Auftritt: Kampfstation', 'keine Platzhalter'], ['come_hero', 'Auftritt: Superheld', 'keine Platzhalter'], ['come_cat', 'Auftritt: Glückskatze', 'keine Platzhalter'], ['doom_kraken', 'Zerstörung des Globus: Kraken (Game Over)', 'keine Platzhalter'], ['doom_golem', 'Zerstörung des Globus: Golem (Game Over)', 'keine Platzhalter'], ['doom_worm', 'Zerstörung des Globus: Sandwurm (Game Over)', 'keine Platzhalter'], ['doom_maw', 'Zerstörung des Globus: Schlund (Game Over)', 'keine Platzhalter'], ['doom_frost', 'Zerstörung des Globus: Frostwesen (Game Over)', 'keine Platzhalter'], ['doom_meteor', 'Zerstörung des Globus: Meteor (Game Over)', 'keine Platzhalter'], ['doom_station', 'Zerstörung des Globus: Kampfstation (Game Over)', 'keine Platzhalter'], ['doom_hero', 'Zerstörung des Globus: Superheld (Game Over)', 'keine Platzhalter'], ['doom_cat', 'Zerstörung des Globus: Glückskatze (Game Over)', 'keine Platzhalter'], ['burst', 'Der Globus platzt (Game Over, allgemein)', 'keine Platzhalter'], ['rebuild', 'Der Globus baut sich neu auf', 'keine Platzhalter'], ['wheel', 'Das Glücksrad dreht sich', 'keine Platzhalter'], ['pick_kraken', 'Glücksrad hat gewählt: Kraken', 'keine Platzhalter'], ['pick_golem', 'Glücksrad hat gewählt: Golem', 'keine Platzhalter'], ['pick_worm', 'Glücksrad hat gewählt: Sandwurm', 'keine Platzhalter'], ['pick_maw', 'Glücksrad hat gewählt: Schlund', 'keine Platzhalter'], ['pick_frost', 'Glücksrad hat gewählt: Frostwesen', 'keine Platzhalter'], ['pick_meteor', 'Glücksrad hat gewählt: Meteor', 'keine Platzhalter'], ['pick_station', 'Glücksrad hat gewählt: Kampfstation', 'keine Platzhalter'], ['pick_hero', 'Glücksrad hat gewählt: Superheld', 'keine Platzhalter'], ['pick_cat', 'Glücksrad hat gewählt: Glückskatze', 'keine Platzhalter'], ['show_santa', 'Besucher: Weihnachtsmann', 'keine Platzhalter'], ['show_ufo', 'Besucher: UFO', 'keine Platzhalter'], ['show_cows', 'Besucher: Kühe fallen vom Himmel', 'keine Platzhalter'], ['show_astronaut', 'Besucher: Astronaut', 'keine Platzhalter'], ['show_invaders', 'Besucher: Space Invaders', 'keine Platzhalter'], ['city', 'Hauptstadt-Karte im Wartemodus', '{country}']];
   const $ = id => document.getElementById(id), field = () => document.querySelector('[data-xo="modLines"]'), deField = () => document.querySelector('[data-xo="modDe"]'), msg = t => { $('mlMsg').textContent = t || ''; };
-  let cur = {}, deRows = {}, extra = [], info = null, dirty = false, tm = null;
+  let cur = {}, deRows = {}, extra = [], count = [], rest = null, info = null, dirty = false, tm = null;
   const norm = s => String(s || '').replace(/\s+/g, ' ').trim();
   const clean = () => { const o = {}; for (const [k] of KINDS) o[k] = (cur[k] || []).map(norm).filter(Boolean); return o; };
   /** the German dictionary: the saved one, updated with what stands in the fields now (a text that equals the standard is not saved) */
@@ -132,18 +132,24 @@
     let o = {}; try { o = JSON.parse((deField() && deField().value) || '{}'); } catch (e) { o = {}; }
     const set = (en, de, standard) => { en = norm(en); if (!en) return; de = norm(de); if (de && de !== standard) o[en] = de; else delete o[en]; };
     for (const [k] of KINDS) (cur[k] || []).forEach((en, i) => { const r = (deRows[k] || [])[i]; if (r) set(en, r.de, r.standard); });
-    for (const x of extra) set(x.en, x.de, x.standard);
+    for (const x of extra.concat(count)) set(x.en, x.de, x.standard);
     return o;
   };
   const voice = lang => (lang === 'de' && (document.querySelector('[data-xo="modVoiceDe"]') || {}).value) || (document.querySelector('[data-xo="modVoice"]') || {}).value || 'Trevor';
   function take() {      // the answer of the main process -> the fields (only after loading)
     for (const [k] of KINDS) { cur[k] = (info.kinds[k] || []).map(x => x.tpl); deRows[k] = (info.kinds[k] || []).map(x => ({ de: x.de.tpl, standard: x.deStandard })); }
     extra = (info.extra || []).map(x => ({ en: x.en, de: x.de, standard: x.standard, have: x.have }));
+    count = (info.count || []).map(x => ({ ...x }));
   }
-  async function load() { info = await window.api.modLinesInfo(); take(); dirty = false; draw(); }
+  // countries, capitals, greetings and names are recorded as well, but not listed here: only how many are missing
+  const OTHER = ['countries', 'capitals', 'intro', 'cintro', 'botnames', 'botgreet'], ALL = ['mod', ...OTHER];
+  async function readRest() { const o = {}; for (const l of ['en', 'de']) { const p = await window.api.nvPlan(l); o[l] = ((p && p.groups) || []).filter(g => OTHER.includes(g.id)).reduce((n, g) => n + g.todo, 0); } rest = o; }
+  async function load() { info = await window.api.modLinesInfo(); await readRest(); take(); dirty = false; draw(); }
   async function refresh() {
     info = await window.api.modLinesInfo(clean(), userDe());
     for (const x of extra) { const n = (info.extra || []).find(y => y.en === x.en); if (n) x.have = n.have; }
+    for (const x of count) { const n = (info.count || []).find(y => y.en === x.en); if (n) { x.haveEn = n.haveEn; x.haveDe = n.haveDe; } }
+    await readRest();
     draw(true);
   }
   const statusOf = (k, i, lang) => { const idx = (cur[k] || []).map((s, j) => [String(s).trim(), j]).filter(x => x[0]).map(x => x[1]).indexOf(i); const e = idx >= 0 && info && info.kinds[k] ? info.kinds[k][idx] : null; return !e ? null : lang === 'de' ? e.de : e; };
@@ -166,12 +172,23 @@
     };
     return b;
   }
-  function inputRow(tag, value, at, onInput, st, lang, del) {
+  const why = e => (!e ? 'unbekannt' : e === 'nokey' ? 'kein Inworld-Schlüssel' : e === 'limit' ? 'Tagesgrenze erreicht' : /429/.test(e) ? 'Inworld: zu viele Anfragen auf einmal (' + e + ')' : e);
+  function redoButton(pieces, lang) {      // this sentence once more (same voice): the new sound replaces the old one
+    const b = document.createElement('button'); b.className = 'sec'; b.textContent = '↻ Neu'; b.title = 'Diese Aufnahme neu machen (kostet ein paar Zeichen)'; b.style.padding = '3px 8px';
+    b.onclick = async () => {
+      if (dirty) { msg('Erst „Änderungen übernehmen“.'); return; }
+      const t = pieces().filter(Boolean); if (!t.length) return; b.disabled = true; msg('Nehme neu auf …');
+      const r = await window.api.nvRedo(t, lang); b.disabled = false;
+      msg(r && r.ok ? 'Neu aufgenommen. „Anhören“ spielt die neue Fassung.' : 'Nicht geklappt: ' + why(r && r.error) + '. Die alte Aufnahme bleibt.'); refresh();
+    };
+    return b;
+  }
+  function inputRow(tag, value, at, onInput, st, lang, del, fixed) {
     const row = document.createElement('div'); row.className = 'row'; row.style.cssText = 'gap:6px;flex-wrap:nowrap;align-items:center;margin:2px 0';
     const t = document.createElement('span'); t.textContent = tag; t.style.cssText = 'width:24px;font-size:11px;font-weight:800;color:' + (lang === 'de' ? '#ffd34d' : '#8fb4ff');
     const inp = document.createElement('input'); inp.type = 'text'; inp.value = value; inp.maxLength = 160; inp.lang = lang; inp.style.cssText = 'flex:1;min-width:200px'; inp.dataset.at = at;
-    inp.oninput = () => { onInput(inp.value); dirty = true; clearTimeout(tm); tm = setTimeout(refresh, 600); };
-    row.append(t, inp, stateSpan(st, lang), playButton(() => inp.value, lang)); if (del) row.append(del); else { const gap = document.createElement('span'); gap.style.width = '30px'; row.append(gap); }
+    if (fixed) inp.readOnly = true; else inp.oninput = () => { onInput(inp.value); dirty = true; clearTimeout(tm); tm = setTimeout(refresh, 600); };
+    row.append(t, inp, stateSpan(st, lang), playButton(() => inp.value, lang), redoButton(() => ((st && st.pieces) || []).map(p => p.t), lang)); if (del) row.append(del); else { const gap = document.createElement('span'); gap.style.width = '30px'; row.append(gap); }
     return row;
   }
   function boxFor(label, ph) {
@@ -181,6 +198,15 @@
   function draw(keepFocus) {
     const act = keepFocus && document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.at : '';
     list.textContent = '';
+    if (count.length) {
+      const box = boxFor('Countdown (Zahlen)', 'kurze Rufe in den letzten Sekunden');
+      const one = (t, have) => ({ tpl: t, err: '', pieces: [{ t, have }], missing: have ? 0 : 1 });
+      count.forEach((x, i) => {
+        const pair = document.createElement('div'); pair.style.cssText = 'margin:6px 0;padding-bottom:4px;border-bottom:1px solid #ffffff14';
+        pair.append(inputRow('EN', x.en, 'c:' + i, () => {}, one(x.en, x.haveEn), 'en', null, true), inputRow('DE', x.de, 'c:' + i + ':de', v => { x.de = v; }, one(x.de || x.standard, x.haveDe), 'de')); box.appendChild(pair);
+      });
+      list.appendChild(box);
+    }
     for (const [k, label, ph] of KINDS) {
       const box = boxFor(label, ph);
       (cur[k] || []).forEach((tpl, i) => {
@@ -208,7 +234,7 @@
     if (act) { const e = list.querySelector('[data-at="' + act + '"]'); if (e) { e.focus(); try { e.setSelectionRange(e.value.length, e.value.length); } catch (x) { /* optional */ } } }
     if (info) {
       const part = (name, t) => name + ': ' + (t.all - t.missing) + ' von ' + t.all + ' aufgenommen' + (t.missing ? ', ' + t.missing + ' fehlen (' + t.chars + ' Zeichen)' : '');
-      $('mlSummary').textContent = part('Englisch', info.totals.en) + '  ·  ' + part('Deutsch', info.totals.de) + (dirty ? '  ·  noch nicht übernommen' : '') + '  ·  Stimme ' + (info.voice === info.voiceDe ? info.voice : info.voice + ' / Deutsch ' + info.voiceDe);
+      $('mlSummary').textContent = part('Englisch', info.totals.en) + '  ·  ' + part('Deutsch', info.totals.de) + (rest ? '  ·  Länder, Hauptstädte, Begrüßungen, Namen fehlen: Englisch ' + rest.en + ', Deutsch ' + rest.de : '') + (dirty ? '  ·  noch nicht übernommen' : '') + '  ·  Stimme ' + (info.voice === info.voiceDe ? info.voice : info.voice + ' / Deutsch ' + info.voiceDe);
     }
   }
   $('mlApply').onclick = async () => {
@@ -218,17 +244,23 @@
     const f = field(), d = deField(); d.value = JSON.stringify(de); d.dispatchEvent(new Event('change', { bubbles: true })); f.value = JSON.stringify(o); f.dispatchEvent(new Event('change', { bubbles: true })); dirty = false; msg('Übernommen. Der Moderator benutzt jetzt diese Sätze.'); setTimeout(load, 300);
   };
   $('mlReset').onclick = async () => { if (!confirm('Alle Moderator-Sätze (Englisch und Deutsch) wieder auf die Standardsätze setzen? Aufnahmen bleiben gespeichert.')) return; for (const f of [field(), deField()]) { f.value = ''; f.dispatchEvent(new Event('change', { bubbles: true })); } msg('Auf Standard zurückgesetzt.'); setTimeout(load, 300); };
-  async function record(lang, button) {
+  async function record(lang, button, redo) {
     if (dirty) { msg('Erst „Änderungen übernehmen“.'); return; }
     const p = await window.api.nvPlan(lang); if (!p || p.running) return;
-    const ids = lang === 'de' ? ['mod', 'countries', 'capitals', 'intro', 'cintro', 'botnames', 'botgreet'] : ['mod'], g = (p.groups || []).filter(x => ids.includes(x.id) && x.todo);
+    const g = (p.groups || []).filter(x => ALL.includes(x.id) && (redo || x.todo));
     if (!g.length) { msg('Alles aufgenommen.'); refresh(); return; }
-    const n = g.reduce((t, x) => t + x.todo, 0), c = g.reduce((t, x) => t + x.chars, 0);
-    if (!confirm(n + ' Teile ' + (lang === 'de' ? 'auf Deutsch (Sätze, Länder, Hauptstädte, Begrüßungen, Bot-Namen) ' : 'auf Englisch ') + '(' + c + ' Zeichen) einmal bei Inworld aufnehmen? Das kann Geld kosten.')) return;
-    button.disabled = true; msg('Aufnahme läuft …'); const t = setInterval(refresh, 3000);
-    try { const r = await window.api.nvMake(g.map(x => x.id), lang); msg(r && r.ok ? 'Fertig.' : 'Nicht vollständig: ' + (r && r.error || '')); } finally { clearInterval(t); button.disabled = false; refresh(); }
+    const n = g.reduce((t, x) => t + (redo ? x.all : x.todo), 0), c = redo ? null : g.reduce((t, x) => t + x.chars, 0);
+    const what = (lang === 'de' ? 'auf Deutsch' : 'auf Englisch') + ' (Sätze, Zahlen, Länder, Hauptstädte, Begrüßungen, Bot-Namen)';
+    if (!confirm(redo ? 'Alle ' + n + ' Teile ' + what + ' mit der Stimme ' + p.voice + ' NEU aufnehmen? Die bisherigen Aufnahmen dieser Stimme werden ersetzt. Das kostet Geld (grob 15.000 Zeichen).' : n + ' Teile ' + what + ' (' + c + ' Zeichen) einmal bei Inworld aufnehmen? Das kann Geld kosten.')) return;
+    button.disabled = true; msg('Aufnahme läuft … Programm dabei offen lassen.'); const t = setInterval(async () => { const s = await window.api.nvState(); if (s && s.running) msg('Aufnahme läuft: ' + s.done + ' von ' + s.total + (s.error ? ' (neuer Versuch: ' + why(s.error) + ')' : '') + ' … Programm offen lassen.'); }, 2000);
+    try {
+      const r = await window.api.nvMake(g.map(x => x.id), lang, !!redo); clearInterval(t);
+      msg(r && r.ok ? 'Fertig: ' + r.done + ' Teile aufgenommen.' : 'ABGEBROCHEN: nur ' + ((r && r.done) || 0) + ' von ' + ((r && r.total) || 0) + ' aufgenommen. Grund: ' + why(r && r.error) + '. Denselben Knopf noch einmal drücken, er macht dort weiter.');
+    } finally { clearInterval(t); button.disabled = false; refresh(); }
   }
   $('mlRec').onclick = () => record('en', $('mlRec'));
   $('mlRecDe').onclick = () => record('de', $('mlRecDe'));
+  $('mlRedo').onclick = () => record('en', $('mlRedo'), true);
+  $('mlRedoDe').onclick = () => record('de', $('mlRedoDe'), true);
   setTimeout(load, 1800); document.addEventListener('change', e => { if (e.target && e.target.dataset && ['modVoice', 'modVoiceDe'].includes(e.target.dataset.xo)) setTimeout(() => { if (!dirty) load(); }, 800); });
 })();

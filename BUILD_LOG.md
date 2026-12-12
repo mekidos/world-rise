@@ -3,6 +3,15 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-12 – Claude Code – Build 150 (Deutsch ohne alte Stimme, neu aufnehmen)
+
+- **Ursache:** Deutsche Aufnahme brach ab (Länder ab „Russia“, Hauptstädte, Länder-Einleitungen fehlten); ohne Einleitung fiel `country()` auf die alten englischen Aufnahmen zurück, auch bei ausgeschalteter alter Stimme.
+- **Geändert:** `voice.js`, `newvoice.js`, `main.js`, `preload.js`, `moderator-ui.js`, `control.html`, `src/game.js`, `src/moderator.js`, `tools/mobile/mobile-api.js`.
+- **Dabei behoben:** Die Aufnahme-Übersicht las für jeden Satzteil die Einstellungsdatei und alle Tondateien und blockierte das Programm mehrere Sekunden.
+- **Geprüft:** versteckte Testkopie mit nachgebautem Inworld: Länder auf Deutsch nie mit alter Aufnahme, Zahl neu aufnehmen und ändern, „alles neu“ mit Abbruch (429) und Fortsetzen, Englisch wie bisher; gepackter Build: Stimmenwahl und Test. app.asar 200 MB.
+- **Nicht geprüft:** echtes Inworld, sichtbares Spiel, Handy (APK nicht gebaut).
+- **Status:** übernommen (`dist` = 150, Rückfall `dist-old` = 149), nicht gestartet.
+
 ## 2026-12-12 – Claude Code – Build 149 (deutsche Stimmen, Sprachschalter beim Test)
 
 - **Geändert:** `inworld.js`, `modlines.js`, `newvoice.js`, `main.js`, `src/moderator.js`, `moderator-ui.js`, `control.html`, `tools/pack-voice.js`, `tools/build-android.js`.

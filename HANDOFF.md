@@ -1,5 +1,9 @@
 # World Rise – Aktuelle Übergabe
 
+## 12.12.2026 · Claude Code · Build 150 · Deutsch ohne alte Stimme, neu aufnehmen
+
+`dist` = 150, Rückfall `dist-old` = 149. `germanOnly()` in `voice.js`; `nv:make(ids, lang, redo)`, `nv:redo`, `nv:state`; `xoNow()` in `main.js` puffert die Stimm-Einstellungen 1 s. **Offen:** Benutzer wählt die neue Stimme und nimmt alles auf („Deutsch: fehlende Teile“).
+
 ## 12.12.2026 · Claude Code · Build 149 · deutsche Stimmen
 
 `dist` = 149 (übernommen, buildinfo geprüft), Rückfall `dist-old` = 148. Neu: `xopts.modVoiceDe` (leer = englische Stimme), Stimmenliste in `config.modVoicesDe`, `voiceFor()` in `modlines.js` bestimmt die Stimme je Sprache; Abfrage `lang_code="de"` in `inworld.js` (Filter laut Inworld-Doku, mit echtem Konto nicht geprüft). **Offen:** Benutzer holt die Stimmen, wählt per Test-Knopf eine aus und nimmt erst dann alle Sätze auf.

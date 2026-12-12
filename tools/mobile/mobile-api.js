@@ -12,7 +12,7 @@
     const off = { ok: false, msg: 'Nur in der PC-Fassung', error: 'Nur in der PC-Fassung', voices: [] };
     for (const n of ['onVoiceLog', 'onVoiceServerState', 'onVoiceStatus', 'onVoiceTake', 'onVoiceProgress', 'onVoiceFreeProgress', 'onVoiceIntro', 'onVoiceLib', 'onDataNotice', 'voiceNote', 'voiceIdle', 'voiceHello', 'fpsLog', 'overlayAct', 'overlayPopup', 'overlayStates', 'testLive', 'historyOpenFolder']) o[n] = none;
     for (const n of ['voiceNames', 'voiceClearNames', 'voiceClearSaved']) o[n] = give(0);
-    for (const n of ['voiceCheck', 'voiceServerStart', 'voiceServerStop', 'voicePlayTake', 'voiceFreeSpeak', 'voiceFreeReplay', 'modSay', 'modVoices', 'testChatState', 'voiceTakesTest', 'voiceKeepTake', 'voiceTestCountry']) o[n] = give(off);
+    for (const n of ['voiceCheck', 'voiceServerStart', 'voiceServerStop', 'voicePlayTake', 'voiceFreeSpeak', 'voiceFreeReplay', 'modSay', 'modVoices', 'nvRedo', 'nvState', 'testChatState', 'voiceTakesTest', 'voiceKeepTake', 'voiceTestCountry']) o[n] = give(off);
     o.voiceServerState = give({ state: 'off' }); o.voiceTestInfo = give({ files: 0, bytes: 0, variants: 0, chosen: 0 }); o.voicePregen = give({ error: true });
     o.voiceScanSaved = give({ checked: 0, deleted: 0 }); o.voiceSay = give(false); o.voiceBot = give(false); o.voiceAutoStart = give(false); o.voicePickDir = give(null); o.voiceOpenBotFolder = give(false);
     o.voiceIntro = give(() => []); o.picSoundList = give(() => ({})); o.historyList = give(() => []); o.historyGet = give(() => []); o.historyDelete = give(0);

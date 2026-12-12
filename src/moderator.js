@@ -101,5 +101,5 @@ export function createModerator({ api, getX, onSpeak, onStep, isVoiceBusy, count
     if (!on() || muted() || busy || q.length) return;
     if (realNow() - lastActivity > idleGap) { lastActivity = realNow(); idleGap = 30000 + Math.random() * 30000; event('idle'); }
   }, 1000);
-  return { event, test, count, letsGo, warm, applyLevel: () => setModLevel(vol()), activity: () => { lastActivity = realNow(); }, busy: () => busy, pending: () => q.length > 0, queue: () => q.map(x => x.kind), stats };
+  return { forget: () => qCache.clear(), event, test, count, letsGo, warm, applyLevel: () => setModLevel(vol()), activity: () => { lastActivity = realNow(); }, busy: () => busy, pending: () => q.length > 0, queue: () => q.map(x => x.kind), stats };
 }

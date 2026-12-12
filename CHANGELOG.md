@@ -1,5 +1,11 @@
 # CHANGELOG – World Rise
 
+## Build 150 (2026-12-12)
+
+- Ist der Moderator auf Deutsch, kommen keine alten englischen Aufnahmen mehr. Ein Land wird auch gesprochen, wenn die Einleitung davor noch fehlt.
+- Tab „Sätze“: „alles neu aufnehmen“ für Englisch und Deutsch, „↻ Neu“ bei jedem einzelnen Satz und ein Block für die Countdown-Zahlen.
+- Bricht eine Aufnahme ab, steht da warum und wie weit sie kam; derselbe Knopf macht dort weiter. Das Programm wartet außerdem und versucht es öfter, bevor es aufgibt.
+
 ## Build 149 (2026-12-12)
 
 - Deutsche Stimmen: Im Tab „Stimme“ holt „Deutsche Stimmen von Inworld holen“ die Liste, bei „Stimme Deutsch“ wählst du eine aus. Ohne Auswahl spricht die englische Stimme auch Deutsch.

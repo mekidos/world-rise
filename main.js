@@ -30,8 +30,11 @@ const pendingNotices = []; let lastNotice = '', lastNoticeAt = 0;
 function flushNotices() { if (!pendingNotices.length) return; if (!ctlWin || ctlWin.isDestroyed() || ctlWin.webContents.isLoading()) { setTimeout(flushNotices, 3000); return; } while (pendingNotices.length) { try { ctlWin.webContents.send('data-notice', pendingNotices.shift()); } catch { /* window gone */ } } }
 function noticeUser(t) { const now = Date.now(); if (t === lastNotice && now - lastNoticeAt < 60000) return; lastNotice = t; lastNoticeAt = now; pendingNotices.push(t); flushNotices(); }
 safe.setNotifier(noticeUser);
+// the voice settings are asked for every single piece of a sentence (hundreds of times in a row): the file is read once a second at most
+let xoCache = null, xoAt = 0;
+const xoNow = () => { if (!xoCache || Date.now() - xoAt > 1000) { xoCache = readCfg().xopts || {}; xoAt = Date.now(); } return xoCache; };
 function readCfg() { const r = safe.readJson(cfgFile()); return r.data && typeof r.data === 'object' ? r.data : {}; }
-function writeCfg(patch) { try { safe.writeJson(cfgFile(), { ...readCfg(), ...patch }, true); } catch (e) { noticeUser('Die Einstellungen konnten nicht gespeichert werden: ' + (e && e.message || e)); throw e; } }
+function writeCfg(patch) { xoCache = null; try { safe.writeJson(cfgFile(), { ...readCfg(), ...patch }, true); } catch (e) { noticeUser('Die Einstellungen konnten nicht gespeichert werden: ' + (e && e.message || e)); throw e; } }
 
 // First start: take over username and music from the ChatFlap test program, if present.
 function importOldConfig() {
@@ -818,10 +821,13 @@ const inworld = require('./inworld.js');      // AI moderator (Inworld TTS): the
 inworld.init({ readCfg, writeCfg, dir: () => userDir('einstellungen') });
 const newVoice = require('./newvoice.js');      // the old sentences in the Inworld voice, recorded once
 let deT = null, deFor = null;      // the translator for German recordings (rebuilt when the user changes a German text)
-const deOf = t => { const u = (readCfg().xopts || {}).modDe || ''; if (!deT || deFor !== u) { deFor = u; deT = require('./modlines.js').translator(JSON.parse(fs.readFileSync(path.join(__dirname, 'assets', 'countries.min.json'), 'utf8')), u); } return deT(t); };
-newVoice.init({ dir: n => userDir(n), opts: () => readCfg().xopts || {}, tts: (t, v) => inworld.say(t, v, 'LINEAR16'), de: deOf });
+const deOf = t => { const u = xoNow().modDe || ''; if (!deT || deFor !== u) { deFor = u; deT = require('./modlines.js').translator(JSON.parse(fs.readFileSync(path.join(__dirname, 'assets', 'countries.min.json'), 'utf8')), u); } return deT(t); };
+newVoice.init({ dir: n => userDir(n), opts: xoNow, tts: (t, v) => inworld.say(t, v, 'LINEAR16'), de: deOf });
 ipcMain.handle('nv:plan', (_e, lang) => ({ ...newVoice.plan(voice.newVoiceTexts(undefined, lang), lang), groups: voice.newVoiceGroups(lang).map(g => { const p = newVoice.plan(g.texts, lang); return { id: g.id, label: g.label, all: p.all, todo: p.todo, chars: p.chars }; }) }));
-ipcMain.handle('nv:make', (_e, ids, lang) => newVoice.makeAll(voice.newVoiceTexts(Array.isArray(ids) ? ids.map(String) : undefined, lang), lang));
+const nvChanged = r => { toGame('ctl', { type: 'nvChanged' }); return r; };      // (the game drops the short shouts it has loaded)
+ipcMain.handle('nv:make', (_e, ids, lang, redo) => newVoice.makeAll(voice.newVoiceTexts(Array.isArray(ids) ? ids.map(String) : undefined, lang), lang, redo === true).then(nvChanged));
+ipcMain.handle('nv:state', () => newVoice.progress());      // (cheap: asked every two seconds while recording)
+ipcMain.handle('nv:redo', (_e, texts, lang) => (Array.isArray(texts) && texts.length && texts.length <= 12 ? newVoice.makeAll(texts.map(t => String(t).slice(0, 80)), lang === 'de' ? 'de' : 'en', 'one').then(nvChanged) : { ok: false, error: 'texts' }));
 // the AI moderator from saved pieces: fixed pieces must be saved, names and countries are recorded once when they are needed (and saved)
 async function sayPartsOf(parts, voiceName, lang) {
   try {
@@ -846,14 +852,15 @@ ipcMain.handle('mod:linesInfo', (_e, lines, de) => {
   const x = readCfg().xopts || {}, vs = { en: modLinesLib.voiceFor(x, 'en'), de: modLinesLib.voiceFor(x, 'de') };
   const L = lines && typeof lines === 'object' ? modLinesLib.effective(lines) : modLinesLib.effective(x.modLines), user = de && typeof de === 'object' ? de : modLinesLib.germanUser(x.modDe);
   const totals = { en: { all: 0, missing: 0, chars: 0 }, de: { all: 0, missing: 0, chars: 0 } }, seen = { en: new Set(), de: new Set() };
-  const count = (lang, t) => { const k = t.toLowerCase(), have = !!newVoice.get(t, vs[lang], lang); if (!seen[lang].has(k)) { seen[lang].add(k); totals[lang].all++; if (!have) { totals[lang].missing++; totals[lang].chars += t.length; } } return have; };
+  const count = (lang, t) => { const k = t.toLowerCase(), have = newVoice.has(t, vs[lang], lang); if (!seen[lang].has(k)) { seen[lang].add(k); totals[lang].all++; if (!have) { totals[lang].missing++; totals[lang].chars += t.length; } } return have; };
   const sentence = (kind, tpl, lang) => { if (!tpl) return { tpl: '', err: '', pieces: [], missing: 0 }; const err = modLinesLib.check(kind, tpl), pieces = modLinesLib.split(tpl).filter(p => p.t).map(p => ({ t: p.t, have: count(lang, p.t) })); return { tpl, err, pieces, missing: pieces.filter(p => !p.have).length }; };
   const kinds = {};
   for (const [k, list] of Object.entries(L)) kinds[k] = list.map(tpl => ({ ...sentence(k, tpl, 'en'), de: sentence(k, modLinesLib.german(tpl, user), 'de'), deStandard: modLinesLib.DE[tpl] || '' }));
   for (const t of Object.values(modLinesLib.COUNT)) { count('en', t); count('de', modLinesLib.german(t, user) || t); }      // (the spoken countdown and "Let's go!" count as well)
+  const count6 = [5, 4, 3, 2, 1, 'go'].map(n => modLinesLib.COUNT[n]).map(t => ({ en: t, de: modLinesLib.german(t, user) || '', standard: modLinesLib.DE[t] || '', haveEn: newVoice.has(t, vs.en, 'en'), haveDe: newVoice.has(modLinesLib.german(t, user) || t, vs.de, 'de') }));
   // the greetings and country introductions of the sound library: English there, the German text here
   const extra = voice.newVoiceGroups('en').filter(g => ['intro', 'cintro', 'botgreet'].includes(g.id)).flatMap(g => g.texts);
-  return { voice: vs.en, voiceDe: vs.de, kinds, totals, extra: [...new Set(extra)].map(t => ({ en: t, de: modLinesLib.german(t, user) || '', standard: modLinesLib.DE[t] || '', have: !!newVoice.get(t, vs.de, 'de') })) };
+  return { count: count6, voice: vs.en, voiceDe: vs.de, kinds, totals, extra: [...new Set(extra)].map(t => ({ en: t, de: modLinesLib.german(t, user) || '', standard: modLinesLib.DE[t] || '', have: newVoice.has(t, vs.de, 'de') })) };
 });
 ipcMain.handle('mod:preview', (_e, tpl, voiceName, lang) => { const de = lang === 'de', parts = modLinesLib.split(String(tpl || '')).map(p => p.t ? { t: p.t, live: false } : p.name ? { t: 'Anna!', live: true } : p.capital ? { t: 'Berlin.', live: true } : { t: de ? 'Deutschland.' : 'Germany.', live: true }); return sayPartsOf(parts, voiceName, lang); });
 ipcMain.handle('mod:say', (_e, text, voice) => inworld.say(text, voice));
