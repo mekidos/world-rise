@@ -2,7 +2,7 @@
 
 ## 12.12.2026 · Claude Code · Build 149 · deutsche Stimmen
 
-Build 149 liegt geprüft in `dist-next`, installiert ist 148 (Spiel lief). Nach dem Schließen übernehmen und buildinfo 149 prüfen. Neu: `xopts.modVoiceDe` (leer = englische Stimme), Stimmenliste in `config.modVoicesDe`, `voiceFor()` in `modlines.js` bestimmt die Stimme je Sprache; Abfrage `lang_code="de"` in `inworld.js` (Filter laut Inworld-Doku, mit echtem Konto nicht geprüft). **Offen:** Benutzer holt die Stimmen, wählt per Test-Knopf eine aus und nimmt erst dann alle Sätze auf.
+`dist` = 149 (übernommen, buildinfo geprüft), Rückfall `dist-old` = 148. Neu: `xopts.modVoiceDe` (leer = englische Stimme), Stimmenliste in `config.modVoicesDe`, `voiceFor()` in `modlines.js` bestimmt die Stimme je Sprache; Abfrage `lang_code="de"` in `inworld.js` (Filter laut Inworld-Doku, mit echtem Konto nicht geprüft). **Offen:** Benutzer holt die Stimmen, wählt per Test-Knopf eine aus und nimmt erst dann alle Sätze auf.
 
 ## 12.12.2026 · Claude Code · Build 148 · Moderator auf Deutsch
 
