@@ -300,6 +300,35 @@ ipcMain.on('ctl', (e, msg) => {
   else toGame('ctl', msg);
 });
 
+// ---- the figure from MASKOT CHAT, read live: what is saved there shows up in the game at once ----
+// Folder: the one chosen in the settings (moderatorMascot.figureDir), otherwise the MASKOT CHAT project next to the game.
+// null = the figure that comes with the game (assets/figur).
+function liveFigureDir(name) {
+  const c = readCfg().moderatorMascot || {}, has = d => fs.existsSync(path.join(d, 'figur.json'));
+  if (c.figureDir) return has(c.figureDir) ? c.figureDir : null;
+  if (!/^[\p{L}\p{N} _-]{1,60}$/u.test(name)) return null;
+  let dir = app.isPackaged ? path.dirname(process.execPath) : __dirname;
+  for (let i = 0; i < 8; i++) {
+    const d = path.join(dir, 'MASKOT CHAT', 'outputs', 'MaskotChat', 'Daten', 'Figuren', name);
+    if (has(d)) return d;
+    const up = path.dirname(dir); if (up === dir) break; dir = up;
+  }
+  return null;
+}
+ipcMain.handle('mascot:figure', (_e, name) => {
+  try {
+    const d = liveFigureDir(String(name || 'Globus')); if (!d) return null;
+    const st = fs.statSync(path.join(d, 'figur.json'));
+    return { dir: d, url: require('url').pathToFileURL(d).href + '/', stamp: st.mtimeMs + ':' + st.size, chosen: !!(readCfg().moderatorMascot || {}).figureDir };
+  } catch { return null; }
+});
+ipcMain.handle('mascot:figurePick', async e => {
+  const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: 'Figurordner aus MASKOT CHAT wählen (mit figur.json)', properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return false;
+  if (!fs.existsSync(path.join(r.filePaths[0], 'figur.json'))) return 'leer';
+  writeCfg({ moderatorMascot: { ...(readCfg().moderatorMascot || {}), figureDir: r.filePaths[0] } }); return true;
+});
+ipcMain.handle('mascot:figureAuto', () => { const m = { ...(readCfg().moderatorMascot || {}) }; delete m.figureDir; writeCfg({ moderatorMascot: m }); return true; });
 ipcMain.handle('config:load', () => { const c = readCfg(); delete c.inworldApiKey; return c; });      // (the Inworld key never leaves the main process)
 ipcMain.handle('tabs:export', (_e, text) => { try { const f = path.join(userDir('export'), 'tabs-anordnung.txt'); fs.writeFileSync(f, '﻿' + String(text || ''), 'utf8'); return f; } catch { return null; } });
 ipcMain.handle('config:save', (_e, cfg) => { const r = writeCfg(cfg); snapSoon(); return r; });
@@ -788,18 +817,20 @@ ipcMain.handle('voice:say', (_e, text, key, kind, bot, token, scene, short) => k
 const inworld = require('./inworld.js');      // AI moderator (Inworld TTS): the key and the daily budget live here
 inworld.init({ readCfg, writeCfg, dir: () => userDir('einstellungen') });
 const newVoice = require('./newvoice.js');      // the old sentences in the Inworld voice, recorded once
-newVoice.init({ dir: n => userDir(n), opts: () => readCfg().xopts || {}, tts: (t, v) => inworld.say(t, v, 'LINEAR16') });
-ipcMain.handle('nv:plan', () => ({ ...newVoice.plan(voice.newVoiceTexts()), groups: voice.newVoiceGroups().map(g => { const p = newVoice.plan(g.texts); return { id: g.id, label: g.label, all: p.all, todo: p.todo, chars: p.chars }; }) }));
-ipcMain.handle('nv:make', (_e, ids) => newVoice.makeAll(voice.newVoiceTexts(Array.isArray(ids) ? ids.map(String) : undefined)));
+let deT = null, deFor = null;      // the translator for German recordings (rebuilt when the user changes a German text)
+const deOf = t => { const u = (readCfg().xopts || {}).modDe || ''; if (!deT || deFor !== u) { deFor = u; deT = require('./modlines.js').translator(JSON.parse(fs.readFileSync(path.join(__dirname, 'assets', 'countries.min.json'), 'utf8')), u); } return deT(t); };
+newVoice.init({ dir: n => userDir(n), opts: () => readCfg().xopts || {}, tts: (t, v) => inworld.say(t, v, 'LINEAR16'), de: deOf });
+ipcMain.handle('nv:plan', (_e, lang) => ({ ...newVoice.plan(voice.newVoiceTexts(undefined, lang), lang), groups: voice.newVoiceGroups(lang).map(g => { const p = newVoice.plan(g.texts, lang); return { id: g.id, label: g.label, all: p.all, todo: p.todo, chars: p.chars }; }) }));
+ipcMain.handle('nv:make', (_e, ids, lang) => newVoice.makeAll(voice.newVoiceTexts(Array.isArray(ids) ? ids.map(String) : undefined, lang), lang));
 // the AI moderator from saved pieces: fixed pieces must be saved, names and countries are recorded once when they are needed (and saved)
-async function sayPartsOf(parts, voiceName) {
+async function sayPartsOf(parts, voiceName, lang) {
   try {
     if (!Array.isArray(parts) || !parts.length || parts.length > 12) return { ok: false, error: 'parts' };
     const v = String(voiceName || 'Trevor').replace(/[^A-Za-z]/g, '') || 'Trevor', pcms = [];
     for (const p of parts) {
       const t = String(p && p.t || '').slice(0, 80); if (!t) return { ok: false, error: 'parts' };
-      let b = newVoice.get(t, v);
-      if (!b) { if (!p.live) return { ok: false, error: 'missing' }; const r = await newVoice.make(t, v); if (!r.ok) return { ok: false, error: r.error || 'make' }; b = r.pcm; }
+      let b = newVoice.get(t, v, lang);
+      if (!b) { if (!p.live) return { ok: false, error: 'missing' }; const r = await newVoice.make(t, v, lang); if (!r.ok) return { ok: false, error: r.error || 'make' }; b = r.pcm; }
       if (p.trim) { let e = Math.floor(b.length / 2) - 1; while (e > 0 && Math.abs(b.readInt16LE(e * 2)) < 700) e--; b = b.subarray(0, Math.min(b.length, (e + 1 + 2400) * 2)); }      // (the short shouts: the silence at the end is cut off, so that one number does not run into the next)
       pcms.push(b);
     }
@@ -811,13 +842,20 @@ async function sayPartsOf(parts, voiceName) {
 ipcMain.handle('mod:sayParts', (_e, parts, voiceName) => sayPartsOf(parts, voiceName));
 // the sentence editor: which pieces of each sentence are already recorded, and a listening sample (names and countries are recorded once when needed)
 const modLinesLib = require('./modlines.js');
-ipcMain.handle('mod:linesInfo', (_e, lines) => {
-  const v = String((readCfg().xopts || {}).modVoice || 'Trevor').replace(/[^A-Za-z]/g, '') || 'Trevor', L = lines && typeof lines === 'object' ? modLinesLib.effective(lines) : modLinesLib.effective((readCfg().xopts || {}).modLines), kinds = {}, seen = new Set(); let missing = 0, chars = 0, all = 0;
-  for (const [k, list] of Object.entries(L)) kinds[k] = list.map(tpl => { const err = modLinesLib.check(k, tpl), pieces = modLinesLib.split(tpl).filter(p => p.t).map(p => { const have = !!newVoice.get(p.t, v); if (!seen.has(p.t.toLowerCase())) { seen.add(p.t.toLowerCase()); all++; if (!have) { missing++; chars += p.t.length; } } return { t: p.t, have }; }); return { tpl, err, pieces, missing: pieces.filter(p => !p.have).length }; });
-  for (const t of Object.values(modLinesLib.COUNT)) if (!seen.has(t.toLowerCase())) { seen.add(t.toLowerCase()); all++; if (!newVoice.get(t, v)) { missing++; chars += t.length; } }      // (the spoken countdown and "Let's go!" count as well)
-  return { voice: v, kinds, all, missing, chars };
+ipcMain.handle('mod:linesInfo', (_e, lines, de) => {
+  const x = readCfg().xopts || {}, v = String(x.modVoice || 'Trevor').replace(/[^A-Za-z]/g, '') || 'Trevor';
+  const L = lines && typeof lines === 'object' ? modLinesLib.effective(lines) : modLinesLib.effective(x.modLines), user = de && typeof de === 'object' ? de : modLinesLib.germanUser(x.modDe);
+  const totals = { en: { all: 0, missing: 0, chars: 0 }, de: { all: 0, missing: 0, chars: 0 } }, seen = { en: new Set(), de: new Set() };
+  const count = (lang, t) => { const k = t.toLowerCase(), have = !!newVoice.get(t, v, lang); if (!seen[lang].has(k)) { seen[lang].add(k); totals[lang].all++; if (!have) { totals[lang].missing++; totals[lang].chars += t.length; } } return have; };
+  const sentence = (kind, tpl, lang) => { if (!tpl) return { tpl: '', err: '', pieces: [], missing: 0 }; const err = modLinesLib.check(kind, tpl), pieces = modLinesLib.split(tpl).filter(p => p.t).map(p => ({ t: p.t, have: count(lang, p.t) })); return { tpl, err, pieces, missing: pieces.filter(p => !p.have).length }; };
+  const kinds = {};
+  for (const [k, list] of Object.entries(L)) kinds[k] = list.map(tpl => ({ ...sentence(k, tpl, 'en'), de: sentence(k, modLinesLib.german(tpl, user), 'de'), deStandard: modLinesLib.DE[tpl] || '' }));
+  for (const t of Object.values(modLinesLib.COUNT)) { count('en', t); count('de', modLinesLib.german(t, user) || t); }      // (the spoken countdown and "Let's go!" count as well)
+  // the greetings and country introductions of the sound library: English there, the German text here
+  const extra = voice.newVoiceGroups('en').filter(g => ['intro', 'cintro', 'botgreet'].includes(g.id)).flatMap(g => g.texts);
+  return { voice: v, kinds, totals, extra: [...new Set(extra)].map(t => ({ en: t, de: modLinesLib.german(t, user) || '', standard: modLinesLib.DE[t] || '', have: !!newVoice.get(t, v, 'de') })) };
 });
-ipcMain.handle('mod:preview', (_e, tpl, voiceName) => { const parts = modLinesLib.split(String(tpl || '')).map(p => p.t ? { t: p.t, live: false } : p.name ? { t: 'Anna!', live: true } : p.capital ? { t: 'Berlin.', live: true } : { t: 'Germany.', live: true }); return sayPartsOf(parts, voiceName); });
+ipcMain.handle('mod:preview', (_e, tpl, voiceName, lang) => { const de = lang === 'de', parts = modLinesLib.split(String(tpl || '')).map(p => p.t ? { t: p.t, live: false } : p.name ? { t: 'Anna!', live: true } : p.capital ? { t: 'Berlin.', live: true } : { t: de ? 'Deutschland.' : 'Germany.', live: true }); return sayPartsOf(parts, voiceName, lang); });
 ipcMain.handle('mod:say', (_e, text, voice) => inworld.say(text, voice));
 ipcMain.handle('mod:status', () => inworld.status());
 ipcMain.handle('mod:setKey', (_e, k) => inworld.setKey(k));

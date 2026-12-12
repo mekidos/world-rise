@@ -6,6 +6,7 @@ import { BOT_NAMES, BOT_AVATARS } from './botdata.js';
 import { createGlobe } from './globe.js';
 import { createModerator } from './moderator.js';
 import { createMascot } from './mascot.js';
+import { createFigureMascot } from './mascot-figur.js';
 import { createFx } from './fx.js';
 import { createRoundHud, HEADER_EFFECTS, TROPHY_POS, FLAG_POS } from './round.js';
 import { createHitFx, HIT_EFFECTS } from './hitfx.js';
@@ -196,14 +197,22 @@ const scores = new Map();   // country id -> { pts, at (time the current score w
 const users = new Map();    // viewer id -> { name, avatar, pts, by: Map(country id -> pts), last }
 // AI moderator (Inworld TTS, settings: tab 1 "AI Moderator"): when it is on, the old speech output is muted (not removed)
 const moderator = createModerator({ api: window.api, getX: () => opts.x, onSpeak: (t, err, kind) => { if (t) mascot.mood(kind); try { window.api.ctl({ type: 'modSpoke', text: t, error: err || '' }); } catch (e) { /* only a display */ } },
-  onStep: t => { try { window.api.ctl({ type: 'modStep', text: t }); } catch (e) { /* only a display */ } }, isVoiceBusy: () => voicePlaying });
+  onStep: t => { try { window.api.ctl({ type: 'modStep', text: t }); } catch (e) { /* only a display */ } }, isVoiceBusy: () => voicePlaying,
+  countryDe: n => { const c = byName.get(norm(n)); return c && c.names && c.names.de; } });
 /** the In-Game moderator (the old voice): own switch; without a saved value it is on exactly when the Inworld moderator is off (as it was before) */
 const igOn = () => (opts.x.igOn !== undefined ? opts.x.igOn !== false : opts.x.modOn !== true);
 // the mascot (a little globe with a face) talks with the moderator's voice; only while the AI moderator is on. Settings: config.json "moderatorMascot"
-const mascot = createMascot({ isActive: () => opts.x.modOn === true, isEditing: () => editing || !!(layout && layout.isLive()),
+const mascotArgs = { isActive: () => opts.x.modOn === true, isEditing: () => editing || !!(layout && layout.isLive()),
   isIdle: () => standbyOn || likeWait || titleWait || coverKind === 'title',
   getSituation: () => (round.doomed || (round.state === 'play' && globe && globe.monsterActive())) ? 'monster' : (standbyOn || likeWait || titleWait || coverKind === 'title') ? 'wait' : (round.state === 'over' || round.state === 'results' || coverKind === 'ending') ? 'ceremony' : '',
-  getThreat: () => globe ? { kind: globe.monsterKind(), active: globe.monsterActive(), doomed: !!round.doomed } : null, onMoved: o => { try { window.api.saveConfig({ moderatorMascot: o }); window.api.ctl({ type: 'mascotMoved', o }); } catch (e) { /* only the place */ } } });
+  getThreat: () => globe ? { kind: globe.monsterKind(), active: globe.monsterActive(), doomed: !!round.doomed } : null, onMoved: o => { try { window.api.saveConfig({ moderatorMascot: o }); window.api.ctl({ type: 'mascotMoved', o }); } catch (e) { /* only the place */ } } };
+// two players with the same interface: the built-in globe, and a figure package (config.json moderatorMascot.figure, see src/mascot-figur.js)
+const mascotOld = createMascot(mascotArgs), mascotFig = createFigureMascot(mascotArgs);
+let mascotCur = mascotOld, mascotCfg = {};
+const mascot = new Proxy({}, { get: (_, k) => {
+  if (k === 'set') return o => { if (o && typeof o === 'object') mascotCfg = { ...mascotCfg, ...o }; const useFig = !!mascotCfg.figure; mascotCur = useFig ? mascotFig : mascotOld; mascotCur.set({ ...mascotCfg, on: mascotCfg.on !== false }); (useFig ? mascotOld : mascotFig).set({ ...mascotCfg, on: false }); };
+  const v = mascotCur[k]; return typeof v === 'function' ? v.bind(mascotCur) : v;
+} });
 try { window.api.loadConfig().then(c => mascot.set(c && c.moderatorMascot)).catch(() => {}); } catch (e) { /* standard settings */ }
 if (window.api && window.api.testMode) { window.__wrMod = moderator; window.__wrMascot = mascot; }
 { const tag = document.createElement('div'); tag.id = 'modTag'; tag.textContent = 'Inworld Moderator';      // always in view while the AI moderator is on (it is an AI voice, and the viewers should know)
@@ -889,7 +898,7 @@ function endRound() {
   if (!turned) hud.rankBig(false);
   hud.showResults(res, { turned }); lastRes = res;
   if (!benchmark.active) moderator.warm();
-  if (!benchmark.active) { if (res.winner) moderator.event('winner', { country: res.winner.name, capital: res.winner.capital }); else moderator.event('end'); }      // (with a winner: the winner and the capital; the plain round-end line only when nobody won)
+  if (!benchmark.active) { if (res.winner) { moderator.event('winner', { country: res.winner.name, capital: res.winner.capital }); mascot.moment('winner'); } else moderator.event('end'); }      // (with a winner: the winner and the capital; the plain round-end line only when nobody won)
   if (!res.winner) globe.overview(1.2);
   else {
     // the camera flies to the winner; there the country leaves the globe and flies to its place on the result screen
@@ -1018,7 +1027,7 @@ async function start() {
       if (sec <= 10 && sec > 0 && sec !== round.lastTick) { round.lastTick = sec; sfx('tick'); }
       if (opts.headerFx === 'cycle' && now - fxChangedAt > 15000) applyHeaderFx(true);
       playExtras(now, left);
-      if (!round.modAlmost && left <= 20 && left > 4 && round.leader && !round.doomed && !benchmark.active) { round.modAlmost = true; const ls = scores.get(round.leader); if (ls) moderator.event('almost', { country: ls.c.name }); }      // the last 20 seconds: the leader is about to win
+      if (!round.modAlmost && left <= 20 && left > 4 && round.leader && !round.doomed && !benchmark.active) { round.modAlmost = true; const ls = scores.get(round.leader); if (ls) moderator.event('almost', { country: ls.c.name }); mascot.moment('almost'); }      // the last 20 seconds: the leader is about to win
       if (left <= 0) timeUp();
       else if (focusId && !busy && !touring && now - lastActive > 6000) { focusId = null; globe.focus(null); globe.overview(); round.showAt = now + 3200; idleRef = now; }
       else if (!focusId && !touring && !busy && !queue.length && now >= showHoldUntil && !round.doomed && !editing && !warmMode && scores.size && left > 8 && now - Math.max(lastActive, idleRef, round.endsAt - round.durationSec * 1000) > 10000) idleTour();      // nobody types for 10 seconds: the camera visits the countries of the ranking
@@ -1252,8 +1261,8 @@ function startWheel(only = null, pick = null, test = false, bf = null, wx = null
   const cue = name => { if (name === 'alarm') { sfx('charge'); globe.shake(0.02, 1.8); } else if (name === 'impact') { sfx('boom'); globe.shake(0.05, 0.6); } else if (name === 'portal') sfx('suck'); else if (name === 'fanfare') sfx('cheer'); else if (name === 'intro') { black(false, 1.4); blackfx.end(1.4); sfx('roar', 0.8); globe.shake(0.03, 0.8); } };
   setTimeout(() => {
     if (round.no !== no) { round.doomed = false; globe.clearStage(false); black(false, 0.3); blackfx.off(); return; }
-    sfx('whoosh'); if (!benchmark.active) moderator.event('wheel');
-    wheel.spin(kinds, win, { onTick: sp => { blackfx.tick(sp); if (opts.x.wheelSound !== false) sfx('tick', sp); }, onStop: () => { blackfx.stop(); if (opts.x.wheelSound !== false) sfx('lead'); if (!benchmark.active) moderator.event('pick_' + kinds[win]); }, onCue: cue, onGone: kind => { sfx('whoosh'); black(false, 0.3); blackfx.off(); if (round.no !== no || round.state !== 'play') { globe.clearStage(false); return; } round.doomed = false; if (only || test) { globe.clearStage(false); round.wheelDoom = false; monShow(); round.showAt = performance.now() + 15000; if (test) showWhenFree(kind, no); return; } doom(kind); } }, fx);   // the cat and every test only show the animation; nothing is destroyed
+    sfx('whoosh'); if (!benchmark.active) { moderator.event('wheel'); mascot.moment('wheel'); }
+    wheel.spin(kinds, win, { onTick: sp => { blackfx.tick(sp); if (opts.x.wheelSound !== false) sfx('tick', sp); }, onStop: () => { blackfx.stop(); if (opts.x.wheelSound !== false) sfx('lead'); if (!benchmark.active) moderator.event('pick_' + kinds[win]); mascot.moment('pick_' + kinds[win]); }, onCue: cue, onGone: kind => { sfx('whoosh'); black(false, 0.3); blackfx.off(); if (round.no !== no || round.state !== 'play') { globe.clearStage(false); return; } round.doomed = false; if (only || test) { globe.clearStage(false); round.wheelDoom = false; monShow(); round.showAt = performance.now() + 15000; if (test) showWhenFree(kind, no); return; } doom(kind); } }, fx);   // the cat and every test only show the animation; nothing is destroyed
   }, fx.alarm ? 100 : 900);
 }
 /** shows exactly this monster (or the cat) as soon as the stage is free */
@@ -1766,6 +1775,7 @@ api.onCtl(m => {
   else if (m.type === 'member') moderator.event('welcome', { name: m.name });      // someone entered the LIVE room
   else if (m.type === 'modTest') moderator.test();
   else if (m.type === 'mascot') mascot.set(m.o);
+  else if (m.type === 'mascotPlay') { const f = mascot.preview; if (f) f(m.name); }      // (preview of one animation: only the figure player has it)
   else if (m.type === 'mascotPlace') mascot.placeCmd(m.op, m.key);
   else if (m.type === 'show') { if (m.kind === 'city') { if (standbyOn && round.state === 'ended') { focusId = null; cityShow(m.iso); } } else if (round.state === 'play' && !round.doomed) testShow(m.kind); }      // test button in the settings window
   else if (m.type === 'endRound') endRound();

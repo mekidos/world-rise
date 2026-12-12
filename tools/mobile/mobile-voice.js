@@ -5,6 +5,7 @@ window.mobileVoice = function ({ cfg, saveCfg, toGame }) {
   try { const r = new XMLHttpRequest(); r.open('GET', 'voice/manifest.json', false); r.send(); if (r.status === 200) man = JSON.parse(r.responseText); } catch (e) { man = null; }
   const o = () => cfg().xopts || {};
   if (man && !cfg().voiceSeeded) { cfg().xopts = { ...o(), ...man.switches }; cfg().voiceSeeded = true; saveCfg(); }      // (once: the speech switches as they were on the PC)
+  if (man && man.texts) { cfg().xopts = { ...o(), ...man.texts }; saveCfg(); }      // (language and sentences come from the PC; taken at every start of the app)
   const clean = n => { const s = String(n || '').normalize('NFKC').replace(/_/g, ' ').replace(/[^A-Za-z0-9À-ſ .'-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 20).trim(); return /[A-Za-zÀ-ſ]/.test(s) ? s : ''; };
   const slug = n => n.toLowerCase().replace(/[^a-z0-9À-ſ]+/g, '_').replace(/[^A-Za-z0-9_-]/g, '_');
   const any = l => l[Math.floor(Math.random() * l.length)];

@@ -1,5 +1,30 @@
 # CHANGELOG – World Rise
 
+## Build 148 (2026-12-12)
+
+- Der Moderator kann Deutsch sprechen: Schalter „Sprache des Moderators“ im Tab „Sätze“. Jeder Satz steht dort auf Englisch und Deutsch, beide kannst du ändern, anhören und aufnehmen. Zahlen, „Los geht's!“, Länder und Hauptstädte sind auf Deutsch dabei. Die deutschen Aufnahmen liegen getrennt, die englischen bleiben.
+
+## Build 147 (2026-12-12)
+
+- Animationen der Figur aus MASKOT CHAT können jetzt einzelne Elemente ausblenden und auf eine andere Ebene legen (zum Beispiel Konfetti hinter den Globus); das Spiel zeigt es genauso.
+
+## Build 145 (2026-12-12)
+
+- Die Figur wird jetzt direkt aus dem MASKOT-CHAT-Ordner gelesen: Was du dort an Animationen speicherst, ist einen Moment später im Spiel, auch während es läuft. Der Ordner wird selbst gefunden; im Tab „Stimme“ kannst du ihn auch selbst wählen.
+- Animationen können eigene Hüte haben, bei mehreren wird jedes Mal zufällig einer genommen.
+
+## Build 144 (2026-12-12)
+
+- Die Figur aus MASKOT CHAT hat neue Kopfbedeckungen: neue Krone, Narrenkappe, Cowboyhut, Piratenhut, Zaubererhut und Astronautenhelm mit durchsichtigem Visier. Wählbar im Tab „Stimme“ unter „Kopfbedeckung der Figur“. Bringt eine Animation einen eigenen Hut mit (Jubel, Weihnachtsmann, Krone), tritt der gewählte kurz zurück.
+
+## Build 143 (2026-12-12)
+
+- Im Tab „Stimme“, Block „Inworld-Moderator“, gibt es unter „Figur aus MASKOT CHAT“ den aufklappbaren Bereich „Animationen der Figur ansehen“: Ein Klick spielt jede Animation sofort im Spiel ab, auch ohne laufenden Moderator.
+
+## Build 142 (2026-12-12)
+
+- Das Moderator-Maskottchen kann jetzt auch eine Figur aus MASKOT CHAT zeigen (Einstellungen: „Figur aus MASKOT CHAT statt Globus-Maskottchen“). Mitgeliefert ist der Globus mit allen bisherigen Szenen und neuen Reaktionen: Glücksrad (gespannt, Schreck beim gewählten Monster), „fast gewonnen“ (Anspannung), Siegerjubel mit Krone, Katze/Rose und Geschenk-Dank, Denken im Leerlauf. Ohne den Schalter bleibt alles wie bisher.
+
 ## Handy-Version (2026-12-11)
 
 - Die Handy-Version spricht jetzt alle Moderator-Sätze der PC-Version (Zahlen, Rad, Monster, Siegerehrung, Länder, Bots), der Moderator und die Bots sind immer an. Die Nachbildung der TikTok-Oberfläche ist entfernt, Geschenke- und Konto-Einstellungen sind ausgeblendet.

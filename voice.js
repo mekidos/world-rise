@@ -221,11 +221,12 @@ function sayNew(parts, kind, countryToken, old) {      // old: says the same wit
 }
 /** everything the old voice can say, as texts */
 /** everything that can be recorded, in groups (the block "Sätze aufnehmen" shows them one by one) */
-function newVoiceGroups() {
+function newVoiceGroups(lang) {
+  const ml = require('./modlines.js'), l = (lang || opts().modLang) === 'de' ? 'de' : 'en';
   const rowsOf = kinds => { const o = []; for (const kind of kinds) { let rows = []; try { rows = libRead(kind).rows; } catch { rows = []; } for (const r of rows) if (r.use || r.tour) o.push(r.text); } return o; };
   const bots = ['Hi friend, great to see you!', tplB()]; for (const [sl] of Object.entries(readChoices())) bots.push(sl.replace(/_/g, ' ').replace(/\b\w/g, m => m.toUpperCase()) + '!');
   return [
-    { id: 'mod', label: 'Moderator: Sätze und feste Satzteile (Englisch)', texts: require('./modlines.js').fixedTexts(require('./modlines.js').effective(opts().modLines)) },
+    { id: 'mod', label: 'Moderator: Sätze und feste Satzteile (' + (l === 'de' ? 'Deutsch' : 'Englisch') + ')', texts: ml.fixedTexts(ml.inLang(ml.effective(opts().modLines), l, opts().modDe), ml.countIn(l, opts().modDe)) },
     { id: 'countries', label: 'Ländernamen', texts: H.countries().map(c => c.name + '.') },
     { id: 'capitals', label: 'Hauptstädte (für die Siegerehrung)', texts: [...new Set(H.countries().map(c => String(c.capital || '').replace(/[^\p{L}\p{N} ._'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24)).filter(Boolean))].map(t => t + '.') },
     { id: 'intro', label: 'Begrüßung: Einleitung, Schlusssatz, Folgen-Dank', texts: rowsOf(['intro', 'outro', 'follow']) },
@@ -234,7 +235,7 @@ function newVoiceGroups() {
     { id: 'botgreet', label: 'Feste Begrüßung der Bots (2 Sätze)', texts: bots.slice(0, 2) },
   ];
 }
-function newVoiceTexts(ids) { return newVoiceGroups().filter(g => !ids || ids.includes(g.id)).flatMap(g => g.texts); }
+function newVoiceTexts(ids, lang) { return newVoiceGroups(lang).filter(g => !ids || ids.includes(g.id)).flatMap(g => g.texts); }
 /** makes the variants of one bot name (clean ones only), saves them, and puts the best one (by the chosen rule) in place as the name sound */
 /** a short overview of the sound library (for the settings file that can be read from outside) */
 function summaryLib() {
@@ -763,8 +764,8 @@ module.exports = {
     if (!freeVoiceLast) return {ok:false, message:'Bitte zuerst einen Satz erzeugen.'};
     playPcm(freeVoiceLast); return {ok:true};
   },
-  newVoiceTexts(ids) { return newVoiceTexts(ids); },
-  newVoiceGroups() { return newVoiceGroups().map(g => ({ id: g.id, label: g.label, texts: g.texts })); },
+  newVoiceTexts(ids, lang) { return newVoiceTexts(ids, lang); },
+  newVoiceGroups(lang) { return newVoiceGroups(lang).map(g => ({ id: g.id, label: g.label, texts: g.texts })); },
   testGreet(name) { return say(greetParts(cleanName(name, opts().voiceBlock)), 'greet'); },
   /** a country name (fixed text: the sound is made once and kept in the folder "stimme") */
   country(id, name, bot = false, countryToken, scene = 'points', short = false) {      // short: much is going on, only the name

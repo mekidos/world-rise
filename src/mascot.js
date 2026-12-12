@@ -508,6 +508,8 @@ export function createMascot({ isActive, isEditing, onMoved, getThreat, isIdle, 
     event(kind, ms) { if (SHOW_LOOKS[kind]) { const now = performance.now(); event = { kind, at: now, until: now + (ms || 6000) }; joyUntil = 0; } },
     /** the destroyed globe has come together again */
     cheer() { wake(); healed = true; joyAt = performance.now(); joyUntil = joyAt + 5200; event = null; react = null; hand = null; },
+    /** game moments for the figure player (wheel, pick_*, almost, winner): the built-in globe has nothing special for them */
+    moment() { },
     placeCmd,
     get: () => ({ ...cfg }), stats, el: cv,
     /** for the hidden tests only: pretend to have been quiet for a while / show one gesture */

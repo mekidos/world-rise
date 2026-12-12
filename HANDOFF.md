@@ -1,5 +1,29 @@
 # World Rise – Aktuelle Übergabe
 
+## 12.12.2026 · Claude Code · Build 148 · Moderator auf Deutsch
+
+`dist` = 148, Rückfall `dist-old` = 147. Einstellungen `xopts.modLang` (`en`/`de`) und `xopts.modDe` (eigene deutsche Texte, Wörterbuch Englisch → Deutsch); Standardübersetzungen in `modlines-de.js`; deutsche Aufnahmen in `stimme/inworld/<Stimme>_de`. Das Handy bekommt Sprache und Sätze mit der nächsten APK. **Offen:** Benutzer nimmt erst ein paar Sätze auf und hört, ob Theodore Deutsch gut spricht (Aufruf hat keinen Sprachparameter, mit echtem Inworld nicht geprüft). Dieser Commit enthält auch die bis dahin nicht committeten Builds 142–147.
+
+## 12.12.2026 · Claude Code · Build 147 · Ausblenden und Ebenen je Animation
+
+`dist` = 147, Rückfall `dist-old` = 145. `src/figur.js` neu aus MASKOT CHAT (`actions.<name>.hidden` und `.layers`). **Achtung:** Build 146 war unvollständig gepackt (app.asar 48 statt 200 MB, `inworld.js` und viele `node_modules` fehlten, Start mit Fehlerfenster) und wurde verworfen. Ursache ungeklärt; vor dem Übernehmen Größe und Start in versteckter Testkopie prüfen.
+
+## 12.12.2026 · Claude Code · Build 145 · Figur live aus MASKOT CHAT
+
+`dist` = 145, Rückfall `dist-old` = 144. `main.js` `liveFigureDir` (gewählt `moderatorMascot.figureDir`, sonst `MASKOT CHAT/outputs/MaskotChat/Daten/Figuren/<Name>` oberhalb des Spiels, sonst `assets/figur`), IPC `mascot:figure/figurePick/figureAuto`; `src/mascot-figur.js` prüft alle 1,5 s den Dateistand und lädt neu. `src/figur.js` = MASKOT CHAT `web/figur.js` (neu: `actions.<name>.hats`, Zufallswahl). Geprüft in versteckter Testkopie: Fund, Ordnerwahl, Neuladen im Lauf, Helm per `hats`. Nicht geprüft: sichtbares Spiel, der Dialog „Ordner wählen“. Geänderte Bilddateien mit gleichem Namen werden erst nach Neustart neu gelesen.
+
+## 12.12.2026 · Claude Code · Build 144 · neue Kopfbedeckungen
+
+`dist` = 144 (übernommen, Spiel war geschlossen), Rückfall `dist-old` = 143. `assets/figur/Globus/` neu aus MASKOT CHAT (`figuren/Globus`), Auswahl `mascotHat` in `control.html`, `config.moderatorMascot.hat`, `wearHat()` in `src/mascot-figur.js`. Geprüft in versteckter Testkopie: Helm, Cowboyhut, Jubel. Nicht geprüft: sichtbares Spiel.
+
+## 12.12.2026 · Claude Code · Build 143 · Animationen ansehen
+
+`dist` = 143 (übernommen, Spiel war geschlossen), Rückfall `dist-old` = 142. Neu im Maskottchen-Block (Tab „Stimme“): aufklappbarer Bereich mit 47 Knöpfen; Nachricht `mascotPlay` → `mascot.preview(name)` in `src/mascot-figur.js`. Geprüft in versteckten Testkopien (Entwicklung und gepackt) über echte Klicks im Einstellungsfenster. Offen: Ansicht durch den Benutzer im sichtbaren Spiel; die offenen Punkte von Build 142 (Mund mit echter Stimme, Bildrate, Verschieben im Pausenmodus) bleiben.
+
+## 12.12.2026 · Claude Code · Build 142 · Figuren-Abspieler
+
+`dist` = 142 (übernommen, Spiel war geschlossen), Rückfall `dist-old` = 141. Neu: `src/mascot-figur.js`, `src/figur.js`, `assets/figur/Globus/`; `src/game.js` wählt per Proxy zwischen altem Maskottchen und Figur (`config.json` `moderatorMascot.figure`, Schalter im Einstellungsfenster, Standard aus). Spiel-Momente: `mascot.moment('wheel'|'pick_<monster>'|'almost'|'winner')`. Geprüft nur in versteckten Testkopien (Entwicklung und gepackt). **Offen:** Ansicht und Mund mit echter Stimme im laufenden Spiel, Bildrate (Figur zeichnet ca. 30 Bilder/s, nicht gemessen), Verschieben/Größe im Pausenmodus, Klick auf den neuen Schalter. Quelle der Figuren und des Renderers: `D:\.CODEX NEU APPS\MASKOT CHAT` (`figur.js` dort ändern, dann nach `src/figur.js` kopieren; neue Fassung des Globus: `figuren\Globus` nach `assets/figur/Globus` kopieren). Nächster Schritt: Benutzer schaltet die Figur ein und sieht sie im Spiel an.
+
 ## 11.12.2026 · Claude Code · Handy-Version umgebaut
 
 APK (156 MB) auf Handy d5868a0, Tablet weiter alt. Neue Aufnahmen kommen mit `npm run sync` in `..\worldrise-android` mit (`pack-voice.js` kopiert `stimme/inworld/<modVoice>`). Offen: Hörprobe, Bots im längeren Spiel. Die APK enthält Namen: nicht weitergeben.

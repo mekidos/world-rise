@@ -10,7 +10,7 @@ module.exports = function packVoice(SRC, OUT) {
   const V = voice._mobile(); fs.mkdirSync(OUT, { recursive: true });
   let n = 0, bytes = 0;
   const newVoice = require(path.join(SRC, 'newvoice.js'));
-  newVoice.init({ dir: n => path.join(SRC, n), opts: () => x, tts: async () => ({ ok: false }) });      // (only reading: nothing is recorded while packing)
+  newVoice.init({ dir: n => path.join(SRC, n), opts: () => x, tts: async () => ({ ok: false }), de: require(path.join(SRC, 'modlines.js')).translator(countries, x.modDe) });      // (only reading: nothing is recorded while packing)
   const put = (pcm, text) => { if (!pcm || !pcm.length) return null; const better = newVoice.on() ? newVoice.get(text || pcm.t) : null; const out = V.finish(better || pcm), f = 'v' + (++n) + '.pcm'; fs.writeFileSync(path.join(OUT, f), out); bytes += out.length; return f; };
   const man = { switches: {}, countries: {}, intro: [], tour: [], greet: [], outro: [], follow: [], friend: null, tail: null, names: {}, bots: {}, botVariants: {} };
   for (const k of ['voiceFollow', 'voiceCountries', 'voiceBots', 'voiceBotsSpeak', 'voiceBotThanks', 'voiceBotsMark', 'voiceThanksFollow', 'voiceIntroOn', 'voicePartIntro', 'voicePartCountry', 'voicePartOutro', 'voiceVol', 'voiceBotGreetSec', 'voiceBotThanksSec', 'voiceBotCountrySec', 'voiceBotCountryMode', 'voiceBotCountryEvery']) if (x[k] !== undefined) man.switches[k] = x[k];
@@ -30,9 +30,9 @@ module.exports = function packVoice(SRC, OUT) {
     if (choice[s]) { const f = put(V.botVarRead(s, choice[s])); if (f) man.botVariants[s] = f; }
   }
   // the AI moderator: every saved piece of the voice (file name = hash of the text), so the phone finds the sentences, numbers, countries and names like the PC
-  const mv = String(x.modVoice || 'Theodore').replace(/[^A-Za-z]/g, '') || 'Theodore', iw = path.join(SRC, 'stimme', 'inworld', mv), mod = [];
+  const mv = String(x.modVoice || 'Theodore').replace(/[^A-Za-z]/g, '') || 'Theodore', lang = x.modLang === 'de' ? 'de' : 'en', iw = path.join(SRC, 'stimme', 'inworld', mv + (lang === 'de' ? '_de' : '')), mod = [];
   if (fs.existsSync(iw)) { fs.mkdirSync(path.join(OUT, 'inworld'), { recursive: true }); for (const f of fs.readdirSync(iw)) if (/^[0-9a-f]{20}\.pcm$/.test(f) && fs.statSync(path.join(iw, f)).size > 400) { fs.copyFileSync(path.join(iw, f), path.join(OUT, 'inworld', f)); mod.push(f.slice(0, 20)); bytes += fs.statSync(path.join(iw, f)).size; } }
-  man.mod = { voice: mv, files: mod };
+  man.mod = { voice: mv, lang, files: mod }; man.texts = { modLang: lang, modLines: x.modLines || '', modDe: x.modDe || '' };      // (the phone speaks the language of the PC and the user's sentences)
   fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify(man));
   console.log('speech: ' + n + ' recordings, ' + (bytes / 1048576).toFixed(1) + ' MB; countries ' + Object.keys(man.countries).length + ', names ' + Object.keys(man.names).length + ', bots ' + Object.keys(man.bots).length + ', intros ' + man.greet.length + ', outros ' + man.outro.length);
 };

@@ -3,6 +3,47 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-12 – Claude Code – Build 148 (Moderator auf Deutsch)
+
+- **Geändert:** `modlines.js`, neu `modlines-de.js`, `newvoice.js`, `voice.js`, `main.js`, `preload.js`, `src/moderator.js`, `src/game.js`, `moderator-ui.js`, `control.html`, `tools/pack-voice.js`, `tools/mobile/mobile-voice.js`.
+- **Geprüft:** versteckte Testkopie (Entwicklung und gepackt) mit nachgebautem Inworld: deutsche Fassungen im Editor, Ändern und Übernehmen, Aufnahme (deutsche Texte, Ordner `Theodore_de`), eine Runde auf Deutsch mit Zahlen; alte Gegenprobe (Englisch) bestanden. `npm run sync` in `worldrise-android` lief durch (APK nicht gebaut). app.asar 200 MB.
+- **Nicht geprüft:** Klang der deutschen Aufnahmen bei Inworld, sichtbares Spiel, Handy.
+- **Status:** übernommen (`dist` = 148, Rückfall `dist-old` = 147), nicht gestartet.
+
+## 2026-12-12 – Claude Code – Build 147 (Ausblenden und Ebenen)
+
+- **Geändert:** `src/figur.js`.
+- **Build 146 verworfen:** Paket unvollständig (48 MB, `inworld.js` fehlte, Startfehler); war kurz in `dist`, Spiel lief nicht. 145 wiederhergestellt, neu gebaut.
+- **Geprüft:** Paketinhalt gegen 145 (nichts fehlt), versteckte Testkopie (ausgeblendeter Mund, Konfetti hinter dem Globus), Größe nach Übernahme.
+- **Start:** dist/WorldRise-win32-x64/WorldRise.exe (nicht gestartet).
+
+## 2026-12-12 – Claude Code – Build 145 (Figur live aus MASKOT CHAT, Hüte je Animation)
+
+- **Geändert:** `main.js`, `preload.js`, `src/mascot-figur.js`, `src/figur.js`, `control.html`, `moderator-ui.js`.
+- **Geprüft:** `node --check`, `npm run bundle` (nur bekannte Warnung), `pack:next`, versteckte Testkopie (Ordner gefunden, anderer Ordner gewählt, Änderung an figur.json im laufenden Spiel sichtbar), Buildnummer 145 im Paket.
+- **Start:** dist/WorldRise-win32-x64/WorldRise.exe (nicht gestartet).
+
+## 2026-12-12 – Claude Code – Build 144 (neue Kopfbedeckungen der Figur)
+
+- **Geändert:** `assets/figur/Globus/` (neue Hüte, Astronautenhelm, Krone), `control.html` und `moderator-ui.js` (Auswahl `mascotHat`), `src/mascot-figur.js` (`wearHat`).
+- **Geprüft:** `node --check`, `npm run bundle` (nur bekannte Warnung in `game.js`), `pack:next`, versteckte Testkopie mit eigenem Datenordner (Helm, Cowboyhut, Jubel), Buildnummer 144 im Paket.
+- **Start:** dist/WorldRise-win32-x64/WorldRise.exe (nicht gestartet).
+
+## 2026-12-12 – Claude Code – Build 143 (Animationen der Figur ansehen)
+
+- Anlass: Benutzer konnte die neuen Animationen im Spiel schwer auslösen; Wunsch: eine Option im Maskottchen-Block, die alle Animationen zeigt.
+- Geändert: `control.html` (aufklappbarer Bereich „Animationen der Figur ansehen“ unter dem Schalter „Figur aus MASKOT CHAT“, 47 Knöpfe in den Gruppen Neu, Spiel, Monster, Warten, Gesten), `moderator-ui.js` (Knöpfe senden `{ type: 'mascotPlay', name }`), `src/game.js` (leitet an `mascot.preview` weiter, nur der Figuren-Abspieler hat es), `src/mascot-figur.js` (`preview(name)`: spielt mit höchstem Vorrang, zeigt die Figur dafür mindestens 6 s auch ohne Moderator; ein Klick vor dem Laden der Figur wird nachgeholt).
+- Prüfungen: `node --check`; versteckte Testkopie im Entwicklungsmodus und mit dem gepackten Build aus `dist-next`: im Einstellungsfenster Schalter angeklickt und Knöpfe `denken` (sofort nach dem Schalter, wurde nach dem Laden nachgeholt) und `Siegerehrung` angeklickt; im Spiel liefen `idle` bzw. `winner`, Figur sichtbar ohne Moderator. Bildschirmfoto des neuen Bereichs angesehen. Nicht geprüft: Ansicht im sichtbaren Spiel durch den Benutzer.
+- Status: mit `Spiel starten.cmd` (WR_NOSTART=1) übernommen: `dist` = 143, Rückfall `dist-old` = 142. Spiel nicht gestartet.
+
+## 2026-12-12 – Claude Code – Build 142 (Figuren-Abspieler, Windows)
+
+- Anlass: Benutzer will in MASKOT CHAT gebaute Figuren (Ordner `figur.json` + Bildteile) im Moderator-Maskottchen von World Rise einsetzen. Quellstand: Commit `d789a61` plus die ungesicherten Änderungen dieses Eintrags.
+- Neu: `src/mascot-figur.js` (Abspieler mit derselben Schnittstelle wie `createMascot`; spielt Aktionen der Figur unter den WorldRise-Namen: visit/doom/after/hero/herodoom, cd5..cd1/go, santa/ufo/cows/astronaut/invaders/cat, gift/rose, crown, joy, Szenen bored..cross/idle, sleepy/asleep, dazu wheel, pick_<Monster>, almost, winner; Mund folgt der Lautstärke über `liveMouth`), `src/figur.js` (Kopie von `MASKOT CHAT\src\MaskotChat\web\figur.js`, dort um `liveMouth` erweitert), `assets/figur/Globus/` (Figur, 171 Bilder, 6,1 MB).
+- Geändert: `src/game.js` (zwei Abspieler hinter einem Proxy `mascot`; Wahl über `config.json` `moderatorMascot.figure`; `mascot.moment(...)` neben `moderator.event` für wheel, pick_*, almost, winner), `src/mascot.js` (leere `moment()`), `moderator-ui.js` und `control.html` (Schalter „Figur aus MASKOT CHAT statt Globus-Maskottchen“). Standard bleibt das alte Maskottchen.
+- Prüfungen: `node --check` aller geänderten Dateien ohne Fehler; `npm run bundle` (nur die bekannte Warnung in `src/game.js` Zeile 687); versteckte Testkopie (Entwicklungsmodus und gepackter Build aus `dist-next`, eigener Datenordner, stumm): Figur lädt, zeichnet etwa 30 Bilder pro Sekunde, Aktionen cd5, go, rose, wheel, pick_kraken, almost, joy, santa, ufo spielen und sind im Bild richtig; Schreck bei Monster geht vor Geschenk-Reaktion. Nicht geprüft: echter Spielbetrieb mit Stimme (Mundbewegung nach der Lautstärke), Leistung bei laufendem Spiel (Bildrate), Platzieren und Verschieben der Figur im Pausenmodus, Wirkung der Einstellung im Fenster per Mausklick.
+- Status: `dist-next` gebaut und mit `Spiel starten.cmd` (WR_NOSTART=1) am gewohnten Pfad übernommen: `dist` = 142, Rückfall `dist-old` = 141. Spiel nicht gestartet.
+
 ## 2026-12-11 – Claude Code – Handy-Version umgebaut (nur privat, mit Bots, Moderator immer an)
 
 - Anlass: Benutzer: Handy nur zum privaten Spielen mit den Bots, Bots immer an, alle Moderator-Sätze der PC-Version sollen gesprochen werden, TikTok-Reste raus. Ursache der Stille: `pack-voice.js` packte nur die alten Aufnahmen; die Inworld-Teile (`stimme/inworld/Theodore`, 599 Dateien, 55 MB) fehlten, und `api.modSayParts` gab es am Handy nicht.

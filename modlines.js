@@ -97,9 +97,26 @@ function check(kind, tpl) {
 /** the fixed pieces of all sentences (for recording): whole sentences and the fixed pieces between the place holders */
 /** the spoken countdown before a round and the shout at its start (short pieces, recorded once like the others) */
 const COUNT = { 5: 'Five!', 4: 'Four!', 3: 'Three!', 2: 'Two!', 1: 'One!', go: 'Let\'s go!' };
-function fixedTexts(lines = LINES) {
-  const s = new Set(Object.values(COUNT));
+function fixedTexts(lines = LINES, count = COUNT) {
+  const s = new Set(Object.values(count));
   for (const l of Object.values(lines)) for (const tpl of l) for (const p of split(tpl)) if (p.t) s.add(p.t);
   return [...s];
 }
-module.exports = { COUNT, LINES, split, fixedTexts, effective, check, ALLOWED, MAXN, MAXLEN };
+// ---- German: a dictionary English -> German; the user's changes (settings field modDe, JSON) come first
+const { LINES_DE, MORE_DE, CAPITALS_DE } = require('./modlines-de.js');
+const DE = { ...MORE_DE };
+for (const k of Object.keys(LINES)) LINES[k].forEach((en, i) => { if (LINES_DE[k] && LINES_DE[k][i]) DE[en] = LINES_DE[k][i]; });
+for (const [en, de] of Object.entries(CAPITALS_DE)) DE[en + '.'] = de + '.';
+function germanUser(json) { let o = {}; try { o = typeof json === 'string' ? JSON.parse(json || '{}') : (json || {}); } catch { o = {}; } return o && typeof o === 'object' ? o : {}; }
+/** the German text of an English one (moderator sentence, piece, library sentence, countdown, capital); null = there is none */
+function german(en, user) { const u = germanUser(user)[en]; return (typeof u === 'string' && u.trim()) ? u.replace(/\s+/g, ' ').trim().slice(0, MAXLEN) : DE[en] || null; }
+/** for recording: any English text -> German ("Germany." -> "Deutschland." by the country list); a text without a translation stays as it is */
+function translator(countries, user) {
+  const c = {}; for (const x of countries || []) if (x.names && x.names.de) c[x.name + '.'] = x.names.de + '.';
+  const u = germanUser(user);
+  return t => german(t, u) || c[t] || t;
+}
+/** the sentences of one language: German = the translations of the English sentences in use */
+function inLang(lines, lang, user) { if (lang !== 'de') return lines; const out = {}; for (const k of Object.keys(lines)) out[k] = lines[k].map(t => german(t, user)).filter(Boolean); return out; }
+const countIn = (lang, user) => { const o = {}; for (const [k, v] of Object.entries(COUNT)) o[k] = lang === 'de' ? german(v, user) || v : v; return o; };
+module.exports = { germanUser, DE, german, translator, inLang, countIn, COUNT, LINES, split, fixedTexts, effective, check, ALLOWED, MAXN, MAXLEN };

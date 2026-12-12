@@ -33,13 +33,20 @@
   api.onCtl(m => { if (m && m.type === 'modSpoke') { $m('modLast').textContent = m.text ? 'Zuletzt: „' + m.text + '“' : 'Stumm geblieben (' + (m.error === 'nokey' ? 'kein Schlüssel' : m.error === 'limit' ? 'Tagesgrenze' : m.error || 'Fehler') + ')'; refresh(); } });
   for (const f of [sw, ig, voiceSel, volR]) if (f) f.addEventListener('change', () => setTimeout(refresh, 50));
   // the mascot: settings in config.json "moderatorMascot" (the game saves the place when it is dragged there)
-  { const on = $m('mascotOn'), size = $m('mascotSize'), th = $m('mascotThresh'), old = $m('mascotOld');
+  { const on = $m('mascotOn'), size = $m('mascotSize'), th = $m('mascotThresh'), old = $m('mascotOld'), fig = $m('mascotFig'), hat = $m('mascotHat');
     let cur = { on: true, size: 100, thresh: 0.1, x: null, y: null, oldVoice: false };
     const show = () => { $m('mascotSizeV').textContent = size.value; $m('mascotThreshV').textContent = (+th.value).toFixed(2).replace('.', ','); };
-    const save = async (extra) => { try { const c = await api.loadConfig(); cur = { ...cur, ...(c.moderatorMascot || {}) }; } catch (e) { /* keep */ } cur = { ...cur, on: on.checked, size: +size.value, thresh: +th.value, oldVoice: old.checked, ...(extra || {}) }; api.saveConfig({ moderatorMascot: cur }); api.ctl({ type: 'mascot', o: cur }); show(); };
-    api.loadConfig().then(c => { cur = { ...cur, ...((c && c.moderatorMascot) || {}) }; on.checked = cur.on !== false; size.value = cur.size; th.value = cur.thresh; old.checked = cur.oldVoice === true; show(); });
-    on.addEventListener('change', () => save()); old.addEventListener('change', () => save()); size.addEventListener('input', () => save()); th.addEventListener('input', () => save());
+    const save = async (extra) => { try { const c = await api.loadConfig(); cur = { ...cur, ...(c.moderatorMascot || {}) }; } catch (e) { /* keep */ } cur = { ...cur, on: on.checked, size: +size.value, thresh: +th.value, oldVoice: old.checked, figure: fig && fig.checked ? (cur.figure || 'Globus') : '', hat: hat ? hat.value : cur.hat, ...(extra || {}) }; api.saveConfig({ moderatorMascot: cur }); api.ctl({ type: 'mascot', o: cur }); show(); };
+    api.loadConfig().then(c => { cur = { ...cur, ...((c && c.moderatorMascot) || {}) }; on.checked = cur.on !== false; size.value = cur.size; th.value = cur.thresh; old.checked = cur.oldVoice === true; if (fig) fig.checked = !!cur.figure; if (hat) hat.value = cur.hat || 'ohne'; show(); });
+    // where the figure comes from: live from MASKOT CHAT (what is saved there is in the game a moment later) or the one in the game
+    const dirInfo = async () => { const el = $m('mascotDirInfo'); if (!el || !api.mascotFigure) return; const i = await api.mascotFigure(cur.figure || 'Globus'); el.textContent = i ? 'Figur live aus MASKOT CHAT: ' + i.dir + (i.chosen ? ' (selbst gewählt)' : '') + '. Dort Gespeichertes erscheint sofort im Spiel.' : 'Kein MASKOT-CHAT-Ordner gefunden: Es gilt die mitgelieferte Figur.'; };
+    const pickDir = $m('mascotDirPick'), autoDir = $m('mascotDirAuto');
+    if (pickDir) pickDir.addEventListener('click', async () => { const r = await api.mascotFigurePick(); if (r === 'leer') $m('mascotDirInfo').textContent = 'In diesem Ordner liegt keine figur.json.'; else if (r) dirInfo(); });
+    if (autoDir) autoDir.addEventListener('click', async () => { await api.mascotFigureAuto(); delete cur.figureDir; dirInfo(); });
+    setTimeout(dirInfo, 800);
+    on.addEventListener('change', () => save()); old.addEventListener('change', () => save()); if (fig) fig.addEventListener('change', () => save()); if (hat) hat.addEventListener('change', () => save()); size.addEventListener('input', () => save()); th.addEventListener('input', () => save());
     $m('mascotHome').onclick = () => save({ x: null, y: null });
+    document.querySelectorAll('[data-mplay]').forEach(b => { b.onclick = () => api.ctl({ type: 'mascotPlay', name: b.dataset.mplay }); });      // (preview of one animation of the figure)
     const places = () => document.querySelectorAll('[data-mpinfo]').forEach(e => { e.textContent = cur.places && cur.places[e.dataset.mpinfo] ? 'eigener Platz' : 'wie normal'; });
     document.querySelectorAll('[data-mp]').forEach(b => { b.onclick = () => api.ctl({ type: 'mascotPlace', op: b.dataset.mp, key: b.dataset.k }); });
     api.loadConfig().then(c => { cur.places = ((c && c.moderatorMascot) || {}).places; places(); });
@@ -66,69 +73,132 @@
         box.appendChild(row);
       }
     }
-    info.textContent = p.running ? 'Aufnahme läuft: ' + p.done + ' von ' + p.total : (p.error ? 'Letzter Fehler: ' + p.error + ' · ' : '') + 'Stimme ' + p.voice;
+    info.textContent = p.running ? 'Aufnahme läuft: ' + p.done + ' von ' + p.total : (p.error ? 'Letzter Fehler: ' + p.error + ' · ' : '') + 'Stimme ' + p.voice + ' · Sprache ' + (p.lang === 'de' ? 'Deutsch' : 'Englisch');
   };
-  const refresh = () => window.api.nvPlan().then(show).catch(() => {});
+  const lang = () => ((document.querySelector('[data-xo="modLang"]') || {}).value === 'de' ? 'de' : 'en');
+  const refresh = () => window.api.nvPlan(lang()).then(show).catch(() => {});
   btn.onclick = async () => {
-    const p = await window.api.nvPlan(); if (!p || p.running) return; show(p);
+    const p = await window.api.nvPlan(lang()); if (!p || p.running) return; show(p);
     const g = (p.groups || []).filter(x => ticked.has(x.id) && x.todo); if (!g.length) { info.textContent = 'Nichts markiert oder alles schon aufgenommen.'; return; }
     const n = g.reduce((t, x) => t + x.todo, 0), c = g.reduce((t, x) => t + x.chars, 0);
     if (!confirm(n + ' Sätze (' + c + ' Zeichen) einmal bei Inworld aufnehmen? Das kann Geld kosten.')) return;
     btn.disabled = true; const t = setInterval(refresh, 1000);
-    try { await window.api.nvMake(g.map(x => x.id)); } finally { clearInterval(t); btn.disabled = false; refresh(); }
+    try { await window.api.nvMake(g.map(x => x.id), lang()); } finally { clearInterval(t); btn.disabled = false; refresh(); }
   };
-  btn.addEventListener('mouseenter', refresh); setTimeout(refresh, 1500); setInterval(() => { if (!document.hidden) refresh(); }, 15000); document.addEventListener('change', e => { if (e.target && e.target.dataset && e.target.dataset.xo === 'modVoice') setTimeout(refresh, 800); });
+  btn.addEventListener('mouseenter', refresh); setTimeout(refresh, 1500); setInterval(() => { if (!document.hidden) refresh(); }, 15000); document.addEventListener('change', e => { if (e.target && e.target.dataset && (e.target.dataset.xo === 'modVoice' || e.target.dataset.xo === 'modLang')) setTimeout(refresh, 800); });
 })();
 
-// sentence editor of the AI moderator (tab "Sätze"): the sentences are kept in the settings field modLines; what is not changed stays standard
+// sentence editor of the AI moderator (tab "Sätze"): every sentence in English and German. The English sentences are kept in the settings field
+// modLines, the changed German texts in modDe (a dictionary English -> German); what is not changed stays standard
 (() => {
   const list = document.getElementById('mlList'); if (!list || !window.api || !window.api.modLinesInfo) return;
   const KINDS = [['welcome', 'Neuer Zuschauer wird begrüßt', '{name}'], ['score', 'Ein Zuschauer vergibt Punkte', '{name} und {country}'], ['lead', 'Führungswechsel', '{country}'], ['start', 'Rundenstart', 'keine Platzhalter'], ['end', 'Rundenende', 'keine Platzhalter'], ['winner_cap', 'Siegerehrung: Siegerland und Hauptstadt', '{country} und {capital}'], ['winner', 'Siegerehrung: Siegerland (ohne Hauptstadt)', '{country}'], ['almost', 'Ein Land gewinnt gleich', '{country}'], ['gift', 'Geschenk', '{name}'], ['bigGift', 'Großes Geschenk (ab 100 Münzen)', '{name}'], ['rose', 'Rosen', '{name}'], ['idle', 'Ruhige Phase (Einladung zum Mitspielen)', 'keine Platzhalter'], ['come_kraken', 'Auftritt: Kraken', 'keine Platzhalter'], ['come_golem', 'Auftritt: Golem', 'keine Platzhalter'], ['come_worm', 'Auftritt: Sandwurm', 'keine Platzhalter'], ['come_maw', 'Auftritt: Schlund', 'keine Platzhalter'], ['come_frost', 'Auftritt: Frostwesen', 'keine Platzhalter'], ['come_meteor', 'Auftritt: Meteor', 'keine Platzhalter'], ['come_station', 'Auftritt: Kampfstation', 'keine Platzhalter'], ['come_hero', 'Auftritt: Superheld', 'keine Platzhalter'], ['come_cat', 'Auftritt: Glückskatze', 'keine Platzhalter'], ['doom_kraken', 'Zerstörung des Globus: Kraken (Game Over)', 'keine Platzhalter'], ['doom_golem', 'Zerstörung des Globus: Golem (Game Over)', 'keine Platzhalter'], ['doom_worm', 'Zerstörung des Globus: Sandwurm (Game Over)', 'keine Platzhalter'], ['doom_maw', 'Zerstörung des Globus: Schlund (Game Over)', 'keine Platzhalter'], ['doom_frost', 'Zerstörung des Globus: Frostwesen (Game Over)', 'keine Platzhalter'], ['doom_meteor', 'Zerstörung des Globus: Meteor (Game Over)', 'keine Platzhalter'], ['doom_station', 'Zerstörung des Globus: Kampfstation (Game Over)', 'keine Platzhalter'], ['doom_hero', 'Zerstörung des Globus: Superheld (Game Over)', 'keine Platzhalter'], ['doom_cat', 'Zerstörung des Globus: Glückskatze (Game Over)', 'keine Platzhalter'], ['burst', 'Der Globus platzt (Game Over, allgemein)', 'keine Platzhalter'], ['rebuild', 'Der Globus baut sich neu auf', 'keine Platzhalter'], ['wheel', 'Das Glücksrad dreht sich', 'keine Platzhalter'], ['pick_kraken', 'Glücksrad hat gewählt: Kraken', 'keine Platzhalter'], ['pick_golem', 'Glücksrad hat gewählt: Golem', 'keine Platzhalter'], ['pick_worm', 'Glücksrad hat gewählt: Sandwurm', 'keine Platzhalter'], ['pick_maw', 'Glücksrad hat gewählt: Schlund', 'keine Platzhalter'], ['pick_frost', 'Glücksrad hat gewählt: Frostwesen', 'keine Platzhalter'], ['pick_meteor', 'Glücksrad hat gewählt: Meteor', 'keine Platzhalter'], ['pick_station', 'Glücksrad hat gewählt: Kampfstation', 'keine Platzhalter'], ['pick_hero', 'Glücksrad hat gewählt: Superheld', 'keine Platzhalter'], ['pick_cat', 'Glücksrad hat gewählt: Glückskatze', 'keine Platzhalter'], ['show_santa', 'Besucher: Weihnachtsmann', 'keine Platzhalter'], ['show_ufo', 'Besucher: UFO', 'keine Platzhalter'], ['show_cows', 'Besucher: Kühe fallen vom Himmel', 'keine Platzhalter'], ['show_astronaut', 'Besucher: Astronaut', 'keine Platzhalter'], ['show_invaders', 'Besucher: Space Invaders', 'keine Platzhalter'], ['city', 'Hauptstadt-Karte im Wartemodus', '{country}']];
-  const $ = id => document.getElementById(id), field = () => document.querySelector('[data-xo="modLines"]'), msg = t => { $('mlMsg').textContent = t || ''; };
-  let cur = {}, info = null, dirty = false, tm = null, audio = null;
-  const clean = () => { const o = {}; for (const [k] of KINDS) o[k] = (cur[k] || []).map(s => String(s).replace(/\s+/g, ' ').trim()).filter(Boolean); return o; };
-  const statusOf = (k, i) => { const idx = (cur[k] || []).map((s, j) => [String(s).trim(), j]).filter(x => x[0]).map(x => x[1]).indexOf(i); return idx >= 0 && info && info.kinds[k] ? info.kinds[k][idx] : null; };
-  async function load() { info = await window.api.modLinesInfo(); cur = {}; for (const [k] of KINDS) cur[k] = (info.kinds[k] || []).map(x => x.tpl); dirty = false; draw(); }
-  async function refresh() { info = await window.api.modLinesInfo(clean()); draw(true); }
+  const $ = id => document.getElementById(id), field = () => document.querySelector('[data-xo="modLines"]'), deField = () => document.querySelector('[data-xo="modDe"]'), msg = t => { $('mlMsg').textContent = t || ''; };
+  let cur = {}, deRows = {}, extra = [], info = null, dirty = false, tm = null;
+  const norm = s => String(s || '').replace(/\s+/g, ' ').trim();
+  const clean = () => { const o = {}; for (const [k] of KINDS) o[k] = (cur[k] || []).map(norm).filter(Boolean); return o; };
+  /** the German dictionary: the saved one, updated with what stands in the fields now (a text that equals the standard is not saved) */
+  const userDe = () => {
+    let o = {}; try { o = JSON.parse((deField() && deField().value) || '{}'); } catch (e) { o = {}; }
+    const set = (en, de, standard) => { en = norm(en); if (!en) return; de = norm(de); if (de && de !== standard) o[en] = de; else delete o[en]; };
+    for (const [k] of KINDS) (cur[k] || []).forEach((en, i) => { const r = (deRows[k] || [])[i]; if (r) set(en, r.de, r.standard); });
+    for (const x of extra) set(x.en, x.de, x.standard);
+    return o;
+  };
+  const voice = () => (document.querySelector('[data-xo="modVoice"]') || {}).value || 'Trevor';
+  function take() {      // the answer of the main process -> the fields (only after loading)
+    for (const [k] of KINDS) { cur[k] = (info.kinds[k] || []).map(x => x.tpl); deRows[k] = (info.kinds[k] || []).map(x => ({ de: x.de.tpl, standard: x.deStandard })); }
+    extra = (info.extra || []).map(x => ({ en: x.en, de: x.de, standard: x.standard, have: x.have }));
+  }
+  async function load() { info = await window.api.modLinesInfo(); take(); dirty = false; draw(); }
+  async function refresh() {
+    info = await window.api.modLinesInfo(clean(), userDe());
+    for (const x of extra) { const n = (info.extra || []).find(y => y.en === x.en); if (n) x.have = n.have; }
+    draw(true);
+  }
+  const statusOf = (k, i, lang) => { const idx = (cur[k] || []).map((s, j) => [String(s).trim(), j]).filter(x => x[0]).map(x => x[1]).indexOf(i); const e = idx >= 0 && info && info.kinds[k] ? info.kinds[k][idx] : null; return !e ? null : lang === 'de' ? e.de : e; };
+  function stateSpan(st, lang) {
+    const e = document.createElement('span'); e.style.cssText = 'min-width:150px;font-size:12px';
+    if (!st) return e;
+    if (lang === 'de' && !st.tpl) { e.textContent = 'keine deutsche Fassung'; e.style.color = '#ffb56b'; }
+    else if (st.err) { e.textContent = 'Fehler: ' + st.err; e.style.color = '#ff8a5a'; }
+    else if (!st.missing) { e.textContent = '✔ aufgenommen'; e.style.color = '#4fd37a'; }
+    else { e.textContent = st.missing + ' von ' + st.pieces.length + ' Teilen fehlen'; e.style.color = '#ffb56b'; e.title = 'Fehlt: ' + st.pieces.filter(p => !p.have).map(p => '„' + p.t + '“').join(', '); }
+    return e;
+  }
+  function playButton(text, lang) {
+    const b = document.createElement('button'); b.className = 'sec'; b.textContent = '▶ Anhören'; b.style.padding = '3px 8px';
+    b.onclick = async () => {
+      const t = norm(text()); if (!t) return; msg('Spiele …');
+      const r = await window.api.modPreview(t, voice(), lang);
+      if (!r || !r.ok) { msg(r && r.error === 'missing' ? 'Dieser Satz ist noch nicht ganz aufgenommen: erst „Fehlende Teile aufnehmen“.' : r && r.error === 'nokey' ? 'Es ist kein Inworld-Schlüssel gespeichert.' : 'Geht nicht: ' + ((r && r.error) || 'Fehler')); return; }
+      msg(''); const a = new Audio(URL.createObjectURL(new Blob([r.audio], { type: 'audio/wav' }))); a.play().catch(() => msg('Abspielen nicht möglich.')); refresh();
+    };
+    return b;
+  }
+  function inputRow(tag, value, at, onInput, st, lang, del) {
+    const row = document.createElement('div'); row.className = 'row'; row.style.cssText = 'gap:6px;flex-wrap:nowrap;align-items:center;margin:2px 0';
+    const t = document.createElement('span'); t.textContent = tag; t.style.cssText = 'width:24px;font-size:11px;font-weight:800;color:' + (lang === 'de' ? '#ffd34d' : '#8fb4ff');
+    const inp = document.createElement('input'); inp.type = 'text'; inp.value = value; inp.maxLength = 160; inp.lang = lang; inp.style.cssText = 'flex:1;min-width:200px'; inp.dataset.at = at;
+    inp.oninput = () => { onInput(inp.value); dirty = true; clearTimeout(tm); tm = setTimeout(refresh, 600); };
+    row.append(t, inp, stateSpan(st, lang), playButton(() => inp.value, lang)); if (del) row.append(del); else { const gap = document.createElement('span'); gap.style.width = '30px'; row.append(gap); }
+    return row;
+  }
+  function boxFor(label, ph) {
+    const box = document.createElement('div'); box.style.cssText = 'margin:10px 0;padding:8px;border:1px solid var(--line);border-radius:8px';
+    const hd = document.createElement('b'); hd.textContent = label; const sm = document.createElement('span'); sm.className = 'hint'; sm.textContent = '  (' + ph + ')'; box.append(hd, sm); return box;
+  }
   function draw(keepFocus) {
     const act = keepFocus && document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.at : '';
     list.textContent = '';
     for (const [k, label, ph] of KINDS) {
-      const box = document.createElement('div'); box.style.cssText = 'margin:10px 0;padding:8px;border:1px solid var(--line);border-radius:8px';
-      const hd = document.createElement('b'); hd.textContent = label; const sm = document.createElement('span'); sm.className = 'hint'; sm.textContent = '  (' + ph + ')'; box.append(hd, sm);
+      const box = boxFor(label, ph);
       (cur[k] || []).forEach((tpl, i) => {
-        const st = statusOf(k, i), row = document.createElement('div'); row.className = 'row'; row.style.cssText = 'gap:6px;flex-wrap:nowrap;align-items:center';
-        const inp = document.createElement('input'); inp.type = 'text'; inp.value = tpl; inp.maxLength = 160; inp.style.cssText = 'flex:1;min-width:200px'; inp.dataset.at = k + ':' + i;
-        inp.oninput = () => { cur[k][i] = inp.value; dirty = true; clearTimeout(tm); tm = setTimeout(refresh, 500); };
-        const stt = document.createElement('span'); stt.style.cssText = 'min-width:150px;font-size:12px';
-        if (!st) stt.textContent = ''; else if (st.err) { stt.textContent = 'Fehler: ' + st.err; stt.style.color = '#ff8a5a'; } else if (!st.missing) { stt.textContent = '✔ aufgenommen'; stt.style.color = '#4fd37a'; } else { stt.textContent = st.missing + ' von ' + st.pieces.length + ' Teilen fehlen'; stt.style.color = '#ffb56b'; stt.title = 'Fehlt: ' + st.pieces.filter(p => !p.have).map(p => '„' + p.t + '“').join(', '); }
-        const play = document.createElement('button'); play.className = 'sec'; play.textContent = '▶ Anhören'; play.style.padding = '3px 8px';
-        play.onclick = async () => { const t = String(cur[k][i] || '').trim(); if (!t) return; msg('Spiele …'); const r = await window.api.modPreview(t, (document.querySelector('[data-xo="modVoice"]') || {}).value || 'Trevor'); if (!r || !r.ok) { msg(r && r.error === 'missing' ? 'Dieser Satz ist noch nicht ganz aufgenommen: erst „Fehlende Teile aufnehmen“.' : r && r.error === 'nokey' ? 'Es ist kein Inworld-Schlüssel gespeichert.' : 'Nicht möglich: ' + (r && r.error)); return; } msg(''); try { if (audio) audio.pause(); audio = new Audio(URL.createObjectURL(new Blob([new Uint8Array(Object.values(r.audio))], { type: 'audio/wav' }))); audio.volume = Math.max(0, Math.min(1, (+((document.querySelector('[data-xo="modVol"]') || {}).value) || 80) / 100)); audio.play(); } catch (e) { msg('Abspielen nicht möglich'); } };
-        const del = document.createElement('button'); del.className = 'sec'; del.textContent = '✕'; del.title = 'Satz löschen'; del.style.padding = '3px 8px'; del.disabled = (cur[k] || []).length <= 1;
-        del.onclick = () => { cur[k].splice(i, 1); dirty = true; refresh(); };
-        row.append(inp, stt, play, del); box.appendChild(row);
+        const pair = document.createElement('div'); pair.style.cssText = 'margin:6px 0;padding-bottom:4px;border-bottom:1px solid #ffffff14';
+        const del = document.createElement('button'); del.className = 'sec'; del.textContent = '✕'; del.title = 'Satz löschen (beide Sprachen)'; del.style.cssText = 'padding:3px 8px;width:30px'; del.disabled = (cur[k] || []).length <= 1;
+        del.onclick = () => { cur[k].splice(i, 1); (deRows[k] || []).splice(i, 1); dirty = true; refresh(); };
+        const rows = deRows[k] || (deRows[k] = []), r = rows[i] || (rows[i] = { de: '', standard: '' });
+        pair.append(inputRow('EN', tpl, k + ':' + i, v => { cur[k][i] = v; }, statusOf(k, i, 'en'), 'en', del), inputRow('DE', r.de, k + ':' + i + ':de', v => { r.de = v; }, statusOf(k, i, 'de'), 'de'));
+        box.appendChild(pair);
       });
       const add = document.createElement('button'); add.className = 'sec'; add.textContent = '+ Satz hinzufügen'; add.disabled = (cur[k] || []).length >= 12; add.style.marginTop = '4px';
-      add.onclick = () => { cur[k].push(''); dirty = true; draw(); const e = list.querySelector('[data-at="' + k + ':' + (cur[k].length - 1) + '"]'); if (e) e.focus(); };
+      add.onclick = () => { cur[k].push(''); (deRows[k] || (deRows[k] = []))[cur[k].length - 1] = { de: '', standard: '' }; dirty = true; draw(); const e = list.querySelector('[data-at="' + k + ':' + (cur[k].length - 1) + '"]'); if (e) e.focus(); };
       box.appendChild(add); list.appendChild(box);
     }
+    if (extra.length) {
+      const box = boxFor('Begrüßungen und Länder-Einleitungen', 'die englischen Sätze änderst du wie bisher in den Sprachbausteinen');
+      extra.forEach((x, i) => {
+        const pair = document.createElement('div'); pair.style.cssText = 'margin:6px 0;padding-bottom:4px;border-bottom:1px solid #ffffff14';
+        const en = document.createElement('div'); en.style.cssText = 'font-size:13px;margin-left:30px;color:#8fb4ff'; en.textContent = x.en;
+        const st = { tpl: x.de, err: '', pieces: [{ t: x.de, have: x.have }], missing: x.have ? 0 : 1 };
+        pair.append(en, inputRow('DE', x.de, 'x:' + i, v => { x.de = v; }, st, 'de')); box.appendChild(pair);
+      });
+      list.appendChild(box);
+    }
     if (act) { const e = list.querySelector('[data-at="' + act + '"]'); if (e) { e.focus(); try { e.setSelectionRange(e.value.length, e.value.length); } catch (x) { /* optional */ } } }
-    if (info) $('mlSummary').textContent = 'Feste Teile: ' + info.all + ' · aufgenommen: ' + (info.all - info.missing) + ' · fehlen: ' + info.missing + (info.missing ? ' (' + info.chars + ' Zeichen)' : '') + (dirty ? ' · noch nicht übernommen' : '') + ' · Stimme ' + info.voice;
+    if (info) {
+      const part = (name, t) => name + ': ' + (t.all - t.missing) + ' von ' + t.all + ' aufgenommen' + (t.missing ? ', ' + t.missing + ' fehlen (' + t.chars + ' Zeichen)' : '');
+      $('mlSummary').textContent = part('Englisch', info.totals.en) + '  ·  ' + part('Deutsch', info.totals.de) + (dirty ? '  ·  noch nicht übernommen' : '') + '  ·  Stimme ' + info.voice;
+    }
   }
   $('mlApply').onclick = async () => {
-    const o = clean(); info = await window.api.modLinesInfo(o); const bad = [];
-    for (const [k, label] of KINDS) (info.kinds[k] || []).forEach(x => { if (x.err) bad.push(label + ': „' + x.tpl.slice(0, 40) + '“ – ' + x.err); });
+    const o = clean(), de = userDe(); info = await window.api.modLinesInfo(o, de); const bad = [];
+    for (const [k, label] of KINDS) (info.kinds[k] || []).forEach(x => { if (x.err) bad.push(label + ': „' + x.tpl.slice(0, 40) + '“ – ' + x.err); if (x.de.err) bad.push(label + ' (Deutsch): „' + x.de.tpl.slice(0, 40) + '“ – ' + x.de.err); });
     if (bad.length) { msg('Nicht übernommen. ' + bad.join(' | ')); draw(true); return; }
-    const f = field(); f.value = JSON.stringify(o); f.dispatchEvent(new Event('change', { bubbles: true })); dirty = false; msg('Übernommen. Der Moderator benutzt jetzt diese Sätze.'); setTimeout(load, 300);
+    const f = field(), d = deField(); d.value = JSON.stringify(de); d.dispatchEvent(new Event('change', { bubbles: true })); f.value = JSON.stringify(o); f.dispatchEvent(new Event('change', { bubbles: true })); dirty = false; msg('Übernommen. Der Moderator benutzt jetzt diese Sätze.'); setTimeout(load, 300);
   };
-  $('mlReset').onclick = async () => { if (!confirm('Alle Moderator-Sätze wieder auf die Standardsätze setzen? Aufnahmen bleiben gespeichert.')) return; const f = field(); f.value = ''; f.dispatchEvent(new Event('change', { bubbles: true })); msg('Auf Standard zurückgesetzt.'); setTimeout(load, 300); };
-  $('mlRec').onclick = async () => {
+  $('mlReset').onclick = async () => { if (!confirm('Alle Moderator-Sätze (Englisch und Deutsch) wieder auf die Standardsätze setzen? Aufnahmen bleiben gespeichert.')) return; for (const f of [field(), deField()]) { f.value = ''; f.dispatchEvent(new Event('change', { bubbles: true })); } msg('Auf Standard zurückgesetzt.'); setTimeout(load, 300); };
+  async function record(lang, button) {
     if (dirty) { msg('Erst „Änderungen übernehmen“.'); return; }
-    const p = await window.api.nvPlan(); if (!p || p.running) return; const g = (p.groups || []).find(x => x.id === 'mod');
-    if (!g || !g.todo) { msg('Alles aufgenommen.'); refresh(); return; }
-    if (!confirm(g.todo + ' Satzteile (' + g.chars + ' Zeichen) einmal bei Inworld aufnehmen? Das kann Geld kosten.')) return;
-    $('mlRec').disabled = true; msg('Aufnahme läuft …'); const t = setInterval(refresh, 2000);
-    try { const r = await window.api.nvMake(['mod']); msg(r && r.ok ? 'Fertig.' : 'Nicht vollständig: ' + (r && r.error || '')); } finally { clearInterval(t); $('mlRec').disabled = false; refresh(); }
-  };
+    const p = await window.api.nvPlan(lang); if (!p || p.running) return;
+    const ids = lang === 'de' ? ['mod', 'countries', 'capitals', 'intro', 'cintro', 'botnames', 'botgreet'] : ['mod'], g = (p.groups || []).filter(x => ids.includes(x.id) && x.todo);
+    if (!g.length) { msg('Alles aufgenommen.'); refresh(); return; }
+    const n = g.reduce((t, x) => t + x.todo, 0), c = g.reduce((t, x) => t + x.chars, 0);
+    if (!confirm(n + ' Teile ' + (lang === 'de' ? 'auf Deutsch (Sätze, Länder, Hauptstädte, Begrüßungen, Bot-Namen) ' : 'auf Englisch ') + '(' + c + ' Zeichen) einmal bei Inworld aufnehmen? Das kann Geld kosten.')) return;
+    button.disabled = true; msg('Aufnahme läuft …'); const t = setInterval(refresh, 3000);
+    try { const r = await window.api.nvMake(g.map(x => x.id), lang); msg(r && r.ok ? 'Fertig.' : 'Nicht vollständig: ' + (r && r.error || '')); } finally { clearInterval(t); button.disabled = false; refresh(); }
+  }
+  $('mlRec').onclick = () => record('en', $('mlRec'));
+  $('mlRecDe').onclick = () => record('de', $('mlRecDe'));
   setTimeout(load, 1800); document.addEventListener('change', e => { if (e.target && e.target.dataset && e.target.dataset.xo === 'modVoice') setTimeout(() => { if (!dirty) load(); }, 800); });
 })();

@@ -4,6 +4,9 @@ const on = (ch, cb) => ipcRenderer.on(ch, (_e, d) => cb(d));
 
 contextBridge.exposeInMainWorld('api', {
   loadConfig: () => ipcRenderer.invoke('config:load'),
+  mascotFigure: name => ipcRenderer.invoke('mascot:figure', name),      // where the figure is read from (MASKOT CHAT folder, or null = the one in the game)
+  mascotFigurePick: () => ipcRenderer.invoke('mascot:figurePick'),
+  mascotFigureAuto: () => ipcRenderer.invoke('mascot:figureAuto'),
   exportTabs: t => ipcRenderer.invoke('tabs:export', t),
   saveConfig: c => ipcRenderer.invoke('config:save', c),
   startChat: u => ipcRenderer.invoke('chat:start', u),
@@ -67,13 +70,13 @@ contextBridge.exposeInMainWorld('api', {
   voiceFreeSpeak: text => ipcRenderer.invoke('voice:freeSpeak', text),
   modSay: (text, voice) => ipcRenderer.invoke('mod:say', text, voice),
   modSayParts: (parts, voice) => ipcRenderer.invoke('mod:sayParts', parts, voice),
-  modLinesInfo: lines => ipcRenderer.invoke('mod:linesInfo', lines),
-  modPreview: (tpl, voice) => ipcRenderer.invoke('mod:preview', tpl, voice),
+  modLinesInfo: (lines, de) => ipcRenderer.invoke('mod:linesInfo', lines, de),
+  modPreview: (tpl, voice, lang) => ipcRenderer.invoke('mod:preview', tpl, voice, lang),
   modStatus: () => ipcRenderer.invoke('mod:status'),
   modSetKey: k => ipcRenderer.invoke('mod:setKey', k),
   modVoices: () => ipcRenderer.invoke('mod:voices'),
-  nvPlan: () => ipcRenderer.invoke('nv:plan'),
-  nvMake: ids => ipcRenderer.invoke('nv:make', ids),
+  nvPlan: lang => ipcRenderer.invoke('nv:plan', lang),
+  nvMake: (ids, lang) => ipcRenderer.invoke('nv:make', ids, lang),
   voiceFreeReplay: () => ipcRenderer.invoke('voice:freeReplay'),
   voiceTestCountry: name => ipcRenderer.invoke('voice:testCountry', name),
   voiceBot: (name, bot) => ipcRenderer.invoke('voice:bot', name, bot),
