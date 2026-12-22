@@ -3,13 +3,22 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-22 – Claude Code – Handy-APK Stand Build 152, Messung auf dem Galaxy A17
+
+- **Bau:** `npm run sync`, `gradlew assembleDebug` (177 MB). Installiert auf SM-A176B, Prüfsumme auf dem Gerät gleich. Altes Handy und Tablet nicht angefasst. Quellstand = Build 152, keine Spieländerung.
+- **Gemessen** (Gerät, Wartezustand mit Bots, Zeichenfläche 648x1152, Ton aus): alte App 17,1 und 18,9 FPS; neue App eingelaufen 18,7 und 21,5 FPS. In der neuen App abwechselnd je 3 s, drei Runden: normal 18,6/12/21,3; Länder einzeln 14/12,3/18,6; ohne Länderwände 21,7/24,6/32,3; Sparstufe 1 29,6/35,9/33,9; Sparstufe 2 33,8/41,9/33,9. Die Werte schwanken stark.
+- **Bremse:** Grafikeinheit (Mali-G68). Zeichenbefehle kosten in der Weltansicht statt 17–28 ms noch 9–12 ms Prozessorzeit, das ganze Bild aber weiter rund 50–75 ms.
+- **Speicher:** App rund 1,1–1,2 GB, alt und neu gleich (Formdaten +12 MB).
+- **Schon vorher da:** Kurz nach dem Start steht das Bild einmal 5–7 s, in alter und neuer App. Ursache nicht untersucht (Verdacht: Flaggen-Vorladen nach 6 s).
+- **Nicht geprüft:** laufende Runde mit TikTok, Monster, Ton und Ansicht am Gerät.
+
 ## 2026-12-22 – Claude Code – Build 152 (Länder gruppenweise zeichnen)
 
 - **Ursache:** Jedes der 244 Länder wurde einzeln in drei Teilen gezeichnet, über 800 Zeichenaufrufe pro Bild. In der Weltansicht bremste dadurch der Prozessor. Nah am Land kosteten die unsichtbaren Innenseiten der Länderwände fast die Hälfte der Grafikzeit.
 - **Geändert:** `src/globe.js`: `batch` zeichnet ruhende Länder in höchstens 48 Regionen (Höhe je Land in `stateTex`); aktive Länder (Puls, Flagge, Fokus, Sieger) und Spaßländer zeichnen sich weiter selbst. Regionen hinter dem Horizont fallen weg, Wände nur noch von außen, Landflächen vor Wänden und Meer.
 - **Gemessen** (Messkopie, RTX 3050 Ti, 75 % Auflösung, zwei Durchgänge, alt → neu, ms pro Bild): Welt 7,6/7,0 → 3,4; Deutschland 6,1 → 5,0; Brasilien 6,1/7,3 → 3,7/3,8; Luxemburg 4,2/4,1 → 3,1/3,2; Japan 6,7 → 4,8. Zeichenaufrufe Welt 816 → 180. Laden des Globus rund 0,3 s länger, JS-Speicher +8 MB.
 - **Geprüft:** Bildvergleich alt/neu in 17 Ansichten (Welt, Pol, erhöhte Länder, Krone, Nahansichten, Puls, leuchtende Grenzen, politische Farben, Nacht, Sieger): höchstens 0,006 % der Bildwerte weichen sichtbar ab. Gepackter Build versteckt mit Bots: Golem, Explosion, Wiederaufbau, Rundenende, neue Runde, 0 Fehler im Spielfenster. app.asar 200 MB.
-- **Nicht geprüft:** sichtbares Fenster, Betrieb mit TikTok LIVE Studio, Handy (APK nicht gebaut), die übrigen Monster.
+- **Nicht geprüft:** sichtbares Fenster, Betrieb mit TikTok LIVE Studio, die übrigen Monster. (Handy: siehe Eintrag darüber.)
 - **Status:** übernommen (`dist` = 152, Rückfall `dist-old` = 151), nicht gestartet.
 
 ## 2026-12-13 – Claude Code – Build 151 (Behebungen aus dem Prüfauftrag)

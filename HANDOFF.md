@@ -1,8 +1,12 @@
 # World Rise – Aktuelle Übergabe
 
+## 22.12.2026 · Claude Code · Handy-APK Stand Build 152 auf dem Galaxy A17
+
+Installiert auf SM-A176B (`..\worldrise-android\android\app\build\outputs\apk\debug\app-debug.apk`); `WorldRise-debug.apk` ist noch die alte Fassung als Rückfall. Altes Handy und Tablet unverändert. Gruppieren bringt dort nur wenig (17–19 → 19–22 FPS), Bremse ist die Grafikeinheit. Sparstufe 1 (`setLite(1)`) bringt rund 30–36 FPS, Länderwände weglassen rund 22–32. **Nächster Schritt, noch nicht freigegeben:** eigene Sparstufe für schwache Handys, billigere Länderwände, kleinere Globus-Bilder, 5–7-s-Hänger nach dem Start untersuchen.
+
 ## 22.12.2026 · Claude Code · Build 152 · Länder gruppenweise zeichnen
 
-`dist` = 152, Rückfall `dist-old` = 151, nicht gestartet. `batch` in `src/globe.js`: Ein ruhendes Land (`e.settled`) wird mit seiner Region gezeichnet, `e.resting` zeigt es an; `batch.sync()` läuft in jedem `update`. Wer ein Land dauerhaft anders zeichnen will, muss `e.settled = false` setzen. Vergleich mit der alten Zeichenweise: `WR.globe.batchCountries(false)`. Messwerte im BUILD_LOG. **Offen:** Ansicht und FPS im Stream; Messung auf dem neuen Handy (Galaxy A17) und APK. **Nächste Ideen, noch nicht freigegeben:** Globus-Bilder halb so groß (gemessen 758 → 495 MB Grafikspeicher), einfachere Grenzlinien aus der Ferne, Wolken als fertiges Bild.
+`dist` = 152, Rückfall `dist-old` = 151, nicht gestartet. `batch` in `src/globe.js`: Ein ruhendes Land (`e.settled`) wird mit seiner Region gezeichnet, `e.resting` zeigt es an; `batch.sync()` läuft in jedem `update`. Wer ein Land dauerhaft anders zeichnen will, muss `e.settled = false` setzen. Vergleich mit der alten Zeichenweise: `WR.globe.batchCountries(false)`. Messwerte im BUILD_LOG. **Offen:** Ansicht und FPS im Stream. **Nächste Ideen, noch nicht freigegeben:** Globus-Bilder halb so groß (gemessen 758 → 495 MB Grafikspeicher), einfachere Grenzlinien aus der Ferne, Wolken als fertiges Bild.
 
 ## 13.12.2026 · Claude Code · Build 151 · Behebungen aus dem Prüfauftrag
 
