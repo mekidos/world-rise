@@ -3,6 +3,15 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-22 – Claude Code – Build 152 (Länder gruppenweise zeichnen)
+
+- **Ursache:** Jedes der 244 Länder wurde einzeln in drei Teilen gezeichnet, über 800 Zeichenaufrufe pro Bild. In der Weltansicht bremste dadurch der Prozessor. Nah am Land kosteten die unsichtbaren Innenseiten der Länderwände fast die Hälfte der Grafikzeit.
+- **Geändert:** `src/globe.js`: `batch` zeichnet ruhende Länder in höchstens 48 Regionen (Höhe je Land in `stateTex`); aktive Länder (Puls, Flagge, Fokus, Sieger) und Spaßländer zeichnen sich weiter selbst. Regionen hinter dem Horizont fallen weg, Wände nur noch von außen, Landflächen vor Wänden und Meer.
+- **Gemessen** (Messkopie, RTX 3050 Ti, 75 % Auflösung, zwei Durchgänge, alt → neu, ms pro Bild): Welt 7,6/7,0 → 3,4; Deutschland 6,1 → 5,0; Brasilien 6,1/7,3 → 3,7/3,8; Luxemburg 4,2/4,1 → 3,1/3,2; Japan 6,7 → 4,8. Zeichenaufrufe Welt 816 → 180. Laden des Globus rund 0,3 s länger, JS-Speicher +8 MB.
+- **Geprüft:** Bildvergleich alt/neu in 17 Ansichten (Welt, Pol, erhöhte Länder, Krone, Nahansichten, Puls, leuchtende Grenzen, politische Farben, Nacht, Sieger): höchstens 0,006 % der Bildwerte weichen sichtbar ab. Gepackter Build versteckt mit Bots: Golem, Explosion, Wiederaufbau, Rundenende, neue Runde, 0 Fehler im Spielfenster. app.asar 200 MB.
+- **Nicht geprüft:** sichtbares Fenster, Betrieb mit TikTok LIVE Studio, Handy (APK nicht gebaut), die übrigen Monster.
+- **Status:** übernommen (`dist` = 152, Rückfall `dist-old` = 151), nicht gestartet.
+
 ## 2026-12-13 – Claude Code – Build 151 (Behebungen aus dem Prüfauftrag)
 
 - **Geändert:** `src/game.js`, `src/moderator.js`, `voice.js`, `main.js`, `newvoice.js`, `moderator-ui.js`, `control.js`, `tools/pack-voice.js`. Einzelheiten: `pruefbericht/Pruefbericht_2026-12-13.md`.

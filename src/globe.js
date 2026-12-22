@@ -551,7 +551,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     flagTexture(e.c).then(t => { if (t) { e.uTop.flagTex.value = t; e.flagReady = true; } });
   }
 
-  const byId = new Map();
+  const byId = new Map(), IDENT = new THREE.Matrix4();
   // Country meshes never move relative to their group. Keep their local matrices.
   const fixedLocalMatrix = mesh => { mesh.updateMatrix(); mesh.matrixAutoUpdate = false; };
   const sub = (arr, [start, len]) => arr.slice(start, start + len);
@@ -575,7 +575,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     const uSide = { tint: { value: tint }, topR: { value: LAND_R }, politic, glow: uTop.glow, lightDir };
     const group = new THREE.Group();
     const top = new THREE.Mesh(mk(g.tp, g.ti), new THREE.ShaderMaterial({ uniforms: uTop, vertexShader: VERT, fragmentShader: FRAG_LAND }));
-    const side = new THREE.Mesh(mk(g.sp, g.si), new THREE.ShaderMaterial({ uniforms: uSide, vertexShader: VERT, fragmentShader: FRAG_SIDE, side: THREE.DoubleSide }));
+    const side = new THREE.Mesh(mk(g.sp, g.si), new THREE.ShaderMaterial({ uniforms: uSide, vertexShader: VERT, fragmentShader: FRAG_SIDE, side: THREE.BackSide }));      // (BackSide = the outside of the walls; the inside is never seen and cost a lot close up)
     const lg = new LineSegmentsGeometry(); lg.setPositions(sub(geo.f32, g.ln));
     const line = new LineSegments2(lg, lineMat);
     const halo = new LineSegments2(lg, lineMatGlow); halo.visible = false; halo.renderOrder = 3;
@@ -617,6 +617,110 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       globeRoot.add(e.city, e.foam);
     }
   }
+
+  // ---------- resting countries, drawn in a few regions instead of one by one ----------
+  // Drawing every country on its own costs over 700 draw calls per picture. Countries at rest (no pulse, no flag, no focus) are drawn
+  // together, one call per region and part. A small table (stateTex, one texel per country) holds the height of each one; 0 = not drawn here,
+  // because the country is active and draws itself (or it left the globe as the winner model).
+  const batch = (() => {
+    const list = [...byId.values()].filter(e => !e.city), N = list.length, REGIONS = 48;
+    const state = new Float32Array(N * 4), stateTex = new THREE.DataTexture(state, N, 1, THREE.RGBAFormat, THREE.FloatType);
+    stateTex.needsUpdate = true;
+    const stateU = { value: stateTex };
+    const flatten = src => src.replace('uniform float glow;', 'const float glow = 0.0;').replace(/uniform (vec3 tint|vec3 special|float specialAmt|float topR);/g, 'flat varying $1;');
+    const vert = extra => `attribute float country; uniform sampler2D stateTex; uniform vec3 tints[${PALETTE.length}];
+      varying vec3 vDir; varying vec3 vWorldPos; flat varying vec3 tint; ${extra.decl}
+      void main() {
+        int id = int(country + 0.5);
+        vec4 st = texelFetch(stateTex, ivec2(id, 0), 0);
+        if (st.x == 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+        tint = tints[int(st.y + 0.5)]; ${extra.code}
+        vDir = normalize(position);
+        vec4 wp = modelMatrix * vec4(position * st.x, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`;
+    const tints = { value: PALETTE.map(p => new THREE.Color(p)) };
+    const topMat = new THREE.ShaderMaterial({
+      uniforms: { stateTex: stateU, tints, nightSun, nightAmt, cityTex: { value: cityTex }, map: { value: earthTex }, relief: { value: reliefTex }, water: { value: waterTex }, politic, landSat: satU, lightDir, rimAmt: { value: 0.32 }, lite: liteU },
+      vertexShader: vert({ decl: '', code: '' }),
+      fragmentShader: flatten(FRAG_LAND).replace(/flat varying (vec3 special|float specialAmt);/g, (_m, d) => d === 'vec3 special' ? 'const vec3 special = vec3(1.0);' : 'const float specialAmt = 0.0;')
+        .replace('uniform float flagAmt;', 'const float flagAmt = 0.0;').replace('uniform float grain;', 'const float grain = 0.0;') });
+    const sideMat = new THREE.ShaderMaterial({ uniforms: { stateTex: stateU, tints, politic, lightDir }, side: THREE.BackSide,      // (the outside of a wall; its inside is always covered by the land above it)
+      vertexShader: vert({ decl: 'flat varying float topR;', code: `topR = st.x * ${LAND_R.toFixed(1)};` }), fragmentShader: flatten(FRAG_SIDE) });
+    const lineBatchMat = src => {      // the same line, with the height from the table; width, colour and opacity are shared with the single lines
+      const m = new LineMaterial({ transparent: src.transparent, blending: src.blending, depthWrite: src.depthWrite });
+      m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -40;
+      for (const k of ['diffuse', 'linewidth', 'opacity']) m.uniforms[k] = src.uniforms[k];
+      m.uniforms.stateTex = stateU;
+      m.vertexShader = m.vertexShader.replace('attribute vec3 instanceStart;', 'attribute vec3 instanceStart; attribute float country; uniform sampler2D stateTex;')
+        .replace('vec4 start = modelViewMatrix * vec4( instanceStart, 1.0 );', 'float lift = texelFetch(stateTex, ivec2(int(country + 0.5), 0), 0).x; if (lift == 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }\n vec4 start = modelViewMatrix * vec4( instanceStart * lift, 1.0 );')
+        .replace('vec4 end = modelViewMatrix * vec4( instanceEnd, 1.0 );', 'vec4 end = modelViewMatrix * vec4( instanceEnd * lift, 1.0 );');
+      return m;
+    };
+    const borderMat = lineBatchMat(lineMat); let glowMat = null;
+    // regions: 48 points spread evenly over the globe, every country belongs to the nearest one
+    const seeds = Array.from({ length: REGIONS }, (_, i) => { const y = 1 - 2 * (i + 0.5) / REGIONS, r = Math.sqrt(1 - y * y), a = i * 2.399963; return new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r); });
+    const parts = seeds.map(() => []);
+    // countries with an own colour or height (fun countries) keep drawing themselves
+    list.forEach((e, i) => { e.slot = i; state[i * 4 + 1] = (e.c.color - 1) % PALETTE.length; if (e.c.fun) return; let b = 0; seeds.forEach((q, k) => { if (q.dot(e.dir) > seeds[b].dot(e.dir)) b = k; }); parts[b].push(e); });
+    const join = (es, get) => {
+      let nv = 0, ni = 0; for (const e of es) { nv += get(e).attributes.position.count; ni += get(e).index.count; }
+      const pos = new Float32Array(nv * 3), own = new Float32Array(nv), idx = new Uint32Array(ni); let v = 0, k = 0;
+      for (const e of es) { const g = get(e), n = g.attributes.position.count, src = g.index.array; pos.set(g.attributes.position.array, v * 3); own.fill(e.slot, v, v + n); for (let i = 0; i < src.length; i++) idx[k++] = src[i] + v; v += n; }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('country', new THREE.BufferAttribute(own, 1)); g.setIndex(new THREE.BufferAttribute(idx, 1)); return g;
+    };
+    const regions = parts.filter(p => p.length).map(es => {
+      const top = join(es, e => e.top.geometry), side = join(es, e => e.side.geometry), lineOf = e => e.line.geometry.attributes.instanceStart;
+      let n = 0; for (const e of es) n += lineOf(e).count;
+      const seg = new Float32Array(n * 6), own = new Float32Array(n); let k = 0;
+      for (const e of es) { const c = lineOf(e).count; seg.set(lineOf(e).data.array.subarray(0, c * 6), k * 6); own.fill(e.slot, k, k + c); k += c; }
+      const line = new LineSegmentsGeometry(); line.setPositions(seg); line.setAttribute('country', new THREE.InstancedBufferAttribute(own, 1));
+      side.computeBoundingSphere(); top.computeBoundingSphere();
+      const ball = side.boundingSphere.clone().union(top.boundingSphere), r0 = ball.radius;
+      top.boundingSphere = side.boundingSphere = line.boundingSphere = ball;      // (one ball for all parts: it grows with the highest country)
+      const dir = ball.center.clone().normalize(), p = side.attributes.position.array; let low = 1;
+      for (let i = 0; i < p.length; i += 3) low = Math.min(low, (p[i] * dir.x + p[i + 1] * dir.y + p[i + 2] * dir.z) / Math.hypot(p[i], p[i + 1], p[i + 2]));
+      const g = new THREE.Group(); g.matrixAutoUpdate = false;
+      const border = new LineSegments2(line, borderMat); border.scale.setScalar(0.99885);
+      const land = new THREE.Mesh(top, topMat); land.renderOrder = -0.5;      // the land first: walls and sea behind it need no work any more
+      g.add(new THREE.Mesh(side, sideMat), land, border);
+      for (const m of g.children) fixedLocalMatrix(m);
+      globeRoot.add(g);
+      return { es, g, line, ball, r0, dir, reach: Math.acos(Math.max(-1, low)), high: 1, glow: null };
+    });
+    let on = true;
+    return {
+      /** hands countries over: at rest -> drawn with their region, active -> drawn on their own */
+      sync() {
+        let changed = false;
+        for (const R of regions) {
+          let touched = false;
+          for (const e of R.es) {
+            const rest = on && e.settled === true && !e.gone, h = rest ? e.scale : 0, k = e.slot * 4;
+            if (Math.fround(h) !== state[k]) { state[k] = h; touched = true; }
+            if (e.resting !== rest) { e.resting = rest; e.top.visible = e.side.visible = e.line.visible = !rest; if (e.halo2) e.halo2.visible = !rest && baseGlowMat.opacity > 0; }
+            e.group.visible = !e.gone && (!rest || !!(e.gold && e.gold[0].visible));
+          }
+          if (!touched) continue;
+          changed = true; R.high = 0;
+          for (const e of R.es) R.high = Math.max(R.high, state[e.slot * 4]);
+          R.ball.radius = R.r0 + Math.abs(R.high - 1);
+        }
+        if (changed) stateTex.needsUpdate = true;
+        // regions behind the horizon are left out (only while the globe stands still in the middle)
+        const still = globeRoot.matrix.equals(IDENT), d = camera.position.length(), cap = Math.acos(Math.min(1, OCEAN_R / d));
+        for (const R of regions) R.g.visible = R.high > 0 && !(still && Math.acos(Math.max(-1, Math.min(1, R.dir.dot(camera.position) / d))) > cap + Math.acos(Math.min(1, OCEAN_R / Math.max(1, R.high))) + R.reach + 0.01);
+      },
+      /** the soft glow of all borders (setting): made when it is switched on for the first time */
+      glow(show) {
+        if (show && !glowMat) { glowMat = lineBatchMat(baseGlowMat); for (const R of regions) { const m = R.glow = new LineSegments2(R.line, glowMat); m.scale.setScalar(0.99885); m.renderOrder = 1; fixedLocalMatrix(m); R.g.add(m); } }
+        for (const R of regions) if (R.glow) R.glow.visible = show;
+      },
+      /** for comparisons: false = every country is drawn on its own, as before */
+      use(v) { on = !!v; }
+    };
+  })();
 
   // ---------- camera ----------
   const cam = { T: unit(10, 20), h: OVERVIEW_H, tilt: 0 };
@@ -711,7 +815,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     leaving = -1;
     winToken++;
     for (const o of [trophy, winFlag]) if (o) { front.remove(o.root); o.dispose.forEach(d => d.dispose()); }
-    if (trophy && trophy.hidden) trophy.hidden.visible = true;      // the country is back in its place on the globe
+    if (trophy && trophy.hidden) { trophy.hidden.gone = false; trophy.hidden.group.visible = true; }      // the country is back in its place on the globe
     trophy = winFlag = null; dim.visible = false; rays.visible = false; dimMat.opacity = 0;
   }
   /** detailed shape of a small country (only built when it is needed) */
@@ -763,7 +867,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       inner.matrixAutoUpdate = false;
       inner.matrix.copy(new THREE.Matrix4().makeTranslation(0, 0, -1).multiply(new THREE.Matrix4().makeBasis(east, nrt, cdir).transpose()));
       dispose.push(slab, topMat, sideMat, lineMat2);
-      hidden = e.group; hidden.visible = false;        // the real country leaves the globe: a hole stays behind
+      hidden = e; e.gone = true; e.group.visible = false;        // the real country leaves the globe: a hole stays behind
     }
     const tilt = new THREE.Group(); tilt.add(inner);
     if (!e.city) { const cf = capitalFlag(e.c, size, dispose); if (cf) tilt.add(cf); }
@@ -2557,7 +2661,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   const tiltFor = hh => { const u = Math.max(0, Math.min(1, (hh - 1.2) / 1.4)); return 0.5 - 0.38 * u * u * (3 - 2 * u); };
 
   const api = {
-    renderer, scene, camera, byId,
+    renderer, scene, camera, byId, batchCountries: v => batch.use(v),
     /** 0 = no clouds, 1 = veils, 2 = heap clouds, 3 = storm spirals, 4 = mixed */
     /** kind: 0 none, 1 veils, 2 heaps, 3 storm spirals, 4 mixed; shapes: shape clouds on; amount 0.1..1 (how much sky is covered); n: how many shape clouds (1..12) */
     setClouds(kind, shapes = false, amount = 1, n = 4) { cloudU.kind.value = kind; shapeCloudsOn = !!shapes; cloudMul = Math.max(0.05, Math.min(1.2, amount)); shapeActive = Math.max(0, Math.min(12, Math.round(n))); },
@@ -2582,8 +2686,9 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       baseGlowMat.color.copy(lineMat.color); baseGlowMat.linewidth = w + 2 + glow * 0.12; baseGlowMat.opacity = Math.min(0.9, glow / 100 * 0.9);
       for (const e of byId.values()) {
         if (glow > 0 && !e.halo2 && e.line && e.group) { const h = new LineSegments2(e.line.geometry, baseGlowMat); h.scale.setScalar(0.99885); h.renderOrder = 1; h.frustumCulled = false; e.group.add(h); e.halo2 = h; }
-        if (e.halo2) e.halo2.visible = glow > 0;
+        if (e.halo2) e.halo2.visible = glow > 0 && !e.resting;
       }
+      batch.glow(glow > 0);
     },
     setMeteors(on) { meteorsOn = !!on; },
     /** o: { night, moon, planes, sats, aurora, sparkle, comet } */
@@ -2895,6 +3000,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
           else { const on = Math.sin(u * Math.PI * 6) > 0 ? 1 : 0.12; e.blink.material.opacity = on * (1 - 0.55 * u); e.blink.material.linewidth = 9 + 7 * on; }
         }
       }
+      batch.sync();
       // neon border: the colour runs through the neon colours, the glow breathes
       const hue = (timeU.value * 0.3) % 1;
       lineMatHot.color.setHSL(hue, 1, 0.66); lineMatGlow.color.setHSL(hue, 1, 0.5);

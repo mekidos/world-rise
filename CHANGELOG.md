@@ -1,5 +1,9 @@
 # CHANGELOG – World Rise
 
+## Build 152 (2026-12-22)
+
+- Der Globus läuft deutlich schneller, vor allem in der Weltansicht. Er sieht dabei gleich aus.
+
 ## Build 151 (2026-12-13)
 
 - Lange Ländernamen wie „Democratic Republic of the Congo“ zählen für das richtige Land.

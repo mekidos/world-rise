@@ -1,5 +1,9 @@
 # World Rise – Aktuelle Übergabe
 
+## 22.12.2026 · Claude Code · Build 152 · Länder gruppenweise zeichnen
+
+`dist` = 152, Rückfall `dist-old` = 151, nicht gestartet. `batch` in `src/globe.js`: Ein ruhendes Land (`e.settled`) wird mit seiner Region gezeichnet, `e.resting` zeigt es an; `batch.sync()` läuft in jedem `update`. Wer ein Land dauerhaft anders zeichnen will, muss `e.settled = false` setzen. Vergleich mit der alten Zeichenweise: `WR.globe.batchCountries(false)`. Messwerte im BUILD_LOG. **Offen:** Ansicht und FPS im Stream; Messung auf dem neuen Handy (Galaxy A17) und APK. **Nächste Ideen, noch nicht freigegeben:** Globus-Bilder halb so groß (gemessen 758 → 495 MB Grafikspeicher), einfachere Grenzlinien aus der Ferne, Wolken als fertiges Bild.
+
 ## 13.12.2026 · Claude Code · Build 151 · Behebungen aus dem Prüfauftrag
 
 Build 151 übernommen (`dist` = 151, Rückfall `dist-old` = 150), nicht gestartet. Bericht: `pruefbericht/Pruefbericht_2026-12-13.md` (11 Behebungen, offene Entscheidungen dort). **Offen:** Benutzer hört Follow-Dank, langen Ländernamen und ein Land auf Deutsch; APK erst mit dem nächsten Handy-Bau.
