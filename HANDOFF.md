@@ -1,5 +1,9 @@
 # World Rise – Aktuelle Übergabe
 
+## 23.12.2026 · Claude Code · Build 154 · Sparmodus für schwache Handys, Länder-Fehler aus 152 behoben
+
+`dist` = 154, Rückfall `dist-old` = 152 (**enthält den Fehler „Länder als blaue Fläche nach einem Monster“**), nicht gestartet. APK gleicher Stand auf SM-A176B; altes Handy und Tablet unverändert. Sparmodus: `weak=1`, `WEAK` in `src/globe.js`, Auswahl `#optWeak`, kleine Bilder in `tools/mobile/klein`. Wer `globeRoot` bewegt, braucht nichts zu beachten: `passRootOn()` läuft vor jedem Zeichnen. A17: 38–49 FPS bei Wärmestufe 2, rund 26–36 FPS warm; das Handy drosselt. **Offen:** echte Runde mit TikTok und Ton am A17, FPS am PC mit LIVE Studio. **Ideen, nicht freigegeben:** Text- und HUD-Effekte am Handy sparen, Globus-Bilder am PC halb so groß.
+
 ## 22.12.2026 · Claude Code · Handy-APK Stand Build 152 auf dem Galaxy A17
 
 Installiert auf SM-A176B (`..\worldrise-android\android\app\build\outputs\apk\debug\app-debug.apk`); `WorldRise-debug.apk` ist noch die alte Fassung als Rückfall. Altes Handy und Tablet unverändert. Gruppieren bringt dort nur wenig (17–19 → 19–22 FPS), Bremse ist die Grafikeinheit. Sparstufe 1 (`setLite(1)`) bringt rund 30–36 FPS, Länderwände weglassen rund 22–32. **Nächster Schritt, noch nicht freigegeben:** eigene Sparstufe für schwache Handys, billigere Länderwände, kleinere Globus-Bilder, 5–7-s-Hänger nach dem Start untersuchen.

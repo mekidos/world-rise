@@ -979,6 +979,7 @@ async function start() {
 
   const hudClasses = $('hud').classList;
   let prev = performance.now();
+  const weakCap = new URLSearchParams(location.search).get('weak') === '1' ? 60 : 0;      // saving mode for weak phones: never more than 60 pictures per second (a 90 Hz screen then gets every second one = 45), otherwise the phone gets hot and slows itself down
   let frameErrs = 0, lastDraw = 0, slowMs = 0, fastMs = 0, liteLvl = 0;
   /** adaptive quality (optional), in two steps: the frame rate stays under 40 for 3 seconds -> step 1 (no clouds, no extra ground detail, 80 % resolution); still too slow for another 3 seconds -> step 2 (64 % resolution); over 55 for 10 seconds -> one step back */
   function adaptive(rawMs) {
@@ -997,7 +998,7 @@ async function start() {
       if (!soundOnlyOn) { soundOnlyOn = true; if (!soundOnlyNote) { soundOnlyNote = document.createElement('div'); soundOnlyNote.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;background:#0b1026;color:#9fc0ff;font:700 4vw "Segoe UI",sans-serif;z-index:99999;padding:6vw'; soundOnlyNote.textContent = 'Nur-Ton-Modus: die Grafik ist aus (zum Ausprobieren der Töne). Ausschalten in den Einstellungen, Zahnrad-Reiter.'; document.body.appendChild(soundOnlyNote); } soundOnlyNote.style.display = 'flex'; }
       return;
     } else if (soundOnlyOn) { soundOnlyOn = false; if (soundOnlyNote) soundOnlyNote.style.display = 'none'; prev = performance.now(); lastDraw = 0; }
-    const cap = +opts.x.fpsCap || 0, t = performance.now();
+    const cap = +opts.x.fpsCap || weakCap, t = performance.now();
     if (cap > 0 && t - lastDraw < 1000 / cap - 2) return;      // frame rate limit (phone version: saves power and gives the stream program room)
     fpsTick(t);
     if (lastDraw) adaptive(t - lastDraw); lastDraw = t;
@@ -1531,7 +1532,7 @@ async function loadWheelIcons() {
     try { const u = await window.api.extraGet('w_' + k); if (!u) continue; const im = new Image(); im.src = u; await im.decode(); const c = document.createElement('canvas'), H = 512; c.height = H; c.width = Math.max(64, Math.round(H * im.naturalWidth / Math.max(1, im.naturalHeight))); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); map[k] = c; } catch (e) { /* no picture: the drawn icon stays */ }
   }
   setWheelIcons(map);
-  try { const icons = {}; for (const k of [...MONSTERS, 'hero', 'cat']) icons[k] = drawnIconURL(k); api.ctl({ type: 'wheelIcons', icons }); } catch (e) { /* the preview is only a help */ }
+  try { const icons = {}; for (const k of [...MONSTERS, 'hero', 'cat']) { icons[k] = drawnIconURL(k); await new Promise(r => setTimeout(r, 0)); } api.ctl({ type: 'wheelIcons', icons }); } catch (e) { /* the preview is only a help */ }
   try { if (api.wheelTemplates) { const big = {}; for (const k of [...MONSTERS, 'hero', 'cat']) big[k] = drawnIconURL(k, 512); api.wheelTemplates(big); } } catch (e) { /* only a template for the folder */ }      // the drawn originals as pictures in the folder rad-symbole/_vorlagen, to look at and to use as a template
 }
 function nextShow(now) {

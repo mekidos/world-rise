@@ -3,6 +3,18 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-23 – Claude Code – Builds 153 und 154, Handy-APK Stand 154 (Sparmodus für schwache Handys)
+
+- **Fehler aus Build 152 behoben:** Länder konnten nach einem Monsterauftritt als blaue Fläche unter dem Meer liegen (Grenzen und Namen blieben sichtbar). Ursache: Wackelt der Globus in Schritten, die nicht gezeichnet werden (Vorwärmen der Monster), löscht `lookAt()` der Formwolken die Marke `matrixWorldNeedsUpdate` von `globeRoot`; die ruhenden Ländergruppen behielten die alte Lage. Behoben mit `rootMark`/`passRootOn()` vor jedem Zeichnen. Nachweis am PC: mit Formwolken nach dem Golem 279 von 297 Teilen verschoben (Stand 152), 0 von 298 (neu); am A17 vorher sichtbar, nachher weg. **Der Rückfall `dist-old` (152) enthält den Fehler.**
+- **Sparmodus** (`weak=1` in der Spieladresse, `WEAK` in `src/globe.js`): Globus-Bilder aus `tools/mobile/klein` → `assets/klein`, einfaches Meer, 7.000 statt 26.000 Sterne, keine Schleierwolken, Grenzlinien ohne runde Enden, höchstens 60 Bilder/s. Auswahl `#optWeak` (`weakMode` auto/on/off, auto = höchstens 4 GB laut `navigator.deviceMemory`), nur in der Handy-App.
+- **Für alle Geräte:** Länderwände enden knapp unter dem Meeresspiegel; Meteore, Formwolken, Ringe und Flugzeugstreifen in einem statt zwei Durchgängen; Rad-Symbole ohne Rücklesen aus dem Grafikspeicher und mit Pausen dazwischen.
+- **Hänger nach dem Start:** kam vom Entpacken/Hochladen der großen Globus-Bilder (rund 3,9 s) und von den Rad-Symbolen (rund 2 s), nicht vom Flaggen-Vorladen (frühere Vermutung war falsch). Bilder werden jetzt beim Laden hochgeladen.
+- **Gemessen PC** (Messkopie, ms pro Bild, 152 → neu, vor dem Durchgangs-Umbau): Welt 3,38 → 2,73; Deutschland 4,91 → 3,64; Brasilien 3,71 → 2,87; Luxemburg 3,13 → 2,34; Japan 4,78 → 3,57.
+- **Gemessen A17** (Bots, Ton aus): Runde in der Weltansicht 38–49 FPS bei Wärmestufe 2, längster Hänger 1,2 s. Warm (Stufe 3): 26–36 FPS mit Länderflügen. Gleicher Lauf warm, Weltansicht, je 24 s: Sparmodus aus 22,9, an 30,7 FPS. Start: Hänger höchstens 1,4 s statt 5–7 s. Speicher 814 MB statt 1,1–1,2 GB (Zwischenstand vor der Bildraten-Grenze).
+- **Geprüft:** Bildvergleich in 17 Ansichten gegen 152 (höchstens 0,0095 % der Bildwerte weichen ab), Build 154 versteckt mit Golem, Explosion, Wiederaufbau, Rundenende und neuer Runde, 0 Fehler; Auswahl Aus/Automatisch am Gerät; APK-Prüfsumme auf dem Gerät gleich; app.asar 200 MB.
+- **Nicht geprüft:** echtes TikTok, Ton am Gerät, Betrieb mit TikTok LIVE Studio, sichtbares Windows-Fenster, andere Handys. Altes Handy und Tablet nicht angefasst.
+- **Status:** 153 nicht übernommen (enthielt den Länder-Fehler). 154 übernommen (`dist` = 154, Rückfall `dist-old` = 152), nicht gestartet. APK auf SM-A176B installiert.
+
 ## 2026-12-22 – Claude Code – Handy-APK Stand Build 152, Messung auf dem Galaxy A17
 
 - **Bau:** `npm run sync`, `gradlew assembleDebug` (177 MB). Installiert auf SM-A176B, Prüfsumme auf dem Gerät gleich. Altes Handy und Tablet nicht angefasst. Quellstand = Build 152, keine Spieländerung.

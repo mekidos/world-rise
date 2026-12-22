@@ -109,7 +109,7 @@ function drawIcon(kind, g, S, drawn) {
   g.restore();
 }
 /** the DRAWN icon (not the user's own picture) as a small picture address: for the settings window, so the originals can be seen there */
-export function drawnIconURL(kind, px = 140) { const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'); g.translate(px / 2, px / 2); drawIcon(kind, g, px * 0.96, true); return c.toDataURL('image/png'); }
+export function drawnIconURL(kind, px = 140) { const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d', { willReadFrequently: true }); g.translate(px / 2, px / 2); drawIcon(kind, g, px * 0.96, true); return c.toDataURL('image/png'); }
 function iconCanvas(kind, px = 512) { const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'); g.translate(px / 2, px / 2); drawIcon(kind, g, px * 0.96); return c; }
 
 function drawWheel(kinds, skip = -1) {      // skip = the wedge whose icon is not drawn (it zooms out of the wheel as a loose picture)

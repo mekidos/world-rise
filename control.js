@@ -1370,6 +1370,12 @@ if ($('optQuality') && api.getQuality) {
   api.getQuality().then(q => { const o = [...$('optQuality').options].map(x => +x.value).reduce((a, v) => Math.abs(v - q) < Math.abs(a - q) ? v : a, 1); $('optQuality').value = String(o); });
   $('optQuality').onchange = async () => { await api.saveConfig({ quality: +$('optQuality').value }); api.reloadGame(); };
 }
+// phone / tablet: saving mode for weak devices (the game is reloaded)
+if ($('optWeak') && api.getWeak) {
+  const showWeak = () => api.getWeak().then(w => { $('optWeak').value = w.mode; $('weakNow').textContent = w.on ? 'an' : 'aus'; });
+  showWeak();
+  $('optWeak').onchange = async () => { await api.saveConfig({ weakMode: $('optWeak').value }); await showWeak(); api.reloadGame(); };
+}
 
 // ================= test tab: show chosen overlays =================
 {

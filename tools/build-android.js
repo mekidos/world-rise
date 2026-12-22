@@ -10,6 +10,7 @@ function copyDir(a, b, skip = () => false) {
 }
 fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
 copyDir(path.join(SRC, 'assets'), path.join(OUT, 'assets'), s => /countries\.json$/.test(s));      // (the game uses countries.min.json)
+copyDir(path.join(__dirname, 'mobile', 'klein'), path.join(OUT, 'assets', 'klein'));      // the earth pictures of the saving mode for weak phones
 copyDir(path.join(SRC, 'node_modules', 'flag-icons', 'flags', '4x3'), path.join(OUT, 'node_modules', 'flag-icons', 'flags', '4x3'));
 // the pictures the user changed on the PC (extras folder) go along: built-in ones that were replaced (PNG, WebP, JPG, SVG) and the own pictures
 {

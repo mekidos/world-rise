@@ -1,5 +1,11 @@
 # CHANGELOG – World Rise
 
+## Build 154 (2026-12-23)
+
+- Länder verschwinden nach einem Monster nicht mehr als blaue Fläche im Meer (Fehler aus Build 152).
+- Der Globus läuft noch etwas schneller.
+- Handy: neuer „Sparmodus für schwache Handys“, der sich bei höchstens 4 GB Arbeitsspeicher selbst einschaltet. Der lange Hänger nach dem Start ist deutlich kürzer.
+
 ## Build 152 (2026-12-22)
 
 - Der Globus läuft deutlich schneller, vor allem in der Weltansicht. Er sieht dabei gleich aus.

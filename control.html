@@ -986,6 +986,9 @@
       <div class="mobOnly"><label>Bildqualität (nur Handy und Tablet): niedriger = flüssiger</label>
       <select id="optQuality"><option value="1">Hoch (1080 × 1920)</option><option value="0.8">Gut (864 × 1536)</option><option value="0.6">Mittel (648 × 1152)</option><option value="0.45">Niedrig (486 × 864)</option><option value="0.35">Sehr niedrig</option></select>
       <p class="hint">Eine Änderung lädt das Spiel neu (die Runde beginnt von vorn). Bilder pro Sekunde jetzt: <b id="fpsNow">-</b></p><label style="margin-top:8px">Bildraten-Grenze (spart Strom und gibt dem Handy Luft)</label><select data-xo="fpsCap" style="width:auto"><option value="0">keine Grenze</option><option value="60">60 Bilder pro Sekunde</option><option value="45">45 Bilder pro Sekunde</option><option value="30">30 Bilder pro Sekunde</option></select>
+      <label style="margin-top:8px">Sparmodus für schwache Handys</label>
+      <select id="optWeak"><option value="auto">Automatisch (an bei höchstens 4 GB Arbeitsspeicher)</option><option value="on">Immer an</option><option value="off">Immer aus</option></select>
+      <p class="hint">Zeichnet den Globus einfacher: kleinere Bilder, keine Schleierwolken, ruhigeres Meer, weniger Sterne, höchstens 60 Bilder pro Sekunde (damit das Handy nicht heiß wird). Eine Änderung lädt das Spiel neu. Gerade: <b id="weakNow">-</b></p>
       <p class="hint">Bild verschieben: Finger auf das Spiel legen und halten, dann nach oben oder unten ziehen. Doppeltippen setzt zurück.</p></div>
       <label>Effekt des Textes am oberen Rand</label>
       <select id="optHeader">

@@ -6,7 +6,7 @@
   const role = isTop ? 'hub' : (/control\.html/.test(location.pathname) ? 'control' : 'game');
 
   // PC-only functions (speech server, history files, picture bands, Inworld voice ...): they exist, so the pages run, but do nothing.
-  // Not listed on purpose: functions whose absence the pages check themselves (cloudList, overlayGet, mawGet, coversList, customInfoGet, historyAppend, onOverlayAct ...).
+  // Not listed on purpose: functions whose absence the pages check themselves (cloudList, overlayGet, mawGet, wheelTemplates (nine big pictures, seconds of work), coversList, customInfoGet, historyAppend, onOverlayAct ...).
   function pcOnly() {
     const give = v => () => Promise.resolve(typeof v === 'function' ? v() : v), none = () => {}, o = {};
     const off = { ok: false, msg: 'Nur in der PC-Fassung', error: 'Nur in der PC-Fassung', voices: [] };
@@ -16,7 +16,7 @@
     o.voiceServerState = give({ state: 'off' }); o.voiceTestInfo = give({ files: 0, bytes: 0, variants: 0, chosen: 0 }); o.voicePregen = give({ error: true });
     o.voiceScanSaved = give({ checked: 0, deleted: 0 }); o.voiceSay = give(false); o.voiceBot = give(false); o.voiceAutoStart = give(false); o.voicePickDir = give(null); o.voiceOpenBotFolder = give(false);
     o.voiceIntro = give(() => []); o.picSoundList = give(() => ({})); o.historyList = give(() => []); o.historyGet = give(() => []); o.historyDelete = give(0);
-    for (const n of ['sceneBandGet', 'sceneBandPick', 'sceneBandClear', 'exportTabs', 'musicSetOff', 'musicAddData', 'soundSetData', 'picSoundAdd', 'picSoundAddData', 'picSoundDelay', 'picSoundRemove', 'gpuMem', 'winArrange', 'statsClearTest', 'wheelTemplates']) o[n] = give(null);
+    for (const n of ['sceneBandGet', 'sceneBandPick', 'sceneBandClear', 'exportTabs', 'musicSetOff', 'musicAddData', 'soundSetData', 'picSoundAdd', 'picSoundAddData', 'picSoundDelay', 'picSoundRemove', 'gpuMem', 'winArrange', 'statsClearTest']) o[n] = give(null);
     o.modStatus = give({ hasKey: false, status: 'nokey', used: 0, limit: 0, left: 0, calls: 0 }); o.modSetKey = give(false);
     return o;
   }
@@ -59,7 +59,10 @@
       spies, toGame, toControl, cfg: () => cfg,
       onSpy: fn => spies.push(fn),
       quality: () => { if (cfg.quality) return cfg.quality; const small = Math.min(screen.width, screen.height) < 700; return small ? 0.6 : 0.8; },      // phones start smaller than tablets
-      gameUrl: () => 'game.html?q=' + hub.quality(),
+      // saving mode for weak phones: 'auto' = on when the device has 4 GB of memory or less
+      weakMode: () => cfg.weakMode === 'on' || cfg.weakMode === 'off' ? cfg.weakMode : 'auto',
+      weak: () => hub.weakMode() === 'on' || (hub.weakMode() === 'auto' && (navigator.deviceMemory || 8) <= 4),
+      gameUrl: () => 'game.html?q=' + hub.quality() + (hub.weak() ? '&weak=1' : ''),
       reloadGame: () => { const f = document.getElementById('gameF'); if (f) f.src = hub.gameUrl() + '&t=' + Date.now(); },
       apiFor(r, doc) {      // (hub = this object)
         const no = () => Promise.resolve(null);
@@ -67,7 +70,7 @@
           loadConfig: async () => { force(); return JSON.parse(JSON.stringify(cfg)); },
           saveConfig: async c => { Object.assign(cfg, c); force(); saveCfg(); return cfg; },
           startChat: async () => false, stopChat: async () => false,
-          getQuality: async () => hub.quality(), reloadGame: () => hub.reloadGame(),
+          getQuality: async () => hub.quality(), getWeak: async () => ({ mode: hub.weakMode(), on: hub.weak() }), reloadGame: () => hub.reloadGame(),
           musicList: async () => musicInfo(),
           musicAdd: async () => {
             const files = await pick(doc, 'audio/*', true); cfg.musicFiles = cfg.musicFiles || [];

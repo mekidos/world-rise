@@ -186,6 +186,7 @@ const FRAG_OCEAN = /* glsl */`
     float ring = step(0.55, fract(m.b * 7.0 - time * 0.06));      // comic-style wave rings around the coasts
     c += ring * 0.035 * smoothstep(0.03, 0.2, m.b) * (1.0 - smoothstep(0.5, 0.9, m.g));
     c = mix(c, vec3(0.75, 0.9, 1.0), smoothstep(0.80, 0.97, abs(n.y)) * 0.55);   // pale polar water
+    #ifndef WEAK
     {   // crisp waves at every zoom level: the pattern is drawn by the shader, two neighbouring sizes are blended by the camera distance
       float dist = length(cameraPosition - vWorldPos);
       float lv = log2(6.0 / max(dist, 0.02)), fl = floor(lv), fr = lv - fl;
@@ -200,6 +201,10 @@ const FRAG_OCEAN = /* glsl */`
       float surf = smoothstep(0.02, 0.0, abs(m.g - 0.62 - 0.05 * sin(time * 0.8 + w1 * 12.0)));
       c += surf * 0.10;
     }
+    #else
+    c *= 1.0 + (vnoise(n * 40.0 + time * 0.03) - 0.5) * 0.10;                       // weak phones: one soft pattern and the surf line
+    c += smoothstep(0.02, 0.0, abs(m.g - 0.62 - 0.05 * sin(time * 0.8))) * 0.10;
+    #endif
     if (sparkle > 0.001) {      // sunlight glitters on the waves
       vec3 sp = n * 240.0; float h = hash3(floor(sp));
       float tw = pow(max(0.0, sin(time * (1.5 + h * 3.0) + h * 50.0)), 14.0);
@@ -311,6 +316,8 @@ const retrigger = t => RISE * (1 - Math.sqrt(1 - Math.min(1, pulseEnv(t))));
 export async function createGlobe(canvas, countries, geo, frontCanvas) {
   // picture quality: 1 = full 1080 x 1920 (PC); the phone / tablet version renders smaller (window.WR_Q or ?q=0.6 in the address) and gets faster
   const Q = Math.max(0.3, Math.min(1, +(window.WR_Q || new URLSearchParams(location.search).get('q')) || 1));
+  // weak = 1: saving mode for weak phones (little memory, slow graphics chip): smaller earth pictures, no veil clouds, simple sea, fewer stars, flat border lines
+  const WEAK = new URLSearchParams(location.search).get('weak') === '1', PIC = WEAK ? 'assets/klein/' : 'assets/';
   let selectedScale = 1;
   let bandTop = 0, bandBottom = 0, bandShift = 0, smallRender = false;
   let renderTop = 0, renderHeight = 1;
@@ -330,21 +337,23 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   const lightDir = { value: new THREE.Vector3(0, 0, 1) };
   const politic = { value: 0 }, satU = { value: 1 };
   let liteLevel = 0;      // 0 = normal, 1 = light mode, 2 = lighter still (smaller picture)
-  const timeU = { value: 0 }, liteU = { value: 0 };      // liteU: light mode (adaptive quality)
+  const timeU = { value: 0 }, liteU = { value: WEAK ? 1 : 0 };      // liteU: light mode (adaptive quality; always on in the saving mode for weak phones)
   const nightSun = { value: new THREE.Vector3(1, 0.25, 0).normalize() }, nightAmt = { value: 0 }, sparkleU = { value: 0 };
   const extras = { night: false, moon: false, sats: false, sun: false };
   const aniso = renderer.capabilities.getMaxAnisotropy();
   const [earthTex, coastTex, reliefTex, waterTex, floorTex] = await Promise.all([
-    loadTexture('assets/earth.jpg', { anisotropy: aniso }),
-    loadTexture('assets/coast.png', { anisotropy: 4 }),
-    loadTexture('assets/relief.jpg', { anisotropy: aniso, red: true }),
-    loadTexture('assets/water.png', { anisotropy: aniso, red: true }),
-    loadTexture('assets/seafloor.jpg', { anisotropy: 8, red: true })
+    loadTexture(PIC + 'earth.jpg', { anisotropy: aniso }),
+    loadTexture(PIC + 'coast.png', { anisotropy: 4 }),
+    loadTexture(PIC + 'relief.jpg', { anisotropy: aniso, red: true }),
+    loadTexture(PIC + 'water.png', { anisotropy: aniso, red: true }),
+    loadTexture(PIC + 'seafloor.jpg', { anisotropy: 8, red: true })
   ]);
+  // phones need seconds to hand the big pictures to the graphics chip: that is done now, behind the loading picture, not in the middle of the first round
+  if (Q < 1) for (const t of [earthTex, coastTex, reliefTex, waterTex, floorTex]) { renderer.initTexture(t); await new Promise(r => setTimeout(r, 0)); }
 
   // stars: many small ones, some bright ones with a sparkle, all twinkling
   {
-    const n = 26000, pos = new Float32Array(n * 3), size = new Float32Array(n), phase = new Float32Array(n), col = new Float32Array(n * 3);
+    const n = WEAK ? 7000 : 26000, pos = new Float32Array(n * 3), size = new Float32Array(n), phase = new Float32Array(n), col = new Float32Array(n * 3);
     const tints = [[0.80, 0.87, 1.0], [1.0, 1.0, 1.0], [1.0, 0.93, 0.78], [0.72, 0.82, 1.0], [1.0, 0.82, 0.72]];
     for (let i = 0; i < n; i++) {
       const v = new THREE.Vector3().randomDirection().multiplyScalar(80);
@@ -379,7 +388,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   }
   // a small shooting star now and then, far behind the globe
   const meteorMat = new THREE.ShaderMaterial({
-    uniforms: { power: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { power: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true,      // (one pass: a flat sheet looks the same, and two passes made three.js look up the program again in every picture)
+   
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform float power; varying vec2 vUv;
       void main() {
@@ -412,8 +422,11 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   }
   // ocean
   const globeRoot = new THREE.Group(); globeRoot.matrixAutoUpdate = false; scene.add(globeRoot);      // everything that belongs to the planet itself (it can wobble alone)
+  // A lookAt() of any child clears the 'has moved' flag of the planet, also in steps that are not drawn (warm-up): the resting layers would then keep an old place. This mark shows what was really passed on.
+  const rootMark = new THREE.Object3D(); rootMark.matrixAutoUpdate = false; globeRoot.add(rootMark);
+  const passRootOn = () => { if (!rootMark.matrixWorld.equals(globeRoot.matrix)) globeRoot.matrixWorldNeedsUpdate = true; };
   globeRoot.add(new THREE.Mesh(new THREE.SphereGeometry(OCEAN_R, 128, 96), new THREE.ShaderMaterial({
-    uniforms: { coast: { value: coastTex }, seafloor: { value: floorTex }, time: timeU, lightDir, nightSun, nightAmt, sparkle: sparkleU }, vertexShader: VERT, fragmentShader: FRAG_OCEAN
+    defines: WEAK ? { WEAK: 1 } : {}, uniforms: { coast: { value: coastTex }, seafloor: { value: floorTex }, time: timeU, lightDir, nightSun, nightAmt, sparkle: sparkleU }, vertexShader: VERT, fragmentShader: FRAG_OCEAN
   })));
   // lights of the cities for the night side: one glow per big city, with a sprinkle of smaller lights around it
   const cityTex = (() => {
@@ -636,7 +649,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         if (st.x == 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
         tint = tints[int(st.y + 0.5)]; ${extra.code}
         vDir = normalize(position);
-        vec4 wp = modelMatrix * vec4(position * st.x, 1.0);
+        vec4 wp = modelMatrix * vec4(${extra.pos || 'position * st.x'}, 1.0);
         vWorldPos = wp.xyz;
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`;
@@ -647,7 +660,8 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       fragmentShader: flatten(FRAG_LAND).replace(/flat varying (vec3 special|float specialAmt);/g, (_m, d) => d === 'vec3 special' ? 'const vec3 special = vec3(1.0);' : 'const float specialAmt = 0.0;')
         .replace('uniform float flagAmt;', 'const float flagAmt = 0.0;').replace('uniform float grain;', 'const float grain = 0.0;') });
     const sideMat = new THREE.ShaderMaterial({ uniforms: { stateTex: stateU, tints, politic, lightDir }, side: THREE.BackSide,      // (the outside of a wall; its inside is always covered by the land above it)
-      vertexShader: vert({ decl: 'flat varying float topR;', code: `topR = st.x * ${LAND_R.toFixed(1)};` }), fragmentShader: flatten(FRAG_SIDE) });
+      vertexShader: vert({ decl: 'flat varying float topR;', code: `topR = st.x * ${LAND_R.toFixed(1)};`,
+        pos: 'length(position) < 0.9 ? normalize(position) * 0.99 : position * st.x' }), fragmentShader: flatten(FRAG_SIDE) });
     const lineBatchMat = src => {      // the same line, with the height from the table; width, colour and opacity are shared with the single lines
       const m = new LineMaterial({ transparent: src.transparent, blending: src.blending, depthWrite: src.depthWrite });
       m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -40;
@@ -682,6 +696,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       const dir = ball.center.clone().normalize(), p = side.attributes.position.array; let low = 1;
       for (let i = 0; i < p.length; i += 3) low = Math.min(low, (p[i] * dir.x + p[i + 1] * dir.y + p[i + 2] * dir.z) / Math.hypot(p[i], p[i + 1], p[i + 2]));
       const g = new THREE.Group(); g.matrixAutoUpdate = false;
+      if (WEAK) line.setDrawRange(6, 6);      // only the two triangles of the line itself, without its round ends (a third of the work)
       const border = new LineSegments2(line, borderMat); border.scale.setScalar(0.99885);
       const land = new THREE.Mesh(top, topMat); land.renderOrder = -0.5;      // the land first: walls and sea behind it need no work any more
       g.add(new THREE.Mesh(side, sideMat), land, border);
@@ -1191,7 +1206,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     shapeClouds.length = 0;
     items.forEach((it, i) => {
       it.tex.colorSpace = THREE.NoColorSpace;
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: it.tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, color: 0xf2f7ff }));
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: it.tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, color: 0xf2f7ff }));
       m.renderOrder = 4; m.visible = false; globeRoot.add(m);
       // the places are spread by the golden angle: whatever number of clouds is shown, they stand far apart (all of them drift east at the same speed, so the distances stay)
       shapeClouds.push({ m, name: it.name, asp: it.asp, own: DEFAULT_CLOUDS.indexOf(it.name) < 0, lng: 0, lat: 0, jit: (Math.random() - 0.5) * 14, jlat: (Math.random() - 0.5) * 8, base: 0.34 + Math.random() * 0.08, rot: (Math.random() - 0.5) * 0.7, t: Math.random() * 20 });
@@ -1231,7 +1246,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   moon.visible = false; scene.add(moon);
   // planes and satellites: each one circles the globe on its own tilted orbit
   const orbiters = [];
-  const trailMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  const trailMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'varying vec2 vUv; void main() { gl_FragColor = vec4(1.0, 1.0, 1.0, (1.0 - vUv.x) * (1.0 - abs(vUv.y - 0.5) * 2.0) * 0.75); }' });
   const planeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
@@ -1287,7 +1302,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
   // polar lights: two glowing curtains around the poles
   const auroras = [1, -1].map(sgn => {
     const lat = 69 * DEG, geoA = new THREE.CylinderGeometry(Math.cos(lat - 0.03) * 1.075, Math.cos(lat) * 1.012, 0.1, 120, 1, true);
-    const m = new THREE.Mesh(geoA, new THREE.ShaderMaterial({ uniforms: { time: timeU, flip: { value: sgn } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    const m = new THREE.Mesh(geoA, new THREE.ShaderMaterial({ uniforms: { time: timeU, flip: { value: sgn } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true,
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `uniform float time; uniform float flip; varying vec2 vUv;
         void main() {
@@ -2767,7 +2782,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
     },
     setGolemSquash(value) { const n = Number(value); golemStrength = Number.isFinite(n) ? Math.max(0, Math.min(100, n)) / 100 : 0.5; },
     /** level: 0 / false = normal, 1 / true = light mode (no clouds, no extra ground detail, 80 % resolution), 2 = additionally 64 % resolution */
-    setLite(level) { liteLevel = level === true ? 1 : level === false ? 0 : Math.max(0, Math.min(2, (+level) | 0)); liteU.value = liteLevel > 0 ? 1 : 0; this.setRenderScale(selectedScale * 100); },
+    setLite(level) { liteLevel = level === true ? 1 : level === false ? 0 : Math.max(0, Math.min(2, (+level) | 0)); liteU.value = WEAK || liteLevel > 0 ? 1 : 0; this.setRenderScale(selectedScale * 100); },
     liteLevel: () => liteLevel,
     isLite: () => liteU.value === 1,
     /** loads the flags of all countries in the background (a little at a time, never during a flight), so the first approach to a country does not stutter */
@@ -2777,7 +2792,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
       try {
         for (const m of Object.values(monsters)) show(m.g);
         for (const o of [station, eye, hero, heroTrail, cometHead, cometSparks, teleCol, teleRing, beam, hit, crackShell, iceShell, impact, frag, ...boomSprites]) show(o);
-        renderer.compile(scene, camera); renderer.render(scene, camera);
+        renderer.compile(scene, camera); passRootOn(); renderer.render(scene, camera);
       } catch (e) { /* warming up is only an extra */ }
       hidden.forEach(o => { o.visible = false; });
     },
@@ -3022,7 +3037,7 @@ export async function createGlobe(canvas, countries, geo, frontCanvas) {
         renderer.setScissor(0, bottom, RW, RH - bottom - top);
         renderer.setScissorTest(true);
       }
-      renderer.render(scene, camera);
+      passRootOn(); renderer.render(scene, camera);
       renderer.setScissorTest(false);
       if (trophy) {
         if (smallRender) ovCam.setViewOffset(RW, RH, 0, Math.round(RH * renderTop), RW, Math.round(RH * renderHeight));
