@@ -1,12 +1,12 @@
 # World Rise – Aktuelle Übergabe
 
-## 23.12.2026 · Claude Code · Build 157 · Monster-Geschenk nachholen
+## 23.12.2026 · Claude Code · Build 158 · Monster-Geschenk erst ab halber Spielzeit
 
-`dist` = 157 (übernommen, buildinfo geprüft), Rückfall `dist-old` = 156, nicht gestartet. Vom Benutzer so gewünscht: Kann das Monster eines Geschenks gerade nicht kommen, wird es in der nächsten Runde nach der Hälfte der Spielzeit nachgeholt (`monWaiting`, `monWaitingCheck` in `src/game.js`), höchstens eines pro Runde. Ein Geschenk in einer freien Runde ruft weiter sofort, auch am Anfang. Die Liste liegt nur im Speicher. **Offen:** Ansicht im echten Stream; übrige Entscheidungen im Prüfbericht vom 23.12., Punkte 2 bis 11.
+`dist` = 158 (übernommen, buildinfo geprüft), Rückfall `dist-old` = 157, nicht gestartet. Vom Benutzer so gewünscht: Ein Monster-Geschenk (Corgi → Schlund) wirkt immer erst nach der Hälfte der Spielzeit; geht es in dieser Runde nicht, dann in der nächsten nach der Hälfte, höchstens eines pro Runde (`monWaiting`, `monWaitingCheck`, `monsterGiftCheck` in `src/game.js`). Die Liste liegt nur im Speicher. Das bezahlte Chat-Wort „monster“ und das Glücksrad durch Rosen kommen weiter sofort. **Offen:** Ansicht im echten Stream; **Entscheidung des Benutzers:** Dank-Banner sind unsichtbar, solange ein Flugobjekt zu sehen ist (`#hud.special .bn`), nicht freigegeben; übrige Punkte im Prüfbericht vom 23.12., Punkte 2 bis 11.
 
 ## 23.12.2026 · Claude Code · Build 156 · 15 Behebungen aus dem Prüfauftrag
 
-Ersetzt durch Build 157. Bericht: `pruefbericht/Pruefbericht_2026-12-23.md`. Zu wissen: `document.body.inert` sperrt das Einstellungsfenster, bis `cfgReady` fertig ist; Zahlenfelder werden zentral in der Capture-Phase von `change` begrenzt (`min`/`max` im HTML gelten); `statsOf(null)` meldet eine abgebrochene Runde; `onFail` bei `summonMonster`/`giftEvent` bucht Punkte zurück; für jede neue Dateiübernahme `freeFile`/`refused`/`tooBig` in `main.js` benutzen. **Offen:** Ansicht durch den Benutzer im echten Stream. Geräte bleiben auf 154, bis der Benutzer es sagt.
+Ersetzt durch Build 158. Bericht: `pruefbericht/Pruefbericht_2026-12-23.md`. Zu wissen: `document.body.inert` sperrt das Einstellungsfenster, bis `cfgReady` fertig ist; Zahlenfelder werden zentral in der Capture-Phase von `change` begrenzt (`min`/`max` im HTML gelten); `statsOf(null)` meldet eine abgebrochene Runde; `onFail` bei `summonMonster`/`giftEvent` bucht Punkte zurück; für jede neue Dateiübernahme `freeFile`/`refused`/`tooBig` in `main.js` benutzen. **Offen:** Ansicht durch den Benutzer im echten Stream. Geräte bleiben auf 154, bis der Benutzer es sagt.
 
 ## 23.12.2026 · Claude Code · Build 155 · neues Einstellungsfenster
 

@@ -1,5 +1,11 @@
 # CHANGELOG – World Rise
 
+## Build 158 (2026-12-23)
+
+- Ein Geschenk, das ein Monster ruft (zum Beispiel der Corgi), wirkt jetzt immer erst, wenn die Hälfte der Spielzeit vorbei ist. Kommt es früher, wartet das Monster bis dahin. Der Zuschauer sieht sofort das Banner „… COMES AT HALF TIME“.
+- Kommen mehrere solche Geschenke in der ersten Hälfte, kommt eines in dieser Runde, die anderen in den nächsten Runden.
+- Der Knopf „Test: Geschenk schenken“ hält sich an dieselbe Regel und sagt das auch dazu.
+
 ## Build 157 (2026-12-23)
 
 - Ein Geschenk, das ein Monster ruft (zum Beispiel der Corgi), geht nicht mehr verloren. Kommt es im Ergebnisbild, im Wartemodus, während des Glücksrads oder während eines anderen Monsters, wird das Monster vorgemerkt und kommt in der nächsten Runde, sobald die Hälfte der Spielzeit vorbei ist.

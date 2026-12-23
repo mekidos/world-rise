@@ -3,6 +3,15 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-23 – Claude Code – Build 158 (Monster-Geschenk immer erst ab halber Spielzeit)
+
+- **Status:** übernommen (`dist` = 158, buildinfo geprüft, app.asar 200,8 MB), Rückfall `dist-old` = 157 (buildinfo geprüft), nicht gestartet. Handy-APK nicht gebaut (Geräte bleiben auf 154).
+- **Neu:** `monsterGiftCheck` in `src/game.js` merkt ein Geschenk in der ersten Hälfte einer Runde vor (`monHalf`, `no: -1` = darf noch in dieser Runde kommen), `monWaitingCheck` löst es bei halber Restzeit aus. Banner „COMES AT HALF TIME“ oder „COMES NEXT ROUND“. Texte in Block 220 (`control.html`), Hinweis am Test-Knopf (`control.js`). Gilt für alle drei Geschenk-Zuordnungen. Unverändert sofort: Glücksrad durch Rosen und das mit Punkten bezahlte Chat-Wort „monster“.
+- **Geprüft am gepackten Programm** (unsichtbar, stumm, Runde 24 s): frühes Geschenk wartet und kommt in derselben Runde bei 11,2 bis 12,0 s Rest; zweites frühes Geschenk eine Runde später; „Neue Runde“ vor der Hälfte; Geschenk in der zweiten Hälfte sofort; Ergebnisbild; Test-Knopf; Statistik und Santa-Erstattung unverändert. Keine Skriptfehler. Gepackte Dateien gleich dem Quellstand.
+- **Geprüft am Quellstand:** Runde vor der Hälfte beendet, bezahltes Wort „monster“ sofort, Banner mit langem Namen passt ins Bild (Bildschirmfoto).
+- **Dabei aufgefallen, nicht geändert:** Solange ein Flugobjekt (Mond, UFO, Weihnachtsmann) zu sehen ist, sind alle Banner unsichtbar, auch Dank-Banner (`#hud.special .bn` in `src/round.js`). Sie werden danach nicht nachgeholt.
+- **Nicht geprüft:** echtes TikTok-Geschenk, sichtbares Fenster, Ton, volle 180-s-Runde, Handys und Tablet.
+
 ## 2026-12-23 – Claude Code – Build 157 (Monster-Geschenk in der nächsten Runde nachholen)
 
 - **Status:** übernommen (`dist` = 157, buildinfo geprüft, app.asar 200,8 MB), Rückfall `dist-old` = 156 (buildinfo geprüft), nicht gestartet. Handy-APK nicht gebaut (Geräte bleiben auf 154).

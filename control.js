@@ -1520,7 +1520,7 @@ if ($('optWeak') && api.getWeak) {
     api.ctl({ type: 'monGift', n: 10, user: 'Du', uid: 'test-rose' });
   }; });
   if ($('gmReset')) $('gmReset').onclick = () => api.ctl({ type: 'monReset' });
-  document.querySelectorAll('[data-mgtest]').forEach(b => { b.onclick = () => { const i = b.dataset.mgtest, f = document.querySelector('[data-xo="monGift' + i + 'Name"]'), name = (f && f.value.trim()) || ''; if (!name) { if (state) state.textContent = 'Erst den Namen des Geschenks eintragen.'; return; } api.testGift({ user: 'Du', gift: name, diamonds: 1, count: 1 }); }; });
+  document.querySelectorAll('[data-mgtest]').forEach(b => { b.onclick = () => { const i = b.dataset.mgtest, f = document.querySelector('[data-xo="monGift' + i + 'Name"]'), name = (f && f.value.trim()) || ''; if (!name) { if (state) state.textContent = 'Erst den Namen des Geschenks eintragen.'; return; } api.testGift({ user: 'Du', gift: name, diamonds: 1, count: 1 }); if (state) state.textContent = 'Geschenk „' + name + '“ geschickt. Das Monster kommt erst, wenn die Hälfte der Spielzeit vorbei ist.'; }; });
   setTimeout(() => api.ctl({ type: 'monSyncReq' }), 2500);
 }
 

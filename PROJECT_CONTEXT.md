@@ -14,7 +14,7 @@ Ein einzelner Streamer (Bediener, kein Programmierer, Oberfläche deutsch, Spiel
 - Rangliste „Top Countries“, Duell-Balken (Platz 1 gegen 2, Comeback-Bonus), Combo-Banner, Spitzenführer-Einblendung.
 - Glücksrad (`src/wheel.js`) und Monster-Zerstörungen (`src/globe.js`, `doom()`): Auge/Kraken, Golem, Riesenwurm, Schlund, Frost-Kristall, Meteor, Kampfstation, Superheld, Lucky Cat.
 - Sonderereignisse (Weihnachtsmann, Mutterschiff mit Kühen, Astronaut, Pixel-Aliens, eigene Bilder) `src/hitfx.js`, `SHOWS` in `src/game.js`.
-- MON-Leiste (füllt sich mit Rosen; voll = Glücksrad); bestimmte Geschenke rufen sofort ein Monster (Einstellung `monGift1..3Name/Kind`).
+- MON-Leiste (füllt sich mit Rosen; voll = Glücksrad); bestimmte Geschenke rufen nach der Hälfte der Spielzeit ein Monster (Einstellung `monGift1..3Name/Kind`).
 - Punktekonto je Spieler (`konto/konto.json`): Punkte für Geschenke (Coins), richtige Ländernamen, erstes Nennen pro Runde; Einlösen per Chat-Wort `santa` (100) und `monster` (500); Top 10 auf der Rückseite der großen Rangliste am Rundenende. [gemessen in Testkopie]
 - Sprachausgabe (Experiment): `voice.js` ↔ lokaler VibeVoice-Server; Begrüßung aus Bausteinen (Einleitung + Name + Schlusssatz), Länder-Einleitungen, Störgeräusch-Erkennung, Hörtest, Bot-Namen mit je 3 Varianten. [gemessen mit künstlichem Ersatz-Server; mit echter Stimme **unbekannt**]
 - Bots (20 Namen, `botnames.json`) und Zuschauer-Simulation für Tests.
