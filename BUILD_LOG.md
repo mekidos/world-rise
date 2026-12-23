@@ -3,6 +3,18 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-23 – Claude Code – Build 155 (neues Einstellungsfenster)
+
+- **Status:** übernommen (`dist` = 155, buildinfo geprüft, app.asar 200,7 MB), Rückfall `dist-old` = 154, nicht gestartet. Handy-APK nicht gebaut (Geräte bleiben auf 154).
+- **Neu:** neun Bereiche links statt Tabs, Startleiste, Suche mit festen Nummern, „Anordnen“, Startseite mit Ampel, Favoriten und „Zuletzt geändert“, Gruppe „Alte Stimme“, Erklärungen hinter „?“, Zeichen „Neu“. Dateien: `einstellungen-liste.js` (Bereiche, Blöcke, Nummern, Suchwörter, Icons), `einstellungen-ui.js` (Suche, Startseite, Favoriten, Änderungsliste), `control.html`, `control.js`, `tools/build-android.js`, Texte in `src/game.js` und `voicelib.js`.
+- **Umstellung:** einmalig `layoutThemed3`; die Anordnung davor steht in `tabsLayoutBackup` (Knopf „Vorherige Anordnung“) und dauerhaft in `tabsLayoutVor155`. Einstellungswerte bleiben unverändert.
+- **Behoben:** `export/einstellungen.json` enthielt den Inworld-Schlüssel lesbar. Er wird nicht mehr hineingeschrieben (`snapNow` in `main.js`); die vorhandene Datei wird beim nächsten Programmstart überschrieben.
+- **Entfernt:** zweiter Spielverlauf-Block (`history2`), doppelte Bot-/Pausen-Knöpfe und die alte Suche im Zahnrad-Tab.
+- **Geprüft** (gepacktes Programm, unsichtbar, stumm, getrennte Daten, 59 Einzelprüfungen): Werte nach der Umstellung gleich, alle 59 Blöcke genau einmal vorhanden, Umlegen/Umbenennen/eigener Bereich/Neustart, Standard und vorherige Anordnung, Schalter direkt im Treffer, Enter springt, Favorit, Rundendauer, Lautstärke, Bots, Moderator, Zurücknehmen, Ton/Neue Runde/Pause/Beenden, Sprünge aus dem Spiel, Export ohne Schlüssel. Jede Nummer angesprungen: 524 und 853 sind nur bei passender Auswahl sichtbar (Hinweis erscheint), 904/905 gibt es nur am Handy.
+- **Handy-Ansicht** nur am PC nachgebildet (390 und 844 Punkte breit), nicht auf einem Gerät.
+- **Hinweis:** Ein Test hat mit dem erfundenen Namen „testname“ zweimal echtes TikTok gefragt (kein Live-Raum); für solche Tests `WR_FAKETIKTOK` nehmen.
+- **Nicht geprüft:** sichtbares Fenster, Ziehen mit echter Maus (nur nachgestellte Zieh-Ereignisse), echtes TikTok, echtes Inworld, hörbarer Ton.
+
 ## 2026-12-23 – Claude Code – Builds 153 und 154, Handy-APK Stand 154 (Sparmodus für schwache Handys)
 
 - **Fehler aus Build 152 behoben:** Länder konnten nach einem Monsterauftritt als blaue Fläche unter dem Meer liegen (Grenzen und Namen blieben sichtbar). Ursache: Wackelt der Globus in Schritten, die nicht gezeichnet werden (Vorwärmen der Monster), löscht `lookAt()` der Formwolken die Marke `matrixWorldNeedsUpdate` von `globeRoot`; die ruhenden Ländergruppen behielten die alte Lage. Behoben mit `rootMark`/`passRootOn()` vor jedem Zeichnen. Nachweis am PC: mit Formwolken nach dem Golem 279 von 297 Teilen verschoben (Stand 152), 0 von 298 (neu); am A17 vorher sichtbar, nachher weg. **Der Rückfall `dist-old` (152) enthält den Fehler.**

@@ -1,5 +1,17 @@
 # CHANGELOG – World Rise
 
+## Build 155 (2026-12-23)
+
+- Das Einstellungsfenster ist neu geordnet: neun Bereiche mit Symbolen links statt vieler Tabs. Du siehst immer nur ein Thema, ein Klick auf eine Zeile öffnet sie.
+- Oben stehen immer Neue Runde, Pause, Runde beenden, Bots, Ton, Glücksrad und Monster.
+- Neue Suche ganz oben: Sie versteht Alltagswörter wie „lauter“ oder „ruckelt“ und auch Tippfehler. Viele Einstellungen lassen sich direkt im Treffer ändern.
+- Jede Einstellung hat eine feste Nummer. Tippe zum Beispiel „111“ in die Suche, und du bist bei der Rundendauer.
+- Neue Startseite mit TikTok, Rundendauer, Bots, Lautstärke, Moderator und einer Ampel für die Prüfung vor dem Stream.
+- Favoriten: Ein Klick auf den Stern neben einer Nummer legt die Einstellung auf die Startseite.
+- „Zuletzt geändert“ zeigt deine letzten Änderungen, jede lässt sich zurücknehmen.
+- Blöcke verschiebst du nur noch, wenn „Anordnen“ eingeschaltet ist. Die alten Stimm-Blöcke liegen zusammengeklappt unter „Alte Stimme“.
+- Die Datei zum Weitergeben der Einstellungen enthält deinen Inworld-Schlüssel nicht mehr.
+
 ## Build 154 (2026-12-23)
 
 - Länder verschwinden nach einem Monster nicht mehr als blaue Fläche im Meer (Fehler aus Build 152).

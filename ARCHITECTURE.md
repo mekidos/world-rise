@@ -59,6 +59,8 @@ Stand: Commit `cd18cc1`, 22.11.2026. Sicherheit der Angaben: **[gemessen]**, **[
 | `src/botdata.js` | 20 Bot-Namen aus `botnames.json` + 10 Bot-Profilbilder (SVG), `BOT_NAMES` ist ein veränderbares Array |
 | `src/giftart.js` | Geschenk-Symbole je Name (Preisliste `E`), `isKnownGift`, `giftEmoji`, `giftTier` |
 | `control.js` | Einstellungsfenster: Reiter/Blöcke-Modell (`tabs`, `allCols`, `locate`, `toggleWide`, `moveTop`, `moveBottom`, `placeBlock`, `normalize`, `DEFAULT_TABS`), Felder (`data-xo` → `collect/push`), Schalter (`data-flag`), `sendOpts`, `gameReady` (alles erneut senden), Test- und Editor-Funktionen, Version, `toast`, `busyRun` |
+| `einstellungen-liste.js` | Ordnung des Einstellungsfensters ab Build 155: neun Bereiche, Blöcke, feste Nummern, Suchwörter, Icons (`window.EINST`). Ersetzt `DEFAULT_TABS`. |
+| `einstellungen-ui.js` | Suche, Nummern, Favoriten, Startseite mit Ampel, „Zuletzt geändert“, „?“-Hilfe, Zeichen „Neu“ (arbeitet auf den echten Feldern in `control.html`) |
 | `voicelib.js` | Sprachbausteine (Reiter Einleitung/Name/Schlusssatz/Länder-Einleitung/Zusammensetzen), Schnellstart-Prüfliste, Navigation, Suche |
 | `konto.js` | Live-Liste der Spielerkonten, Testknöpfe |
 | `overlay.html` | Overlay-Leiste (Lampe, Viewer, Round, Playtime, Knöpfe ▶ Simulation Bots Pause Ende); rahmenlos, 720 × 34 (verkleinert 130 × 34), `setAlwaysOnTop('screen-saver')`, `setContentProtection(true)`; Verschieben per Hand (`ov:drag`), Doppelklick = `overlay:set {collapse}`; Knöpfe senden `ov:act` an das Einstellungsfenster, das sie ausführt und den Zustand über `ov:states` zurückmeldet |

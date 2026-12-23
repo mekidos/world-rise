@@ -172,7 +172,7 @@
       say(ch.length ? 'Eingestellt: ' + ch.join(', ') : 'Es war schon alles richtig eingestellt.'); setTimeout(check, 700);
     }, 'padding:4px 12px;background:#1f9d55;color:#fff;font-weight:700'),
     btn('Prüfen', 'Liste neu prüfen', check),
-    btn('Einstellungsdatei öffnen', 'Öffnet den Ordner mit der Datei einstellungen.json: dort stehen alle Einstellungen der Reiter (zum Nachsehen und zum Weitergeben)', () => api.openFolder('export'))
+    btn('Einstellungsdatei öffnen', 'Öffnet den Ordner mit der Datei einstellungen.json: dort stehen alle Einstellungen, ohne den Inworld-Schlüssel (zum Nachsehen und zum Weitergeben)', () => api.openFolder('export'))
   );
   // --- navigation
   const names = [['bausteine', 'Bausteine'], ['server', 'Server'], ['wer', 'Wer wird begrüßt'], ['hoertest', 'Hörtest'], ['bots', 'Bots'], ['aufraeumen', 'Aufräumen']];

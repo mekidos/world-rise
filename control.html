@@ -26,37 +26,60 @@
   .hint { color:var(--muted); font-size:12px; margin:8px 0 0; }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
 
-  /* top strip, tabs and movable blocks */
-  header#top { flex-wrap:wrap; row-gap:6px; } #topL { display:contents; } #topL h1 { margin:0; order:1; } #topBtns { order:2; margin-left:auto; } #ovEmb { order:3; flex:1 1 100%; min-width:0; }
-  #ovEmb { display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap; background:#0b0e1a; border:1px solid #38406a; border-radius:8px; padding:3px 8px; } #ovEmb .it { display:flex; align-items:center; gap:6px; white-space:nowrap; } #ovEmb .lbl { font-size:10px; letter-spacing:.06em; text-transform:uppercase; color:#8f98b8; } #ovEmb .val { font-size:15px; font-weight:800; font-variant-numeric:tabular-nums; }
-  #eLamp { width:13px; height:13px; border-radius:50%; background:#c4283c; box-shadow:0 0 8px #c4283c, inset 0 0 4px #ffffff66; transition:all .3s; flex:none; } #eLamp.on { background:#2fe06a; box-shadow:0 0 10px #2fe06a, inset 0 0 4px #ffffff88; } #eState { font-size:13px; font-weight:700; }
-  #ovEmb .perf { width:120px; overflow:hidden; font-size:11px; color:#bec9e2; } #ovEmb .perf b { color:#fff; font-size:13px; } #ovEmb .acts { display:flex; gap:5px; align-items:center; }
-  #ovEmb .ib { width:24px; height:24px; border-radius:50%; border:1.5px solid #ffffff44; color:#fff; font-size:12px; line-height:1; cursor:pointer; padding:0; margin:0; display:flex; align-items:center; justify-content:center; background:#c2303c; transition:background .15s, box-shadow .15s, transform .1s; } #ovEmb .ib.on { background:#1fbf5b; box-shadow:0 0 7px #1fbf5b99; } #ovEmb .ib.act { background:#c27a1f; } #ovEmb .ib.act2 { background:#2a6fd6; } #ovEmb .ib.wait { background:#6a7088; } #ovEmb .ib.danger { background:#c51e32; border-color:#ff9aa5aa; }
-  #ovEmb .ib[aria-disabled="true"] { opacity:.62; cursor:default; } #ovEmb .ib:not([aria-disabled="true"]):hover { transform:scale(1.12); } #ovEmb #hdrOv { height:26px; padding:2px 10px; margin:0; font-size:12px; white-space:nowrap; } #ovEmb #hdrOv.on { background:var(--ok); color:#04170a; } #eBots { width:44px; border-radius:7px; font-weight:800; border:2px solid white; font-size:10px; }
-  #top { display:flex; align-items:center; gap:12px; }
-  #top h1 { white-space:nowrap; font-size:17px; }
-  #sizeBtn { margin:0; background:#ff8a1a; color:#2a1400; white-space:nowrap; flex:none; } #sizeBtn:hover { filter:brightness(1.15); }
-  #top #pipe { display:flex; gap:8px; flex:1; }
-  #top .stat { display:flex; align-items:baseline; gap:7px; padding:4px 10px; white-space:nowrap; }
-  #top .stat .n { font-size:17px; } #top .stat .t { font-size:11px; }
-  #topStatus { margin:0; }
-  #search { width:100%; }
-  #tabbar .tb.gear { font-size:20px; padding:3px 13px; line-height:1.4; }
-  #tabbar { display:flex; gap:4px; align-items:flex-end; border-bottom:2px solid var(--line); flex-wrap:wrap; }
-  #tabbar .tb { margin:0; padding:8px 16px; border-radius:8px 8px 0 0; background:#262638; color:var(--muted); font-size:13px; display:flex; align-items:center; gap:7px; position:relative; top:2px; border:2px solid transparent; border-bottom:0; }
-  #tabbar .tb.on { background:var(--panel); color:var(--text); border-color:var(--line); border-bottom:2px solid var(--panel); }
-  #tabbar .tb.over { outline:2px dashed var(--ok); } #tabbar .tb.insL, #tabbar .sp.insL { box-shadow:-5px 0 0 var(--ok); } #tabbar .tb.insR { box-shadow:5px 0 0 var(--ok); }
-  #tabbar .sp { min-width:60px; align-self:stretch; } #tabbar .tb > * { pointer-events:none; } #tabbar .tb .x { pointer-events:auto; } #tabbar .tb.found { box-shadow:0 0 0 2px var(--warn) inset; }
-  #tabbar .tb input { width:130px; padding:2px 5px; font-size:13px; }
-  #tabbar .tb .x { font-size:11px; opacity:.7; padding:0 3px; border-radius:4px; } #tabbar .tb .x:hover { background:#5c2323; opacity:1; }
-  #tabbar .tb .cnt { font-size:10px; background:var(--warn); color:#222; border-radius:8px; padding:0 5px; }
-  #tabbar .tb.plus { background:transparent; border:2px dashed var(--line); border-bottom:0; }
-  #tabbar .sp { flex:1; }
-  #tabbar .tb.mini { background:transparent; font-size:12px; }
+  /* head of the window: name + search, start bar, status line */
+  .ic { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  #top { display:flex; flex-direction:column; gap:7px; flex:none; position:relative; z-index:30; }
+  #kopf1 { display:flex; align-items:center; gap:12px; } #kopf1 h1 { font-size:16px; white-space:nowrap; } #kopf1 h1 small { display:block; font-size:10px; font-weight:400; color:var(--muted); line-height:1.1; }
+  #suche { position:relative; flex:1; min-width:0; } #suche > .ic { position:absolute; left:11px; top:9px; color:var(--muted); pointer-events:none; }
+  #search { width:100%; height:36px; padding:0 38px; font-size:14px; border-radius:18px; border:1px solid #474768; background:#0f0f17; color:var(--text); } #search:focus { outline:2px solid #6b8cff; outline-offset:0; border-color:transparent; }
+  #searchX { position:absolute; right:5px; top:5px; width:26px; height:26px; margin:0; padding:0; border-radius:13px; background:none; color:var(--muted); display:none; } #suche.voll #searchX { display:block; } #searchX:hover { background:#2c2c40; color:#fff; }
+  #suchErg { display:none; position:absolute; top:42px; left:0; right:0; max-height:min(470px, calc(100vh - 130px)); overflow:auto; background:#20202e; border:1px solid #4a4a6c; border-radius:10px; box-shadow:0 14px 40px #000a; padding:5px; z-index:50; } #suche.auf #suchErg { display:block; }
+  .treffer { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; gap:4px 10px; align-items:center; padding:7px 9px; border-radius:8px; } .treffer:hover, .treffer.wahl { background:#30304a; } .treffer .tn { font-weight:600; font-size:13.5px; } .treffer .to { font-size:11.5px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .treffer .hin { margin:0; padding:5px 11px; background:#3a3a58; font-size:12px; white-space:nowrap; }
+  .treffer .tn, .treffer .tt { cursor:pointer; min-width:0; } #suchErg .leer { padding:12px; color:var(--muted); line-height:1.5; }
+  .kb { margin:0; height:32px; padding:0 10px; display:inline-flex; align-items:center; gap:7px; border-radius:8px; background:#2b2b40; color:var(--text); font-size:13px; font-weight:600; white-space:nowrap; border:1px solid #3d3d58; } .kb .ic { width:16px; height:16px; } .kb:hover { background:#37375a; filter:none; }
+  .kb.go { background:#1c7d46; border-color:#249b58; color:#fff; } .kb.go:hover { background:#22935a; } .kb.rot { color:#ffb0b6; } .kb.rot:hover { background:#5a2430; } .kb.on { background:#205c3b; border-color:#2f9a5f; color:#fff; } #hdrPause.on { background:#8a6410; border-color:#c99a26; color:#fff; }
+  .kb.led::after { content:""; width:9px; height:9px; border-radius:50%; background:#6d6d88; margin-left:2px; } .kb.led.on { background:#2b2b40; border-color:#3d3d58; } .kb.led.on::after { background:var(--ok); box-shadow:0 0 7px var(--ok); } .kb.led.off::after { background:#e0505f; } .kb.led.act::after { background:var(--warn); }
+  .kb[aria-disabled="true"] { opacity:.45; cursor:default; } #hdrArr { height:36px; border-radius:18px; } #hdrArr.on { background:var(--warn); border-color:var(--warn); color:#2a2000; }
+  #kopf2 { display:flex; flex-wrap:wrap; align-items:center; gap:6px; } #kopf2 .trenn { width:1px; height:22px; background:var(--line); margin:0 2px; }
+  #mehrWrap { position:relative; } #mehrMenu { display:none; position:absolute; right:0; top:36px; background:#20202e; border:1px solid #4a4a6c; border-radius:10px; padding:7px; box-shadow:0 14px 40px #000a; flex-direction:column; gap:6px; z-index:45; } #mehrWrap.auf #mehrMenu { display:flex; } #mehrMenu .kb { justify-content:flex-start; } #mehrMenu .led::after { margin-left:auto; }
+  #ovEmb { display:flex; flex-wrap:wrap; align-items:center; gap:3px 14px; font-size:12px; color:var(--muted); min-height:18px; } #ovEmb .it { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; } #ovEmb b { color:var(--text); font-variant-numeric:tabular-nums; } #topStatus, #warmLine { color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #eLamp { width:10px; height:10px; border-radius:50%; background:#c4283c; flex:none; } #eLamp.on { background:#2fe06a; box-shadow:0 0 8px #2fe06a; }
+  /* the areas on the left */
+  #mitte { flex:1; min-height:0; display:flex; gap:12px; }
+  #tabbar { flex:none; width:192px; overflow:auto; display:flex; flex-direction:column; gap:3px; padding-right:2px; }
+  #tabbar .tb { margin:0; width:100%; min-height:40px; padding:6px 10px; border-radius:8px; background:none; color:#c3c3d8; font-size:13px; font-weight:600; display:flex; align-items:center; gap:10px; text-align:left; border:0; line-height:1.2; } #tabbar .tb .ic { width:20px; height:20px; color:var(--f, #9a9ab5); } #tabbar .tb .nm { flex:1; min-width:0; } #tabbar .tb .zi { font-size:11px; color:#6f6f8c; font-weight:400; }
+  #tabbar .tb:hover { background:#232334; filter:none; } #tabbar .tb.on { background:#30304a; color:#fff; box-shadow:inset 3px 0 0 var(--f, #6b8cff); }
+  #tabbar .tb > * { pointer-events:none; } #tabbar .tb .x { pointer-events:auto; font-size:11px; opacity:.7; padding:3px 6px; border-radius:4px; } #tabbar .tb .x:hover { background:#5c2323; opacity:1; }
+  #tabbar .tb.over { outline:2px dashed var(--ok); outline-offset:-2px; } #tabbar .tb.insL, #tabbar .sp.insL { box-shadow:0 -4px 0 var(--ok); } #tabbar .tb.insR { box-shadow:0 4px 0 var(--ok); }
+  #tabbar .tb input { width:100%; padding:3px 5px; font-size:13px; pointer-events:auto; } #tabbar .tb.plus { border:2px dashed #55557a; color:var(--muted); justify-content:center; } #tabbar .sp { flex:1; min-height:30px; }
+  .neu { font-size:10px; font-weight:700; background:#2f6fe0; color:#fff; border-radius:8px; padding:1px 7px; letter-spacing:.02em; flex:none; }
+  .nr { display:inline-flex; align-items:center; gap:3px; margin:0 0 0 7px; padding:0 4px; height:18px; border:0; border-radius:5px; background:none; color:#8181a0; font:400 11px/18px "Segoe UI",sans-serif; font-variant-numeric:tabular-nums; cursor:pointer; vertical-align:baseline; white-space:nowrap; min-height:0; flex:none; } .nr::before { content:"\2606"; font-size:12px; opacity:.6; } .nr:hover { background:#34344e; color:#fff; } .nr:hover::before { opacity:1; } .nr.fav { color:var(--warn); } .nr.fav::before { content:"\2605"; opacity:1; }
+  .fz1 { margin:0 0 0 6px; padding:0; width:18px; height:18px; min-height:0; border-radius:9px; background:#34344e; color:#c9c9e2; font:700 11px/18px "Segoe UI",sans-serif; text-align:center; flex:none; vertical-align:baseline; display:inline-block; } .fz1:hover, .fz1.auf { background:#6b8cff; color:#fff; } .hilfe { display:none; } .hilfe.auf { display:block; background:#232338; border-left:3px solid #6b8cff; border-radius:0 6px 6px 0; padding:8px 11px; margin:6px 0; color:#cfcfe2; }
+  /* one area */
+  :root { color-scheme:dark; } .kopfB .bt { display:none; margin:0; padding:0 8px; background:none; border:1px solid #55557a; color:#c9c9e2; border-radius:6px; font-size:13px; line-height:22px; align-self:center; } body.arr .kopfB .bt { display:inline-block; } .hmehr { margin:4px 0; padding:3px 10px; background:#2c2c42; color:#b9c6ff; font-size:12px; font-weight:600; } .block-rename { min-width:80px; max-width:260px; padding:4px 6px; }
+  .bb .sw em { opacity:1; color:var(--text); } @media (max-width: 1060px) { #schnell > .skarte:last-child:nth-child(odd) { grid-column:1 / -1; } } @media (min-width: 1061px) { #schnell { grid-template-columns:repeat(6, minmax(0,1fr)) !important; } #schnell > .skarte { grid-column:span 2; } #schnell > .skarte:nth-child(4):nth-last-child(2), #schnell > .skarte:nth-child(5):last-child { grid-column:span 3; } }
+  .blk, .col, .pane { min-width:0; } body.arr .bh { flex-wrap:wrap; row-gap:4px; } body.arr .bh .tx { min-width:150px; }
+  .regler.zwei { grid-template-columns:78px minmax(0,1fr); } .regler .akt { display:flex; } .regler select { width:100%; margin:0; } #schnell .row button.sec { padding:6px 10px; } #schnell button.an { background:#1f8f4a; }
+  .kopfB { display:flex; align-items:baseline; gap:10px; padding:2px 2px 0; } .kopfB h2 { font-size:17px; text-transform:none; letter-spacing:0; color:var(--text); } .kopfB span { color:var(--muted); font-size:12px; }
+  #arrBar { display:none; background:#3a3110; border:1px solid #7a6516; border-radius:8px; padding:9px 12px; gap:8px; align-items:center; flex-wrap:wrap; font-size:13px; } #arrBar button { margin:0; } #arrBar span { flex:1 1 260px; } body.arr #arrBar { display:flex; }
+  details.altgrp { border:1px solid var(--line); border-radius:10px; background:#181822; } details.altgrp > summary { cursor:pointer; padding:11px 13px; font-weight:600; color:#b9b9d0; list-style:none; display:flex; align-items:center; gap:10px; } details.altgrp > summary::-webkit-details-marker { display:none; } details.altgrp > summary .pf { margin-left:auto; transition:transform .15s; } details.altgrp[open] > summary .pf { transform:rotate(180deg); } details.altgrp > .band { padding:0 10px 10px; }
+  /* start page */
+  #startSeite { display:flex; flex-direction:column; gap:12px; } .skarte { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:11px 13px; min-width:0; } .skarte > h3 { margin:0 0 8px; font-size:14px; display:flex; align-items:center; gap:8px; } .skarte > h3 .ic { color:#8fa8ff; } .skarte > h3 .re { margin-left:auto; }
+  #seiteAmpel { display:flex; flex-wrap:wrap; gap:8px; } .amp { flex:1 1 108px; margin:0; text-align:left; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px 11px; display:grid; grid-template-columns:12px 1fr; gap:0 8px; align-items:center; color:var(--text); font-weight:400; } .amp i { width:11px; height:11px; border-radius:50%; background:#6d6d88; } .amp b { font-size:13px; } .amp span { grid-column:2; font-size:11.5px; color:var(--muted); } .amp.gut i { background:var(--ok); box-shadow:0 0 7px #35d07f88; } .amp.gelb i { background:var(--warn); } .amp.rot { border-color:#8c3441; } .amp.rot i { background:#ff5a6a; box-shadow:0 0 7px #ff5a6a88; } .amp:hover { background:#28283a; filter:none; }
+  #schnell { display:grid; grid-template-columns:repeat(auto-fit, minmax(255px, 1fr)); gap:12px; } #schnell .row { margin:4px 0; } #schnell label { margin:6px 0 2px; } .regler { display:grid; grid-template-columns:78px minmax(0,1fr) 44px; gap:8px; align-items:center; margin:7px 0; font-size:13px; } .regler input { width:100%; margin:0; } .regler output { text-align:right; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .wahl3 { display:flex; border:1px solid #3d3d58; border-radius:8px; overflow:hidden; } .wahl3 button { flex:1; margin:0; border-radius:0; background:#262638; font-weight:600; color:#b9b9d0; padding:8px 6px; } .wahl3 button.on { background:#1f8f4a; color:#fff; } .wahl3 button.on[data-m="off"] { background:#5b5b78; }
+  .zeile { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:10px; align-items:center; padding:7px 0; border-top:1px solid #2a2a3c; } .zeile:first-of-type { border-top:0; } .zeile .wo { font-size:11.5px; color:var(--muted); } .zeile .nm { cursor:pointer; } .zeile .nm:hover { text-decoration:underline; } .zeile button.kl { margin:0; padding:4px 10px; background:#3a3a58; font-size:12px; } .zeile .akt { display:flex; align-items:center; gap:6px; } .zeile .akt input[type=range] { width:120px; margin:0; } .zeile .akt input[type=number] { width:80px; margin:0; } .zeile .akt select { max-width:190px; margin:0; width:auto; } .zeile .akt output { min-width:42px; text-align:right; font-size:12px; color:var(--muted); }
+  .treffer .akt { display:flex; align-items:center; } .treffer .akt input[type=range] { width:100px; } .treffer .akt input[type=number] { width:70px; } .treffer .akt select { max-width:140px; width:auto; margin:0; } .treffer .akt output { font-size:11px; color:var(--muted); min-width:36px; text-align:right; }
+  .mini { position:relative; width:40px; height:22px; flex:none; margin:0; display:inline-block; } .mini input { position:absolute; inset:0; opacity:0; width:100%; height:100%; margin:0; cursor:pointer; } .mini i { position:absolute; inset:0; border-radius:11px; background:#5a5a76; pointer-events:none; transition:background .15s; } .mini i::after { content:""; position:absolute; left:3px; top:3px; width:16px; height:16px; border-radius:50%; background:#fff; transition:transform .15s; } .mini input:checked + i { background:#1fbf5b; } .mini input:checked + i::after { transform:translateX(18px); } .mini input:focus-visible + i { outline:2px solid #6b8cff; }
+  @media (max-width: 720px) {
+    #mitte { flex-direction:column; gap:8px; } #tabbar { width:auto; flex-direction:row; overflow-x:auto; overflow-y:hidden; padding-bottom:3px; } #tabbar .tb { width:auto; flex:none; flex-direction:column; gap:3px; min-width:70px; max-width:96px; font-size:11px; padding:6px 7px; text-align:center; justify-content:flex-start; } #tabbar .tb .zi, #tabbar .sp { display:none; } #tabbar .tb.on { box-shadow:inset 0 -3px 0 var(--f, #6b8cff); } #kopf1 h1 { display:none; } .band.main { flex-direction:column; } .kopfB span { display:none; }
+    #suchErg { right:auto; width:calc(100vw - 22px); } #tabbar { scrollbar-width:thin; } #kopf2 { gap:5px; } #kopf2 .trenn { display:none; }
+    .treffer { grid-template-columns:auto minmax(0,1fr) auto; } .treffer .akt { grid-column:2 / 3; grid-row:2; } .treffer .akt:empty { display:none; } .treffer .akt select { max-width:100%; } .treffer .hin { grid-column:3; grid-row:1; } .zeile { grid-template-columns:minmax(0,1fr) auto; }
+  }
   #panes { flex:1; min-height:0; overflow:auto; }
   .pane { display:none; flex-direction:column; gap:12px; align-items:stretch; padding:4px 2px 14px; min-height:100%; }
   .band { display:flex; flex-direction:row; gap:12px; align-items:stretch; } .band.main { flex:1 1 auto; min-height:0; }
-  .bandfree { flex:0.001 1 0; min-width:0; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:12px; color:transparent; }
+  .bandfree { flex:0.001 1 0; min-width:0; overflow:hidden; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:12px; color:transparent; }
   body.dragBlk .bandfree { min-width:150px; border:2px dashed #38ff5e66; color:#7dff9b; } .bandfree.dropcol { background:#38ff5e14; border-color:#38ff5e; }
   @keyframes flashbox { 0%, 100% { box-shadow:0 0 0 0 #38ff5e00; } 25% { box-shadow:0 0 0 4px #38ff5e, 0 0 26px #38ff5eaa; } 60% { box-shadow:0 0 0 3px #38ff5e88, 0 0 16px #38ff5e66; } } .flash { animation:flashbox 2.4s ease; }
   .backbtn { margin:0 !important; background:#2a4a8a !important; color:#fff; }
@@ -83,9 +106,11 @@
   .blk.grow { height:calc(100vh - 168px); display:flex; flex-direction:column; }
   .blk.grow > .bb { flex:1; min-height:0; display:flex; flex-direction:column; }
   .blk.dragging { opacity:.4; } .blk.dropt { box-shadow:0 -5px 0 var(--ok); } .blk.dropb { box-shadow:0 5px 0 var(--ok); } .blk.dropl { box-shadow:-7px 0 0 var(--ok); } .blk.dropr { box-shadow:7px 0 0 var(--ok); }
-  .blk.dim { opacity:.3; } .blk.hit { outline:2px solid var(--warn); }
-  .bh { display:flex; align-items:center; gap:8px; padding:8px 10px; cursor:grab; user-select:none; border-bottom:1px solid var(--line); }
-  .bh .grip { color:var(--muted); letter-spacing:-2px; } .bh h2 { color:var(--text); flex:1; }
+  .bh { display:flex; align-items:center; gap:9px; padding:10px 12px; min-height:48px; cursor:pointer; user-select:none; border-radius:8px; } .bh:hover { background:#262638; } .blk:not(.collapsed) > .bh { border-bottom:1px solid var(--line); border-radius:8px 8px 0 0; }
+  .bh .grip { display:none; color:var(--warn); letter-spacing:-2px; cursor:grab; font-size:16px; } .bh .tx { flex:1; min-width:0; } .bh h2 { color:var(--text); font-size:14px; text-transform:none; letter-spacing:0; font-weight:600; line-height:1.3; } .bh .was { font-size:12px; color:var(--muted); line-height:1.3; } .blk:not(.collapsed) > .bh .was { display:none; }
+  .bh .fold { order:9; margin:0; padding:0; width:26px; height:26px; min-height:0; background:none; color:var(--muted); font-size:15px; transition:transform .15s; } .blk.collapsed .bh .fold { transform:rotate(-90deg); } .bh .wohin { width:auto; max-width:130px; margin:0; font-size:12px; padding:3px; display:none; }
+  .bh .bt, .bh .fz, .rz { display:none; } body.arr .bh .bt, body.arr .bh .grip { display:inline-block; } body.arr .bh .fz, body.arr .bh .wohin { display:inline-block; } body.arr .rz { display:block; } body.arr .bh { cursor:grab; background:#2a2718; flex-wrap:wrap; } body.arr .bh .was, body.arr .bh .nr { display:none; } body.arr .bh .tx { flex:1 1 130px; }
+  .bb { font-size:13px; } .bb .dd .ddBtn { display:none; } .bb .dd { margin-top:0; } .bb .dd .ddList { display:block; border:0; padding:0; }
   .bb { padding:4px 12px 12px; }
   .subin { margin-top:2px; }
   /* old foldable panels (not used any more) */
@@ -111,10 +136,8 @@
   .hrt { width:30px; height:30px; padding:0; margin:0 0 0 4px; font-size:18px; line-height:1; color:#ff4d6a; background:none; border:1px solid #3a3f5c; border-radius:8px; cursor:pointer; vertical-align:middle; } .hrt.off { color:#8a8fa8; }
   .vrow { display:flex; align-items:center; gap:10px; } .vrow input { flex:1; } .spk { width:44px; height:34px; padding:0; margin:0; font-size:20px; line-height:1; flex:none; } .spk.off { background:#c4283c; color:#fff; }
   .blk.collapsed { height:auto !important; min-height:0 !important; } .blk.collapsed .bb { display:none; } details.sg { margin:6px 0; } details.sg > summary { cursor:pointer; font-weight:700; padding:4px 0; color:var(--muted); } .bh .fold { margin:0 0 0 auto; padding:0 8px; background:none; border:0; color:var(--muted); font-size:16px; cursor:pointer; } .blk.collapsed .bh .fold { transform:rotate(-90deg); }
-  #top { display:flex; align-items:center; gap:14px; } #topBtns { display:flex; gap:6px; } #topBtns button { margin:0; padding:4px 12px; } #topBtns button.on { background:var(--ok); color:#04170a; } #topBtns button.off { background:#c2303c; color:#fff; }
   .mtr { display:flex; align-items:center; gap:5px; flex-wrap:wrap; padding:4px 6px; margin-top:4px; border:1px solid var(--line); border-radius:6px; background:#1a1a26; } .mtr.now { border-color:#35d07f; } .mtr .nm { flex:1 1 140px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; } .mtr button { margin:0; } .mtg { padding:2px 8px; font-size:11px; border-radius:10px; border:1px solid #0006; color:#fff; cursor:pointer; background:#a52a3a; } .mtg.on { background:#1f9d55; } .mtr .pl, .mtr .dl { padding:2px 8px; font-size:12px; }
-  #topBtns button { box-sizing:border-box; height:32px; white-space:nowrap; } .blk.musicDrop, .musicDrop { outline:2px dashed #4da3ff; outline-offset:-3px; background:#4da3ff14; } #demoQuiet.on { background:#c4283c; color:#fff; } .choice { display:flex; gap:6px; margin:4px 0 10px; } .choice.wrap { flex-wrap:wrap; } .choice button { padding:7px 12px; font-size:14px; } .choice button.on { background:#1f8f4a; color:#fff; box-shadow:0 0 0 2px #7dffb0aa; } .eh { display:block; margin:10px 0 2px; } #endBox.off { opacity:.45; } .tbl { width:100%; border-collapse:collapse; font-size:12px; margin-top:6px; } .tbl td, .tbl th { border-bottom:1px solid #334; padding:3px 5px; text-align:left; } #hdrOv { width:46px; padding:4px 0; font-size:17px; line-height:1; } #hdrOv.on { background:#1f8f4a; color:#fff; } #hdrMute { width:46px; padding:4px 0; font-size:17px; line-height:1; } #hdrPause { width:112px; } #hdrMove { width:132px; } #hdrWarm { width:64px; } #hdrAuto { width:72px; }
-  .blk.collapsed { outline:2px solid #38ff5e; outline-offset:-2px; }
+  .blk.musicDrop, .musicDrop { outline:2px dashed #4da3ff; outline-offset:-3px; background:#4da3ff14; } #demoQuiet.on { background:#c4283c; color:#fff; } .choice { display:flex; gap:6px; margin:4px 0 10px; } .choice.wrap { flex-wrap:wrap; } .choice button { padding:7px 12px; font-size:14px; } .choice button.on { background:#1f8f4a; color:#fff; box-shadow:0 0 0 2px #7dffb0aa; } .eh { display:block; margin:10px 0 2px; } #endBox.off { opacity:.45; } .tbl { width:100%; border-collapse:collapse; font-size:12px; margin-top:6px; } .tbl td, .tbl th { border-bottom:1px solid #334; padding:3px 5px; text-align:left; }
   .pic.drop { outline:3px dashed #38ff5e; background:#143a22; }
   .pic.found { outline:3px solid #38ff5e; box-shadow:0 0 14px #38ff5e88; }
   .pic input[type=range] { width:90%; margin:4px 0 0; }
@@ -214,24 +237,48 @@
   .hsdetail .hschat { max-height:260px; overflow:auto; font-size:12px; } .hsdetail .hschat div { padding:1px 0; border-bottom:1px solid #ffffff0d; } .hsdetail .hschat i { opacity:.6; font-style:normal; margin-right:6px; } .hsdetail .hschat em { opacity:.65; margin-left:6px; font-size:11px; }
   .hsdetail input, .hsdetail select { font-size:12px; margin:3px 4px 3px 0; }
 
-#volumeQuickWrap{position:relative;display:inline-block} #volumeQuick{display:none;position:absolute;top:100%;left:0;width:220px;padding:12px;background:#20273b;border:1px solid #53607b;border-radius:8px;box-shadow:0 8px 24px #0009;z-index:10000} #volumeQuickWrap:hover #volumeQuick,#volumeQuickWrap:focus-within #volumeQuick{display:block} #volumeQuick label{display:block;margin:3px 0 10px;font-size:13px} #volumeQuick input{display:block;width:100%;margin-top:5px} #volumeQuick output{float:right}
+#volumeQuickWrap{position:relative;display:inline-block} #volumeQuick{display:none;position:absolute;top:100%;left:-60px;width:220px;padding:12px;background:#20273b;border:1px solid #53607b;border-radius:8px;box-shadow:0 8px 24px #0009;z-index:10000} #volumeQuickWrap:hover #volumeQuick,#volumeQuickWrap:focus-within #volumeQuick{display:block} #volumeQuick label{display:block;margin:3px 0 10px;font-size:13px} #volumeQuick input{display:block;width:100%;margin-top:5px} #volumeQuick output{float:right}
 </style>
 </head>
 <body>
 <div id="app">
-  <header id="top"><div id="topL"><h1>World Rise Einstellungen <small id="verTag" style="font-size:12px;font-weight:600;color:var(--muted);margin-left:8px"></small></h1><div id="ovEmb" title="Dieselbe Leiste wie das Overlay-Fenster, immer sichtbar"><div class="oe it"><div id="eLamp"></div><span id="eState">Kein Spiel</span></div><div class="oe it"><span class="lbl">Viewer</span><span class="val" id="eViewers">-</span></div><div class="oe it"><span class="lbl">Round</span><span class="val" id="eRound">00:00</span></div><div class="oe it"><span class="lbl">Playtime</span><span class="val" id="eUp">0:00:00</span></div><div class="oe it perf" title="Bilder pro Sekunde und aktuelle Tätigkeit"><b id="eFps">-- FPS</b><span id="eActivity"> · wartet</span></div><div class="oe acts"><button class="ib" id="eServer" title="Sprachserver starten oder stoppen">🎙</button><button class="ib" id="eSound" title="Ton an/aus; darüberfahren für Lautstärke">🔊</button><button class="ib act2" id="eStart" title="Spiel starten: beginnt eine neue Runde. Im Wartemodus startet das Spiel damit">⏭</button><button class="ib" id="eBots" title="Bot-Spieler: grün = an, rot = aus (Klick wechselt)">&#129302;</button><button class="ib" id="ePause" title="Pause und Weiter">&#10074;&#10074;</button><button class="ib act" id="eWheel" aria-disabled="true" title="Glücksrad: Ein zufällig ausgewähltes Monster zerstört den Globus">&#127905;</button><button class="ib act" id="eMonster" aria-disabled="true" title="Monster oder Ereignis auswählen">👾</button><button class="ib danger" id="eEnd" title="Runde jetzt beenden">&#9209;</button></div><button class="sec" id="hdrOv" title="Overlay als eigenes Fenster herausziehen (an/aus): ein kleines Fenster mit Lampe (Spiel läuft), Zuschauerzahl und Laufzeit">&#128202; Herausziehen</button></div></div><span id="topBtns"><span id="volumeQuickWrap"><button class="sec" id="hdrMute" title="Musik und Effekte mit einem Klick auf 0 % stellen">&#128266;</button><div id="volumeQuick" role="group" aria-label="Lautstärke schnell einstellen"><label>Musik <output id="quickMusicPct"></output><input id="quickMusic" type="range" min="0" max="1" step="0.01"></label><label>Effekte <output id="quickSfxPct"></output><input id="quickSfx" type="range" min="0" max="1" step="0.01"></label><label>Moderator <output id="quickModPct"></output><input id="quickMod" type="range" min="0" max="100" step="1"></label><label><input id="quickModMute" type="checkbox"> Moderator stumm</label></div></span><button class="sec" id="hdrPause" title="Pause: das Spiel hält an und alle sichtbaren Teile lassen sich verschieben. Play: es läuft an derselben Stelle weiter.">&#10074;&#10074; Pause</button><button class="sec" id="hdrMove" title="Teile im laufenden Spiel verschieben und vergrößern (im Spielfenster geht auch Strg + Klick)">&#10021; Verschieben</button><button class="sec off" id="hdrWarm" title="Run optimization before going live. The game restarts after the warm-up.">OPT</button><button class="sec off" id="hdrAuto" title="Toggle automatic optimization on startup.">Start</button></span><span id="warmLine" class="hint" style="margin:0 0 0 12px;white-space:nowrap"></span></header>
-  <div id="gearSrc" style="display:none"><input type="text" id="search" placeholder="Einstellung suchen..."><div id="topStatus" class="status">-</div></div>
-  <nav id="tabbar"></nav>
+  <header id="top">
+    <div id="kopf1">
+      <h1>World Rise <small id="verTag"></small></h1>
+      <div id="suche"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="text" id="search" autocomplete="off" spellcheck="false" placeholder="Suchen: Wort oder Nummer, zum Beispiel „lauter“ oder 111" aria-label="Einstellung suchen"><button type="button" id="searchX" title="Suche leeren">&#10005;</button><div id="suchErg" role="listbox"></div></div>
+      <button type="button" class="sec kb" id="hdrArr" title="Blöcke verschieben, umbenennen, in der Größe ändern oder in einen anderen Bereich legen">Anordnen</button>
+    </div>
+    <div id="kopf2">
+      <button type="button" class="kb go" id="eStart" title="Beginnt eine neue Runde. Im Wartemodus startet damit das Spiel">Neue Runde</button>
+      <button type="button" class="kb" id="hdrPause" title="Hält das Spiel an; dabei lassen sich alle sichtbaren Teile im Spielfenster verschieben. Noch einmal: es läuft weiter">Pause</button>
+      <button type="button" class="kb rot" id="eEnd" title="Beendet die laufende Runde und zeigt das Endbild">Runde beenden</button>
+      <button type="button" class="kb led" id="eBots" title="Bot-Spieler an oder aus">Bots</button>
+      <span id="volumeQuickWrap"><button type="button" class="kb led" id="hdrMute" title="Musik und Effekte an oder aus; darüberfahren: Lautstärke">Ton</button><div id="volumeQuick" role="group" aria-label="Lautstärke schnell einstellen"><label>Musik <output id="quickMusicPct"></output><input id="quickMusic" type="range" min="0" max="1" step="0.01"></label><label>Effekte <output id="quickSfxPct"></output><input id="quickSfx" type="range" min="0" max="1" step="0.01"></label><label>Moderator <output id="quickModPct"></output><input id="quickMod" type="range" min="0" max="100" step="1"></label><label><input id="quickModMute" type="checkbox"> Moderator stumm</label></div></span>
+      <span class="trenn"></span>
+      <button type="button" class="kb" id="eWheel" aria-disabled="true" title="Glücksrad: ein zufälliges Monster zerstört den Globus">Glücksrad</button>
+      <button type="button" class="kb" id="eMonster" aria-disabled="true" title="Monster oder Ereignis auswählen">Monster</button>
+      <span id="mehrWrap"><button type="button" class="kb" id="mehrBtn" title="Weitere Schalter">Mehr</button><div id="mehrMenu">
+        <button type="button" class="kb" id="hdrMove" title="Teile im laufenden Spiel verschieben und vergrößern (im Spielfenster geht auch Strg + Klick)">Teile im Spiel verschieben</button>
+        <button type="button" class="kb led pcOnly" id="hdrOv" title="Kleines Zusatzfenster mit Lampe, Zuschauerzahl und Laufzeit">Overlay-Fenster</button>
+        <button type="button" class="kb led pcOnly" id="eServer" title="Sprachserver der alten Stimme starten oder stoppen">Sprachserver</button>
+        <button type="button" class="kb" id="hdrWarm" title="Lädt alle Monster und Effekte einmal vor, damit das Spiel später nicht hängt. Danach beginnt das Spiel neu">Grafik vorbereiten</button>
+      </div></span>
+    </div>
+    <div id="ovEmb"><span class="it"><i id="eLamp"></i><b id="eState">Kein Spiel</b></span><span class="it">Runde <b id="eRound">--:--</b></span><span class="it pcOnly">Zuschauer <b id="eViewers">-</b></span><span class="it">Spielzeit <b id="eUp">0:00:00</b></span><span class="it perf" title="Bilder pro Sekunde und aktuelle Tätigkeit"><b id="eFps">-- FPS</b><span id="eActivity"></span></span><span id="topStatus"></span><span id="warmLine"></span></div>
+  </header>
+  <div id="arrBar"><span>Blöcke am Griff ⠿ ziehen oder mit den Pfeilen und „Verschieben nach …“ umlegen. Ein Doppelklick auf einen Bereich links benennt ihn um. Die Nummern bleiben immer gleich.</span><button type="button" class="sec" id="gearReset">Standard-Ordnung</button><button type="button" class="sec" id="gearRestore">Vorherige Anordnung</button><button type="button" id="arrFertig">Fertig</button></div>
+  <div id="mitte">
+  <nav id="tabbar" aria-label="Bereiche"></nav>
   <main id="panes"></main>
+  </div>
 </div>
 <div id="store" style="display:none">
 <section class="blk " data-blk="overlay" data-title="Meldungs-Overlay (Fenster mit den wichtigsten Meldungen)"><div class="bb">
       <p class="hint">Ein kleines zusätzliches Fenster, das du zum Beispiel in TikTok LIVE Studio einbinden kannst. Es zeigt in einer Reihe: eine <b>Lampe</b> (grün = ein Spiel läuft, rot = kein Spiel), die <b>Zuschauerzahl</b>, wie lange die <b>Runde</b> schon läuft und wie lange das <b>Spiel</b> schon läuft. Mit dem Knopf im Overlay selbst (oder hier) lässt sich die Leiste auch senkrecht anzeigen.</p>
       <label class="sw"><input type="checkbox" id="ovOn"><span class="tr"><i></i></span><b id="ovOnT">AUS</b><em>Overlay-Fenster anzeigen (derselbe Schalter sitzt oben neben dem Lautsprecher)</em></label>
 </div></section>
-<section class="blk " data-blk="gear" data-title="Einstellungen dieses Fensters"><div class="bb"><button id="allBots" type="button" class="sec">Alle Bot-Aktivitäten</button>
-      <label class="sw"><input type="checkbox" data-xo="voiceServerReadyTone" checked><span class="tr"><i></i></span><em>Leiser Signalton, wenn der Sprachserver läuft</em></label>
-      <label class="sw"><input type="checkbox" data-xo="soundOnly"><span class="tr"><i></i></span><em>Nur-Ton-Modus: das Spiel zeichnet den Globus nicht (keine Grafikbelastung, der Lüfter bleibt ruhig). Töne, Sprache und Einstellungen laufen normal weiter. Zum Ausprobieren der Töne; für den echten Betrieb ausschalten.</em></label>
+<section class="blk " data-blk="gear" data-title="Fenster"><div class="bb">
+      <label class="sw"><input type="checkbox" data-xo="einBlk" id="einBlk" checked><span class="tr"><i></i></span><em>Immer nur einen Block offen lassen (öffnest du einen, klappt der andere zu)</em></label>
       <div id="winBox">
       <div class="row"><button class="sec" id="winArrangeBig" style="margin:0">Beide Fenster nebeneinander (so groß wie möglich)</button><button class="sec" id="winArrange" style="margin:0">Beide Fenster nebeneinander (Standardgrößen)</button><button type="button" id="winAutoBig" class="miniSw" title="Beim Programmstart automatisch beide Fenster nebeneinander so groß wie möglich: grün = an, rot = aus (Klick wechselt)">&#9974;</button></div>
       <p class="hint">Beide setzen das Spielfenster nach links oben und das Einstellungsfenster rechts daneben, auf dem Bildschirm, auf dem das Spielfenster gerade steht. „Standardgrößen“ nimmt die gespeicherten Größen (Spiel 360 Pixel breit, Einstellungen 900 × 672), „so groß wie möglich“ nutzt den Bildschirm voll aus: das Spielfenster in voller Höhe, die Einstellungen im Rest der Breite. <b>Das „Standardgrößen“-Anordnen läuft bei jedem Start des Programms automatisch.</b></p>
@@ -247,27 +294,31 @@
       <div class="status" id="gwMsg" style="display:none"></div>
       <p class="hint">Auch hier gilt: Ein Klick setzt das Spielfenster sofort und speichert die Größe als Standardgröße. Das Spielbild ist immer 9:16 und wird nie abgeschnitten, das Fenster passt also nur in einer Größe auf deinen Bildschirm. <b>Ist ein Knopf größer als dein Bildschirm erlaubt, wird auf das Maximum begrenzt und das steht hier unter dem Knopf</b> (bei dir ist die Höhe des Bildschirms der Grund).</p>
       </div>
-      <label style="margin-top:12px">Leistungsmessung (Bilder pro Sekunde)</label>
-      <label class="sw" id="perfSw"><input type="checkbox" id="perfOn"><span class="tr"><i></i></span><b id="perfT">AUS</b><em>Misst, wie flüssig das Spiel läuft und welche Tätigkeit bremst</em></label>
-      <div class="status" id="perfLive">Aus.</div>
-      <div class="row"><button class="sec" id="perfOpen" style="margin:0">Berichte-Ordner öffnen</button></div>
-      <p class="hint">Der Bericht wird alle 5 Sekunden und beim Ausschalten automatisch in eine Textdatei im Ordner „leistung“ neben dem Programm geschrieben. Du musst nichts speichern. Schalte nach dem Testlauf aus und sag mir Bescheid, dann lese ich die Datei.</p>
-      <label style="margin-top:12px">Optimization on startup</label>
-      <label class="sw"><input type="checkbox" data-xo="autoWarm"><span class="tr"><i></i></span><em>Run automatically on startup. Viewers see the title screen while progress appears in Settings.</em></label>
-      <div id="warmBox" class="status" style="display:none"><div style="display:flex;justify-content:space-between"><b>Optimization</b><b id="wbTime">0,0 s</b></div><ul id="wbSteps" style="list-style:none;margin:6px 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:2px 12px"></ul><div id="wbDetail" class="hint" style="margin:2px 0 6px"></div><div style="height:10px;border-radius:6px;background:#1a1f38;overflow:hidden"><i id="wbBar" style="display:block;height:100%;width:0;background:linear-gradient(90deg,#7b2cbf,#4be08a)"></i></div></div>
-      <p class="hint">Previews 12 countries, each monster and the wheel to prepare their graphics.</p>
-      <label style="margin-top:12px">Wie viele Zeichen von Namen angezeigt werden</label>
-      <div class="row"><span>Schild beim Anflug</span><input type="number" data-xo="nameLenPill" min="3" max="30" value="8" style="width:60px"><span>Podest</span><input type="number" data-xo="nameLenPodium" min="3" max="30" value="8" style="width:60px"></div>
-      <div class="row"><span>Danke-Banner</span><input type="number" data-xo="nameLenThanks" min="3" max="30" value="16" style="width:60px"><span>Geschenk-Hinweis</span><input type="number" data-xo="nameLenBonus" min="3" max="30" value="14" style="width:60px"></div>
-      <p class="hint">Längere Namen werden abgeschnitten, damit die Grafik nicht bricht.</p>
+</div></section>
+<section class="blk " data-blk="leistung" data-title="Leistung und Bildqualität"><div class="bb">
       <label for="renderScale" style="margin-top:12px">3D-Auflösung</label>
       <select id="renderScale" data-xo="renderScale"><option value="100">100 % – volle Schärfe</option><option value="75">75 % – weniger Grafiklast</option></select>
       <p class="hint">75 % zeichnet den Globus mit 810 × 1440 Pixeln. Texte und Fenstergröße bleiben gleich. Der Globus kann etwas weicher aussehen.</p>
       <label style="margin-top:12px">Automatische Qualität</label>
       <label class="sw"><input type="checkbox" data-xo="adaptive"><span class="tr"><i></i></span><em>Wird das Spiel zu langsam (3 Sekunden unter 40 Bilder pro Sekunde), schaltet es Wolken und Boden-Detail ab und senkt die interne 3D-Auflösung auf 80 %; bleibt es weitere 3 Sekunden zu langsam, auf 64 %. Bei über 55 Bildern für 10 Sekunden geht es jeweils eine Stufe zurück</em></label>
-      <label style="margin-top:12px">Einstellung suchen</label><div id="gearSearch"></div><p class="hint">Zeigt bei den Tabs, in denen etwas gefunden wurde, eine Zahl. Die passenden Blöcke sind gelb umrandet.</p>
-      <label style="margin-top:12px">Rundenstatus</label><div id="gearStatus"></div>
-      <label style="margin-top:12px">Anordnung</label><button class="sec" id="gearReset" title="Alle Tabs und Blöcke nach Themen sortiert anordnen (der Standardaufbau)">Nach Themen sortieren (Standardaufbau)</button><button class="sec" id="gearRestore" title="Die Anordnung von vor der ersten Sortierung nach Themen wiederherstellen">Frühere Anordnung wiederherstellen</button>
+      <label style="margin-top:8px">Bildraten-Grenze</label><select data-xo="fpsCap" style="width:auto"><option value="0">keine Grenze</option><option value="60">60 Bilder pro Sekunde</option><option value="45">45 Bilder pro Sekunde</option><option value="30">30 Bilder pro Sekunde</option></select>
+      <p class="hint">Weniger Bilder pro Sekunde sparen Strom und lassen TikTok LIVE Studio mehr Leistung.</p>
+      <div class="mobOnly"><label>Bildqualität (nur Handy und Tablet): niedriger = flüssiger</label>
+      <select id="optQuality"><option value="1">Hoch (1080 × 1920)</option><option value="0.8">Gut (864 × 1536)</option><option value="0.6">Mittel (648 × 1152)</option><option value="0.45">Niedrig (486 × 864)</option><option value="0.35">Sehr niedrig</option></select>
+      <p class="hint">Eine Änderung lädt das Spiel neu (die Runde beginnt von vorn). Bilder pro Sekunde jetzt: <b id="fpsNow">-</b></p>
+      <label style="margin-top:8px">Sparmodus für schwache Handys</label>
+      <select id="optWeak"><option value="auto">Automatisch (an bei höchstens 4 GB Arbeitsspeicher)</option><option value="on">Immer an</option><option value="off">Immer aus</option></select>
+      <p class="hint">Zeichnet den Globus einfacher: kleinere Bilder, keine Schleierwolken, ruhigeres Meer, weniger Sterne, höchstens 60 Bilder pro Sekunde (damit das Handy nicht heiß wird). Eine Änderung lädt das Spiel neu. Gerade: <b id="weakNow">-</b></p></div>
+      <label class="sw"><input type="checkbox" data-xo="soundOnly"><span class="tr"><i></i></span><em>Nur-Ton-Modus: das Spiel zeichnet den Globus nicht (keine Grafikbelastung, der Lüfter bleibt ruhig). Töne, Sprache und Einstellungen laufen normal weiter. Zum Ausprobieren der Töne; für den echten Betrieb ausschalten.</em></label>
+      <label style="margin-top:12px">Leistungsmessung (Bilder pro Sekunde)</label>
+      <label class="sw" id="perfSw"><input type="checkbox" id="perfOn"><span class="tr"><i></i></span><b id="perfT">AUS</b><em>Misst, wie flüssig das Spiel läuft und welche Tätigkeit bremst</em></label>
+      <div class="status" id="perfLive">Aus.</div>
+      <div class="row"><button class="sec" id="perfOpen" style="margin:0">Berichte-Ordner öffnen</button></div>
+      <p class="hint">Der Bericht wird alle 5 Sekunden und beim Ausschalten automatisch in eine Textdatei im Ordner „leistung“ neben dem Programm geschrieben. Du musst nichts speichern. Schalte nach dem Testlauf aus und sag mir Bescheid, dann lese ich die Datei.</p>
+      <label style="margin-top:12px">Grafik beim Start vorbereiten</label>
+      <label class="sw"><input type="checkbox" data-xo="autoWarm"><span class="tr"><i></i></span><em>Beim Programmstart automatisch vorbereiten. Die Zuschauer sehen solange das Titelbild, der Fortschritt steht hier.</em></label>
+      <div id="warmBox" class="status" style="display:none"><div style="display:flex;justify-content:space-between"><b>Grafik wird vorbereitet</b><b id="wbTime">0,0 s</b></div><ul id="wbSteps" style="list-style:none;margin:6px 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:2px 12px"></ul><div id="wbDetail" class="hint" style="margin:2px 0 6px"></div><div style="height:10px;border-radius:6px;background:#1a1f38;overflow:hidden"><i id="wbBar" style="display:block;height:100%;width:0;background:linear-gradient(90deg,#7b2cbf,#4be08a)"></i></div></div>
+      <p class="hint">Zeigt kurz 12 Länder, jedes Monster und das Glücksrad, damit deren Grafik später sofort da ist. Sofort starten: oben unter „Mehr“, „Grafik vorbereiten“.</p>
 </div></section>
 <section class="blk " data-blk="livestats" data-title="Live-Zähler"><div class="bb">
       <div class="sum" style="grid-template-columns:1fr 1fr">
@@ -513,6 +564,7 @@
 </details>
 </div></section>
 <section class="blk " data-blk="voice_server" data-title="Sprachserver: Start, Stopp, Adresse"><div class="bb">
+      <label class="sw"><input type="checkbox" data-xo="voiceServerReadyTone" checked><span class="tr"><i></i></span><em>Leiser Signalton, wenn der Sprachserver läuft</em></label>
 <details class="vsec" data-sec="server"><summary>Sprachserver (Start, Stopp, Adresse)</summary>
       <p class="hint">Eine englische KI-Stimme (VibeVoice-Realtime-0.5B, MIT-Lizenz) spricht Begrüßungen, Länder und ausgewählte Folgen-Dank-Sätze. Sie läuft als eigener lokaler Server (Python, PyTorch, Grafikkarte) und muss zum Erzeugen vorher gestartet sein. Ohne Server passiert nichts, das Spiel läuft normal weiter.</p>
       <div class="row" style="gap:6px"><button class="sec" id="voiceSrvStart" title="Sprachserver starten" style="background:#1f9d55;color:#fff;padding:3px 10px">&#9654; Start</button><button class="sec" id="voiceSrvStop" title="Sprachserver beenden (auch einen, der von Hand gestartet wurde)" style="background:#a52a3a;color:#fff;padding:3px 10px">&#9632; Stopp</button><label class="sw" style="margin:0 0 0 6px" title="Den Sprachserver beim Programmstart automatisch starten. Die Einstellung nur im Wartezustand bleibt maßgeblich. Beim Schließen des Programms wird er immer beendet."><input type="checkbox" data-xo="voiceServerAuto"><span class="tr"><i></i></span><em>Auto-Start</em></label><button class="sec" id="voiceCheck2" style="padding:3px 10px">Prüfen</button><span id="voiceLamp" style="margin-left:8px;padding:2px 10px;border-radius:10px;background:#a52a3a;color:#fff;font-size:12px;font-weight:700">&#9679; Server aus</span><label class="sw" style="margin:0 0 0 10px" title="Das Spiel spielt ein winziges Dauerrauschen, damit LIVE Studio das Programm als Tonquelle zeigt. Es läuft an der Lautstärke vorbei und kann als leises Zischen zu hören sein. Grün = an, rot = aus (voreingestellt aus)."><input type="checkbox" data-xo="keepAlive"><span class="tr"><i></i></span><em>Spielrauschen (für LIVE Studio)</em></label></div>
@@ -669,7 +721,7 @@
       <label class="sw"><input type="checkbox" data-xo="boomHole" checked><span class="tr"><i></i></span><em>Schwarzes Loch beim Neuaufbau</em></label>
 </div></section>
 <section class="blk " data-blk="waitev" data-title="Wartemodus: Ereignisse"><div class="bb">
-      <p class="hint">Das Programm startet immer im Wartemodus: Globus, Mond und Satelliten, noch keine Runde. Das Spiel beginnt, wenn ein echter Zuschauer einen Ländernamen schreibt oder du ▶ im Overlay (oder „Neue Runde starten“) drückst. Im Wartemodus wird <b>kein Land</b> angezeigt und nichts gewertet. Dafür zeigt das Spiel automatisch alle 30 Sekunden ein anderes Ereignis (nie dasselbe zweimal hintereinander): Weihnachtsmann, Ufo, Astronaut, Eindringlinge, Held, Katze und die Monster. Die Monster folgen denselben Schaltern wie das Glücksrad (Reiter „Monster und Rad“), die anderen Ereignisse den Schaltern ihrer Einblendungen.</p>
+      <p class="hint">Das Programm startet immer im Wartemodus: Globus, Mond und Satelliten, noch keine Runde. Das Spiel beginnt, wenn ein echter Zuschauer einen Ländernamen schreibt oder du ▶ im Overlay (oder „Neue Runde starten“) drückst. Im Wartemodus wird <b>kein Land</b> angezeigt und nichts gewertet. Dafür zeigt das Spiel automatisch alle 30 Sekunden ein anderes Ereignis (nie dasselbe zweimal hintereinander): Weihnachtsmann, Ufo, Astronaut, Eindringlinge, Held, Katze und die Monster. Die Monster folgen denselben Schaltern wie das Glücksrad (Bereich „Monster und Glücksrad“), die anderen Ereignisse den Schaltern ihrer Einblendungen.</p>
       <label class="sw"><input type="checkbox" data-xo="waitEvents" checked><span class="tr"><i></i></span><em>Im Wartemodus automatisch Ereignisse zeigen (alle 30 Sekunden ein anderes)</em></label>
       <label class="sw"><input type="checkbox" data-xo="waitCity" checked><span class="tr"><i></i></span><em>Dazu: Hauptstadt-Karte (die Kamera fliegt zu einem Land, Karte mit Hauptstadt, Flagge und Einwohnerzahl)</em></label>
       <p class="row"><button class="sec" id="cityTest">Probe: Hauptstadt-Karte Deutschland</button> <span class="hint">nur im Wartemodus; Länder mit eigenem Bild: assets/capitals/list.json</span></p>
@@ -680,16 +732,16 @@
       <label class="sw"><input type="checkbox" data-xo="modOn"><span class="tr"><i></i></span><em>Inworld-Moderator einschalten (neue Stimme: Sätze, Länder, Bot-Namen, Begrüßungen)</em></label>
       <label class="sw"><input type="checkbox" data-xo="igOn"><span class="tr"><i></i></span><em>In-Game-Moderator einschalten (alte Stimme, Notnagel: spricht nur, wenn der Inworld-Moderator aus ist oder eine Aufnahme fehlt)</em></label>
       <div class="row" style="flex-wrap:wrap"><span>Inworld-API-Schlüssel</span><input type="password" id="modKey" autocomplete="off" placeholder="Base64-Schlüssel aus dem Inworld-Portal" style="width:320px"><button class="sec" id="modKeySave">Speichern</button><button class="sec" id="modKeyDel">Löschen</button><span id="modKeyHint"></span></div>
-      <div class="row modPc"><b>Sprache des Moderators</b><select id="modLangQuick" style="width:auto;min-width:150px"><option value="en">Englisch</option><option value="de">Deutsch</option></select><span class="hint">derselbe Schalter wie im Tab „Sätze“</span></div>
+      <div class="row modPc"><b>Sprache des Moderators</b><select id="modLangQuick" style="width:auto;min-width:150px"><option value="en">Englisch</option><option value="de">Deutsch</option></select><span class="hint">derselbe Schalter wie im Block „Moderator-Sätze“</span></div>
       <div class="row"><span>Stimme Englisch</span><select data-xo="modVoice" style="width:auto;min-width:260px"><option value="Trevor">Trevor (Commentator, sportlich)</option><option value="Piper">Piper (Friend, locker)</option><option value="Chloe">Chloe (Companion, warm)</option><option value="Edward">Edward (Fitness coach, motivierend)</option><option value="Theodore">Theodore (Storyteller, erzählend)</option><option value="Victor">Victor (Narrator, seriös)</option><option value="Oliver">Oliver (Language tutor, deutlich)</option><option value="Serena">Serena (Wellness guide, ruhig)</option></select><button class="sec" id="modVoiceCheck">Stimmen bei Inworld prüfen</button><span id="modVoiceMsg"></span></div>
       <div class="row modPc" style="flex-wrap:wrap"><span>Stimme Deutsch</span><input type="hidden" data-xo="modVoiceDe" value=""><select id="modVoiceDeSel" style="width:auto;min-width:260px"></select><button class="sec" id="modVoiceDeLoad">Deutsche Stimmen von Inworld holen</button><span id="modVoiceDeMsg"></span></div>
       <div class="row"><button class="sec" id="modTest">Test Moderator (3 Beispielsätze)</button><span id="modLast"></span></div>
       <div class="row"><span>Lautstärke Moderator</span><input type="range" data-xo="modVol" min="0" max="100" step="1" value="80" style="width:180px"><span class="rv"></span><span>%</span></div>
       <label class="sw"><input type="checkbox" data-xo="modMute"><span class="tr"><i></i></span><em>Moderator stumm schalten (der Inworld-Moderator bleibt an, sagt aber nichts und nimmt nichts auf; auch im Overlay unter dem Lautsprecher)</em></label>
       <p class="hint" style="margin:4px 0 0">Ablauf (Diagnose, die letzten Schritte des Moderators):</p><pre id="modSteps" style="margin:2px 0 6px;max-height:9em;overflow:auto;white-space:pre-wrap;font-size:11px;opacity:.85"></pre>
-      <p class="hint" style="margin-top:8px">Sätze des Moderators und alte Ansagen mit dieser Stimme speichern: Tab „Stimme“, Block „Sätze aufnehmen“.</p>
+      <p class="hint" style="margin-top:8px">Sätze des Moderators und alte Ansagen mit dieser Stimme speichern: Block „Sätze aufnehmen“ (Such 660).</p>
       <div class="row" style="flex-wrap:wrap;margin-top:6px"><b style="width:100%">Maskottchen (Globus mit Gesicht, unten rechts im Spiel: mit dem Inworld-Moderator oder, wenn der zweite Schalter an ist, mit dem In-Game-Moderator (alte Stimme))</b>
-        <label class="sw"><input type="checkbox" id="mascotOn" checked><span class="tr"><i></i></span><em>Show Moderator Mascot</em></label>
+        <label class="sw"><input type="checkbox" id="mascotOn" checked><span class="tr"><i></i></span><em>Maskottchen zeigen</em></label>
         <label class="sw"><input type="checkbox" id="mascotOld"><span class="tr"><i></i></span><em>Maskottchen spricht mit der alten Stimme (auch ohne Inworld-Moderator, auch bei Bots, ohne Inworld-Kosten)</em></label>
         <label class="sw"><input type="checkbox" id="mascotFig"><span class="tr"><i></i></span><em>Figur aus MASKOT CHAT statt Globus-Maskottchen (Ordner assets\figur\Globus)</em></label>
       <div class="row" style="margin:4px 0"><span style="width:140px">Kopfbedeckung der Figur</span><select id="mascotHat"><option value="ohne">ohne</option><option value="krone">Krone</option><option value="narrenkappe">Narrenkappe</option><option value="cowboyhut">Cowboyhut</option><option value="piratenhut">Piratenhut</option><option value="zaubererhut">Zaubererhut</option><option value="astronautenhelm">Astronautenhelm</option><option value="party">Partyhut</option><option value="weihnachtsmuetze">Weihnachtsmütze</option></select></div>
@@ -714,7 +766,7 @@
       <p class="row" id="modWarn" style="color:#ff8a5a;font-weight:600"></p>
 </div></section>
 <section class="blk " data-blk="voicerec" data-title="Sätze aufnehmen (Stimme speichern)"><div class="bb" id="nvBox">
-      <p class="hint">Jeder Satz wird <b>einmal</b> mit der Inworld-Stimme aufgenommen (Stimme: siehe Block „Inworld-Moderator und In-Game-Moderator“) und danach kostenlos aus der Datei abgespielt. Bei Sätzen mit Namen oder Land werden die festen Teile aufgenommen; Länder stehen in der Gruppe „Ländernamen“, der Name eines Zuschauers wird beim ersten Mal aufgenommen (wenige Zeichen) und bleibt gespeichert. Aufgenommen wird nur nach deinem Klick. Ob dein Inworld-Tarif das Speichern erlaubt, steht in deren Nutzungsbedingungen.</p>
+      <p class="hint">Jeder Satz wird <b>einmal</b> mit der Inworld-Stimme aufgenommen (Stimme: siehe Block „Moderator und Maskottchen“) und danach kostenlos aus der Datei abgespielt. Bei Sätzen mit Namen oder Land werden die festen Teile aufgenommen; Länder stehen in der Gruppe „Ländernamen“, der Name eines Zuschauers wird beim ersten Mal aufgenommen (wenige Zeichen) und bleibt gespeichert. Aufgenommen wird nur nach deinem Klick. Ob dein Inworld-Tarif das Speichern erlaubt, steht in deren Nutzungsbedingungen.</p>
       <div id="nvGroups"></div>
       <div class="row"><button class="sec" id="nvMake">Markierte Sätze aufnehmen</button><span id="nvInfo" class="hint"></span></div>
       <label class="sw"><input type="checkbox" data-xo="modSaved" checked><span class="tr"><i></i></span><em>Inworld-Moderator: gespeicherte Sätze zuerst benutzen (fehlt ein fester Satzteil, wird der ganze Satz wie bisher live gesprochen)</em></label>
@@ -729,19 +781,10 @@
       <div id="mlList"></div>
 </div></section>
 <section class="blk " data-blk="history" data-title="Spielverlauf (letzte Spiele nachlesen)"><div class="bb hsroot">
-      <p class="hint">Aufgezeichnet werden nur Spiele, in denen Geschenke gegeben wurden und die mindestens eine Minute liefen, mit Chat, Geschenken, Punkte-Buchungen und Runden, auch von Bots und Tests (markiert: echt, Bot, Test). Die Dateien liegen im Ordner „spielverlauf“ neben dem Programm (nicht im Paket) und brauchen nur wenige KB je Spiel. Dieselbe Liste steht im Reiter „1“ und im Reiter „Auswertung“.</p>
+      <p class="hint">Aufgezeichnet werden nur Spiele, in denen Geschenke gegeben wurden und die mindestens eine Minute liefen, mit Chat, Geschenken, Punkte-Buchungen und Runden, auch von Bots und Tests (markiert: echt, Bot, Test). Die Dateien liegen im Ordner „spielverlauf“ neben dem Programm (nicht im Paket) und brauchen nur wenige KB je Spiel..</p>
       <div class="row"><button class="sec" data-hs="refresh">Aktualisieren</button><button class="sec" data-hs="folder">Ordner öffnen</button><button class="sec" data-hs="kontoReset" title="Löscht alle gesammelten Punkte der Spielerkonten (Bots, Test und echte)">Spielerkonten zurücksetzen</button></div>
       <div class="row"><input data-hs="search" placeholder="Suchen: Name, Geschenk, Chat-Text" style="flex:1;min-width:120px"><label class="sw"><input type="checkbox" data-hs="onlyReal"><span class="tr"><i></i></span><em>nur Spiele mit echten Zuschauern</em></label></div>
       <div class="row"><span>Löschen:</span><button class="sec" data-hs="delToday">Heute</button><button class="sec" data-hs="delOlder">Älter als</button><input type="number" data-xo="histDays" min="0" max="365" value="7" style="width:60px"><span>Tage</span><button class="sec" data-hs="delAll">Alles</button></div>
-      <p class="hint">Das Feld „Tage“ gilt auch für das automatische Aufräumen: Spiele, die älter sind, werden von selbst gelöscht (0 = nie).</p>
-      <div data-hs="list" class="hslist"></div>
-      <div data-hs="detail" class="hsdetail"></div>
-</div></section>
-<section class="blk " data-blk="history2" data-title="Spielverlauf (letzte Spiele nachlesen)"><div class="bb hsroot">
-      <p class="hint">Aufgezeichnet werden nur Spiele, in denen Geschenke gegeben wurden und die mindestens eine Minute liefen, mit Chat, Geschenken, Punkte-Buchungen und Runden, auch von Bots und Tests (markiert: echt, Bot, Test). Die Dateien liegen im Ordner „spielverlauf“ neben dem Programm (nicht im Paket) und brauchen nur wenige KB je Spiel. Dieselbe Liste steht im Reiter „1“ und im Reiter „Auswertung“.</p>
-      <div class="row"><button class="sec" data-hs="refresh">Aktualisieren</button><button class="sec" data-hs="folder">Ordner öffnen</button><button class="sec" data-hs="kontoReset" title="Löscht alle gesammelten Punkte der Spielerkonten (Bots, Test und echte)">Spielerkonten zurücksetzen</button></div>
-      <div class="row"><input data-hs="search" placeholder="Suchen: Name, Geschenk, Chat-Text" style="flex:1;min-width:120px"><label class="sw"><input type="checkbox" data-hs="onlyReal"><span class="tr"><i></i></span><em>nur Spiele mit echten Zuschauern</em></label></div>
-      <div class="row"><span>Löschen:</span><button class="sec" data-hs="delToday">Heute</button><button class="sec" data-hs="delOlder">Älter als</button><input type="number" data-xo-dup="histDays" min="0" max="365" value="7" style="width:60px"><span>Tage</span><button class="sec" data-hs="delAll">Alles</button></div>
       <p class="hint">Das Feld „Tage“ gilt auch für das automatische Aufräumen: Spiele, die älter sind, werden von selbst gelöscht (0 = nie).</p>
       <div data-hs="list" class="hslist"></div>
       <div data-hs="detail" class="hsdetail"></div>
@@ -819,7 +862,7 @@
 
         <label>Wolken (mehrere möglich, alle ausgeschaltet = keine Wolken)</label>
         <label class="sw"><input type="checkbox" class="flag" data-flag="cl_shapes" checked><span class="tr"><i></i></span><em>Formwolken (Tiere und Symbole)</em></label>
-        <p class="hint" style="margin:0 0 6px 24px">Die acht Formwolken kannst du selbst bauen: im Tab „Aussehen“ gibt es den eigenen Block „Formwolken (Editor)“ (PNG mit durchsichtigem Hintergrund, auch per Ziehen ins Fenster).</p>
+        <p class="hint" style="margin:0 0 6px 24px">Die acht Formwolken kannst du selbst bauen: dafür gibt es den Block „Formwolken (Editor)“ (Such 375) (PNG mit durchsichtigem Hintergrund, auch per Ziehen ins Fenster).</p>
         <label class="sw"><input type="checkbox" class="flag" data-flag="cl_veil" checked><span class="tr"><i></i></span><em>Schleierwolken</em></label>
         <label class="sw"><input type="checkbox" class="flag" data-flag="cl_heap"><span class="tr"><i></i></span><em>Haufenwolken</em></label>
         <label class="sw"><input type="checkbox" class="flag" data-flag="cl_storm"><span class="tr"><i></i></span><em>Sturmwirbel</em></label>
@@ -928,12 +971,12 @@
       <label>Text im MON-Balken</label><div class="row"><input type="text" data-xo="monCaption" value="Send Roses 🌹 to summon the Wheel of DOOM" maxlength="120" style="flex:1"><button type="button" class="sec" id="monInsertRose" title="Rose an der Textposition einfügen">🌹 Rose einfügen</button></div>
 
       <label class="sw"><input type="checkbox" class="flag" data-flag="monBar" checked><span class="tr"><i></i></span><em>MON-Balken im Spiel zeigen: er füllt sich mit Rosen, jede Rose ist ein Punkt (das Wort MON tippen zählt nicht mehr)</em></label>
-      <p class="hint">Wie viele Rosen es bis zum Glücksrad braucht, stellst du im Block „Geschenke: Rosen und Monster“ (Tab „1“) ein.</p>
+      <p class="hint">Wie viele Rosen es bis zum Glücksrad braucht, stellst du bei Nummer 221 ein (oben in die Suche tippen).</p>
       <div class="row" style="display:none"><input type="number" id="monGap" min="0" max="3600" value="0" style="width:90px"></div>
       <label class="sw"><input type="checkbox" class="flag" data-flag="monReset" checked><span class="tr"><i></i></span><em>Der Balken beginnt mit jeder neuen Runde bei 0</em></label>
       <label>Zum Testen</label>
       <div class="row"><button class="sec" data-monadd="1" style="margin:0">+ 1</button><button class="sec" data-monadd="10" style="margin:0">+ 10</button><button class="sec" data-monadd="full" style="margin:0">Auf 100 % (Rad startet)</button><button class="sec" id="monReset" style="margin:0">Leeren</button></div>
-      <p class="hint">Zum Ausprobieren mit Rosen und Monster-Geschenken gibt es den Block „Geschenke: Rosen und Monster“ im Tab „1“. Der Balken steht nur während einer laufenden Runde im Bild und lässt sich bei „Anordnung der Einblendungen“ verschieben. Weitere Auslöser kommen später dazu.</p>
+      <p class="hint">Zum Ausprobieren mit Rosen und Monster-Geschenken gibt es Nummer 224 im Block „Geschenke: Rosen, Monster und Ereignisse“. Der Balken steht nur während einer laufenden Runde im Bild und lässt sich bei „Anordnung der Einblendungen“ verschieben. Weitere Auslöser kommen später dazu.</p>
 </div></section>
 <section class="blk " data-blk="avatar" data-title="Profilbild-Größe im Spiel"><div class="bb">
       <label>Größe des Profilbilds, das beim Punkte-Geben kurz erscheint: <span id="avLbl">100</span> %</label>
@@ -982,14 +1025,11 @@
       <label>Text bei Spielende oben (zwischen den Pfeilen)</label><input type="text" data-xo="hintStopText" value="STOP TYPING!" maxlength="70" style="width:100%">
       <label>Text bei GAME OVER</label><input type="text" data-xo="gameOverText" value="GAME OVER" maxlength="40" style="width:100%">
       <label>Text bei LET’S GO</label><input type="text" data-xo="letsGoText" value="LET'S GO!" maxlength="40" style="width:100%">
-
-      <div class="mobOnly"><label>Bildqualität (nur Handy und Tablet): niedriger = flüssiger</label>
-      <select id="optQuality"><option value="1">Hoch (1080 × 1920)</option><option value="0.8">Gut (864 × 1536)</option><option value="0.6">Mittel (648 × 1152)</option><option value="0.45">Niedrig (486 × 864)</option><option value="0.35">Sehr niedrig</option></select>
-      <p class="hint">Eine Änderung lädt das Spiel neu (die Runde beginnt von vorn). Bilder pro Sekunde jetzt: <b id="fpsNow">-</b></p><label style="margin-top:8px">Bildraten-Grenze (spart Strom und gibt dem Handy Luft)</label><select data-xo="fpsCap" style="width:auto"><option value="0">keine Grenze</option><option value="60">60 Bilder pro Sekunde</option><option value="45">45 Bilder pro Sekunde</option><option value="30">30 Bilder pro Sekunde</option></select>
-      <label style="margin-top:8px">Sparmodus für schwache Handys</label>
-      <select id="optWeak"><option value="auto">Automatisch (an bei höchstens 4 GB Arbeitsspeicher)</option><option value="on">Immer an</option><option value="off">Immer aus</option></select>
-      <p class="hint">Zeichnet den Globus einfacher: kleinere Bilder, keine Schleierwolken, ruhigeres Meer, weniger Sterne, höchstens 60 Bilder pro Sekunde (damit das Handy nicht heiß wird). Eine Änderung lädt das Spiel neu. Gerade: <b id="weakNow">-</b></p>
-      <p class="hint">Bild verschieben: Finger auf das Spiel legen und halten, dann nach oben oder unten ziehen. Doppeltippen setzt zurück.</p></div>
+      <label style="margin-top:12px">Wie viele Zeichen von Namen angezeigt werden</label>
+      <div class="row"><span>Schild beim Anflug</span><input type="number" data-xo="nameLenPill" min="3" max="30" value="8" style="width:60px"><span>Podest</span><input type="number" data-xo="nameLenPodium" min="3" max="30" value="8" style="width:60px"></div>
+      <div class="row"><span>Danke-Banner</span><input type="number" data-xo="nameLenThanks" min="3" max="30" value="16" style="width:60px"><span>Geschenk-Hinweis</span><input type="number" data-xo="nameLenBonus" min="3" max="30" value="14" style="width:60px"></div>
+      <p class="hint">Längere Namen werden abgeschnitten, damit die Grafik nicht bricht.</p>
+      <div class="mobOnly"><p class="hint">Bild verschieben: Finger auf das Spiel legen und halten, dann nach oben oder unten ziehen. Doppeltippen setzt zurück.</p></div>
       <label>Effekt des Textes am oberen Rand</label>
       <select id="optHeader">
         <option value="glow">1 Glühen (pulsierendes Licht)</option>
@@ -1040,7 +1080,7 @@
       <p class="hint">Eine Rose = 1 Münze, ein Löwe = 29.999. Reihen von Geschenken werden erst nach dem Ende der Reihe addiert. Das Guthaben jedes Spenders bleibt über alle Runden stehen, bis er ein Land tippt (dann geht es an dieses Land), oder bis das Spiel neu gestartet wird. Geschenke im Endbild zählen für die nächste Runde. Tippen allein bringt nichts aufs Konto. Bei der Danksagung sprudeln fünf kleine Rosen aus seinem Profilbild.</p>
 </div></section>
 <section class="blk " data-blk="demoset" data-title="Demo-Einstellungen"><div class="bb">
-      <p class="hint">Gilt nur für die Demo („Demo starten“ im Tab Test), nicht für den echten TikTok-Chat.</p>
+      <p class="hint">Gilt nur für die Demo („Demo starten“, Such 802), nicht für den echten TikTok-Chat.</p>
       <label class="sw"><input type="checkbox" id="demoMon" checked><span class="tr"><i></i></span><em>Demo-Zuschauer schenken ab und zu Rosen (füllt den MON-Balken)</em></label>
       <div class="row"><span>so oft:</span><input type="number" id="demoMonPct" min="0" max="100" value="6" style="width:70px"><span>% der Nachrichten</span></div>
       <label>Land, das die Demo-Zuschauer öfter tippen</label>
@@ -1091,6 +1131,7 @@
     </div>
 </div></section>
 </div>
+<script src="einstellungen-liste.js"></script>
 <script src="control.js"></script>
 <script src="botavatars.js"></script>
 <script src="voicelib.js"></script>
@@ -1099,6 +1140,7 @@
 <script src="custominfo.js"></script>
 <script src="konto.js"></script>
 <script src="moderator-ui.js"></script>
+<script src="einstellungen-ui.js"></script>
 <div id="doneToast"></div>
 </body>
 </html>

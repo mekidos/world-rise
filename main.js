@@ -340,9 +340,9 @@ let snapT = null;
 function snapSoon() { clearTimeout(snapT); snapT = setTimeout(snapNow, 1500); }
 async function snapNow() {
   try {
-    const c = readCfg(), o = { _hinweis: 'Diese Datei zeigt alle Einstellungen der Reiter. Zum Umstellen eine Datei umstellen.json im selben Ordner anlegen, z. B. {"xopts": {"voiceBots": true}}; das Programm wendet sie in wenigen Sekunden an und lädt das Einstellungsfenster neu.', gespeichert: new Date().toLocaleString('de-DE'), version: (() => { try { return require('./buildinfo.json'); } catch { return null; } })() };
+    const c = readCfg(), o = { _hinweis: 'Diese Datei zeigt alle Einstellungen. Zum Umstellen eine Datei umstellen.json im selben Ordner anlegen, z. B. {"xopts": {"voiceBots": true}}; das Programm wendet sie in wenigen Sekunden an und lädt das Einstellungsfenster neu.', gespeichert: new Date().toLocaleString('de-DE'), version: (() => { try { return require('./buildinfo.json'); } catch { return null; } })() };
     o.einstellungsdatei = cfgFile();
-    for (const k of Object.keys(c)) if (!['user', 'musicFile', 'musicFiles', 'musicIndex', 'tabsLayout', 'blockZoom', 'folded'].includes(k)) o[k] = c[k];
+    for (const k of Object.keys(c)) if (!['user', 'musicFile', 'musicFiles', 'musicIndex', 'tabsLayout', 'tabsLayoutBackup', 'tabsLayoutBackupAlt', 'tabsLayoutVor155', 'blockZoom', 'folded', 'openBlk', 'aenderungen', 'neuGesehen', 'inworldApiKey'].includes(k)) o[k] = c[k];      // (the Inworld key must never stand in a file that may be passed on)
     try { o.sprachbausteine = await voice.intro('summary'); } catch { /* optional */ }
     fs.writeFileSync(path.join(userDir('export'), 'einstellungen.json'), JSON.stringify(o, null, 2), 'utf8');
   } catch { /* optional */ }

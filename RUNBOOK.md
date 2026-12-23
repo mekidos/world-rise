@@ -87,7 +87,7 @@ Wichtig für Tests: `window.confirm = () => true` setzen, sonst blockiert eine R
 - **Protokolle:** `stimme\protokoll.txt` (Sprache; wird bei 2 MB zu `.alt` umbenannt), `stimme\fehler.log` (Sprachbefehle), Einstellungsfenster: Protokoll-Block („Auswertung“) und Meldungen `giftWarn`; Konsole des Spiel-Fensters (DevTools: per `--remote-debugging-port`).
 - **Fehler im Spiel-Frame** werden einmalig als Meldung ins Einstellungsfenster geschickt (`giftWarn`, „Interner Fehler im Spiel“).
 - **Aktuelle Einstellungen lesen:** `export\einstellungen.json` (alles + Pfad `einstellungsdatei`); **von außen ändern:** `export\umstellen.json` mit `{"xopts": {"voiceBots": true}}` anlegen; Wirkung nach etwa 2 s, Ergebnis in `export\umstellen.ergebnis.txt` [gemessen].
-- **Render-Kosten:** Block „Bildrate (FPS)“ in „Auswertung“ (Linie, Zeichenaufrufe, Dreiecke, Texturen, Speicher); **Nur-Ton-Modus** im Zahnrad-Reiter zum Testen der Stimme ohne Grafiklast.
+- **Render-Kosten:** Block „Bildrate (FPS)“ in „Auswertung“ (Linie, Zeichenaufrufe, Dreiecke, Texturen, Speicher); **Nur-Ton-Modus** (Nummer 909) zum Testen der Stimme ohne Grafiklast.
 
 ## 11. Deployment
 Kein Server. „Auslieferung“ = der Ordner `dist\WorldRise-win32-x64` (exe) zusammen mit den Datenordnern **zwei Ebenen darüber** (also im Projektordner: `einstellungen`, `konto`, `stimme`, `extras`, …), denn bei der gepackten exe liegen die Datenordner im Projektordner (`main.js: userDir`: `path.resolve(dirname(execPath), '..', '..')`). Updates: neue exe nach `dist-next` bauen, `Spiel starten.cmd`. Git: Branch `main`, Remote `origin` (GitHub); gepusht wird auf ausdrücklichen Wunsch des Betreibers nach jedem Build. [Code/Git]
@@ -100,6 +100,7 @@ Kein Server. „Auslieferung“ = der Ordner `dist\WorldRise-win32-x64` (exe) zu
 
 ## 13. Backup / Restore
 - Automatisch seit `cd18cc1`: `<Datei>.bak` neben `einstellungen/config.json`, `konto/konto.json`, `stimme/bausteine/*/index.json`, `stimme/namen.json`, `stimme/test/varianten/auswahl.json` usw.; beschädigte Dateien bleiben als `*.broken-<Zeit>`. [gemessen]
+- **Einstellungen finden (ab Build 155):** oben im Einstellungsfenster ein Wort oder die Nummer eintippen (Strg+F springt ins Suchfeld). Angaben wie „Tab 1“ oder „Zahnrad-Reiter“ in älteren Abschnitten gelten nicht mehr; die Blocknamen findet die Suche. „Anordnen“ → „Vorherige Anordnung“ holt die Ordnung vor der letzten Umstellung zurück.
 - Layout der Reiter: `export/tabs-anordnung.txt` (nur Text zum Nachsehen), Konfig-Schlüssel `tabsLayoutBackup` (Anordnung vor der Themen-Sortierung; Wiederherstellen per Knopf im Einstellungsfenster). [Code]
 - Kein Backup der Ton-Caches `stimme/*.pcm` (werden bei Bedarf neu erzeugt).
 
@@ -112,7 +113,7 @@ Kein Server. „Auslieferung“ = der Ordner `dist\WorldRise-win32-x64` (exe) zu
 - **Neuen Build einsetzen:** Läuft `WorldRise.exe` nicht, `npm run pack:next` und dann `Spiel starten.cmd` mit `WR_NOSTART=1`. Das Skript sichert die alte Fassung nach `dist-old`. Scheitert die Sicherungsrotation (am 23.11. war `dist-old` nicht verschiebbar, „Zugriff verweigert“; seit dem Neustart vom 30.11. geht es wieder), von Hand: `dist\WorldRise-win32-x64` nach `dist-sicherung-build<N>` verschieben, `dist-next\WorldRise-win32-x64` nach `dist\WorldRise-win32-x64`, bei Fehler zurück. Nur die letzten zwei Sicherungen (`dist-sicherung-*`) behalten, ältere nach Rückfrage löschen (je ca. 540 MB). Danach die Buildnummer im `app.asar` prüfen (in einen Ordner außerhalb des Projekts extrahieren, nie im Projektordner).
 - **Testhilfen (nur mit `WR_DATADIR`):** `stats:testLive`, `test:chatState`, `WR_FAKETIKTOK` (Ersatzverbindung), in der Testkopie `window.__wr` (`standby`, `waitDbg`, `waitReset`, `kontoAdd`, `summon`, `timeUp`, `handleMessage` …). Hinweis: Die Testkopie startet im Testmodus sofort eine Runde; für den Wartemodus erst nach ein paar Sekunden `__wr.standby()` aufrufen.
 
-- **FPS testen (ab Build 70):** Zahnrad → 3D-Auflösung. Mit 100 % beginnen, dann 75 % im gleichen Zustand probieren und bei Bedarf zurückstellen. Beim Vergleich denselben FPS-Zielwert, dasselbe Fenster und dieselben Grafikoptionen verwenden.
+- **FPS testen (ab Build 70):** Nummer 901 (3D-Auflösung). Mit 100 % beginnen, dann 75 % im gleichen Zustand probieren und bei Bedarf zurückstellen. Beim Vergleich denselben FPS-Zielwert, dasselbe Fenster und dieselben Grafikoptionen verwenden.
 
 ## AI Moderator (Build 110)
 Reiter 1, Block „AI Moderator“: Inworld-API-Schlüssel eintragen und „Speichern“ (er steht danach nur in `einstellungen/config.json`, nie im Code oder in Git), Stimme und Lautstärke wählen, „Test Moderator“ spielt drei Beispielsätze (auch bei ausgeschaltetem Schalter). „Enable AI Moderator“ schaltet ihn ein und den alten Sprachassistenten stumm. Verbrauch heute und Rest stehen im Block; Grenze 500.000 Zeichen pro Tag (Datei `einstellungen/moderator-usage.json`). Tests ohne echten Schlüssel: `WR_DATADIR` plus `WR_INWORLD_URL=http://127.0.0.1:<Port>` (nachgebauter Server).

@@ -995,7 +995,7 @@ async function start() {
   function frame() {
     requestAnimationFrame(frame);
     if (opts.x.soundOnly === true) {      // sound-only mode: nothing is drawn (no load for the graphics card), sounds and voice still work
-      if (!soundOnlyOn) { soundOnlyOn = true; if (!soundOnlyNote) { soundOnlyNote = document.createElement('div'); soundOnlyNote.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;background:#0b1026;color:#9fc0ff;font:700 4vw "Segoe UI",sans-serif;z-index:99999;padding:6vw'; soundOnlyNote.textContent = 'Nur-Ton-Modus: die Grafik ist aus (zum Ausprobieren der Töne). Ausschalten in den Einstellungen, Zahnrad-Reiter.'; document.body.appendChild(soundOnlyNote); } soundOnlyNote.style.display = 'flex'; }
+      if (!soundOnlyOn) { soundOnlyOn = true; if (!soundOnlyNote) { soundOnlyNote = document.createElement('div'); soundOnlyNote.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;background:#0b1026;color:#9fc0ff;font:700 4vw "Segoe UI",sans-serif;z-index:99999;padding:6vw'; soundOnlyNote.textContent = 'Nur-Ton-Modus: die Grafik ist aus (zum Ausprobieren der Töne). Ausschalten in den Einstellungen bei Nummer 909.'; document.body.appendChild(soundOnlyNote); } soundOnlyNote.style.display = 'flex'; }
       return;
     } else if (soundOnlyOn) { soundOnlyOn = false; if (soundOnlyNote) soundOnlyNote.style.display = 'none'; prev = performance.now(); lastDraw = 0; }
     const cap = +opts.x.fpsCap || weakCap, t = performance.now();
@@ -1452,7 +1452,7 @@ let skipTitleOnce = false, xoSeen = false;
 async function runWarmup(auto) {
   try { await runWarmupInner(auto); }
   catch (e) {
-    console.error(e); api.ctl({ type: 'giftWarn', text: 'Optimization failed: ' + (e && e.message || e) });
+    console.error(e); api.ctl({ type: 'giftWarn', text: 'Die Vorbereitung ist fehlgeschlagen: ' + (e && e.message || e) });
     if (warmMode) { warmMode = false; hud.warmPanel(null); hitFx.clear(); fx.clear(); if (auto) { hud.hideCover(); coverKind = ''; } globe.restore(); globe.overview(0.3); skipTitleOnce = !!auto; startRound(); api.ctl({ type: 'warmDone', ms: 0, auto: !!auto, error: true }); }
   }
 }

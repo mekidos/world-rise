@@ -38,18 +38,19 @@ const css = `<meta name="viewport" content="width=device-width, initial-scale=1,
 <style>
   html.mobile #winBox { display:none; }
   html.mobile #app { padding:6px 8px; }
-  html.mobile #top { padding-right:48px; flex-wrap:wrap; gap:6px; }
-  html.mobile #top h1 { font-size:15px; }
-  html.mobile #topBtns button { padding:8px 12px; font-size:14px; }
+  html.mobile #kopf1 { padding-right:50px; min-height:44px; }      /* (the closing cross of the window) */
+  html.mobile #kopf2 .kb { height:36px; padding:0 10px; }
+  html.mobile .pcOnly { display:none !important; }
+  html.mobile #searchX { min-height:0; }
+  @media (max-width: 480px) { html.mobile #kopf2 .kb { padding:0 8px; font-size:12.5px; gap:5px; } html.mobile #eWheel .ic, html.mobile #eMonster .ic, html.mobile #hdrArr .ic { display:none; } html.mobile #hdrArr { padding:0 10px; } }
   html.mobile #hdrMove, html.mobile .ord, html.mobile #picOpenCustom, html.mobile #monAddFile, html.mobile #monOpenFolder, html.mobile #openExtras, html.mobile #openMonsters { display:none !important; }
-  html.mobile #tabbar { overflow-x:auto; flex-wrap:nowrap; }
-  html.mobile #tabbar .tb { padding:9px 12px; white-space:nowrap; flex:none; }
   html.mobile .pane { flex-direction:column !important; }
   html.mobile .col { flex:none !important; width:100% !important; }
   html.mobile .blk { width:100% !important; max-width:100% !important; }
   html.mobile .blk.hsized { height:auto !important; }
   html.mobile input[type=text], html.mobile input[type=number], html.mobile select { font-size:16px; }
   html.mobile button { min-height:34px; }
+  html.mobile .nr, html.mobile .fz1, html.mobile .hmehr { min-height:26px; }
   /* speech on the device plays saved recordings only: the switches that need the speech server are hidden */
   html.mobile label:has([data-xo="voiceBack"]), html.mobile label:has([data-xo="voicePrefetch"]), html.mobile label:has([data-xo="voiceIdleFill"]) { display:none !important; }
   /* no Inworld voice and no picture bands on the device (the mascot settings in the same block stay) */
