@@ -10,9 +10,9 @@ den tatsächlichen Prüf- und Übernahmestand nachtragen.
 - **Umstellung:** einmalig `layoutThemed3`; die Anordnung davor steht in `tabsLayoutBackup` (Knopf „Vorherige Anordnung“) und dauerhaft in `tabsLayoutVor155`. Einstellungswerte bleiben unverändert.
 - **Behoben:** `export/einstellungen.json` enthielt den Inworld-Schlüssel lesbar. Er wird nicht mehr hineingeschrieben (`snapNow` in `main.js`); die vorhandene Datei wird beim nächsten Programmstart überschrieben.
 - **Entfernt:** zweiter Spielverlauf-Block (`history2`), doppelte Bot-/Pausen-Knöpfe und die alte Suche im Zahnrad-Tab.
-- **Geprüft** (gepacktes Programm, unsichtbar, stumm, getrennte Daten, 59 Einzelprüfungen): Werte nach der Umstellung gleich, alle 59 Blöcke genau einmal vorhanden, Umlegen/Umbenennen/eigener Bereich/Neustart, Standard und vorherige Anordnung, Schalter direkt im Treffer, Enter springt, Favorit, Rundendauer, Lautstärke, Bots, Moderator, Zurücknehmen, Ton/Neue Runde/Pause/Beenden, Sprünge aus dem Spiel, Export ohne Schlüssel. Jede Nummer angesprungen: 524 und 853 sind nur bei passender Auswahl sichtbar (Hinweis erscheint), 904/905 gibt es nur am Handy.
+- **Geprüft** (gepacktes Programm, unsichtbar, stumm, getrennte Daten, 58 Einzelprüfungen): Werte nach der Umstellung gleich, alle 59 Blöcke genau einmal vorhanden, Umlegen/Umbenennen/eigener Bereich/Neustart, Standard und vorherige Anordnung, Schalter direkt im Treffer, Enter springt, Favorit, Rundendauer, Lautstärke, Bots, Moderator, Zurücknehmen, Ton/Neue Runde/Pause/Beenden, Sprünge aus dem Spiel, Export ohne Schlüssel. Jede Nummer angesprungen: 524 und 853 sind nur bei passender Auswahl sichtbar (Hinweis erscheint), 904/905 gibt es nur am Handy.
 - **Handy-Ansicht** nur am PC nachgebildet (390 und 844 Punkte breit), nicht auf einem Gerät.
-- **Hinweis:** Ein Test hat mit dem erfundenen Namen „testname“ zweimal echtes TikTok gefragt (kein Live-Raum); für solche Tests `WR_FAKETIKTOK` nehmen.
+- **Hinweis:** Ein Test hat mit dem erfundenen Namen „testname“ mehrfach echtes TikTok gefragt (kein Live-Raum); für solche Tests `WR_FAKETIKTOK` nehmen.
 - **Nicht geprüft:** sichtbares Fenster, Ziehen mit echter Maus (nur nachgestellte Zieh-Ereignisse), echtes TikTok, echtes Inworld, hörbarer Ton.
 
 ## 2026-12-23 – Claude Code – Builds 153 und 154, Handy-APK Stand 154 (Sparmodus für schwache Handys)
