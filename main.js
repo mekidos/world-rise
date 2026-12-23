@@ -87,7 +87,7 @@ function createWindows() {
     { const c = readCfg(); toGame('ctl', { type: 'vol', music: process.env.WR_MUTE ? 0 : (c.musicVol ?? 0.05), sfx: process.env.WR_MUTE ? 0 : (c.sfxVol ?? 0.05) }); toGame('ctl', { type:'soundLevels', levels:c.soundLevels || {} }); }   // the settings window starts the music once the game is ready
   });
   win.on('close', () => { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.close(); });      // so the settings window stores its place as well
-  win.on('closed', () => { win = null; app.quit(); });
+  win.on('closed', () => { win = null; statsRoundEnd({ aborted: true, countries: 0, winner: '', winnerPts: 0, lengthSec: cur ? Math.round((Date.now() - cur.start) / 1000) : 0 }); app.quit(); });      // (gifts of the running round that the game window could not hand over any more)
 
   ctlWin = new BrowserWindow({
     title: 'World Rise Settings', width: 1350, height: 940, x: HIDDEN ? -20000 : wa.x + contentW + 40, y: wa.y + 5, show: false, skipTaskbar: HIDDEN, focusable: !HIDDEN,
@@ -382,13 +382,13 @@ ipcMain.handle('music:add', async () => {
   const r = await dialog.showOpenDialog(ctlWin, { filters: [{ name: 'Audio', extensions: ['mp3', 'wav', 'ogg', 'm4a'] }], properties: ['openFile', 'multiSelections'] });
   if (!r.canceled && r.filePaths.length) {
     const add = [];
-    for (const p of r.filePaths) { try { add.push(musicStore(path.basename(p), fs.readFileSync(p))); } catch { /* unreadable: skipped */ } }
+    for (const p of r.filePaths) { try { add.push(musicStore(path.basename(p), fs.readFileSync(p))); } catch (e) { refused(p, e.message || e); } }
     writeCfg({ musicFiles: [...musicFiles(), ...add] });
   }
   return musicInfo();
 });
 ipcMain.handle('music:addData', (_e, name, bytes) => {
-  try { if (!/\.(mp3|wav|ogg|m4a)$/i.test(String(name))) return null; const f = musicStore(String(name), Buffer.from(bytes)); writeCfg({ musicFiles: [...musicFiles(), f] }); return musicInfo(); } catch { return null; }
+  try { if (!/\.(mp3|wav|ogg|m4a)$/i.test(String(name))) return null; const f = musicStore(String(name), Buffer.from(bytes)); writeCfg({ musicFiles: [...musicFiles(), f] }); return musicInfo(); } catch (e) { refused(name, e.message || e); return null; }
 });
 ipcMain.handle('music:list', () => musicInfo());
 ipcMain.handle('music:remove', (_e, i) => { const l = musicFiles().slice(); l.splice(i, 1); writeCfg({ musicFiles: l }); return musicInfo(); });
@@ -442,10 +442,10 @@ function addPicSnd(pic, srcName, buf) {
 ipcMain.handle('picsnd:list', () => picSnds());
 ipcMain.handle('picsnd:add', async (_e, pic) => {
   const r = await dialog.showOpenDialog(ctlWin, { filters: [{ name: 'Audio', extensions: ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac', 'opus'] }], properties: ['openFile', 'multiSelections'] });
-  if (!r.canceled) for (const f of r.filePaths) { try { addPicSnd(String(pic), f, fs.readFileSync(f)); } catch { /* unreadable: skipped */ } }
+  if (!r.canceled) for (const f of r.filePaths) { try { addPicSnd(String(pic), f, fs.readFileSync(f)); } catch (e) { refused(f, e.message || e); } }
   return picSnds();
 });
-ipcMain.handle('picsnd:addData', (_e, pic, fname, bytes) => { try { if (AUDIO_RE.test(String(fname)) && bytes && bytes.length < 40e6) addPicSnd(String(pic), String(fname), Buffer.from(bytes)); } catch { /* nothing changes */ } return picSnds(); });
+ipcMain.handle('picsnd:addData', (_e, pic, fname, bytes) => { try { if (bytes && bytes.length >= 40e6) tooBig(fname, 40); else if (AUDIO_RE.test(String(fname)) && bytes) addPicSnd(String(pic), String(fname), Buffer.from(bytes)); } catch (e) { refused(fname, e.message || e); } return picSnds(); });
 ipcMain.handle('picsnd:delay', (_e, pic, id, d) => { const o = { ...picSnds() }; o[pic] = (o[pic] || []).map(e => (e.id === id ? { ...e, delay: Math.max(0, Math.min(120, +d || 0)) } : e)); writeCfg({ picSounds: o }); sendPicSndMap(); return o; });
 ipcMain.handle('picsnd:remove', (_e, pic, id) => {
   const o = { ...picSnds() }, e = (o[pic] || []).find(x => x.id === id); o[pic] = (o[pic] || []).filter(x => x.id !== id); if (!o[pic].length) delete o[pic]; writeCfg({ picSounds: o });
@@ -470,7 +470,7 @@ function userDir(name) {
   try { fs.mkdirSync(dir, { recursive: true }); fs.accessSync(dir, fs.constants.W_OK); return dir; }
   catch { const d = path.join(app.getPath('userData'), name); fs.mkdirSync(d, { recursive: true }); return d; }
 }
-const EXTRAS_README = 'So ist der Ordner "extras" sortiert:\r\n' + '\r\n' + 'bilder          die Bilder, die im Spiel durchs Bild fliegen (Astronaut, Katze, Aliens, UFO, Kuh, Santa ...)\r\n' + 'rad-symbole     die Symbole der Monster auf dem Glücksrad (w_kraken, w_golem ...)\r\n' + 'wolken          die Formwolken (cloud_herz.png ...), PNG mit durchsichtigem Hintergrund\r\n' + 'schlund-filme   die drei Filme des Schlund-Kopfes (Lauern, Fauchen, Saugen), ändern über das Einstellungsfenster\r\n' + 'titelbilder     alle Titelbilder (das Standardbild heißt Standardbild.*)\r\n' + 'abschlussbilder alle Abschlussbilder (das Standardbild heißt Standardbild.*)\r\n' + 'eigene          eigene Bilder, die ab und zu durchs Bild fliegen\r\n' + '_originale      die Originale von Bildern, die das Programm verkleinert hat\r\n' + '_sonstiges      Dateien, die das Spiel nicht kennt (hierher sortiert)\r\n' + '\r\n' + 'Am einfachsten änderst du alles im Einstellungsfenster (Tab Aussehen, Bilder-Editor). Löschst du eine mitgelieferte Datei, legt das Programm beim nächsten Start das Original wieder an (Ausnahme: gelöschte Formwolken bleiben gelöscht).\r\n';
+const EXTRAS_README = 'So ist der Ordner "extras" sortiert:\r\n' + '\r\n' + 'bilder          die Bilder, die im Spiel durchs Bild fliegen (Astronaut, Katze, Aliens, UFO, Kuh, Santa ...)\r\n' + 'rad-symbole     die Symbole der Monster auf dem Glücksrad (w_kraken, w_golem ...)\r\n' + 'wolken          die Formwolken (cloud_herz.png ...), PNG mit durchsichtigem Hintergrund\r\n' + 'schlund-filme   die drei Filme des Schlund-Kopfes (Lauern, Fauchen, Saugen), ändern über das Einstellungsfenster\r\n' + 'titelbilder     alle Titelbilder (das Standardbild heißt Standardbild.*)\r\n' + 'abschlussbilder alle Abschlussbilder (das Standardbild heißt Standardbild.*)\r\n' + 'eigene          eigene Bilder, die ab und zu durchs Bild fliegen\r\n' + '_originale      die Originale von Bildern, die das Programm verkleinert hat\r\n' + '_sonstiges      Dateien, die das Spiel nicht kennt (hierher sortiert)\r\n' + '\r\n' + 'Am einfachsten änderst du alles im Einstellungsfenster (590 in die Suche tippen: Bilder-Editor). Löschst du eine mitgelieferte Datei, legt das Programm beim nächsten Start das Original wieder an (Ausnahme: gelöschte Formwolken bleiben gelöscht).\r\n';
 const MONSTERS_README = 'Dieser Ordner ist für eigene Monster gedacht (zum Beispiel aus Blender als GLB-Datei exportiert).\r\n\r\n'
   + 'Lege die Datei hier hinein und sag mir Dateiname und Monster, dann baue ich sie ein.\r\n'
   + 'Hinweise: Füße auf dem Nullpunkt, Blick nach vorn, einfache Materialien, Bilder höchstens 2048 Pixel, unter 50.000 Dreiecken.\r\n';
@@ -569,6 +569,15 @@ ipcMain.handle('extras:get', (_e, name) => { try { const f = extraFile(cleanName
 const EXTRA_NAMES = ['astronaut', 'cat_head', 'cat_paw', 'alien', 'invader', 'ufo', 'ufo_drop', 'cow', 'santa', 'satellite', 'hero', 'title', 'ending', 'w_kraken', 'w_golem', 'w_worm', 'w_maw', 'w_frost', 'w_meteor', 'w_station', 'w_hero', 'w_cat', 'cloud_heart', 'cloud_star', 'cloud_cat', 'cloud_rabbit', 'cloud_fish', 'cloud_smiley', 'cloud_moon', 'cloud_paw'];
 const IMG_EXT = /\.(svg|png|jpg|jpeg|webp)$/i, MIME = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', mp4: 'video/mp4', webm: 'video/webm' };
 const VID_EXT = /\.(mp4|webm)$/i, COVER_EXT = /\.(svg|png|jpg|jpeg|webp|mp4|webm)$/i;      // (the title and closing picture can also be a short film that plays in a loop, without sound)
+// a dropped or chosen file: an existing file of the same name is never overwritten (the new one gets " (2)"), and a file that cannot be taken is always reported
+function freeFile(dir, file, bytes) {
+  const ext = path.extname(file), base = path.basename(file, ext); let f = path.join(dir, file), n = 1;
+  const taken = () => /^Standardbild$/i.test(path.basename(f, ext)) || (fs.existsSync(f) && !(bytes && fs.readFileSync(f).equals(bytes)));      // (the very same picture once more: nothing to do)
+  while (taken()) f = path.join(dir, base + ' (' + (++n) + ')' + ext);
+  return f;
+}
+const refused = (file, why) => { noticeUser('Die Datei „' + path.basename(String(file)) + '“ wurde nicht übernommen: ' + why); return false; };
+const tooBig = (file, mb) => refused(file, 'Sie ist größer als ' + mb + ' MB.');
 const customDir = () => { const d = path.join(userDir('extras'), 'eigene'); fs.mkdirSync(d, { recursive: true }); return d; };
 const dataUrl = f => 'data:' + (MIME[path.extname(f).slice(1).toLowerCase()] || 'application/octet-stream') + ';base64,' + fs.readFileSync(f).toString('base64');
 // ---- several title / ending pictures: the standard picture (title.* / ending.*) and the files in the folders "titelbilder" / "abschlussbilder"; the settings choose which ones are shown ----
@@ -581,15 +590,18 @@ ipcMain.handle('covers:list', (_e, kind) => {
   } catch { return []; }
 });
 ipcMain.handle('covers:get', (_e, kind, id) => { try { return dataUrl(path.join(coverDir(kind), path.basename(String(id)))); } catch { return null; } });
+function addCover(kind, f, buf, maxPic) {
+  const vid = VID_EXT.test(f); if (buf.length > (vid ? 60e6 : maxPic)) return tooBig(f, vid ? 60 : 12);
+  const b = vid ? buf : shrinkBuf(buf, path.extname(f).slice(1).toLowerCase(), 1920); fs.writeFileSync(freeFile(coverDir(kind), f, b), b); return true;
+}
 ipcMain.handle('covers:add', async (_e, kind) => {
   const r = await dialog.showOpenDialog(ctlWin, { title: 'Bilder wählen', filters: [{ name: 'Bilder und kurze Filme', extensions: ['jpg', 'jpeg', 'png', 'webp', 'svg', 'mp4', 'webm'] }], properties: ['openFile', 'multiSelections'] });
   if (r.canceled) return 0;
-  let n = 0; for (const f of r.filePaths) { const b = fs.readFileSync(f); if (VID_EXT.test(f)) { if (b.length > 60e6) continue; fs.writeFileSync(path.join(coverDir(kind), path.basename(f)), b); } else fs.writeFileSync(path.join(coverDir(kind), path.basename(f)), shrinkBuf(b, path.extname(f).slice(1).toLowerCase(), 1920)); n++; } return n;
+  let n = 0; for (const f of r.filePaths) { try { if (addCover(kind, path.basename(f), fs.readFileSync(f), Infinity)) n++; } catch (e) { refused(f, e.message || e); } } return n;
 });
 ipcMain.handle('covers:addData', (_e, kind, file, bytes) => {
-  const f = path.basename(String(file)); if (!COVER_EXT.test(f) || !bytes || bytes.length > (VID_EXT.test(f) ? 60e6 : 12e6)) return false;
-  if (VID_EXT.test(f)) { fs.writeFileSync(path.join(coverDir(kind), f), Buffer.from(bytes)); return true; }
-  fs.writeFileSync(path.join(coverDir(kind), f), shrinkBuf(Buffer.from(bytes), path.extname(f).slice(1).toLowerCase(), 1920)); return true;
+  const f = path.basename(String(file)); if (!COVER_EXT.test(f) || !bytes) return refused(f, 'Diese Dateiart geht hier nicht.');
+  try { return addCover(kind, f, Buffer.from(bytes), 12e6); } catch (e) { return refused(f, e.message || e); }
 });
 ipcMain.handle('covers:del', () => false); // Cover removal is handled as a reversible selection, never a filesystem deletion.
 // ---- the head of the maw: a film as a sheet of pictures (maw_head.webp + maw_head.json: n, cols, rows, fps); without it the game uses the one that comes with the program ----
@@ -605,7 +617,7 @@ ipcMain.handle('wheel:templates', (_e, icons) => {
   try {
     const d = path.join(userDir('extras'), 'rad-symbole', '_vorlagen'); fs.mkdirSync(d, { recursive: true }); let n = 0;
     for (const [k, url] of Object.entries(icons || {})) { if (!/^[a-z_]{2,20}$/.test(k)) continue; const m = /^data:image\/png;base64,(.+)$/.exec(String(url)); if (!m) continue; const f = path.join(d, 'w_' + k + '_vorlage.png'); if (!fs.existsSync(f)) { fs.writeFileSync(f, Buffer.from(m[1], 'base64')); n++; } }
-    const rm = path.join(d, 'LIES MICH.txt'); if (!fs.existsSync(rm)) fs.writeFileSync(rm, 'Das sind die gezeichneten Original-Symbole des Glücksrads als Bild (512 Pixel).\r\nSie dienen nur als Vorlage zum Ansehen: das Spiel benutzt sie nicht.\r\nUm ein Symbol zu ersetzen: im Einstellungsfenster (Tab Aussehen, Bilder-Editor) bei dem Monster auf „Ersetzen...“ klicken (PNG mit durchsichtigem Hintergrund). Die Datei landet dann eine Ebene höher im Ordner rad-symbole als w_<monster>.png.\r\n');
+    const rm = path.join(d, 'LIES MICH.txt'); fs.writeFileSync(rm, 'Das sind die gezeichneten Original-Symbole des Glücksrads als Bild (512 Pixel).\r\nSie dienen nur als Vorlage zum Ansehen: das Spiel benutzt sie nicht.\r\nUm ein Symbol zu ersetzen: im Einstellungsfenster 460 in die Suche tippen (Glücksrad-Symbole austauschen) und bei dem Monster auf „Ersetzen...“ klicken (PNG mit durchsichtigem Hintergrund). Die Datei landet dann eine Ebene höher im Ordner rad-symbole als w_<monster>.png.\r\n');
     return n;
   } catch { return 0; }
 });
@@ -624,10 +636,10 @@ function addCloud(base, buf, ext) {
 }
 ipcMain.handle('clouds:add', async () => {
   const r = await dialog.showOpenDialog(ctlWin, { title: 'Neue Formwolken wählen (PNG mit durchsichtigem Hintergrund)', filters: [{ name: 'Bilder', extensions: ['png', 'webp', 'jpg', 'jpeg'] }], properties: ['openFile', 'multiSelections'] });
-  if (r.canceled) return 0; let n = 0; for (const f of r.filePaths) { try { addCloud(path.basename(f), fs.readFileSync(f), path.extname(f).slice(1).toLowerCase()); n++; } catch { /* skip */ } } return n;
+  if (r.canceled) return 0; let n = 0; for (const f of r.filePaths) { try { addCloud(path.basename(f), fs.readFileSync(f), path.extname(f).slice(1).toLowerCase()); n++; } catch (e) { refused(f, e.message || e); } } return n;
 });
 ipcMain.handle('clouds:addData', (_e, file, bytes) => {
-  const m = /\.(png|webp|jpe?g)$/i.exec(String(file)); if (!m || !bytes || bytes.length > 8e6) return false;
+  const m = /\.(png|webp|jpe?g)$/i.exec(String(file)); if (!m || !bytes) return refused(file, 'Diese Dateiart geht hier nicht.'); if (bytes.length > 8e6) return tooBig(file, 8);
   addCloud(path.basename(String(file)), Buffer.from(bytes), m[1].toLowerCase()); return true;
 });
 ipcMain.handle('extras:custom', () => { try { return fs.readdirSync(customDir()).filter(f => IMG_EXT.test(f)).slice(0, 40).filter(f => fs.statSync(path.join(customDir(), f)).size < 4e6).map(f => ({ file: f, url: dataUrl(path.join(customDir(), f)) })); } catch { return []; } });
@@ -638,12 +650,16 @@ ipcMain.handle('extras:replace', async (_e, name) => {
   putExtra(name, fs.readFileSync(r.filePaths[0]), path.extname(r.filePaths[0]).slice(1).toLowerCase()); return true;
 });
 ipcMain.handle('extras:replaceData', (_e, name, ext, bytes) => {      // picture dropped onto the settings window
-  ext = String(ext).toLowerCase(); if (!isExtraName(name) || !EXT_ORDER.includes(ext) || !bytes || bytes.length > 6e6) return false;
+  ext = String(ext).toLowerCase(); if (!isExtraName(name) || !EXT_ORDER.includes(ext) || !bytes) return false; if (bytes.length > 6e6) { noticeUser('Das neue Bild wurde nicht übernommen: Es ist größer als 6 MB. Das bisherige bleibt.'); return false; }
   putExtra(name, Buffer.from(bytes), ext); return true;
 });
+function addCustom(f, buf) {
+  const b = shrinkBuf(buf, path.extname(f).slice(1).toLowerCase(), 1024); if (b.length >= 4e6) return tooBig(f, 4);      // (the game only shows pictures below this size)
+  fs.writeFileSync(freeFile(customDir(), f, b), b); return true;
+}
 ipcMain.handle('extras:addData', (_e, file, bytes) => {
-  const f = path.basename(String(file)); if (!IMG_EXT.test(f) || !bytes || bytes.length > 4e6) return false;
-  fs.writeFileSync(path.join(customDir(), f), shrinkBuf(Buffer.from(bytes), path.extname(f).slice(1).toLowerCase(), 1024)); return true;
+  const f = path.basename(String(file)); if (!IMG_EXT.test(f) || !bytes) return refused(f, 'Diese Dateiart geht hier nicht.');
+  try { return addCustom(f, Buffer.from(bytes)); } catch (e) { return refused(f, e.message || e); }
 });
 ipcMain.handle('extras:restore', (_e, name) => {      // back to the original: the default picture of the program, or (wheel icons) the drawn one
   if (!isExtraName(name)) return false;
@@ -654,14 +670,14 @@ ipcMain.handle('extras:restore', (_e, name) => {      // back to the original: t
 ipcMain.handle('extras:add', async () => {
   const r = await dialog.showOpenDialog(ctlWin, { title: 'Eigene Bilder wählen', filters: [{ name: 'Bilder', extensions: ['svg', 'png', 'jpg', 'jpeg', 'webp'] }], properties: ['openFile', 'multiSelections'] });
   if (r.canceled) return 0;
-  let n = 0; for (const f of r.filePaths) { const ex = path.extname(f).slice(1).toLowerCase(); fs.writeFileSync(path.join(customDir(), path.basename(f)), shrinkBuf(fs.readFileSync(f), ex, 1024)); n++; } return n;
+  let n = 0; for (const f of r.filePaths) { try { if (addCustom(path.basename(f), fs.readFileSync(f))) n++; } catch (e) { refused(f, e.message || e); } } return n;
 });
 ipcMain.handle('extras:del', (_e, file) => { try { fs.unlinkSync(path.join(customDir(), path.basename(String(file)))); return true; } catch { return false; } });
 ipcMain.handle('monsters:list', () => { try { return fs.readdirSync(userDir('monsters')).filter(f => /\.(glb|gltf)$/i.test(f)); } catch { return []; } });
 ipcMain.handle('monsters:add', async () => {
   const r = await dialog.showOpenDialog(ctlWin, { title: 'Monster-Datei wählen', filters: [{ name: '3D-Modell', extensions: ['glb', 'gltf'] }], properties: ['openFile', 'multiSelections'] });
   if (r.canceled) return 0;
-  let n = 0; for (const f of r.filePaths) { fs.copyFileSync(f, path.join(userDir('monsters'), path.basename(f))); n++; } return n;
+  let n = 0; for (const f of r.filePaths) { try { const b = fs.readFileSync(f); fs.writeFileSync(freeFile(userDir('monsters'), path.basename(f), b), b); n++; } catch (e) { refused(f, e.message || e); } } return n;
 });
 ipcMain.handle('folder:show', (_e, kind, name) => { const f = kind === 'custom' ? path.join(customDir(), path.basename(String(name))) : (extraFile(cleanName(name)) || path.join(extraDir(cleanName(name)), 'x.svg')); if (fs.existsSync(f)) shell.showItemInFolder(f); else shell.openPath(path.dirname(f)); return true; });
 ipcMain.handle('folder:open', (_e, name) => shell.openPath(name === 'custom' ? customDir() : name === 'toene' ? userDir('toene') : name === 'export' ? userDir('export') : userDir(name === 'monsters' ? 'monsters' : 'extras')));
@@ -688,8 +704,9 @@ function newCollector() { return { start: Date.now(), gifts: [], peak: lastViewe
 function sampleViewers() { if (cur) { cur.peak = Math.max(cur.peak, lastViewers); cur.sum += lastViewers; cur.n++; } }
 setInterval(sampleViewers, 5000);
 ipcMain.on('stats:roundStart', () => { cur = newCollector(); saved = null; });
-ipcMain.on('stats:roundEnd', (_e, d) => {
+function statsRoundEnd(d) {
   if (!cur) return;
+  if (d.aborted && !cur.gifts.length && !d.players) { cur = null; return; }      // (broken off before anything happened: not a round)
   sampleViewers();
   const base = { start: cur.start, end: Date.now(), lengthSec: d.lengthSec, viewersPeak: cur.peak, viewersAvg: cur.n ? Math.round(cur.sum / cur.n) : cur.peak,
     countries: d.countries, winner: d.winner, winnerPts: d.winnerPts, playerIds: Array.isArray(d.playerIds) ? d.playerIds : [], popular: d.popular && typeof d.popular === 'object' ? d.popular : {} };
@@ -705,7 +722,8 @@ ipcMain.on('stats:roundEnd', (_e, d) => {
   }
   if (testPlayers || tests.length)
     saved.mem = memPush({ ...base, unsaved: true, players: testPlayers, messages: Math.max(0, (d.messages || 0) - realMessages), gifts: tests });
-});
+}
+ipcMain.on('stats:roundEnd', (_e, d) => statsRoundEnd(d || {}));
 function recordGift(g) {
   send('gift', g);
   if (cur) { cur.gifts.push(g); if (!g.test && chatLive) cur.live = true; return; }
@@ -806,7 +824,7 @@ ipcMain.handle('perf:open', () => { try { return shell.openPath(userDir('leistun
 ipcMain.handle('stats:deleteDay', (_e, key) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(key))) return false;
   memDays.delete(key);
-  try { fs.unlinkSync(dayFile(key)); } catch { /* there was no file */ }
+  for (const f of [dayFile(key), dayFile(key) + '.bak']) { try { fs.unlinkSync(f); } catch (e) { if (e.code !== 'ENOENT') { noticeUser('Die Aufzeichnungen vom ' + key.split('-').reverse().join('.') + ' konnten nicht gelöscht werden: ' + e.message); return false; } } }      // (the backup belongs to the day as well)
   return true;
 });
 

@@ -1,5 +1,16 @@
 # CHANGELOG – World Rise
 
+## Build 156 (2026-12-23)
+
+- Echte Geschenke und Zuschauer stehen jetzt auch dann in der Statistik, wenn eine Runde abgebrochen, das Programm geschlossen oder im Wartezustand geschenkt wird. Abgebrochene Runden erscheinen dort als eigener Eintrag ohne Sieger.
+- Ruft ein Zuschauer mit Punkten den Weihnachtsmann oder ein Monster und die Runde endet vorher, bekommt er seine Punkte zurück.
+- Das Einstellungsfenster ist gesperrt, bis deine Einstellungen geladen sind. Sie können nicht mehr mit Standardwerten überschrieben werden.
+- Getippter Text und noch nicht übernommene Moderator-Sätze bleiben beim Schließen erhalten.
+- Bilder mit gleichem Namen überschreiben sich nicht mehr. Wird eine Datei nicht angenommen, sagt eine Meldung warum.
+- Zahlenfelder zeigen immer den Wert, den das Spiel benutzt.
+- Sind weniger als zwei Monster eingeschaltet, nimmt das Glücksrad alle Monster, statt nichts zu tun.
+- Weniger Fehlalarme: keine Danke-Banner-Warnung mehr bei einzelnen Rosen, beschädigte Dateien werden nur einmal gemeldet.
+
 ## Build 155 (2026-12-23)
 
 - Das Einstellungsfenster ist neu geordnet: neun Bereiche mit Symbolen links statt vieler Tabs. Du siehst immer nur ein Thema, ein Klick auf eine Zeile öffnet sie.

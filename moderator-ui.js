@@ -144,7 +144,13 @@
   // countries, capitals, greetings and names are recorded as well, but not listed here: only how many are missing
   const OTHER = ['countries', 'capitals', 'intro', 'cintro', 'botnames', 'botgreet'], ALL = ['mod', ...OTHER];
   async function readRest() { const o = {}; for (const l of ['en', 'de']) { const p = await window.api.nvPlan(l); o[l] = ((p && p.groups) || []).filter(g => OTHER.includes(g.id)).reduce((n, g) => n + g.todo, 0); } rest = o; }
-  async function load() { info = await window.api.modLinesInfo(); await readRest(); take(); dirty = false; draw(); }
+  // sentences that were typed but not taken over yet ("Änderungen übernehmen") are kept as a draft, so closing the window never loses them
+  const DRAFT = 'mlDraft', readDraft = () => { try { return JSON.parse(localStorage.getItem(DRAFT) || 'null'); } catch (e) { return null; } };
+  const saveDraft = () => { try { localStorage.setItem(DRAFT, JSON.stringify({ lines: clean(), de: userDe() })); } catch (e) { /* optional */ } }, dropDraft = () => { try { localStorage.removeItem(DRAFT); } catch (e) { /* optional */ } };
+  async function load() {
+    const d = readDraft(); info = d && d.lines ? await window.api.modLinesInfo(d.lines, d.de || {}) : await window.api.modLinesInfo(); await readRest(); take(); dirty = !!(d && d.lines); draw();
+    if (dirty) msg('Deine noch nicht übernommenen Änderungen sind wieder da. Mit „Änderungen übernehmen“ gelten sie im Spiel.');
+  }
   async function refresh() {
     info = await window.api.modLinesInfo(clean(), userDe());
     for (const x of extra) { const n = (info.extra || []).find(y => y.en === x.en); if (n) x.have = n.have; }
@@ -187,7 +193,7 @@
     const row = document.createElement('div'); row.className = 'row'; row.style.cssText = 'gap:6px;flex-wrap:nowrap;align-items:center;margin:2px 0';
     const t = document.createElement('span'); t.textContent = tag; t.style.cssText = 'width:24px;font-size:11px;font-weight:800;color:' + (lang === 'de' ? '#ffd34d' : '#8fb4ff');
     const inp = document.createElement('input'); inp.type = 'text'; inp.value = value; inp.maxLength = 160; inp.lang = lang; inp.style.cssText = 'flex:1;min-width:200px'; inp.dataset.at = at;
-    if (fixed) inp.readOnly = true; else inp.oninput = () => { onInput(inp.value); dirty = true; clearTimeout(tm); tm = setTimeout(refresh, 600); };
+    if (fixed) inp.readOnly = true; else inp.oninput = () => { onInput(inp.value); dirty = true; saveDraft(); clearTimeout(tm); tm = setTimeout(refresh, 600); };
     row.append(t, inp, stateSpan(st, lang), playButton(() => inp.value, lang), redoButton(() => ((st && st.pieces) || []).map(p => p.t), lang)); if (del) row.append(del); else { const gap = document.createElement('span'); gap.style.width = '30px'; row.append(gap); }
     return row;
   }
@@ -212,7 +218,7 @@
       (cur[k] || []).forEach((tpl, i) => {
         const pair = document.createElement('div'); pair.style.cssText = 'margin:6px 0;padding-bottom:4px;border-bottom:1px solid #ffffff14';
         const del = document.createElement('button'); del.className = 'sec'; del.textContent = '✕'; del.title = 'Satz löschen (beide Sprachen)'; del.style.cssText = 'padding:3px 8px;width:30px'; del.disabled = (cur[k] || []).length <= 1;
-        del.onclick = () => { cur[k].splice(i, 1); (deRows[k] || []).splice(i, 1); dirty = true; refresh(); };
+        del.onclick = () => { cur[k].splice(i, 1); (deRows[k] || []).splice(i, 1); dirty = true; saveDraft(); refresh(); };
         const rows = deRows[k] || (deRows[k] = []), r = rows[i] || (rows[i] = { de: '', standard: '' });
         pair.append(inputRow('EN', tpl, k + ':' + i, v => { cur[k][i] = v; r.standard = ''; /* the German text now belongs to the changed sentence and is saved with it */ }, statusOf(k, i, 'en'), 'en', del), inputRow('DE', r.de, k + ':' + i + ':de', v => { r.de = v; }, statusOf(k, i, 'de'), 'de'));
         box.appendChild(pair);
@@ -241,9 +247,9 @@
     const o = clean(), de = userDe(); info = await window.api.modLinesInfo(o, de); const bad = [];
     for (const [k, label] of KINDS) (info.kinds[k] || []).forEach(x => { if (x.err) bad.push(label + ': „' + x.tpl.slice(0, 40) + '“ – ' + x.err); if (x.de.err) bad.push(label + ' (Deutsch): „' + x.de.tpl.slice(0, 40) + '“ – ' + x.de.err); });
     if (bad.length) { msg('Nicht übernommen. ' + bad.join(' | ')); draw(true); return; }
-    const f = field(), d = deField(); d.value = JSON.stringify(de); d.dispatchEvent(new Event('change', { bubbles: true })); f.value = JSON.stringify(o); f.dispatchEvent(new Event('change', { bubbles: true })); dirty = false; msg('Übernommen. Der Moderator benutzt jetzt diese Sätze.'); setTimeout(load, 300);
+    const f = field(), d = deField(); d.value = JSON.stringify(de); d.dispatchEvent(new Event('change', { bubbles: true })); f.value = JSON.stringify(o); f.dispatchEvent(new Event('change', { bubbles: true })); dirty = false; dropDraft(); msg('Übernommen. Der Moderator benutzt jetzt diese Sätze.'); setTimeout(load, 300);
   };
-  $('mlReset').onclick = async () => { if (!confirm('Alle Moderator-Sätze (Englisch und Deutsch) wieder auf die Standardsätze setzen? Aufnahmen bleiben gespeichert.')) return; for (const f of [field(), deField()]) { f.value = ''; f.dispatchEvent(new Event('change', { bubbles: true })); } msg('Auf Standard zurückgesetzt.'); setTimeout(load, 300); };
+  $('mlReset').onclick = async () => { if (!confirm('Alle Moderator-Sätze (Englisch und Deutsch) wieder auf die Standardsätze setzen? Aufnahmen bleiben gespeichert.')) return; dropDraft(); for (const f of [field(), deField()]) { f.value = ''; f.dispatchEvent(new Event('change', { bubbles: true })); } msg('Auf Standard zurückgesetzt.'); setTimeout(load, 300); };
   async function record(lang, button, redo) {
     if (dirty) { msg('Erst „Änderungen übernehmen“.'); return; }
     const p = await window.api.nvPlan(lang); if (!p || p.running) return;

@@ -1,7 +1,18 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let cfg = {};
-const cfgReady = api.loadConfig().then(c => { cfg = c || {}; return cfg; });
+// Nothing can be operated before the settings are there: a single click would save the standard values over the user's own ones.
+// If loading fails it is tried again and again; the user is told, and nothing is overwritten meanwhile.
+const cfgReady = (async () => {
+  const note = document.createElement('div'); note.id = 'ladeHinweis'; note.setAttribute('role', 'status'); note.textContent = 'Einstellungen werden geladen …';
+  note.style.cssText = 'position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:9999;width:min(520px,86vw);padding:18px 22px;border-radius:12px;background:#1d1d29;border:1px solid #ffb56b;color:#fff;font:600 16px Segoe UI,sans-serif;text-align:center;display:none';
+  document.body.inert = true; document.documentElement.appendChild(note); const show = setTimeout(() => { note.style.display = 'block'; }, 800);
+  for (;;) {
+    try { cfg = (await api.loadConfig()) || {}; break; }
+    catch (e) { console.warn('loadConfig', e); note.textContent = 'Die Einstellungen konnten nicht geladen werden. Es wird alle zwei Sekunden neu versucht. Solange ist dieses Fenster gesperrt, damit deine gespeicherten Einstellungen nicht überschrieben werden.'; note.style.display = 'block'; await new Promise(r => setTimeout(r, 2000)); }
+  }
+  clearTimeout(show); note.remove(); setTimeout(() => { document.body.inert = false; }, 0); return cfg;      // (released only after all fields have been filled)
+})();
 
 // ================= areas and movable blocks =================
 // Every part of the settings is a "block". The blocks are sorted into areas (the list on the left, see einstellungen-liste.js); an area shows its blocks as
@@ -85,6 +96,7 @@ $('winArrange').onclick = () => api.winArrange(false);
 { const ab = $('winAutoBig'); let on = true; const paint = () => { ab.classList.toggle('on', on); ab.title = 'Beim Programmstart beide Fenster automatisch nebeneinander so groß wie möglich: ' + (on ? 'AN (grün), Klick schaltet aus' : 'AUS (rot), Klick schaltet an'); };
   paint(); cfgReady.then(cf => { on = cf.autoBig !== false; paint(); }); ab.onclick = () => { on = !on; paint(); api.saveConfig({ autoBig: on }); toast(on ? 'Automatisch groß beim Start: AN' : 'Automatisch groß beim Start: AUS'); }; }
 function toast(t, err) { const e = $('doneToast'); if (!e) return; e.textContent = t; e.classList.toggle('err', !!err); e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { e.style.display = 'none'; }, Math.min(25000, 6000 + (err ? String(t).length * 70 : 0))); }
+const wrongKind = (f, want) => toast('„' + f.name + '“ wurde nicht übernommen. Hier geht nur ' + want + '.', true);      // (a dropped file of the wrong kind)
 { let buf = [], bt = 0; try { api.onDataNotice(t => { buf.push(String(t)); clearTimeout(bt); bt = setTimeout(() => { toast(buf.join(String.fromCharCode(10, 10)), true); buf = []; }, 1200); }); } catch (e) { /* optional */ } }      // (several notices that come together are shown together)
 /** a button that works for a while: it shows a spinner meanwhile and is blocked; afterwards a message says what was done */
 function busyRun(btn, fn) { return async () => { if (btn.classList.contains('busy')) return; const old = btn.innerHTML; btn.classList.add('busy'); try { const r = await fn(); if (r) toast('Fertig: ' + r); } catch (e) { toast('Fehler: ' + (e && e.message || e), true); } finally { btn.classList.remove('busy'); btn.innerHTML = old; } }; }
@@ -529,7 +541,7 @@ const resultsSec = () => Math.max(5, parseInt($('resultsSec').value, 10) || 10);
 const flagBoxes = [...document.querySelectorAll('input.flag')];
 const flags = () => Object.fromEntries(flagBoxes.map(b => [b.dataset.flag, b.checked]));
 function setRoundFields(sec) { $('roundMin').value = Math.floor(sec / 60); $('roundSecs').value = sec % 60; }
-function sendOpts() { api.ctl({ type: 'opts', height: $('optHeight').value, cam: $('optCam').value, headerFx: $('optHeader').value, hitFx: $('optHit').value, doomSec: +$('doomSec').value || 3, extraScale: esFac(), coinPts: +$('rosePts').value || 50, avatarPct: +$('avPct').value || 100, cloudAmt: $('optCloudAmt').value / 100, shapeN: +$('optShapeN').value, rankIcon: $('optIcon').value, labels: $('optLabels').checked, meteors: $('optMeteors').checked, flags: flags(), mon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, goOut: $('optGoOut').value, overOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() }); }
+function sendOpts() { api.ctl({ type: 'opts', height: $('optHeight').value, cam: $('optCam').value, headerFx: $('optHeader').value, hitFx: $('optHit').value, doomSec: +$('doomSec').value || 3, extraScale: esFac(), coinPts: +$('rosePts').value || 1, avatarPct: +$('avPct').value || 100, cloudAmt: $('optCloudAmt').value / 100, shapeN: +$('optShapeN').value, rankIcon: $('optIcon').value, labels: $('optLabels').checked, meteors: $('optMeteors').checked, flags: flags(), mon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, goOut: $('optGoOut').value, overOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() }); }
 function saveOpts() {
   api.saveConfig({ optHeight: $('optHeight').value, optCam: $('optCam').value, optHeader: $('optHeader').value, optHit: $('optHit').value, optDoom: $('doomSec').value, optAvatar: $('avPct').value, optCoin: $('rosePts').value, optCloudAmt: $('optCloudAmt').value, optShapeN: $('optShapeN').value, optIcon: $('optIcon').value, optLabels: $('optLabels').checked, optMeteors: $('optMeteors').checked, optFlags: flags(), optMon: { need: +$('monNeed').value || 100, gap: +$('monGap').value || 0 }, optGoOut: $('optGoOut').value, optOverOut: $('optOverOut').value, roundSec: roundSec(), resultsSec: resultsSec() });
   sendOpts();
@@ -562,7 +574,29 @@ cfgReady.then(c => {
   if (c.resultsSec) $('resultsSec').value = c.resultsSec;
   sendOpts();
 });
-for (const id of ['optHeight', 'optCam', 'optHeader', 'optHit', 'doomSec', 'rosePts', 'optIcon', 'optGoOut', 'optOverOut', 'optLabels', 'optMeteors', 'roundMin', 'roundSecs', 'resultsSec', 'monNeed', 'monGap', 'optCloudAmt', 'optShapeN']) $(id).onchange = saveOpts;
+for (const id of ['optHeight', 'optCam', 'optHeader', 'optHit', 'doomSec', 'rosePts', 'optIcon', 'optGoOut', 'optOverOut', 'optLabels', 'optMeteors', 'monNeed', 'monGap', 'optCloudAmt', 'optShapeN']) $(id).onchange = saveOpts;
+for (const id of ['roundMin', 'roundSecs']) $(id).onchange = () => { setRoundFields(Math.min(7200, roundSec())); saveOpts(); };      // (the fields show the time the game really uses: at least 10 seconds, at most two hours)
+$('resultsSec').onchange = () => { $('resultsSec').value = resultsSec(); saveOpts(); };
+// Number fields: what stands in the field is what is saved and what the game uses. An emptied field gets its last valid value back, a value outside the limits becomes the limit.
+{
+  const last = new WeakMap(), ok = f => f.value !== '' && Number.isFinite(+f.value), keep = f => { if (ok(f)) last.set(f, f.value); };
+  cfgReady.then(() => setTimeout(() => document.querySelectorAll('input[type="number"]').forEach(keep), 0));
+  document.addEventListener('focusin', e => { if (e.target.type === 'number') keep(e.target); }, true);
+  document.addEventListener('change', e => {      // (capture: before the handlers of the field itself)
+    const f = e.target; if (!f || f.type !== 'number') return;
+    const round = f.id === 'roundMin' || f.id === 'roundSecs';
+    if (!ok(f)) f.value = round ? '0' : (last.get(f) ?? f.defaultValue);
+    if (!ok(f)) return;
+    if (f.min !== '' && +f.value < +f.min) f.value = f.min;
+    if (!round && f.max !== '' && +f.value > +f.max) f.value = f.max;
+    keep(f);
+  }, true);
+}
+// Text that still stands in a field (typed, but not left yet) is taken over when the window closes.
+{
+  let open = null; document.addEventListener('input', e => { open = e.target; }, true); document.addEventListener('change', () => { open = null; }, true);
+  window.addEventListener('beforeunload', () => { const f = open; open = null; if (f && f.isConnected && !document.body.inert) f.dispatchEvent(new Event('change', { bubbles: true })); });
+}
 $('optCloudAmt').oninput = () => { $('cloudAmtLbl').textContent = $('optCloudAmt').value; saveOpts(); };
 $('optShapeN').oninput = () => { $('shapeNLbl').textContent = $('optShapeN').value; saveOpts(); };
 for (const b of flagBoxes) b.onchange = () => { saveOpts(); drawDropdowns(); };
@@ -675,7 +709,7 @@ $('musicBtn').onclick = async () => {
     if (!isFiles(e)) return; e.preventDefault(); e.stopPropagation(); zone.classList.remove('musicDrop');
     const had = music.files.length; let any = false;
     for (const f of [...e.dataTransfer.files]) {
-      if (!/\.(mp3|wav|ogg|m4a)$/i.test(f.name)) continue;
+      if (!/\.(mp3|wav|ogg|m4a)$/i.test(f.name)) { wrongKind(f, 'Musik (MP3, WAV, OGG, M4A)'); continue; }
       const r = await api.musicAddData(f.name, new Uint8Array(await f.arrayBuffer())); if (r) { music = { ...music, ...r }; any = true; }
     }
     if (any) { drawPlaylist(); if (!had && music.files.length) applyScene(); }
@@ -1302,7 +1336,7 @@ window.addEventListener('dragover', e => e.preventDefault()); window.addEventLis
     e.preventDefault(); const cd = e.target.closest && e.target.closest('.pic'); document.querySelectorAll('.pic.drop').forEach(x => x.classList.remove('drop'));
     let ok = 0;
     for (const f of [...e.dataTransfer.files]) {
-      const m = /\.(svg|png|jpe?g|webp)$/i.exec(f.name); if (!m) continue;
+      const m = /\.(svg|png|jpe?g|webp)$/i.exec(f.name); if (!m) { wrongKind(f, 'ein Bild (PNG, JPG, WebP, SVG)'); continue; }
       const bytes = new Uint8Array(await f.arrayBuffer());
       if (cd && names.has(cd.dataset.name)) { if (await api.extraReplaceData(cd.dataset.name, m[1].toLowerCase(), bytes)) ok++; break; }
       if (await api.extraAddData(f.name, bytes)) ok++;
@@ -1321,7 +1355,7 @@ window.addEventListener('dragover', e => e.preventDefault()); window.addEventLis
     e.preventDefault(); const cd = e.target.closest && e.target.closest('.pic'); document.querySelectorAll('.pic.drop').forEach(x => x.classList.remove('drop'));
     let ok = 0;
     for (const f of [...e.dataTransfer.files]) {
-      const m = /\.(png|jpe?g|webp)$/i.exec(f.name); if (!m) continue; const bytes = new Uint8Array(await f.arrayBuffer());
+      const m = /\.(png|jpe?g|webp)$/i.exec(f.name); if (!m) { wrongKind(f, 'ein Bild (PNG, JPG, WebP)'); continue; } const bytes = new Uint8Array(await f.arrayBuffer());
       if (isCard(cd)) { if (await api.extraReplaceData(cd.dataset.name, m[1].toLowerCase(), bytes)) ok++; break; }
       if (await api.cloudAddData(f.name, bytes)) ok++;
     }
@@ -1754,7 +1788,7 @@ if ($('cvEditT')) {
   else {
     for (const b of boxes) {
       b.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); b.classList.add('drop'); } }); b.addEventListener('dragleave', () => b.classList.remove('drop'));
-      b.addEventListener('drop', async e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); e.stopPropagation(); b.classList.remove('drop'); let ok = 0; for (const f of [...e.dataTransfer.files]) { if (!/\.(svg|png|jpe?g|webp|mp4|webm)$/i.test(f.name)) continue; if (await api.coversAddData(b.dataset.kind, f.name, new Uint8Array(await f.arrayBuffer()))) ok++; } if (ok) { await draw(b); sendSel(); } });
+      b.addEventListener('drop', async e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); e.stopPropagation(); b.classList.remove('drop'); let ok = 0; for (const f of [...e.dataTransfer.files]) { if (!/\.(svg|png|jpe?g|webp|mp4|webm)$/i.test(f.name)) { wrongKind(f, 'ein Bild (PNG, JPG, WebP, SVG) oder einen Film (MP4, WebM)'); continue; } if (await api.coversAddData(b.dataset.kind, f.name, new Uint8Array(await f.arrayBuffer()))) ok++; } if (ok) { await draw(b); sendSel(); } });
     }
     cfgReady.then(async c => { const o = c.coverSel || {}, od = c.coverOrd || {}, hd = c.coverHidden || {}; for (const k of ['title', 'ending']) { if (Array.isArray(o[k]) && o[k].length) sel[k] = o[k]; if (Array.isArray(od[k])) ord[k] = od[k]; if (Array.isArray(hd[k])) hidden[k] = hd[k]; no[k] = +((c.coverNo || {})[k]) || 0; } for (const b of boxes) await draw(b); sendSel(); });
     window.__sendCovers = sendSel;
@@ -1876,6 +1910,7 @@ if ($('cvEditT')) {
 {
   const sw = k => document.querySelector('[data-xo="' + k + '"]');
   const ovAct = a => {
+    if (document.body.inert) return;      // (the settings are not loaded yet)
     if (a === 'pause') setFrozen(!frozen);
     else if (a === 'endRound') $('endRoundBtn').click();
     else if (a === 'start') $('newRoundBtn').click();

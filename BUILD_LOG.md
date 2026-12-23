@@ -3,6 +3,15 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-23 – Claude Code – Build 156 (15 Behebungen aus dem Prüfauftrag)
+
+- **Status:** übernommen (`dist` = 156, buildinfo geprüft, app.asar 200,8 MB), Rückfall `dist-old` = 155 (buildinfo geprüft), nicht gestartet. Handy-APK nicht gebaut (Geräte bleiben auf 154, Benutzer: „Noch nicht“).
+- **Bauversuche:** Der erste brach beim Packen ab (`EPERM` beim Umbenennen eines Zwischenordners in `%TEMP%\electron-packager`), Ursache nicht geklärt. Der Packschritt allein lief beim zweiten Mal durch, gleiche Buildnummer.
+- **Änderungen:** Statistik bei abgebrochener Runde, Schließen und Wartezustand (`statsOf` in `src/game.js`, `statsRoundEnd` in `main.js`); Sperre bis zum Laden der Einstellungen, zentrale Prüfung der Zahlenfelder, Übernahme des offenen Feldes beim Schließen (`control.js`); Punkte zurück bei ausgefallenem Auftritt (`onFail`); Entwurf der Moderator-Sätze (`moderator-ui.js`, `localStorage` `mlDraft`); freie Dateinamen und Meldungen bei abgelehnten Dateien (`freeFile`, `refused`, `tooBig`); Figuren-Ordner bleibt beim Verschieben; Rad mit weniger als zwei Monstern; `stats:deleteDay` mit ehrlicher Antwort; beschädigte Datei nur einmal beiseite (`safefile.js`); Umlaute; zwei Hilfetexte. Einzelheiten: `pruefbericht/Pruefbericht_2026-12-23.md`.
+- **Geprüft am gepackten Programm** (unsichtbar, stumm, getrennte Daten): Statistik 5 von 5 Geschenken, 25 Zahleneingaben, Punkte zurück, Bilder und Meldungen, Schließen und Neustart mit offenem Feld und Entwurf, Danke-Warnung, Rad mit 2/1/0 Monstern, Krake/Golem/Wurm bis zur neuen Runde, 24 Prüfungen von Suche und Startleiste. Keine Skriptfehler. Gepackte Dateien gleich dem Quellstand. Startzeit wie Build 155 (Spiel bereit nach 12,6 bis 16,5 s gegen 14,1 s, kleine Stichprobe).
+- **Nur am Quellstand geprüft:** langsames und fehlgeschlagenes Laden, Dateidialoge (nachgestellt), Tag löschen, beschädigte Dateien, Figuren-Ordner, Leistungsbericht, 270 Einstellungen, übrige sechs Monster, Punkteregeln, Spielende.
+- **Nicht geprüft:** sichtbares Fenster, echte Maus, echtes TikTok, echtes Inworld, hörbarer Ton, Handys und Tablet mit diesem Stand.
+
 ## 2026-12-23 – Claude Code – Build 155 (neues Einstellungsfenster)
 
 - **Status:** übernommen (`dist` = 155, buildinfo geprüft, app.asar 200,7 MB), Rückfall `dist-old` = 154, nicht gestartet. Handy-APK nicht gebaut (Geräte bleiben auf 154).

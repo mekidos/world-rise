@@ -37,7 +37,6 @@ const opts = {
   resultsSec: 10,      // how long the result screen stays
   headerFx: 'glow',    // 'off', one of the 5 effects, 'round' (new one each round) or 'cycle' (changes every 15 s)
   hitFx: 'mix',        // extra effect when a country scores: 'off', 'mix' or one of HIT_EFFECTS
-  clouds: 'veil',      // 'off', 'veil', 'heap', 'storm' or 'mix'
   cloudAmt: 0.8, shapeN: 4,      // how much sky the clouds cover (0.1..1) and how many shape clouds float around
   labels: true,        // country names on the globe
   meteors: true,       // shooting stars
@@ -51,7 +50,6 @@ const opts = {
     roseBonus: true, wfx_pop: false, monBar: true, monReset: true, wfx_alarm: true, wfx_drop: true, wfx_roll: true, wfx_portal: true, wfx_avatars: true, wfx_intro: true },
   coinPts: 1,      // points per coin of a gift
   x: { botBigOnly: true, botMinArea: 300, landFx: 'off', lfx_rim: true, botScope: 'always', botLow: true, botLowN: 6, botQueue: 1, botPauseOn: true, botMonCapOn: true, botMonCap: 70, botsOn: false, botSpeed: 6, botMon: false, botMonPct: 10, botFill: true, botQuiet: 10, botBalance: true, botActive: 40, botPause: 15, botWave: false, botWaveMin: 5, botCountries: '', endOn: false, endBy: 'minutes', endMinutes: 60, endCustom: 5, giftEv1Name: 'Corgi', giftEv1Kind: 'santa', giftEv2Name: '', giftEv2Kind: 'off', giftEv3Name: '', giftEv3Kind: 'off', santaAt: 0, cowsAt: 2.0, titleLikes: false, titleLikesNeed: 100, dustStyle: '1', monRoar: true, stationOld: true, mawLead: 0.4, stationDelay: 0, thanksMin: 2, wheelSpin: 5, wheelSound: true, autoWarm: false, titleOn: true, titleEvery: 5, titleSec: 6, endSec: 0, adaptive: false, fpsCap: 0, titleHead: 'WORLD RISE', titleSub: 'Welcome to the game, have fun!', resultsExtra: 5, nameLenPill: 8, nameLenPodium: 8, nameLenThanks: 16, nameLenBonus: 14, endMode: 'never', endRounds: 20, endTime: '23:00', endHead: 'THANK YOU FOR PLAYING!', endSub: 'The game is over now. See you next time!' },      // extra settings of the settings window (xopts)
-  rosePts: 50,
   doomSec: 3,      // seconds between the bursting of the globe and its rebuilding (then the result screen follows)
   mon: { need: 100, gap: 0 },      // the MON bar: how many times the word must be typed, and the pause (seconds) one viewer has to keep
   goOut: 'mix',        // how "LET'S GO!" leaves the picture
@@ -64,13 +62,13 @@ const TEST_BOOST = 5;    // a name typed into the test field of the settings win
 const benchmark = { active:false, finishing:false, small:false, deadline:0, timer:null, nextBot:0, botIndex:0, roundNo:0, wheelAt:0, wheelDone:false };
 const perf = { on: false, start: 0, tot: null, acts: new Map(), sec: { t0: 0, n: 0, ms: 0, worst: 0 }, slow: [], lastRep: 0 };
 function perfActivity() {
-  if (wheel && wheel.isBusy()) return 'GlÃ¼cksrad';
-  if (round.doomed) return 'ZerstÃ¶rung' + (globe && globe.monsterKind() ? ' (' + globe.monsterKind() + ')' : '');
+  if (wheel && wheel.isBusy()) return 'Glücksrad';
+  if (round.doomed) return 'Zerstörung' + (globe && globe.monsterKind() ? ' (' + globe.monsterKind() + ')' : '');
   if (globe && globe.monsterActive()) return 'Monster ' + globe.monsterKind();
   if (round.state === 'results') return 'Endbild';
   if (round.state !== 'play') return round.state;
   if (hitFx && hitFx.count() > 40) return 'Effekte/Auftritte';
-  return busy ? 'LÃ¤nder-Anflug' : 'Ruhig';
+  return busy ? 'Länder-Anflug' : 'Ruhig';
 }
 const perfNew = () => ({ n: 0, ms: 0, worst: 0, slow: 0, bad: 0 });
 function perfStart() {
@@ -98,7 +96,7 @@ function perfText(now) {
   const rows = [...perf.acts].sort((a, b) => b[1].ms - a[1].ms).map(([k, x]) => `${k.padEnd(28)} ${String(Math.round(x.ms / 1000)).padStart(5)} s   ${f(x).padStart(6)} fps   schlechtester Frame ${String(Math.round(x.worst)).padStart(4)} ms   unter 30 fps: ${x.slow} Frames, ueber 50 ms: ${x.bad}`);
   return ['WORLD RISE LEISTUNGSMESSUNG', 'Dauer: ' + dur + ' s   Gesamt: ' + f(T) + ' fps (Durchschnitt)   schlechtester Frame: ' + Math.round(T.worst) + ' ms   Frames unter 30 fps: ' + T.slow + ' von ' + T.n + ' (' + (T.n ? (T.slow * 100 / T.n).toFixed(1) : 0) + ' %)',
     'Vergleichstest: ' + (perf.benchmarkInfo || 'nein'), 'System: ' + JSON.stringify(perf.sys), 'Runde: ' + round.state + ', Nachrichten dieser Runde: ' + round.msgs + ', Warteschlange: ' + queue.length, '',
-    'Nach TÃ¤tigkeit:', ...rows, '', 'Langsamste Momente (Frame Ã¼ber 50 ms): Sekunde / ms / TÃ¤tigkeit / Partikel / Warteschlange', ...perf.slow.map(s => `${s.t} s   ${s.ms} ms   ${s.act}   ${s.parts}   ${s.q}`), '', 'Verlauf pro Sekunde: Sekunde / FPS / schlechtestes Bild in ms / Tätigkeit', ...perf.samples.map(s => `${s.t} s   ${s.fps} FPS   ${s.worst} ms   ${s.act}`)].join('\r\n');
+    'Nach Tätigkeit:', ...rows, '', 'Langsamste Momente (Frame über 50 ms): Sekunde / ms / Tätigkeit / Partikel / Warteschlange', ...perf.slow.map(s => `${s.t} s   ${s.ms} ms   ${s.act}   ${s.parts}   ${s.q}`), '', 'Verlauf pro Sekunde: Sekunde / FPS / schlechtestes Bild in ms / Tätigkeit', ...perf.samples.map(s => `${s.t} s   ${s.fps} FPS   ${s.worst} ms   ${s.act}`)].join('\r\n');
 }
 /** the extra effects of the globe explosion (tab 1, block "Globus-Explosion") */
 function boomFxSync() {
@@ -166,7 +164,7 @@ function monGiftAdd(n, user, uid, avatarUrl) {
 /** a certain gift calls a certain monster at once (no wheel): the globe is destroyed the way that monster does it */
 const MON_TITLE = { kraken: 'The Kraken', golem: 'The Golem', worm: 'The Giant Worm', maw: 'The Maw', frost: 'The Frost Crystal', meteor: 'The Meteor', station: 'The Battle Station', hero: 'The Superhero', cat: 'The Lucky Cat' };
 /** a gift calls a monster: first the MON bar shows, then the gift with the monster (the same bar), then the announcement with red glowing edges (2 s); only then the monster comes */
-function summonMonster(kind, giftName) {
+function summonMonster(kind, giftName, onFail) {      // onFail: the monster could not come any more
   if (round.state !== 'play' || round.doomed || (wheel && wheel.isBusy())) return false;
   const no = round.no, same = () => round.no === no && round.state === 'play';
   round.doomed = true; holdDoom(11000); queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8); clearTimeout(monHintT);
@@ -176,7 +174,7 @@ function summonMonster(kind, giftName) {
   if (giftName !== null) setTimeout(() => { if (same() && hud) { monGiftOverlayDone = true; hud.monHint([{ icon, emoji: '\u{1F47E}', gift: giftEmoji(giftName || '') }]); } }, 1100);      // the gift/monster hint replaces the bar; keep skulls hidden for the rest of the round
   setTimeout(() => { if (same() && hud) hud.monAnn((MON_TITLE[kind] || 'The monster') + ' is being summoned!'); sfx('point'); }, 2600);      // 3: the announcement
   setTimeout(() => { summoning = false; if (hud) hud.monAnn(null); }, 5300);
-  setTimeout(() => { if (same()) doom(kind); }, 5500);
+  setTimeout(() => { if (same()) doom(kind, onFail); else if (onFail) onFail(); }, 5500);
   return true;
 }
 function monsterGiftCheck(g) {
@@ -205,7 +203,7 @@ const igOn = () => (opts.x.igOn !== undefined ? opts.x.igOn !== false : opts.x.m
 const mascotArgs = { isActive: () => opts.x.modOn === true, isEditing: () => editing || !!(layout && layout.isLive()),
   isIdle: () => standbyOn || likeWait || titleWait || coverKind === 'title',
   getSituation: () => (round.doomed || (round.state === 'play' && globe && globe.monsterActive())) ? 'monster' : (standbyOn || likeWait || titleWait || coverKind === 'title') ? 'wait' : (round.state === 'over' || round.state === 'results' || coverKind === 'ending') ? 'ceremony' : '',
-  getThreat: () => globe ? { kind: globe.monsterKind(), active: globe.monsterActive(), doomed: !!round.doomed } : null, onMoved: o => { try { window.api.saveConfig({ moderatorMascot: o }); window.api.ctl({ type: 'mascotMoved', o }); } catch (e) { /* only the place */ } } };
+  getThreat: () => globe ? { kind: globe.monsterKind(), active: globe.monsterActive(), doomed: !!round.doomed } : null, onMoved: async o => { try { const c = await window.api.loadConfig(), m = { ...o, ...((c && c.moderatorMascot) || {}), x: o.x, y: o.y, size: o.size, places: o.places }; window.api.saveConfig({ moderatorMascot: m }); window.api.ctl({ type: 'mascotMoved', o }); } catch (e) { /* only the place */ } } };      // (only place and size come from the game: everything else, like the chosen folder of the figure, stays as it was saved)
 // two players with the same interface: the built-in globe, and a figure package (config.json moderatorMascot.figure, see src/mascot-figur.js)
 const mascotOld = createMascot(mascotArgs), mascotFig = createFigureMascot(mascotArgs);
 let mascotCur = mascotOld, mascotCfg = {};
@@ -269,10 +267,14 @@ function kontoCommand(m) {
     const t = performance.now(); if (t - (kontoWarn.get(key) || -1e9) > 20000 && hud) { kontoWarn.set(key, t); hud.banner({ kind: 'event', small: kind.toUpperCase() + ' COSTS ' + cost + ' POINTS', text: String(m.user || 'Viewer').slice(0, 14) + ': ' + have + ' / ' + cost, ms: 2600 }); }
     return 'konto:too few points (' + have + '/' + cost + ')';
   }
+  let back = false; const giveBack = () => {      // the appearance could not come any more (the round ended first): the points go back
+    if (back) return; back = true; kontoAdd(uid, m.user, cost, 'back:' + kind);
+    try { api.ctl({ type: 'giftWarn', text: String(m.user || 'Viewer') + ' bekommt ' + cost + ' Punkte zurück: ' + (kind === 'santa' ? 'Der Weihnachtsmann' : 'Das Monster') + ' konnte vor dem Rundenende nicht mehr kommen.' }); } catch (e) { /* optional */ }
+  };
   if (kind === 'santa') { if (evHold || !SHOWS.santa || round.state !== 'play' || round.doomed || (wheel && wheel.isBusy())) return 'konto:busy'; }
-  else if (!summonMonster(MONSTERS[Math.floor(Math.random() * MONSTERS.length)], null)) return 'konto:busy';
+  else if (!summonMonster(MONSTERS[Math.floor(Math.random() * MONSTERS.length)], null, giveBack)) return 'konto:busy';
   kontoAdd(uid, m.user, -cost, 'cmd:' + kind); histEv({ k: 'cmd', u: String(m.user || ''), src: srcOfMsg(m), kind, cost });
-  if (kind === 'santa') { giftEvent('santa'); if (hud) hud.banner({ kind: 'event', small: 'SANTA CALLED BY', text: String(m.user || 'Viewer').slice(0, 14) + '   -' + cost, ms: 2600 }); }
+  if (kind === 'santa') { giftEvent('santa', giveBack); if (hud) hud.banner({ kind: 'event', small: 'SANTA CALLED BY', text: String(m.user || 'Viewer').slice(0, 14) + '   -' + cost, ms: 2600 }); }
   try { api.ctl({ type: 'giftWarn', text: String(m.user || 'Viewer') + ' hat ' + (kind === 'santa' ? 'den Weihnachtsmann' : 'ein Monster') + ' für ' + cost + ' Punkte gerufen' }); } catch (e) { /* optional */ }
   return 'konto:' + kind;
 }
@@ -366,7 +368,7 @@ const CODE3_BLOCK = new Set(['and', 'are']);     // normal English words that ar
 const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
 const FLAG_EMOJI = /[\u{1F1E6}-\u{1F1FF}]{2}/u;
 const EXTRA_NAMES = { usa: 'US', america: 'US', 'united states': 'US', uk: 'GB', england: 'GB', 'great britain': 'GB', britain: 'GB',
-  deutschland: 'DE', holland: 'NL', russia: 'RU', 'south korea': 'KR', korea: 'KR', turkey: 'TR', 'tÃ¼rkiye': 'TR', turkiye: 'TR', uae: 'AE', czechia: 'CZ' };
+  deutschland: 'DE', holland: 'NL', russia: 'RU', 'south korea': 'KR', korea: 'KR', turkey: 'TR', 'türkiye': 'TR', turkiye: 'TR', uae: 'AE', czechia: 'CZ' };
 
 function norm(s) { return String(s || '').normalize('NFC').toLowerCase().replace(/[\uFE00-\uFE0F\u20E3]/g, ' ').replace(/[^\p{L}\p{M}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim(); }      // (\p{M}: the vowel signs of Hindi, Bengali ... belong to the word; the emoji variation signs do not)
 function findCountry(text) {
@@ -765,6 +767,7 @@ function startRound(forceLets) {
   const fromResults = round.state === 'results' || forceLets === true; if (hitFx) hitFx.reloadExtras();      // (forceLets: after the wait for likes the round starts like after a result screen, with "LET'S GO")
   hud.hideTimerBox(false); round.lastRound = false;
   if (!benchmark.active) roundSeq++; try { if (!benchmark.active) localStorage.setItem('roundSeq', String(roundSeq)); } catch { /* storage not available */ }
+  if (!benchmark.active) api.statsRoundEnd(statsOf(null));      // (a round that was broken off, or the wait for the first country: its real gifts and viewers belong into the statistics too)
   histBegin(); histEv({ k: 'roundStart', no: roundSeq });
   scores.clear(); users.clear(); kontoRound.clear(); flushQueue(); hud.setHint('type');
   // after a result screen: everything leaves with an animation and "LET'S GO!" starts the round
@@ -883,6 +886,15 @@ function voiceStale(v) {
   return !countryVoiceShown ? 'das Land wird nicht mehr angezeigt' : focusId !== countryVoiceId ? 'die Kamera ist schon bei einem anderen Land' : round.state !== 'play' || round.doomed ? 'die Runde läuft nicht mehr' : v.countryToken !== countryVoiceToken ? 'eine neuere Ansage ersetzt sie' : isPaused() ? 'das Spiel ist pausiert' : '';
 }
 function voiceDropped(v, why) { try { api.ctl({ type: 'modStep', text: 'Länderansage verworfen (' + v.kind + '): ' + why }); } catch (e) { /* only a display */ } }
+/** the numbers of the running round for the statistics; res = null: the round has no result (broken off), it is only kept when a gift or a viewer was there */
+function statsOf(res) {
+  return { aborted: !res, lengthSec: Math.round((performance.now() - (round.startedAt || performance.now())) / 1000), players: users.size, messages: round.msgs || 0, countries: scores.size,
+    realPlayers: [...users.values()].filter(u => u.real).length, realMessages: round.realMsgs || 0,
+    winner: res && res.winner ? res.winner.name : '', winnerPts: res && res.winner ? res.winner.pts : 0,
+    playerIds: [...users.entries()].filter(([, u]) => u.real).map(([id]) => String(id)).slice(0, 3000),
+    popular: Object.fromEntries([...scores.values()].sort((a, b) => b.pts - a.pts).slice(0, 25).map(q => [q.c.name, q.pts])) };
+}
+window.addEventListener('beforeunload', () => { if (!benchmark.active && (round.state === 'play' || round.state === 'over' || standbyOn)) api.statsRoundEnd(statsOf(null)); });      // (the program is closed in the middle of a round)
 function endRound() {
   if (round.state !== 'play' && round.state !== 'over') return;
   round.lastTick = -1;
@@ -911,11 +923,7 @@ function endRound() {
     };
     setTimeout(go, 900);
   }
-  if (!benchmark.active) api.statsRoundEnd({ lengthSec: Math.round((performance.now() - round.startedAt) / 1000), players: users.size, messages: round.msgs, countries: scores.size,
-    realPlayers: [...users.values()].filter(u => u.real).length, realMessages: round.realMsgs,
-    winner: res.winner ? res.winner.name : '', winnerPts: res.winner ? res.winner.pts : 0,
-    playerIds: [...users.entries()].filter(([, u]) => u.real).map(([id]) => String(id)).slice(0, 3000),
-    popular: Object.fromEntries([...scores.values()].sort((a, b) => b.pts - a.pts).slice(0, 25).map(q => [q.c.name, q.pts])) });
+  if (!benchmark.active) api.statsRoundEnd(statsOf(res));
   api.ctl({ type: 'roundEnded', winner: res.winner ? res.winner.name + ' ' + res.winner.pts + ' m' : 'nobody' });
 }
 
@@ -1066,8 +1074,8 @@ api.onGift(async g => {
   histEv({ k: 'gift', u: String(g.user || ''), src: g.sim ? 'sim' : g.test ? srcOfKey(kKey(g.uid, g.user)) : 'real', gift: String(g.gift || ''), n: Math.max(1, +g.count || 1), coins: Math.max(0, Number(g.diamonds) || 0) * Math.max(1, +g.count || 1) });
   let summoned = false; try { summoned = monsterGiftCheck(g); } catch (e) { console.error(e); }
   if (!summoned) try { giftEventCheck(g); } catch (e) { console.error(e); }
-  try { await onGiftInner(g); } catch (e) { console.error(e); api.ctl({ type: 'giftWarn', text: 'Fehler bei Geschenk ' + g.gift + ': ' + (e && e.message || e) }); return; }
-  if (opts.flags.thanks && hud && !editing) setTimeout(() => { if (!document.querySelector('#hud .bn.thanks')) api.ctl({ type: 'giftWarn', text: 'Geschenk ' + g.gift + ' von ' + g.user + ' angekommen, aber das Danke-Banner ist nicht zu sehen (Einblendung â€žDank fÃ¼r Geschenkeâ€œ ausgeschaltet?).' }); }, 500);
+  let shown = false; try { shown = await onGiftInner(g); } catch (e) { console.error(e); api.ctl({ type: 'giftWarn', text: 'Fehler bei Geschenk ' + g.gift + ': ' + (e && e.message || e) }); return; }
+  if (shown && !editing) setTimeout(() => { if (!document.querySelector('#hud .bn.thanks')) api.ctl({ type: 'giftWarn', text: 'Geschenk ' + g.gift + ' von ' + g.user + ' angekommen, aber das Danke-Banner ist nicht zu sehen (Einblendung „Dank für Geschenke“ ausgeschaltet?).' }); }, 500);
 });
 /** a certain gift starts an event (e.g. the Corgi sends Santa over the globe): the country that is shown right now is shown to the end, then the camera goes to the whole globe and the event starts */
 function giftEventCheck(g) {
@@ -1077,12 +1085,12 @@ function giftEventCheck(g) {
     if (want && kind && kind !== 'off' && name.includes(want)) { giftEvent(kind); return; }
   }
 }
-function giftEvent(kind) {
+function giftEvent(kind, onFail) {      // onFail: the round ended before the event could start
   if (evHold || !SHOWS[kind] || round.state !== 'play' || round.doomed) return;
   evHold = true; const no = round.no, t0 = performance.now();
   const go = () => {
-    if (round.no !== no || round.state !== 'play' || round.doomed) { evHold = false; return; }
-    if (!playingNow || performance.now() - t0 > 15000) { evHold = false; testShow(kind); return; }      // (the same way as the test button: camera to the whole globe, then the event; the countries wait meanwhile)
+    if (round.no !== no || round.state !== 'play' || round.doomed) { evHold = false; if (onFail) onFail(); return; }
+    if (!playingNow || performance.now() - t0 > 15000) { evHold = false; testShow(kind, onFail); return; }      // (the same way as the test button: camera to the whole globe, then the event; the countries wait meanwhile)
     setTimeout(go, 150);
   };
   go();
@@ -1093,7 +1101,7 @@ async function onGiftInner(g) {
     histEv({ k: 'cmd', u: String(g.user || ''), src: g.sim ? 'sim' : g.test ? srcOfKey(kKey(g.uid, g.user)) : 'real', kind: 'gift-monster:' + (g._kind || ''), cost: 0 });
     if (hud) { const avatar = g.avatar ? await avatarFor({ avatar: g.avatar }) : null, coins = Math.max(1, (Number(g.diamonds) || 1) * Math.max(1, Number(g.count) || 1));
       hud.banner({ kind: 'thanks', small: 'SUMMONED ' + String(MON_TITLE[g._kind] || 'THE MONSTER').toUpperCase(), text: String(g.user || 'Viewer').slice(0, Math.max(1, +opts.x.nameLenThanks || 16)), icon: { avatar, name: g.user }, gift: { emoji: giftEmoji(g.gift), tier: 5, line: g.gift + (g.count > 1 ? ' \u00D7' + g.count : '') + '  \u00B7  ' + coins.toLocaleString('en') + ' coins', pts: 'the gift called the monster' }, ms: 5200 }); }
-    return;
+    return !!hud;
   }
   const isRose = /rose/i.test(String(g.gift || ''));
   let roseTo = '';
@@ -1103,11 +1111,12 @@ async function onGiftInner(g) {
   mascot.react(isRose ? 'rose' : 'gift');      // (the mascot thanks with a heart, also without a spoken sentence)
   kontoAdd(g.uid, g.user, Math.round(coins0 * kNum('kontoCoin', 1)), 'gift:' + g.gift, g.sim ? 'sim' : (g.test ? srcOfKey(kKey(g.uid, g.user)) : 'real'));      // the value of the gift in coins goes to the account of the giver
   if (lastAward && coins0 <= 10 && hud) { const id = lastAward.id; setTimeout(() => { if (round.state === 'play') hud.rankFly(id, giftEmoji(g.gift)); }, 250); }      // small gift: a little picture flies into the points of the country in the list
-  if (!hud || !opts.flags.thanks || coins0 < (opts.x.thanksMin ?? 2) || !isKnownGift(g.gift)) return;      // (the thank-you banner only for the gifts of the price list)      // (a one-coin gift gets no banner, so many roses do not flood the picture)
+  if (!hud || !opts.flags.thanks || coins0 < (opts.x.thanksMin ?? 2) || !isKnownGift(g.gift)) return false;      // (the thank-you banner only for the gifts of the price list)      // (a one-coin gift gets no banner, so many roses do not flood the picture)
   const avatar = g.avatar ? await avatarFor({ avatar: g.avatar }) : null;
   const coins = Math.max(1, (Number(g.diamonds) || 1) * Math.max(1, Number(g.count) || 1)), tier = giftTier(coins), gp = Math.round(coins * (opts.coinPts || 1)), cn = roseTo ? roseTo.split('  ')[0] : '';
   hud.banner({ kind: 'thanks', small: cn ? 'THANK YOU  \u2192  ' + cn : 'THANK YOU', text: String(g.user).slice(0, Math.max(1, +opts.x.nameLenThanks || 16)), icon: { avatar, name: g.user }, rose: isRose,
     gift: { emoji: giftEmoji(g.gift), tier, line: g.gift + (g.count > 1 ? ' \u00D7' + g.count : '') + '  \u00B7  ' + coins.toLocaleString('en') + ' coins', pts: opts.flags.roseBonus ? '+' + gp + ' pts' + (round.state !== 'play' ? ' (saved for the next round)' : cn ? ' \u2192 ' + cn : ' (waiting for a country)') : '' }, ms: tier >= 4 ? 5200 : 3800 });
+  return true;      // (a banner must be on the screen now)
 }
 
 /** a rose gives points to the country the giver named last; without one it waits for the next country. Returns the country name (or '') */
@@ -1226,9 +1235,8 @@ function startWheel(only = null, pick = null, test = false, bf = null, wx = null
   if (round.state !== 'play') return;
   if (overlay && !overlayWheelReady()) return;
   let kinds = benchmark.active ? ['golem','kraken'] : overlay ? overlayWheelKinds() : [...MONSTERS, 'hero', 'cat'].filter(k => (k === pick || (opts.flags[k] !== false && opts.flags['wh_' + k] !== false)) && WHEEL_ITEMS[k]);      // (wh_xxx: the switch of the DOOM tab: may the wheel choose it?)
-  if (!overlay && kinds.length < 2) {      // fewer than two monsters switched on for the wheel: it would never start (and the MON counter would be used up for nothing), so all monsters that are allowed at all are taken
-    kinds = [...MONSTERS, 'hero', 'cat'].filter(k => opts.flags[k] !== false && WHEEL_ITEMS[k]);
-    if (kinds.length < 2) return;
+  if (!overlay && kinds.length < 2) {      // fewer than two monsters switched on for the wheel: it would never start (and the MON counter would be used up for nothing), so the wheel takes all monsters (the settings window says so too)
+    kinds = [...MONSTERS, 'hero', 'cat'].filter(k => WHEEL_ITEMS[k]);
   }
   // how the wheel appears: every switched-on extra is used; of the three entrances (falls, rolls, portal) one is picked. `only` = test of a single one
   if (!benchmark.active && !overlay && !only && opts.flags.wheelShow === false) {      // the wheel is switched off: the chosen monster (or a random one of the allowed ones) comes at once, without a wheel
@@ -1349,13 +1357,13 @@ function runShow0(kind) {
 }
 /** test button: calls the camera back to the whole globe (also while a demo keeps sending countries), holds the queue back and shows the appearance */
 let showHoldUntil = 0;
-function testShow(kind) {
+function testShow(kind, onFail) {
   const now = performance.now(); showHoldUntil = now + (SHOWS[kind] || 9000) + 5000; round.showAt = showHoldUntil + 3000;
   focusId = null; globe.focus(null); if (globe.isFlying() || globe.camHeight() < 5.8) globe.overview(0.8);
   const no = round.no, startedInStandby = standbyOn;
   const t0 = now, go = () => {
-    if (round.no !== no || round.doomed || (startedInStandby ? !standbyOn || round.state !== 'ended' : round.state !== 'play')) return;
-    if ((!playingNow && !globe.isFlying() && globe.camHeight() > 5.8) || performance.now() - t0 > 12000) { if (!runShow(kind)) round.showAt = performance.now() + 400; } else setTimeout(go, 150);
+    if (round.no !== no || round.doomed || (startedInStandby ? !standbyOn || round.state !== 'ended' : round.state !== 'play')) { if (onFail) onFail(); return; }
+    if ((!playingNow && !globe.isFlying() && globe.camHeight() > 5.8) || performance.now() - t0 > 12000) { if (!runShow(kind)) { round.showAt = performance.now() + 400; if (onFail) onFail(); } } else setTimeout(go, 150);
   };
   setTimeout(go, 400);
 }
@@ -1554,7 +1562,7 @@ function whenOverview(cb, cap = 5000) {
   const t0 = performance.now(), tick = () => { if ((!globe.isFlying() && globe.camHeight() > 5.8) || performance.now() - t0 > cap) cb(); else setTimeout(tick, 80); };
   setTimeout(tick, 200);
 }
-function doom(kind = 'station') {
+function doom(kind = 'station', onFail) {
   round.doomed = true; holdDoom(9000); queue.length = 0; focusId = null; globe.focus(null); globe.overview(0.8);
   const no = round.no, still = () => round.no === no && (round.state === 'play' || round.state === 'over');
   const afterBoom = () => {      // the globe bursts: GAME OVER stands there for about two seconds, after doomSec seconds the globe puts itself together again and the result screen follows
@@ -1571,13 +1579,13 @@ function doom(kind = 'station') {
   };
   const pops = () => { for (let i = 0; i < 7; i++) setTimeout(() => hitFx.pop(0.5 + rndBetween(-0.22, 0.22), 0.5 + rndBetween(-0.13, 0.13), ['#ffffff', '#ffb347', '#ff5a1a', '#ffe066'][i % 4], 22), i * 70); };
   whenOverview(() => {
-  if (round.no !== no || round.state !== 'play') return;
+  if (round.no !== no || round.state !== 'play') { if (onFail) onFail(); return; }
   if (!benchmark.active && (MONSTERS.includes(kind) || kind === 'cat' || kind === 'hero')) moderator.event('doom_' + kind);      // (the dramatic sentence for this destroyer)
   if (MONSTERS.includes(kind)) {      // each monster destroys the globe in its own way and calls for its sounds itself
     globe.setMawLead(opts.x.mawLead ?? 0.4); globe.setStationDelay(opts.x.stationDelay ?? 0);
     const ok = globe.monster(kind, 'fire', n => { if (!still()) return; if (n === 'roar' && WARN_KINDS.includes(kind)) { warnSfx(); return; } if (kind === 'station' && ['lead', 'charge', 'laser', 'whoosh'].includes(n)) return; if (kind === 'station' && ['crack', 'boom'].includes(n) && opts.x.stationOld === false) { if (n === 'boom') { pops(); afterBoom(); } return; } if (n === 'bang') { sfx('boom'); return; } sfx(n);      // (the battle station has its own complete sound: the single sounds stay quiet)
  if (n === 'boom') { pops(); afterBoom(); } });
-    if (!ok) { round.doomed = false; round.wheelDoom = false; monShow(); }      // (could not start: the game goes on instead of standing still)
+    if (!ok) { round.doomed = false; round.wheelDoom = false; monShow(); if (onFail) onFail(); }      // (could not start: the game goes on instead of standing still)
     return;
   }
   if (kind === 'cat') {      // the lucky cat: the paw burns into the globe, the globe shakes and bursts
@@ -1685,7 +1693,6 @@ api.onCtl(m => {
     if (m.roundSec) opts.roundSec = Math.max(10, Math.min(7200, m.roundSec));
     if (m.resultsSec) opts.resultsSec = Math.max(5, Math.min(300, m.resultsSec));
     if (m.hitFx) opts.hitFx = m.hitFx;
-    if (m.clouds) opts.clouds = m.clouds;
     if (m.cloudAmt != null) opts.cloudAmt = +m.cloudAmt;
     if (m.shapeN != null) opts.shapeN = +m.shapeN;
     if (m.labels != null) opts.labels = !!m.labels;
@@ -1694,7 +1701,6 @@ api.onCtl(m => {
     if (m.flags) { Object.assign(opts.flags, m.flags); for (const k of THREATS) if (('wh_' + k) in m.flags) opts.flags[k] = m.flags['wh_' + k] !== false; }      // the switches of the monster block are the only rule: they decide for the wheel and for the random visits
     if (m.extraScale && globe && hitFx) { globe.setCloudScales && globe.setCloudScales(m.extraScale); hitFx.setScales(m.extraScale); globe.setHeroScale && globe.setHeroScale(m.extraScale.hero || 1); }
     if (m.coinPts != null) opts.coinPts = Math.max(0.1, Math.min(1000, +m.coinPts || 1));
-    if (m.rosePts != null) opts.rosePts = Math.max(1, Math.min(10000, +m.rosePts || 50));
     if (m.avatarPct != null && fx) fx.setScale(Math.max(0.3, Math.min(2, (+m.avatarPct || 100) / 100)));
     if (m.doomSec != null) opts.doomSec = Math.max(1, Math.min(60, +m.doomSec || 3));
     if (m.mon) { opts.mon.need = Math.max(1, Math.min(100000, Math.round(+m.mon.need) || 100)); opts.mon.gap = Math.max(0, Math.min(3600, +m.mon.gap || 0)); monShow(); }

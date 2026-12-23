@@ -13,6 +13,7 @@ function readJson(f) {
   const m = parseFile(f); if (m.ok) return { data: m.data, status: 'ok' };
   const kept = keepBroken(f), bk = parseFile(f + '.bak'), name = path.basename(f);
   if (bk.ok) { try { fs.copyFileSync(f + '.bak', f); } catch { /* the backup data is still used */ } notify('Die Datei „' + name + '“ war beschädigt und wurde aus der Sicherung wiederhergestellt. Die beschädigte Datei liegt als ' + path.basename(kept || f) + ' daneben.'); return { data: bk.data, status: 'recovered' }; }
+  if (kept && m.error instanceof SyntaxError) { try { fs.unlinkSync(f); } catch { /* it is reported again next time */ } }      // (the copy is there: without this every further reading would make another copy and another message; only when the CONTENT is damaged, never when the file could just not be read for a moment)
   notify('Die Datei „' + name + '“ war beschädigt und es gab keine Sicherung. Die beschädigte Datei wurde aufbewahrt (' + path.basename(kept || f) + '), es wird mit leeren Werten weitergemacht.');
   return { data: null, status: 'lost' };
 }
