@@ -3,6 +3,14 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-23 – Claude Code – Build 157 (Monster-Geschenk in der nächsten Runde nachholen)
+
+- **Status:** übernommen (`dist` = 157, buildinfo geprüft, app.asar 200,8 MB), Rückfall `dist-old` = 156 (buildinfo geprüft), nicht gestartet. Handy-APK nicht gebaut (Geräte bleiben auf 154).
+- **Neu:** Warteliste `monWaiting` in `src/game.js` (`monKeep`, `monWaitingCheck`, `summonBanner`): Ein Geschenk, dessen Monster gerade nicht kommen kann, wird gemerkt und ab einer späteren Runde ausgelöst, sobald die Restzeit höchstens `durationSec / 2` ist. Höchstens eines pro Runde, ältestes zuerst. Auch wenn „Neue Runde“ den Ruf unterbricht. Hilfetext in `control.html` (Block 220).
+- **Geprüft am Quellstand** (unsichtbar, stumm, Runde 24 s): Ergebnisbild, Wartemodus, während des Schlunds, „Neue Runde“ während des Rufens: jeweils bei 11,9 bis 12,0 s Restzeit in der nächsten Runde. Zwei Geschenke: eins je Runde. Gegenprobe: ohne Vormerkung kein Monster; Geschenk in freier Runde ruft weiter sofort.
+- **Geprüft am gepackten Programm:** Ergebnisbild und Glücksrad, normales Geschenk mit Dank und Punkten, Statistik 5 von 5, Santa-Erstattung, Rad mit 2/1/0 Monstern, Krake/Golem/Wurm bis zur neuen Runde. Keine Skriptfehler. Gepackte Dateien gleich dem Quellstand.
+- **Nicht geprüft:** echtes TikTok-Geschenk, sichtbares Fenster, Ton, volle 180-s-Runde, Handys und Tablet. Die Warteliste liegt nur im Speicher: Beim Schließen des Programms verfällt sie.
+
 ## 2026-12-23 – Claude Code – Build 156 (15 Behebungen aus dem Prüfauftrag)
 
 - **Status:** übernommen (`dist` = 156, buildinfo geprüft, app.asar 200,8 MB), Rückfall `dist-old` = 155 (buildinfo geprüft), nicht gestartet. Handy-APK nicht gebaut (Geräte bleiben auf 154, Benutzer: „Noch nicht“).

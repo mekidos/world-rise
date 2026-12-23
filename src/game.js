@@ -177,11 +177,32 @@ function summonMonster(kind, giftName, onFail) {      // onFail: the monster cou
   setTimeout(() => { if (same()) doom(kind, onFail); else if (onFail) onFail(); }, 5500);
   return true;
 }
+// A gift called a monster at a moment when none can come (result screen, waiting mode, another monster or the wheel is running): it is kept and comes in the
+// next round, but only when half of the playing time is over, so the globe is not destroyed right at the start. At most one of them per round, the oldest first.
+const monWaiting = [];
+const MON_DE = { kraken: 'Das Auge mit Tentakeln', golem: 'Der Golem', worm: 'Der Riesenwurm', maw: 'Der Schlund', frost: 'Das Frost-Kristallwesen', meteor: 'Der Meteor', station: 'Der Death Star', hero: 'Der Superheld', cat: 'Die Lucky Cat' };
+const monNote = text => { try { api.ctl({ type: 'giftWarn', text }); } catch (e) { /* optional */ } };
+function monKeep(it, front) {      // it.no: the round in which it could not come (it waits for a later one)
+  if (front) monWaiting.unshift(it); else monWaiting.push(it);
+  monNote((MON_DE[it.kind] || 'Das Monster') + ' von ' + String(it.g.user || 'Viewer') + ' (' + it.g.gift + ') konnte gerade nicht kommen und ist vorgemerkt: nächste Runde nach der Hälfte der Spielzeit' + (monWaiting.length > 1 ? ' (' + monWaiting.length + ' warten, eines pro Runde)' : '') + '.');
+}
+function monWaitingCheck(left) {      // called in every picture of a running round
+  if (!monWaiting.length || left <= 0 || left > round.durationSec / 2 || round.doomed || likeWait || titleWait || benchmark.active || (wheel && wheel.isBusy()) || globe.monsterActive() || globe.exploding()) return;
+  const i = monWaiting.findIndex(it => it.no !== round.no); if (i < 0) return;
+  const it = monWaiting[i], no = round.no; if (!summonMonster(it.kind, it.want, () => monKeep({ ...it, no }, true))) return;
+  monWaiting.splice(i, 1); monNote((MON_DE[it.kind] || 'Das Monster') + ' von ' + String(it.g.user || 'Viewer') + ' (' + it.g.gift + ') wird jetzt nachgeholt.');
+  summonBanner(it.g, it.kind, false).catch(e => console.error(e));
+}
 function monsterGiftCheck(g) {
   const name = String(g.gift || '').toLowerCase(); if (!name) return false;
   for (let i = 1; i <= 3; i++) {
     const want = String(opts.x['monGift' + i + 'Name'] || '').trim().toLowerCase(), kind = opts.x['monGift' + i + 'Kind'];
-    if (want && kind && kind !== 'off' && name.includes(want)) { const ok = summonMonster(kind, want); if (ok) { g._summoned = true; g._kind = kind; } return ok || true; }
+    if (want && kind && kind !== 'off' && name.includes(want)) {
+      const no = round.no, later = () => { if (!g.sim && !benchmark.active) monKeep({ kind, want, g, no }); };      // (also when the round is broken off in the seconds before the monster appears)
+      if (summonMonster(kind, want, later)) { g._summoned = true; g._kind = kind; }
+      else if (!g.sim && !benchmark.active) { g._summoned = true; g._kind = kind; g._later = true; later(); }
+      return true;
+    }
   }
   return false;
 }
@@ -1037,6 +1058,7 @@ async function start() {
       if (opts.headerFx === 'cycle' && now - fxChangedAt > 15000) applyHeaderFx(true);
       playExtras(now, left);
       if (!round.modAlmost && left <= 20 && left > 4 && round.leader && !round.doomed && !benchmark.active) { round.modAlmost = true; const ls = scores.get(round.leader); if (ls) moderator.event('almost', { country: ls.c.name }); mascot.moment('almost'); }      // the last 20 seconds: the leader is about to win
+      monWaitingCheck(left);
       if (left <= 0) timeUp();
       else if (focusId && !busy && !touring && now - lastActive > 6000) { focusId = null; globe.focus(null); globe.overview(); round.showAt = now + 3200; idleRef = now; }
       else if (!focusId && !touring && !busy && !queue.length && now >= showHoldUntil && !round.doomed && !editing && !warmMode && scores.size && left > 8 && now - Math.max(lastActive, idleRef, round.endsAt - round.durationSec * 1000) > 10000) idleTour();      // nobody types for 10 seconds: the camera visits the countries of the ranking
@@ -1095,13 +1117,19 @@ function giftEvent(kind, onFail) {      // onFail: the round ended before the ev
   };
   go();
 }
+/** the big banner of a gift that calls a monster; later: it is only kept for the next round */
+async function summonBanner(g, kind, later) {
+  if (!later) histEv({ k: 'cmd', u: String(g.user || ''), src: g.sim ? 'sim' : g.test ? srcOfKey(kKey(g.uid, g.user)) : 'real', kind: 'gift-monster:' + (kind || ''), cost: 0 });
+  if (!hud) return false;
+  const avatar = g.avatar ? await avatarFor({ avatar: g.avatar }) : null, coins = Math.max(1, (Number(g.diamonds) || 1) * Math.max(1, Number(g.count) || 1)), title = String(MON_TITLE[kind] || 'THE MONSTER').toUpperCase();
+  hud.banner({ kind: 'thanks', small: later ? title + ' COMES NEXT ROUND' : 'SUMMONED ' + title, text: String(g.user || 'Viewer').slice(0, Math.max(1, +opts.x.nameLenThanks || 16)), icon: { avatar, name: g.user }, gift: { emoji: giftEmoji(g.gift), tier: 5, line: g.gift + (g.count > 1 ? ' \u00D7' + g.count : '') + '  \u00B7  ' + coins.toLocaleString('en') + ' coins', pts: later ? 'saved for the next round' : 'the gift called the monster' }, ms: 5200 });
+  return true;
+}
 async function onGiftInner(g) {
   if (g.uid && g.uid !== 'test') gifters.add(String(g.uid)); if (g.user) gifters.add('n:' + g.user);
   if (g._summoned) {      // the gift was used up by calling the monster: no points for the account or a country, and a big banner says who called it
-    histEv({ k: 'cmd', u: String(g.user || ''), src: g.sim ? 'sim' : g.test ? srcOfKey(kKey(g.uid, g.user)) : 'real', kind: 'gift-monster:' + (g._kind || ''), cost: 0 });
-    if (hud) { const avatar = g.avatar ? await avatarFor({ avatar: g.avatar }) : null, coins = Math.max(1, (Number(g.diamonds) || 1) * Math.max(1, Number(g.count) || 1));
-      hud.banner({ kind: 'thanks', small: 'SUMMONED ' + String(MON_TITLE[g._kind] || 'THE MONSTER').toUpperCase(), text: String(g.user || 'Viewer').slice(0, Math.max(1, +opts.x.nameLenThanks || 16)), icon: { avatar, name: g.user }, gift: { emoji: giftEmoji(g.gift), tier: 5, line: g.gift + (g.count > 1 ? ' \u00D7' + g.count : '') + '  \u00B7  ' + coins.toLocaleString('en') + ' coins', pts: 'the gift called the monster' }, ms: 5200 }); }
-    return !!hud;
+    if (g._later) { if (!g.sim) moderator.event('gift', { name: g.user, coins: Math.max(1, (Number(g.diamonds) || 1) * Math.max(1, Number(g.count) || 1)), rose: false }); mascot.react('gift'); }      // (the monster comes later: at least the thanks come now)
+    return summonBanner(g, g._kind, !!g._later);
   }
   const isRose = /rose/i.test(String(g.gift || ''));
   let roseTo = '';

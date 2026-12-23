@@ -84,6 +84,6 @@ Im Programmcode (`main.js`, `voice.js`, `control.js`, `voicelib.js`, `konto.js`,
 
 - **Golem-Effekt Build 77:** Die Formänderung wirkt auf den gesamten Globus entlang der Aufprallachse; sie bildet keine lokal begrenzte Delle ab. Die optische Abstimmung muss der Benutzer im Spiel beurteilen.
 
-- **Offen seit Build 156 (23.12.2026):** Ein Geschenk, das ein Monster rufen soll, verpufft im Ergebnisbild oder während eines anderen Monsters ohne Meldung [ausgelöst]. Weitere offene Punkte: `pruefbericht/Pruefbericht_2026-12-23.md`, Abschnitt „Zum Entscheiden“.
+- **Build 157 (23.12.2026):** Vorgemerkte Monster-Geschenke liegen nur im Speicher und verfallen, wenn das Programm geschlossen wird. Offene Punkte aus der Prüfung: `pruefbericht/Pruefbericht_2026-12-23.md`, Abschnitt „Zum Entscheiden“.
 - **Build 155 (23.12.2026):** Beim ersten Start wird die Anordnung einmalig auf die neun Bereiche gesetzt (Sicherung `tabsLayoutVor155`). Im sichtbaren Fenster und auf den Handys noch nicht geprüft.
 - **Build 128 (10.12.2026):** Das Layout wird beim ersten Start einmalig auf die neue Tab-Ordnung gesetzt (Sicherung `tabsLayoutBackup`, Knopf im Zahnrad-Tab). Die Hinweistexte nennen 25 Bots, der Block „Bot-Namen“ zeigt 20: ungeklärt. `history` und `history2` tragen denselben Titel. Der Klang zusammengesetzter Moderator-Sätze (feste Teile plus Name, 120 ms Pause) ist ungehört; das Format der echten Inworld-LINEAR16-Antwort ist weiter unbestätigt.

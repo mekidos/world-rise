@@ -6,7 +6,7 @@ Prüfer: Claude Code · Ausgangsstand: Build 155 · Quellstand nach der Prüfung
 
 - **15 Fehler wirklich ausgelöst und im Quellcode behoben.** Jeder wurde vorher gemessen und danach mit demselben Versuch noch einmal geprüft.
 - **Seit Build 156 sind die Korrekturen in deinem Windows-Programm** (installiert, noch nicht von dir gestartet). Handys und Tablet haben Build 154 und wurden nicht angefasst.
-- **Ein weiterer Punkt ist ausgelöst, aber nicht behoben**, weil die Behebung das Spiel spürbar ändert: Ein Geschenk, das ein Monster rufen soll, verpufft im Ergebnisbild. Siehe „Zum Entscheiden“, Punkt 1. **Bei dir betrifft das den Corgi.**
+- **Nachtrag: seit Build 157 behoben.** Ein weiterer Punkt war ausgelöst, aber zunächst nicht behoben, weil die Behebung das Spiel spürbar ändert: Ein Geschenk, das ein Monster rufen soll, verpufft im Ergebnisbild. Siehe „Zum Entscheiden“, Punkt 1. **Bei dir betrifft das den Corgi.**
 - Alle Versuche liefen in unsichtbaren, stummen Testkopien mit eigenen Testdaten. Dein Inworld-Schlüssel, deine Einstellungen, Konten und Statistiken wurden nicht benutzt oder verändert.
 
 ## Behobene Fehler (Schwerstes zuerst)
@@ -116,7 +116,7 @@ Zwei Empfänger für Einstellungen, die niemand mehr sendet, sind entfernt (`src
 
 ## Zum Entscheiden (nicht angefasst)
 
-1. **Ausgelöst: Ein Monster-Geschenk verpufft im falschen Moment.** Im Ergebnisbild oder während ein anderes Monster läuft, kommt das gerufene Monster nicht, auch nicht in der nächsten Runde. Es gibt keine Meldung. Bei dir ruft der Corgi den Schlund. *Vorschlag:* merken und in der nächsten Runde nachholen.
+1. **Erledigt mit Build 157** (nachgeholt in der nächsten Runde nach der Hälfte der Spielzeit). **Ausgelöst: Ein Monster-Geschenk verpufft im falschen Moment.** Im Ergebnisbild oder während ein anderes Monster läuft, kommt das gerufene Monster nicht, auch nicht in der nächsten Runde. Es gibt keine Meldung. Bei dir ruft der Corgi den Schlund. *Vorschlag:* merken und in der nächsten Runde nachholen.
 2. **Nur ein Monster eingeschaltet:** Jetzt nimmt das Rad alle, so wie es im Fenster steht. Alternative: Es kommt immer nur dieses eine.
 3. **Im Code gesehen:** Geschenke im Wartezustand fehlen im Spielverlauf. In der Statistik stehen sie jetzt.
 4. **Vermutung:** Bei einer Bildraten-Grenze von 30 oder 45 bleibt die automatische Qualität unten, wenn sie einmal gesenkt wurde. Bei dir steht „keine Grenze“.

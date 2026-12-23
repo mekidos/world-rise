@@ -1,5 +1,11 @@
 # CHANGELOG – World Rise
 
+## Build 157 (2026-12-23)
+
+- Ein Geschenk, das ein Monster ruft (zum Beispiel der Corgi), geht nicht mehr verloren. Kommt es im Ergebnisbild, im Wartemodus, während des Glücksrads oder während eines anderen Monsters, wird das Monster vorgemerkt und kommt in der nächsten Runde, sobald die Hälfte der Spielzeit vorbei ist.
+- Pro Runde wird höchstens ein vorgemerktes Monster nachgeholt, das älteste zuerst.
+- Der Zuschauer sieht sofort ein Banner „… COMES NEXT ROUND“. Im Einstellungsfenster steht eine Meldung, wenn ein Monster vorgemerkt und wenn es nachgeholt wird.
+
 ## Build 156 (2026-12-23)
 
 - Echte Geschenke und Zuschauer stehen jetzt auch dann in der Statistik, wenn eine Runde abgebrochen, das Programm geschlossen oder im Wartezustand geschenkt wird. Abgebrochene Runden erscheinen dort als eigener Eintrag ohne Sieger.
