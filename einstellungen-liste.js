@@ -252,12 +252,13 @@ window.EINST = {
 594 | x:mawLead | Schlund: Brüllen und Test | ton monster
 595 | x:stationDelay | Death Star: Ton und Test | station kampfstation
 
-600 | @music | Musik und Lautstärke | Musiktitel, Lautstärke von Musik und Effekten | sound lied song
+600 | @music | Musik und Lautstärke | Musiktitel, Lautstärke von Musik, Effekten und Maskottchen | sound lied song
 601 | #musicVol | Lautstärke Musik | laut leise lauter leiser regler
 602 | #sfxVol | Lautstärke Effekte | laut leise lauter leiser regler toene geraeusche
 603 | #musicBtn | Musiktitel hinzufügen | lied song mp3 datei
 604 | #musicToggle | Musik pausieren | anhalten stoppen
-605 | #mtList | Wann welcher Titel läuft | musik wiederholen lied
+605 | #mtList | Wann welcher Titel läuft | musik wiederholen lied datei fehlt
+606 | #modQ | Lautstärke Maskottchen | moderator stimme laut leise lauter leiser regler stumm | 159
 610 | @sounds | Eigene Töne | Töne im Spiel austauschen und einzeln lauter oder leiser stellen | sound klang geraeusch
 611 | [data-sndplay="monwarn"] | Ankündigungs-Geräusch vor dem Monster | unheimlich
 612 | [data-sndplay="ufofly"] | Ton: Mutterschiff und Kühe | ufo kuh
@@ -274,8 +275,8 @@ window.EINST = {
 635 | x:modVoice | Englische Stimme | sprecher theodore
 636 | #modVoiceDeSel | Deutsche Stimme | sprecher deutsch
 637 | #modTest | Moderator testen | probe hoeren mikrofon
-638 | x:modVol | Lautstärke Moderator | laut leise lauter leiser stimme
-639 | x:modMute | Moderator stumm schalten | ruhe still leise
+638 | x:modVol | Lautstärke Moderator | laut leise lauter leiser stimme maskottchen
+639 | x:modMute | Moderator stumm schalten | ruhe still leise maskottchen
 640 | #mascotOn | Maskottchen zeigen | figur globus gesicht mascot
 641 | #mascotOld | Maskottchen spricht mit der alten Stimme | mund
 642 | #mascotFig | Figur aus MASKOT CHAT benutzen | maskottchen

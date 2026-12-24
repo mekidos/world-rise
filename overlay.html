@@ -47,14 +47,14 @@
   const $ = id => document.getElementById(id);
   const mmss = s => { s = Math.max(0, Math.floor(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
   const hms = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
-  let orderApplied = false;
+  let orderApplied = false; const RAD = [['aWheel', $('aWheel').title], ['aMonster', $('aMonster').title]];      // (grey: the tip says why)
   window.api.onOverlay(d => {
     document.body.classList.toggle('c', !!d.collapsed);
     $('lamp').classList.toggle('on', !!d.running); $('state').textContent = d.paused ? 'Spiel pausiert' : d.running ? 'Spiel läuft' : 'Kein Spiel';
     $('viewers').textContent = d.viewers == null ? '-' : String(d.viewers);
     $('round').textContent = d.running ? mmss(d.roundSec) : '--:--';
     $('up').textContent = hms(d.upSec);
-    $('aWheel').setAttribute('aria-disabled', String(!d.wheelReady)); $('aMonster').setAttribute('aria-disabled', String(!d.wheelReady));
+    for (const [id, t] of RAD) { $(id).setAttribute('aria-disabled', String(!d.wheelReady)); $(id).title = d.wheelReady ? t : 'Gerade nicht möglich. ' + (d.wheelWhy || 'Das Spiel lädt noch.'); }
     $('fps').textContent = d.fps && Number.isFinite(d.fps.fps) ? Math.round(d.fps.fps) + ' FPS' : '-- FPS';
     $('activity').textContent = ' · ' + (d.fps?.state || 'wird gemessen');
     $('performance').title = d.fps?.state || 'FPS werden gemessen';

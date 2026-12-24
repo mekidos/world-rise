@@ -24,7 +24,7 @@ export function createModerator({ api, getX, onSpeak, onStep, isVoiceBusy, count
   const step = t => { try { if (onStep) onStep(t); } catch (e) { /* only a display */ } };      // (diagnosis: the settings window shows the last steps)
   const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => realTimeout(() => rej(new Error(what + ': Zeitgrenze von ' + Math.round(ms / 1000) + ' s überschritten')), ms))]);
   const short = t => '„' + String(t).slice(0, 38) + (String(t).length > 38 ? '…' : '') + '“';
-  const vol = () => Math.max(0, Math.min(100, Number(getX().modVol ?? 80))) / 100;
+  const vol = () => (muted() ? 0 : Math.max(0, Math.min(100, Number(getX().modVol ?? 80))) / 100);      // (muted in the middle of a sentence: silent at once)
   function pick(kind) { let l = effective(getX().modLines)[kind]; if (l && isDe()) l = l.filter(t => german(t, getX().modDe)); if (!l || !l.length) return null; let i = Math.floor(Math.random() * l.length); if (l.length > 1 && i === recent[kind]) i = (i + 1) % l.length; recent[kind] = i; return l[i]; }
   function fill(t, d) { return t.replace('{name}', clean(d.name) || (isDe() ? 'Freund' : 'friend')).replace('{country}', land(d.country) || (isDe() ? 'dieses Land' : 'that country')).replace('{capital}', cap(d.capital)); }
   const cap = c => { const n = clean(c); return n ? (isDe() ? (german(n + '.', getX().modDe) || n + '.').slice(0, -1) : n) : (isDe() ? 'die Hauptstadt' : 'its capital'); };

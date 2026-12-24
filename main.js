@@ -213,7 +213,7 @@ function ovPush() {
   if (!toBar && !toCtl) return;
   const running = !!gameStatus && ['play', 'results'].includes(gameStatus.round) && !gameStatus.paused;
   const cfg = readCfg();
-  const ovData = { running, viewers: chatLive ? lastViewers : null, roundSec: running ? (Date.now() - roundSince) / 1000 : 0, upSec: (Date.now() - appStart) / 1000, collapsed: !!cfg.overlayCollapsed, states: ovStates, fps: overlayFps, order: cfg.overlayOrder || [], duration: cfg.roundSec || 600, wheelReady: !!gameStatus?.wheelReady, paused: !!(gameStatus && gameStatus.paused), waiting: !gameStatus || !['play', 'results'].includes(gameStatus.round) };
+  const ovData = { running, viewers: chatLive ? lastViewers : null, roundSec: running ? (Date.now() - roundSince) / 1000 : 0, upSec: (Date.now() - appStart) / 1000, collapsed: !!cfg.overlayCollapsed, states: ovStates, fps: overlayFps, order: cfg.overlayOrder || [], duration: cfg.roundSec || 600, wheelReady: !!gameStatus?.wheelReady, wheelWhy: gameStatus?.wheelWhy || '', paused: !!(gameStatus && gameStatus.paused), waiting: !gameStatus || !['play', 'results'].includes(gameStatus.round) };
   if (toBar) ovWin.webContents.send('overlay', ovData);
   if (toCtl) ctlWin.webContents.send('overlay', ovData);
 }
@@ -262,8 +262,8 @@ ipcMain.on('ov:popup', (e, action, data) => {
     if (ovPopup && !ovPopup.isDestroyed()) ovPopup.hide();
     return;
   }
-  if (fromPopup && (action === 'endRound' || (action === 'soundVolume' && data && ['music','sfx','mod'].includes(data.kind) && Number.isFinite(data.value)))) { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-act', action === 'endRound' ? action : {type:'soundVolume',kind:data.kind,value:Math.max(0,Math.min(1,data.value))}); if (action === 'endRound') ovPopup.hide(); return; }
-  if (fromPopup && ['serverAuto','serverToggle','modMute'].includes(action)) { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-act', action); return; }
+  if (fromPopup && (action === 'endRound' || (action === 'soundMute' && data && ['music','sfx','mod'].includes(data.kind)) || (action === 'soundVolume' && data && ['music','sfx','mod'].includes(data.kind) && Number.isFinite(data.value)))) { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-act', action === 'endRound' ? action : action === 'soundMute' ? {type:'soundMute',kind:data.kind} : {type:'soundVolume',kind:data.kind,value:Math.max(0,Math.min(1,data.value))}); if (action === 'endRound') ovPopup.hide(); return; }
+  if (fromPopup && ['serverAuto','serverToggle'].includes(action)) { if (ctlWin && !ctlWin.isDestroyed()) ctlWin.webContents.send('overlay-act', action); return; }
   if (!['show','showMonster','showServer','showSound'].includes(action) || !fromBar) return;
   const popupKind = action, monsterPopup = action === 'showMonster', serverPopup = action === 'showServer', soundPopup = action === 'showSound';
   if (ovPopup && !ovPopup.isDestroyed() && (ovPopup._popupKind !== popupKind || !!ovPopup._fromCtl !== fromCtl)) { const old = ovPopup; ovPopup = null; old.close(); }
@@ -279,7 +279,7 @@ ipcMain.on('ov:popup', (e, action, data) => {
   }
   const cb = fromCtl ? ctlWin.getContentBounds() : null, parent = fromCtl ? { x: cb.x, y: cb.y + Math.round(Number(data && data.y) || 0), width: cb.width, height: 0 } : ovWin.getBounds(), display = screen.getDisplayMatching(parent).workArea;
   if (fromCtl) data = Number(data && data.x) || 0;
-  const pw = monsterPopup ? 320 : serverPopup || soundPopup ? 220 : 180, ph = monsterPopup ? 176 : serverPopup ? 94 : soundPopup ? 142 : 110; ovPopup.setSize(pw, ph);
+  const pw = monsterPopup ? 320 : soundPopup ? 420 : serverPopup ? 220 : 180, ph = monsterPopup ? 176 : serverPopup ? 94 : soundPopup ? 76 : 110; ovPopup.setSize(pw, ph);
   const x = Math.max(display.x, Math.min(display.x + display.width - pw, parent.x + Math.round(Number(data) || 0) - pw / 2));
   const below = parent.y + parent.height;
   const y = below + ph <= display.y + display.height ? below : Math.max(display.y, parent.y - ph);
@@ -369,33 +369,43 @@ function musicFiles() {
   if (!Array.isArray(c.musicFiles)) { const list = c.musicFile ? [c.musicFile] : []; writeCfg({ musicFiles: list }); return list; }
   return c.musicFiles;
 }
-const musicInfo = () => { const c = readCfg(); return { files: musicFiles().map(f => path.basename(f)), current: c.musicIndex ?? 0, mode: c.musicMode || 'list', off: Array.isArray(c.musicOff) ? c.musicOff : [] }; };
+const musicBase = name => path.basename(name, path.extname(name)).replace(/[^\w .()\-äöüÄÖÜß]/g, '_').slice(0, 80) || 'titel';
+/** where a title really lies: at its place, or under the same name in the music folder of the program ('' = the file is gone) */
+function musicPath(f) {
+  try { const d = userDir('musik'); for (const p of [f, path.join(d, path.basename(f)), path.join(d, musicBase(f) + path.extname(f).toLowerCase())]) if (fs.existsSync(p)) return p; } catch { /* counts as gone */ }
+  return '';
+}
+const musicInfo = () => { const c = readCfg(); return { missing: musicFiles().filter(f => !musicPath(f)).map(f => path.basename(f)), files: musicFiles().map(f => path.basename(f)), current: c.musicIndex ?? 0, mode: c.musicMode || 'list', off: Array.isArray(c.musicOff) ? c.musicOff : [] }; };
 ipcMain.handle('music:setOff', (_e, name, off) => { const c = readCfg(), l = (Array.isArray(c.musicOff) ? c.musicOff : []).filter(n => n !== name); if (off) l.push(name); writeCfg({ musicOff: l }); return musicInfo(); });
 // the music is kept in an own folder of the program (musik): added files are COPIED there, so the original may be deleted
 function musicStore(name, bytes) {
   const d = userDir('musik'); fs.mkdirSync(d, { recursive: true });
-  const ext = path.extname(name).toLowerCase(), base = path.basename(name, path.extname(name)).replace(/[^\w .()\-äöüÄÖÜß]/g, '_').slice(0, 80) || 'titel';
+  const ext = path.extname(name).toLowerCase(), base = musicBase(name);
   let f = path.join(d, base + ext), n = 1; while (fs.existsSync(f)) f = path.join(d, base + ' (' + (++n) + ')' + ext);
   fs.writeFileSync(f, bytes); return f;
+}
+/** adds titles; when a title of the list is missing and a file of the same name comes, the title simply gets its file back (its place and its settings stay) */
+function musicTake(name, bytes) {
+  const same = f => musicBase(f).toLowerCase() === musicBase(name).toLowerCase() && path.extname(f).toLowerCase() === path.extname(name).toLowerCase();
+  const back = musicFiles().some(f => same(f) && !musicPath(f)), f = musicStore(name, bytes); if (!back) writeCfg({ musicFiles: [...musicFiles(), f] });
 }
 ipcMain.handle('music:add', async () => {
   const r = await dialog.showOpenDialog(ctlWin, { filters: [{ name: 'Audio', extensions: ['mp3', 'wav', 'ogg', 'm4a'] }], properties: ['openFile', 'multiSelections'] });
   if (!r.canceled && r.filePaths.length) {
-    const add = [];
-    for (const p of r.filePaths) { try { add.push(musicStore(path.basename(p), fs.readFileSync(p))); } catch (e) { refused(p, e.message || e); } }
-    writeCfg({ musicFiles: [...musicFiles(), ...add] });
+    for (const p of r.filePaths) { try { musicTake(path.basename(p), fs.readFileSync(p)); } catch (e) { refused(p, e.message || e); } }
   }
   return musicInfo();
 });
 ipcMain.handle('music:addData', (_e, name, bytes) => {
-  try { if (!/\.(mp3|wav|ogg|m4a)$/i.test(String(name))) return null; const f = musicStore(String(name), Buffer.from(bytes)); writeCfg({ musicFiles: [...musicFiles(), f] }); return musicInfo(); } catch (e) { refused(name, e.message || e); return null; }
+  try { if (!/\.(mp3|wav|ogg|m4a)$/i.test(String(name))) return null; musicTake(String(name), Buffer.from(bytes)); return musicInfo(); } catch (e) { refused(name, e.message || e); return null; }
 });
 ipcMain.handle('music:list', () => musicInfo());
 ipcMain.handle('music:remove', (_e, i) => { const l = musicFiles().slice(); l.splice(i, 1); writeCfg({ musicFiles: l }); return musicInfo(); });
 ipcMain.handle('music:play', (_e, i, loop) => {
   const l = musicFiles(); if (!l.length) return false;
   i = ((i % l.length) + l.length) % l.length;
-  try { toGame('ctl', { type: 'music', name: path.basename(l[i]), data: fs.readFileSync(l[i]), loop: !!loop }); writeCfg({ musicIndex: i }); return i; }
+  const f = musicPath(l[i]); if (!f) return false;      // (the settings window says that the file is gone and takes another title)
+  try { toGame('ctl', { type: 'music', name: path.basename(l[i]), data: fs.readFileSync(f), loop: !!loop }); writeCfg({ musicIndex: i }); return i; }
   catch { return false; }
 });
 // own sound files instead of the built-in sounds (name: 'cheer', 'win', 'point')

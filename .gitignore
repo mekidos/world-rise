@@ -29,3 +29,6 @@ dist-old-prev/
 
 spielverlauf/
 dist-sicherung*/
+
+# own music of the user
+/musik/

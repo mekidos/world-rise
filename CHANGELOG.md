@@ -1,5 +1,15 @@
 # CHANGELOG – World Rise
 
+## Build 159 (2026-12-24)
+
+- Musik, Effekte und Maskottchen haben jetzt drei Regler nebeneinander in einer Zeile, jeder mit eigenem Lautsprecher zum Stummschalten: im Block „Musik und Lautstärke“ (Such 600), auf der Startseite, im Menü unter „Ton“ und im Overlay.
+- Der Knopf „Ton“ schaltet jetzt alles stumm, auch das Maskottchen. Der nächste Klick stellt alles genau so wieder her.
+- Fehlt eine Musikdatei, sagt das Programm Bescheid und spielt so lange einen vorhandenen Titel. In der Liste (Such 605) steht der Titel rot als „Datei fehlt“.
+- Fügst du einen fehlenden Titel unter demselben Namen neu hinzu, behält er seine Einstellungen.
+- Glücksrad und Monster sagen jetzt, warum sie gerade grau sind: beim Darüberfahren und beim Anklicken.
+- Behoben: „Neue Runde“ wirkt jetzt auch, wenn noch das Titelbild zu sehen ist.
+- Behoben: Nach dem Ziehen eines Reglers auf 0 brachte der Lautsprecher nur 1 % zurück.
+
 ## Build 158 (2026-12-23)
 
 - Ein Geschenk, das ein Monster ruft (zum Beispiel der Corgi), wirkt jetzt immer erst, wenn die Hälfte der Spielzeit vorbei ist. Kommt es früher, wartet das Monster bis dahin. Der Zuschauer sieht sofort das Banner „… COMES AT HALF TIME“.

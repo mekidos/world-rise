@@ -3,6 +3,19 @@
 Neueste Einträge zuerst. Nach jedem Build-Versuch einen Eintrag schreiben und
 den tatsächlichen Prüf- und Übernahmestand nachtragen.
 
+## 2026-12-24 – Claude Code – Build 159 (drei Lautstärke-Regler in einer Zeile, fehlende Musikdateien, Hinweis an grauen Knöpfen)
+
+- **Status:** übernommen (`dist` = 159, buildinfo geprüft, app.asar 200,8 MB), Rückfall `dist-old` = 158 (buildinfo geprüft), nicht gestartet. Handy-APK nicht gebaut (Geräte bleiben auf 154).
+- **Lautstärke:** Musik, Effekte und Maskottchen stehen als drei Regler mit je einem Lautsprecher nebeneinander: Block 600, Startseite, Menü unter „Ton“, Overlay-Menü. Alles läuft über `window.__ton` / `window.__tonZeile` in `control.js`; der Maskottchen-Regler (neu: 606) bedient die Felder 638 und 639. „Ton“ schaltet jetzt auch das Maskottchen stumm und stellt beim nächsten Klick alles genau wieder her. Stumm wirkt mitten im Satz (`vol()` in `src/moderator.js`).
+- **Behoben:** Nach dem Ziehen eines Reglers auf 0 brachte der Lautsprecher nur 1 % zurück (gemerkt wird jetzt der letzte ruhende Wert).
+- **Musik:** `musicPath` in `main.js` findet einen Titel auch im Ordner `musik/`; `musicInfo().missing` nennt fehlende Dateien (rote Zeile in 605, Meldung, Ampel „Ton“). Statt Stille spielt ein vorhandener Titel. Wird eine fehlende Datei unter demselben Namen neu hinzugefügt, bekommt der alte Eintrag sie zurück (`musicTake`), die Einstellungen bleiben.
+- **Graue Knöpfe:** `overlayWheelWhy` in `src/game.js` liefert den Grund, warum Glücksrad und Monster ruhen (Hinweis beim Darüberfahren, Meldung beim Klick, auch im Overlay).
+- **Behoben:** „Neue Runde“ während des Titelbilds ging verloren, das Spiel blieb im Wartemodus (`startWish`, `titleFade` in `src/game.js`).
+- **Datei:** „Deep Focus Ambient (Instrumental).mp3“ auf Wunsch des Benutzers nach `musik/` kopiert. `musik/` steht jetzt in `.gitignore`.
+- **Geprüft am gepackten Programm** (unsichtbar, stumm): Regler und Lautsprecher an allen vier Stellen, Neustart im stummen Zustand, 1063 und 700 px Breite; Musikliste des Benutzers im Wartemodus und in der Runde; fehlende, wieder hinzugefügte und im Betrieb gelöschte Datei; graue Knöpfe im Wartemodus, in der Runde, bei Pause, während des Rads und im Ergebnisbild; „Neue Runde“ nach 4 s; Stummschalten mitten im Satz mit nachgestelltem Sprachdienst. Keine Skriptfehler.
+- **Geprüft nur am Quellstand:** „Neue Runde“ nach 1 s und 8 s.
+- **Nicht geprüft:** hörbarer Ton, echtes Inworld, echtes TikTok, sichtbares Fenster, Handys und Tablet.
+
 ## 2026-12-23 – Claude Code – Build 158 (Monster-Geschenk immer erst ab halber Spielzeit)
 
 - **Status:** übernommen (`dist` = 158, buildinfo geprüft, app.asar 200,8 MB), Rückfall `dist-old` = 157 (buildinfo geprüft), nicht gestartet. Handy-APK nicht gebaut (Geräte bleiben auf 154).

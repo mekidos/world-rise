@@ -88,3 +88,7 @@ Im Programmcode (`main.js`, `voice.js`, `control.js`, `voicelib.js`, `konto.js`,
 - **Build 157 (23.12.2026):** Vorgemerkte Monster-Geschenke liegen nur im Speicher und verfallen, wenn das Programm geschlossen wird. Offene Punkte aus der Prüfung: `pruefbericht/Pruefbericht_2026-12-23.md`, Abschnitt „Zum Entscheiden“.
 - **Build 155 (23.12.2026):** Beim ersten Start wird die Anordnung einmalig auf die neun Bereiche gesetzt (Sicherung `tabsLayoutVor155`). Im sichtbaren Fenster und auf den Handys noch nicht geprüft.
 - **Build 128 (10.12.2026):** Das Layout wird beim ersten Start einmalig auf die neue Tab-Ordnung gesetzt (Sicherung `tabsLayoutBackup`, Knopf im Zahnrad-Tab). Die Hinweistexte nennen 25 Bots, der Block „Bot-Namen“ zeigt 20: ungeklärt. `history` und `history2` tragen denselben Titel. Der Klang zusammengesetzter Moderator-Sätze (feste Teile plus Name, 120 ms Pause) ist ungehört; das Format der echten Inworld-LINEAR16-Antwort ist weiter unbestätigt.
+
+## Handy: Glücksrad und Monster in der Startleiste (Stand Build 159, Vermutung)
+
+Im Quelltext gibt `tools/mobile/mobile-api.js` kein `onOverlay` weiter. Damit blieben die Knöpfe „Glücksrad“ und „Monster“ oben im neuen Einstellungsfenster auf Handy und Tablet dauerhaft grau. Nicht am Gerät geprüft (dort läuft noch 154 mit dem alten Fenster). Vor dem nächsten APK-Bau prüfen und beheben.

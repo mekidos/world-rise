@@ -122,7 +122,7 @@ Reiter 1, Block „AI Moderator“: Inworld-API-Schlüssel eintragen und „Spei
 Neue Hauptstadt-Bilder: als `assets/capitals/<iso2>.webp` (etwa 1024x576, unter 60 KB) ablegen, den Code in `assets/capitals/list.json` eintragen, neu bauen; Probe im Wartemodus mit dem Knopf in Reiter 1 (nur Deutschland) oder über den Zufall. Maskottchen: Reiter 1, Block „AI Moderator“ (Show Moderator Mascot, Größe, Lippen-Empfindlichkeit, Position zurücksetzen); verschieben im Bearbeiten-Modus (Pause) mit der Maus. Ab Build 112 kann es mit dem Schalter „Maskottchen spricht mit der alten Stimme“ auch ohne Inworld laufen (Mund folgt der alten Sprachausgabe).
 
 ## Overlay-Schnellsteuerung (Build 76)
-- Den Lautsprecherknopf oben im Einstellungsfenster mit der Maus berühren. Die beiden Schnellregler übernehmen dieselben Werte wie die großen Regler.
+- Den Lautsprecherknopf oben im Einstellungsfenster mit der Maus berühren. Musik, Effekte und Maskottchen stehen nebeneinander, jeder Regler mit eigenem Lautsprecher zum Stummschalten; es sind dieselben Werte wie im Block 600. Der Knopf „Ton“ selbst schaltet alles stumm und wieder zurück (seit Build 159).
 - Die Meldungsleiste zeigt FPS und Tätigkeit. Zum Sortieren ein Symbol gedrückt nach links oder rechts ziehen. Beim Startknopf ▶ den Mauszeiger nach unten ins kleine Fenster bewegen und 3, 5 oder 8 Minuten wählen; die laufende Runde bleibt erhalten.
 
 ## Golem-Effekt (Build 77)

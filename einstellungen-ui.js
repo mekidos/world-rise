@@ -176,7 +176,6 @@
   // ---------- start page ----------
   const karte = (icon, titel, id) => { const k = mk('div', 'skarte'), h = mk('h3'); h.innerHTML = E.icon(icon); h.appendChild(mk('span', '', titel)); k.appendChild(h); if (id) k.id = id; return k; };
   const N = n => E.nr.get(n), geht = n => da(N(n));
-  const reglerZeile = (n, name) => { const r = mk('div', 'regler'), k = kopie(N(n)); r.append(mk('span', '', name), ...k.childNodes); r.__k = k; const s = [...spiegel].pop(); s.w = r; return r; };
   const zeile = (e, extra) => { const z = mk('div', 'zeile'), nm = mk('div', 'nm'); nm.append(mk('div', '', nameVon(e)), mk('div', 'wo', ortVon(e))); nm.title = 'Zur Einstellung gehen'; nm.onclick = () => hin(e); const k = kopie(e); if (!k.children.length) k.appendChild(btn('kl', 'Hingehen', () => hin(e))); z.append(nm, k, extra); return z; };
   let favBox = null, logBox = null, ampBox = null;
   function startseite() {
@@ -201,7 +200,7 @@
       const sync = () => { org.forEach((o, i) => bs[i].classList.toggle('on', o.classList.contains('on'))); st.textContent = $('botModeHint') ? $('botModeHint').textContent : ''; };
       const t = mk('div', 'regler zwei'); t.append(mk('span', '', 'Tempo'), kopie(N('711'))); k.append(w, st, t); s.appendChild(k); spiegel.add({ w: k, sync });
     }
-    { const k = karte('ton', 'Lautstärke'); for (const [n, t] of [['601', 'Musik'], ['602', 'Effekte'], ['638', 'Moderator']]) if (geht(n)) k.appendChild(reglerZeile(n, t)); s.appendChild(k); }
+    { const k = karte('ton', 'Lautstärke'); k.classList.add('tonk'); k.appendChild(window.__tonZeile()); s.appendChild(k); }
     if (geht('631')) {
       const k = karte('sprecher', 'Moderator'), z = (n, t) => { const r = mk('div', 'regler zwei'); r.append(mk('span', '', t), kopie(N(n))); return r; };
       k.append(z('631', 'Einschalten'), z('639', 'Stumm'), z('634', 'Sprache')); const t = btn('kl', 'Moderator testen', () => $('modTest').click()); t.className = 'sec'; k.appendChild(t); s.appendChild(k);
@@ -220,7 +219,7 @@
   function ampel() {
     if (!ampBox) return; const v = n => { const f = feld(N(n)); return f ? wert(f) : null; }, l = [], runs = Date.now() - lastStatusAt < 2500 && lastStatus;
     if (geht('101')) { const n = $('user').value.trim(); l.push(chatOn ? ['gut', 'TikTok', 'verbunden', '101'] : connecting ? ['gelb', 'TikTok', 'verbindet …', '101'] : !n ? ['rot', 'TikTok', 'Name fehlt', '101'] : ['rot', 'TikTok', 'nicht verbunden', '102']); }
-    { const m = Math.round(100 * +$('musicVol').value), s = Math.round(100 * +$('sfxVol').value); l.push(runs && lastStatus.audio !== 'running' ? ['rot', 'Ton', 'Ton-System steht', '620'] : !m && !s ? ['rot', 'Ton', 'ganz aus', '601'] : ['m', 'Ton', 'Musik ' + (m ? m + ' %' : 'aus') + ', Effekte ' + (s ? s + ' %' : 'aus'), '601']); if (l.at(-1)[0] === 'm') l.at(-1)[0] = m && s ? 'gut' : 'gelb'; }
+    { const m = Math.round(100 * +$('musicVol').value), s = Math.round(100 * +$('sfxVol').value); l.push(runs && lastStatus.audio !== 'running' ? ['rot', 'Ton', 'Ton-System steht', '620'] : !m && !s ? ['rot', 'Ton', 'Musik und Effekte aus', '601'] : (music.missing || []).length ? ['gelb', 'Ton', 'Musikdatei fehlt', '605'] : ['m', 'Ton', 'Musik ' + (m ? m + ' %' : 'aus') + ', Effekte ' + (s ? s + ' %' : 'aus'), '601']); if (l.at(-1)[0] === 'm') l.at(-1)[0] = m && s ? 'gut' : 'gelb'; }
     if (geht('631')) {
       const on = v('631'), old = v('632'), srv = window.__voiceServerState;
       l.push(on ? (!modS ? ['gelb', 'Stimme', 'wird geprüft', '631'] : !modS.hasKey ? ['rot', 'Stimme', 'Inworld-Schlüssel fehlt', '633'] : v('639') ? ['gelb', 'Stimme', 'stumm geschaltet', '639'] : !+v('638') ? ['rot', 'Stimme', 'Lautstärke steht auf 0', '638'] : modS.left <= 0 ? ['rot', 'Stimme', 'Tagesgrenze erreicht', '631'] : modS.status === 'error' ? ['rot', 'Stimme', 'letzter Satz schlug fehl', '631'] : ['gut', 'Stimme', 'Moderator ist an', '631'])

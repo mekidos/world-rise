@@ -1,5 +1,9 @@
 # World Rise – Aktuelle Übergabe
 
+## 24.12.2026 · Claude Code · Build 159 · Lautstärke-Zeile, fehlende Musik, graue Knöpfe
+
+`dist` = 159 (übernommen, buildinfo geprüft), Rückfall `dist-old` = 158, nicht gestartet. Geräte bleiben auf 154. **Zu wissen:** Lautstärken nur noch über `window.__ton` (`stumm(k)`, `set(k, v)`, `still()`; k = `m`, `s`, `mod`) und `window.__tonZeile()` in `control.js` anfassen. `music.missing` nennt Titel ohne Datei; `listFor` lässt sie aus. Neue Gründe für graue Rad-Knöpfe in `overlayWheelWhy` (`src/game.js`) eintragen. `musik/` ist nicht in Git (eigene Musik des Benutzers), nur „Monster Trivia Rampage.mp3“ ist von früher noch drin. **Offen:** Ansicht und Ton beim Benutzer; „Focus Atmosphere.mp3“ (Musik zum Ende) fehlt weiter, die Datei wurde nicht gefunden (Suche nicht vollständig); **Entscheidung des Benutzers:** Dank-Banner während eines Flugobjekts (siehe Build 158), nicht freigegeben.
+
 ## 23.12.2026 · Claude Code · Build 158 · Monster-Geschenk erst ab halber Spielzeit
 
 `dist` = 158 (übernommen, buildinfo geprüft), Rückfall `dist-old` = 157, nicht gestartet. Vom Benutzer so gewünscht: Ein Monster-Geschenk (Corgi → Schlund) wirkt immer erst nach der Hälfte der Spielzeit; geht es in dieser Runde nicht, dann in der nächsten nach der Hälfte, höchstens eines pro Runde (`monWaiting`, `monWaitingCheck`, `monsterGiftCheck` in `src/game.js`). Die Liste liegt nur im Speicher. Das bezahlte Chat-Wort „monster“ und das Glücksrad durch Rosen kommen weiter sofort. **Offen:** Ansicht im echten Stream; **Entscheidung des Benutzers:** Dank-Banner sind unsichtbar, solange ein Flugobjekt zu sehen ist (`#hud.special .bn`), nicht freigegeben; übrige Punkte im Prüfbericht vom 23.12., Punkte 2 bis 11.

@@ -852,17 +852,18 @@ let idleSent = null;
 setInterval(() => { const idleNow = !!(warmMode || standbyOn || coverKind === 'title'); if (idleNow !== idleSent) { idleSent = idleNow; try { window.api.voiceIdle(idleNow); } catch (e) { /* optional */ } } }, 1000);      // (title picture, optimisation run or waiting for the first country name: the speech server can fill up its sounds)
 setInterval(() => { const s = (coverKind === 'title' || standbyOn) ? 'title' : (coverKind === 'ending' || (round.state === 'ended' && !standbyOn)) ? 'ending' : 'game'; if (s !== sceneNow) { sceneNow = s; api.ctl({ type: 'scene', scene: s }); } }, 400);
 function beginLikeWait() { likeWait = true; likesGot = 0; paintLikes(); setPaused(true); }
+let titleFade = false, startWish = false;      // titleFade: the title picture is just fading out; startWish: "Neue Runde" was pressed while it was still there (the round starts right after it, instead of the waiting mode)
 function endLikeWait() {
   if (!likeWait && !titleWait) return; if (likeWait) likesDone = true; likeWait = false; titleWait = false; gateArmed = false; paintLikes(); clearTimeout(coverTimer);
   setPaused(false);
   const cv = $('hud').querySelector('.cv'); if (cv) cv.style.transition = 'opacity 2.2s ease';      // the picture fades out slowly, the globe appears behind it
   round.holdUntil = performance.now() + 4000; round.showAt = performance.now() + 8000; hud.hideCover();
-  const no = round.no;
-  setTimeout(() => { if (round.no !== no || likeWait) return; if (cv) cv.style.transition = ''; coverKind = ''; if (!(window.api && window.api.testMode)) { standby(); return; } startRound(true); }, 2300);      // then a normal start with "LET'S GO"
+  const no = round.no; titleFade = true;
+  setTimeout(() => { titleFade = false; const wish = startWish; startWish = false; if (round.no !== no || likeWait) return; if (cv) cv.style.transition = ''; coverKind = ''; if (!wish && !(window.api && window.api.testMode)) { standby(); return; } startRound(true); }, 2300);      // then a normal start with "LET'S GO"
 }
 /** everything that is going on is stopped and the game starts from the very beginning: the title picture (and the wait for likes, when it is switched on) comes first */
 function restartGame() {
-  round.no++; clearTimeout(coverTimer); clearInterval(coverCd); likeWait = false; titleWait = false; likesDone = false; likesGot = 0; gateArmed = true;
+  round.no++; clearTimeout(coverTimer); clearInterval(coverCd); likeWait = false; titleWait = false; startWish = false; likesDone = false; likesGot = 0; gateArmed = true;
   warmMode = false; try { hud.warmPanel(null); } catch (e) { /* none */ }
   try { wheel.clear(); } catch (e) { /* none */ }
   round.catBusy = false; round.doomed = false; round.wheelDoom = false; round.state = 'over'; queue.length = 0; focusId = null; playingNow = false;
@@ -1260,7 +1261,14 @@ let wheel = null;
 function black(on, sec) { const el = document.getElementById('blackout'); if (!el) return; el.style.transitionDuration = (sec || 0.9) + 's'; el.style.opacity = on ? '1' : '0'; }
 let wheelEntNo = -1;
 const overlayWheelKinds = () => MONSTERS.filter(k => opts.flags[k] !== false && opts.flags['wh_' + k] !== false && WHEEL_ITEMS[k]);
-const overlayWheelReady = () => !!wheel && round.state === 'play' && !round.doomed && !wheel.isBusy() && !isPaused() && !editing && !warmMode && !standbyOn && !cleanMode && overlayWheelKinds().length > 0;
+/** why the buttons "Glücksrad" and "Monster" rest right now ('' = they work); the settings window and the overlay show this text */
+const overlayWheelWhy = () => editing || warmMode || cleanMode ? 'Gerade wird die Anzeige bearbeitet oder die Grafik vorbereitet.'
+  : standbyOn || likeWait || titleWait || coverKind === 'title' || round.state === 'ended' ? 'Erst muss eine Runde laufen: oben „Neue Runde“ drücken.'
+    : isPaused() ? 'Das Spiel ist angehalten: erst weiterlaufen lassen.'
+      : round.state !== 'play' ? 'Die Runde ist vorbei: In der nächsten Runde geht es wieder.'
+        : round.doomed || !wheel || wheel.isBusy() ? 'Gerade läuft schon ein Monster oder das Glücksrad.'
+          : !overlayWheelKinds().length ? 'Es ist kein Monster eingeschaltet: Such 400.' : '';
+const overlayWheelReady = () => !overlayWheelWhy();
 let wheelBackgroundNo = 0, lastWheelBackground = '', removedEffects = new Set();
 function startWheel(only = null, pick = null, test = false, bf = null, wx = null, zoom = null, overlay = false) {
   if (!wheel || wheel.isBusy() || round.doomed) return;
@@ -1783,7 +1791,7 @@ api.onCtl(m => {
   else if (m.type === 'previewItems') previewItems(Array.isArray(m.keys) ? m.keys : [], !!m.clean);
   else if (m.type === 'layoutEdit') setEditing(m.on, m.scene === 'results' || m.scene === 'events' ? m.scene : 'play', m.only);
   else if (editing) return;      // no new round etc. while the texts are being moved
-  else if (m.type === 'newRound') startRound(standbyOn ? true : undefined);
+  else if (m.type === 'newRound') { if (titleWait && !likeWait) { startWish = true; endLikeWait(); } else if (titleFade) startWish = true; else startRound(standbyOn ? true : undefined); }
   else if (m.type === 'overlayFps') { overlayFpsOn = !!m.on; }
   else if (m.type === 'overlayWheel') startWheel(null, null, false, null, null, null, true);
   else if (m.type === 'wheel') startWheel(m.fx && m.fx !== 'all' ? m.fx : null, m.pick || null, !!m.test, m.bf || null, m.wx || null, m.zoom || null);
@@ -1824,7 +1832,7 @@ api.onCtl(m => {
 setInterval(() => {
   const now = performance.now();
   api.ctl({
-    type: 'status', wheelReady: overlayWheelReady(), paused: isPaused(), level: currentLevel(), audio: audioState(), queue: queue.length, ready: !!globe, round: round.state === 'over' ? 'play' : round.state,
+    type: 'status', wheelReady: overlayWheelReady(), wheelWhy: overlayWheelWhy(), paused: isPaused(), level: currentLevel(), audio: audioState(), queue: queue.length, ready: !!globe, round: round.state === 'over' ? 'play' : round.state,
     left: round.state === 'play' ? (round.endsAt - now) / 1000 : round.state === 'results' ? (round.resultsUntil - now) / 1000 : 0,
     players: users.size, countries: scores.size, ms: frameMs, parts: hitFx ? hitFx.count() : 0
   });

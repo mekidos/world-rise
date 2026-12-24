@@ -652,16 +652,25 @@ let mt = {}, curScene = null, playing = '', sceneTimer = null;      // mt: { fil
 const SCN = { title: 't', ending: 'e', game: 'g' };
 const trk = n => (mt[n] || (mt[n] = { g: !(music.off || []).includes(n), t: false, e: false, r: false }));
 const saveMt = () => api.saveConfig({ musicTracks: mt });
-const listFor = sc => music.files.filter(n => trk(n)[SCN[sc]]);
+const fehlt = n => (music.missing || []).includes(n);      // (the file of this title is gone)
+const listFor = sc => music.files.filter(n => trk(n)[SCN[sc]] && !fehlt(n));
+/** missing music files are said once, and they stay marked in the list and in the check on the start page */
+const gemeldet = new Set();
+function musikMeldung() {
+  const f = (music.missing || []).filter(n => !gemeldet.has(n)); if (!f.length) return; f.forEach(n => gemeldet.add(n));
+  toast((f.length > 1 ? 'Musikdateien fehlen: ' : 'Musikdatei fehlt: ') + f.map(n => '„' + n + '“').join(', ') + '. So lange spielt ein anderer Titel. Neu hinzufügen oder entfernen: Such 605.', true);
+}
 async function playName(name, loopForce) {
   const i = music.files.indexOf(name); if (i < 0) return;
   const loop = loopForce !== undefined ? loopForce : (trk(name).r || listFor(curScene || 'game').length <= 1);
-  const r = await api.musicPlay(i, loop); if (r !== false) { playing = name; music.current = r; drawPlaylist(); }
+  const r = await api.musicPlay(i, loop); if (r !== false) { playing = name; music.current = r; drawPlaylist(); return; }
+  music = { ...music, ...(await api.musicList()) }; drawPlaylist();      // it did not start: is the file gone?
+  if (fehlt(name)) { gemeldet.delete(name); musikMeldung(); if (playing !== name) applyScene(); } else toast('Der Titel „' + name + '“ lässt sich nicht abspielen: Die Datei konnte nicht gelesen werden.', true);
 }
 /** the picture changed: the music of that picture starts (when the title that is playing already belongs to it, it just goes on) */
 function applyScene() {
   const l = listFor(curScene || 'game');
-  if (!l.length) { if (!playing) { const g = listFor('game'); if (g.length) playName(g[0]); } return; }      // (no title for this picture: the music goes on; when nothing plays yet, the game music starts)
+  if (!l.length) { if (!playing) { const g = listFor('game').concat(music.files.filter(n => !fehlt(n))); if (g.length) playName(g[0]); } return; }      // (no title for this picture, or its file is gone: the music goes on; when nothing plays yet, the game music starts, or any title that is there)
   if (l.includes(playing)) return;      // (the title that plays belongs to this picture too: it goes on)
   playName(l[0]);
 }
@@ -670,9 +679,9 @@ function drawPlaylist() {
   $('trackCount').textContent = music.files.length;
   if (!music.files.length) { box.innerHTML = '<p class="hint">Noch keine Musik ausgewählt. „Titel hinzufügen“ oder Dateien hierher ziehen.</p>'; return; }
   music.files.forEach((name, i) => {
-    const t = trk(name), row = document.createElement('div'); row.className = 'mtr' + (name === playing ? ' now' : '');
+    const t = trk(name), row = document.createElement('div'); row.className = 'mtr' + (fehlt(name) ? ' weg' : name === playing ? ' now' : '');
     const pl = document.createElement('button'); pl.className = 'sec pl'; pl.textContent = '\u25B6'; pl.title = 'Diesen Titel jetzt abspielen'; pl.onclick = () => playName(name);
-    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = (i + 1) + '. ' + name; nm.title = name;
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = (i + 1) + '. ' + (fehlt(name) ? 'Datei fehlt: ' : '') + name; nm.title = name;
     row.append(pl, nm);
     for (const [k, txt, tip] of [['g', 'Spiel', 'Im normalen Spielbetrieb abspielen'], ['t', 'Titel', 'Beim Titelbild und solange kein Spiel läuft abspielen'], ['e', 'Ende', 'Beim Abschlussbild abspielen'], ['r', 'Wdh.', 'Diesen Titel wiederholen']]) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'mtg' + (t[k] ? ' on' : ''); b.textContent = txt; b.title = tip + (t[k] ? ' (an)' : ' (aus)');
@@ -745,7 +754,7 @@ function gameReady(m) {   // once per LOAD of the game page (also after the game
   const load = m && m.load; if (load && load === lastGameLoad) return; if (!load && musicStarted) return;
   lastGameLoad = load || lastGameLoad; musicStarted = true;
   api.soundLoad().then(drawSounds);
-  cfgReady.then(() => { sendOpts(); window.__xoPush && window.__xoPush(); window.__sendCovers && window.__sendCovers(); window.__sendRemovedEffects && window.__sendRemovedEffects(); window.__customInfoSync && window.__customInfoSync(); window.__sceneBandsSync && window.__sceneBandsSync(); api.ctl({ type: 'layout', layout: layCur }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); api.ctl({ type: 'cloudOff', list: [...cloudOff] }); api.ctl({ type: 'reloadExtras' }); api.musicList().then(l => { music = l; drawPlaylist(); setTimeout(() => { if (!curScene) { curScene = 'game'; applyScene(); } }, 5000); }); });      // (the music waits for the game to say which picture is on: title or game; after 5 seconds without word the game music starts)
+  cfgReady.then(() => { sendOpts(); window.__xoPush && window.__xoPush(); window.__sendCovers && window.__sendCovers(); window.__sendRemovedEffects && window.__sendRemovedEffects(); window.__customInfoSync && window.__customInfoSync(); window.__sceneBandsSync && window.__sceneBandsSync(); api.ctl({ type: 'layout', layout: layCur }); api.ctl({ type: 'layoutHidden', hidden: layHidden }); api.ctl({ type: 'cloudOff', list: [...cloudOff] }); api.ctl({ type: 'reloadExtras' }); api.musicList().then(l => { music = l; drawPlaylist(); setTimeout(musikMeldung, 1500); setTimeout(() => { if (!curScene) { curScene = 'game'; applyScene(); } }, 5000); }); });      // (the music waits for the game to say which picture is on: title or game; after 5 seconds without word the game music starts)
 }
 api.onCtl(m => {
   if (m.type === 'layoutSettings') {
@@ -804,7 +813,7 @@ api.onCtl(m => {
     if (m.ready) gameReady();      // in case this window opened after the game had already reported "ready"
     $('meterBar').style.width = Math.round(m.level * 100) + '%';
     $('audioStatus').innerHTML = m.audio !== 'running' ? '<b style="color:var(--bad)">Ton-System: ' + esc(m.audio) + '</b>'
-      : m.level > 0.003 ?'<b class="live">&#9679;</b> Ton wird ausgegeben' : 'Still (Musik pausiert, keine Musik gewählt oder Lautstärke auf 0)';
+      : m.level > 0.003 ?'<b class="live">&#9679;</b> Ton wird ausgegeben' : 'Still (Musik pausiert, keine Musik gewählt' + ((music.missing || []).length ? ', Musikdatei fehlt' : '') + ' oder Lautstärke auf 0)';
     if (!!m.paused !== frozen) { frozen = !!m.paused; showFrozen(); }
     if ($('fpsNow') && m.ms > 0) $('fpsNow').textContent = Math.round(1000 / m.ms);
     $('roundStatus').textContent = $('topStatus').textContent = m.paused ? 'Eingefroren. Nachrichten aus dem Chat zählen solange nicht.' : m.round === 'play' ? 'Runde läuft: noch ' + mmss(m.left) + ', ' + m.players + ' Spieler, ' + m.countries + ' Länder'
@@ -1647,31 +1656,18 @@ if ($('cvEditT')) {
   upd();
 }
 
-// ================= speaker icons right at the two volume sliders: a click sets that volume to 0 %, the next click brings the old value back =================
-{
-  const SPK = [['musicSpk', 'musicVol', 'm'], ['sfxSpk', 'sfxVol', 's']]; let old = { m: 0.05, s: 0.05 };
-  const upd = () => { for (const [b, r] of SPK) { const mu = (parseFloat($(r).value) || 0) === 0; $(b).textContent = mu ? '\u{1F507}' : (parseFloat($(r).value) > 0.5 ? '\u{1F50A}' : '\u{1F509}'); $(b).classList.toggle('off', mu); } };
-  for (const [b, r, k] of SPK) {
-    $(b).onclick = () => {
-      const v = parseFloat($(r).value) || 0;
-      if (v > 0) { old[k] = v; api.saveConfig({ volOld: old }); $(r).value = 0; } else $(r).value = old[k] > 0 ? old[k] : 0.05;
-      pctLbl(); sendVol(); upd();
-    };
-    $(r).addEventListener('input', () => { const v = parseFloat($(r).value) || 0; if (v > 0) old[k] = v; upd(); });
-  }
-  cfgReady.then(c => { if (c.volOld) old = { m: c.volOld.m || 0.05, s: c.volOld.s || 0.05 }; }); api.musicState().then(() => setTimeout(upd, 80)); upd();
-  window.__spkUpd = upd;
-}
-
 // ================= the bar in the settings window (under the name): the same lamp, times and buttons as the overlay window; the button next to it pulls the overlay out as its own window =================
 {
   const E = id => document.getElementById(id);
   const mmss = s => { s = Math.max(0, Math.floor(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
   const hms = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+  // the wheel and the monsters only work while a round is running: a grey button says why, as a tip and with a click
+  let warum = 'Das Spiel lädt noch.'; const RAD = [['eWheel', E('eWheel').title], ['eMonster', E('eMonster').title]];
+  for (const [id] of RAD) { E(id).title = 'Gerade nicht möglich. ' + warum; E(id).addEventListener('click', () => { if (E(id).getAttribute('aria-disabled') === 'true') toast(E(id).textContent.trim() + ' geht gerade nicht. ' + warum); }); }
   if (api.onOverlay) api.onOverlay(d => {
     E('eLamp').classList.toggle('on', !!d.running); E('eState').textContent = d.paused ? 'Spiel pausiert' : d.running ? 'Spiel läuft' : 'Kein Spiel';
     E('eViewers').textContent = d.viewers == null ? '-' : String(d.viewers); E('eRound').textContent = d.running ? mmss(d.roundSec) : '--:--'; E('eUp').textContent = hms(d.upSec);
-    E('eWheel').setAttribute('aria-disabled', String(!d.wheelReady)); E('eMonster').setAttribute('aria-disabled', String(!d.wheelReady));
+    warum = d.wheelReady ? '' : d.wheelWhy || 'Das Spiel lädt noch.'; for (const [id, t] of RAD) { const b = E(id); b.setAttribute('aria-disabled', String(!d.wheelReady)); b.title = warum ? 'Gerade nicht möglich. ' + warum : t; }
     E('eFps').textContent = d.fps && Number.isFinite(d.fps.fps) ? Math.round(d.fps.fps) + ' FPS' : '-- FPS'; E('eActivity').textContent = ' · ' + (d.fps?.state || 'wird gemessen');
     const s = d.states || {}, srv = E('eServer'); srv.classList.toggle('on', s.server === 'on'); srv.classList.toggle('act', s.server === 'starting'); srv.title = s.server === 'on' ? 'Sprachserver läuft – klicken zum Stoppen' : s.server === 'starting' ? 'Sprachserver startet – klicken zum Stoppen' : 'Sprachserver aus – klicken zum Starten'; E('eBots').classList.toggle('on', !!s.bots);
   });
@@ -1694,35 +1690,69 @@ if ($('cvEditT')) {
   } else { $('hdrOv').style.display = 'none'; }
 }
 
-// ================= mute button (header): music and effects to 0 % with one click, a second click brings the old volume back =================
+// ================= the three volumes: music, effects, mascot. One place for all sliders and speaker buttons (block 600, start page, menu under "Ton", overlay window) and for the big "Ton" button =================
 {
-  const b = $('hdrMute'); let saved = null;
-  const vols = () => ({ m: parseFloat($('musicVol').value) || 0, s: parseFloat($('sfxVol').value) || 0 });
-  const muted = () => { const v = vols(); return v.m === 0 && v.s === 0; };
-  const upd = () => { const mu = muted(); b.innerHTML = EIN.icon(mu ? 'stumm' : 'ton') + (mu ? 'Ton aus' : 'Ton'); b.classList.toggle('on', !mu); b.classList.toggle('off', mu); b.title = mu ? 'Ton ist aus: ein Klick stellt die vorherige Lautstärke wieder her' : 'Musik und Effekte mit einem Klick auf 0 % stellen'; };
-  b.onclick = () => {
-    if (!muted()) { saved = vols(); api.saveConfig({ volBeforeMute: saved }); $('musicVol').value = 0; $('sfxVol').value = 0; }
-    else { const v = saved && (saved.m || saved.s) ? saved : { m: 0.05, s: 0.05 }; $('musicVol').value = v.m; $('sfxVol').value = v.s; }
-    pctLbl(); sendVol(); upd(); if (window.__spkUpd) window.__spkUpd();
+  const PC = !window.MOBILE, xo = k => document.querySelector('[data-xo="' + k + '"]'), num = v => parseFloat(v) || 0;
+  const xoSet = (f, v) => { if (f.type === 'checkbox') f.checked = v; else f.value = v; for (const n of ['input', 'change']) f.dispatchEvent(new Event(n, { bubbles: true })); };
+  const modAn = () => PC && xo('modOn').checked;
+  const regler = (id, name) => ({ name, get: () => num($(id).value), set: v => { $(id).value = v; $(id).dispatchEvent(new Event('input', { bubbles: true })); } });
+  // the mascot speaks with the voice of the moderator: its slider and its mute switch are the ones of the block "Inworld-Moderator" (638, 639); muted counts as 0 %
+  const K = { m: regler('musicVol', 'Musik'), s: regler('sfxVol', 'Effekte') };
+  if (PC) K.mod = { name: 'Maskottchen', get: () => xo('modMute').checked ? 0 : num(xo('modVol').value) / 100, set: v => { const w = Math.round(v * 100); if (num(xo('modVol').value) !== w) xoSet(xo('modVol'), w); if (w > 0 && xo('modMute').checked) xoSet(xo('modMute'), false); } };
+  let old = { m: 0.05, s: 0.05, mod: 0.8 }, saved = null, bereit = false; const letzt = {};      // old: the last volume of each one that was not 0
+  const merken = () => api.saveConfig({ volOld: { ...old, v: 2 } });
+  const modLaut = () => { if (num(xo('modVol').value) > 0) xoSet(xo('modMute'), false); else K.mod.set(old.mod); };
+  /** the speaker button: silent, and the next click brings the old volume back */
+  const stumm = k => {
+    if (!K[k]) return; const v = K[k].get();
+    if (v > 0) { old[k] = v; merken(); if (k === 'mod') xoSet(xo('modMute'), true); else K[k].set(0); } else if (k === 'mod') modLaut(); else K[k].set(old[k]);
+    zeigen();
   };
-  const syncQuick = () => {
-    for (const [main, quick, label] of [['musicVol','quickMusic','quickMusicPct'],['sfxVol','quickSfx','quickSfxPct']]) {
-      $(quick).value = $(main).value; $(label).textContent = Math.round(100 * +$(main).value) + ' %';
+  const still = () => !K.m.get() && !K.s.get() && !(modAn() && K.mod.get());
+  const spalten = [];      // every column on the screen: k, b (speaker), r (slider), z (number), w (the column), nur (number without %)
+  const zeigen = () => {
+    for (let i = spalten.length - 1; i >= 0; i--) if (!spalten[i].w.isConnected) spalten.splice(i, 1);
+    for (const c of spalten) {
+      const v = K[c.k].get(), n = K[c.k].name, ruht = c.k === 'mod' && !modAn(); c.b.textContent = v === 0 ? '\u{1F507}' : v > 0.5 ? '\u{1F50A}' : '\u{1F509}'; c.b.classList.toggle('off', v === 0);
+      c.b.title = v === 0 ? n + ' ist stumm. Klick: wieder an' : 'Klick: ' + n + ' stumm schalten. Noch einmal klicken: der alte Wert kommt zurück'; c.b.setAttribute('aria-label', n + (v === 0 ? ' wieder an' : ' stumm schalten'));
+      c.r.value = v; c.z.textContent = Math.round(100 * v) + (c.nur ? '' : ' %'); c.w.classList.toggle('ruht', ruht); c.w.title = ruht ? 'Das Maskottchen spricht gerade nicht: Der Inworld-Moderator ist aus (Such 631)' : '';
     }
+    const mu = still(), b = $('hdrMute'), h = EIN.icon(mu ? 'stumm' : 'ton') + (mu ? 'Ton aus' : 'Ton'); if (b.dataset.mu !== String(mu)) { b.dataset.mu = mu; b.innerHTML = h; }
+    b.classList.toggle('on', !mu); b.classList.toggle('off', mu); b.title = mu ? 'Alles ist stumm: ein Klick stellt die vorherige Lautstärke wieder her' : 'Musik, Effekte und Maskottchen mit einem Klick stumm schalten; darüberfahren: Lautstärke';
   };
-  for (const [main, quick] of [['musicVol','quickMusic'],['sfxVol','quickSfx']]) {
-    $(main).addEventListener('input', () => { upd(); syncQuick(); });
-    $(quick).addEventListener('input', () => { $(main).value = $(quick).value; $(main).dispatchEvent(new Event('input', { bubbles:true })); });
-  }
-  b.addEventListener('click', syncQuick);
-  cfgReady.then(() => setTimeout(syncQuick, 150)); api.musicState().then(() => setTimeout(syncQuick, 150)); syncQuick();
-  cfgReady.then(c => { saved = c.volBeforeMute || null; }); api.musicState().then(() => setTimeout(upd, 50)); upd();
-  // the moderator: quick slider and mute box next to music and effects (the same settings as in the block "Inworld-Moderator")
-  { const q = $('quickMod'), qm = $('quickModMute'), vf = () => document.querySelector('[data-xo="modVol"]'), mf = () => document.querySelector('[data-xo="modMute"]');
-    const sync = () => { const v = vf(), m = mf(); if (v && document.activeElement !== q) { q.value = v.value; } $('quickModPct').textContent = Math.round(+q.value || 0) + ' %'; if (m) qm.checked = m.checked; };
-    q.addEventListener('input', () => { const v = vf(); if (v) { v.value = q.value; v.dispatchEvent(new Event('input', { bubbles: true })); v.dispatchEvent(new Event('change', { bubbles: true })); } $('quickModPct').textContent = Math.round(+q.value || 0) + ' %'; });
-    qm.addEventListener('change', () => { const m = mf(); if (m) { m.checked = qm.checked; m.dispatchEvent(new Event('change', { bubbles: true })); } });
-    cfgReady.then(() => setTimeout(sync, 200)); setInterval(sync, 700); sync(); }
+  const spalte = c => { spalten.push(c); c.b.onclick = () => stumm(c.k); if (c.r.id !== 'musicVol' && c.r.id !== 'sfxVol') c.r.addEventListener('input', () => { K[c.k].set(num(c.r.value)); zeigen(); }); };
+  /** a row with the three sliders next to each other */
+  window.__tonZeile = () => {
+    const w = document.createElement('div'); w.className = 'vols tonz';
+    for (const k of Object.keys(K)) {
+      const d = document.createElement('div'), l = document.createElement('label'), n = document.createElement('span'), z = document.createElement('b'), v = document.createElement('div'), b = document.createElement('button'), r = document.createElement('input');
+      n.textContent = K[k].name; l.append(n, z); b.type = 'button'; b.className = 'spk'; r.type = 'range'; r.min = 0; r.max = 1; r.step = 0.01; r.dataset.ton = k; r.setAttribute('aria-label', 'Lautstärke ' + K[k].name); v.className = 'vrow'; v.append(b, r); d.append(l, v); w.appendChild(d);
+      setTimeout(() => { spalte({ k, b, r, z, w: d }); zeigen(); }, 0);
+    }
+    return w;
+  };
+  window.__ton = { stumm, still, set: (k, v) => { if (K[k]) { K[k].set(v); zeigen(); } }, mod: () => (K.mod ? K.mod.get() : 0) };
+  spalte({ k: 'm', b: $('musicSpk'), r: $('musicVol'), z: $('musicPct'), w: $('musicVol').closest('.vrow').parentElement, nur: true });
+  spalte({ k: 's', b: $('sfxSpk'), r: $('sfxVol'), z: $('sfxPct'), w: $('sfxVol').closest('.vrow').parentElement, nur: true });
+  if (K.mod) spalte({ k: 'mod', b: $('modSpk'), r: $('modQ'), z: $('modPct'), w: $('modSpalte'), nur: true });
+  for (const id of ['musicVol', 'sfxVol']) $(id).addEventListener('input', zeigen);
+  // the big button: everything silent, and exactly the same as before with the next click
+  $('hdrMute').onclick = () => {
+    if (!still()) { saved = { m: K.m.get(), s: K.s.get(), mod: modAn() && K.mod.get() > 0 }; api.saveConfig({ volBeforeMute: saved }); K.m.set(0); K.s.set(0); if (saved.mod) xoSet(xo('modMute'), true); }
+    else { const v = saved && (saved.m || saved.s || saved.mod) ? saved : { m: 0.05, s: 0.05, mod: true }; K.m.set(v.m); K.s.set(v.s); if (modAn() && v.mod !== false) modLaut(); }
+    zeigen();
+  };
+  // the menu under the button stays inside the window
+  const wrap = $('volumeQuickWrap'), menu = $('volumeQuick'); menu.appendChild(window.__tonZeile());
+  const platz = () => { menu.style.left = '-60px'; const r = menu.getBoundingClientRect(); if (!r.width) return; const zu = Math.max(0, r.right - (innerWidth - 8)); menu.style.left = Math.max(8 - wrap.getBoundingClientRect().left, -60 - zu) + 'px'; };
+  wrap.addEventListener('pointerenter', () => requestAnimationFrame(platz)); wrap.addEventListener('focusin', () => requestAnimationFrame(platz)); wrap.addEventListener('pointerleave', () => { if (wrap.contains(document.activeElement)) document.activeElement.blur(); });      // (it closes when the mouse leaves, also after a click in it)
+  Promise.all([cfgReady, api.musicState()]).then(([c]) => {
+    saved = c.volBeforeMute || null; const o = c.volOld || {}; for (const k of Object.keys(old)) if (o[k] > 0 && (o.v === 2 || o[k] >= 0.03)) old[k] = o[k];      // (older versions also remembered the 1 % on the way to 0)
+    setTimeout(() => { zeigen(); bereit = true; }, 300);
+  });
+  // a volume that stands still for a moment is the one to come back to (not the 1 % that a slider passes on its way to 0)
+  setInterval(() => { zeigen(); if (!bereit) return; let neu = false; for (const k of Object.keys(K)) { const v = K[k].get(); if (v > 0 && v === letzt[k] && v !== old[k]) { old[k] = v; neu = true; } letzt[k] = v; } if (neu) merken(); }, 500);
+  zeigen();
 }
 
 // ================= live display of the optimisation run (only here, never in the game picture) =================
@@ -1916,9 +1946,7 @@ if ($('cvEditT')) {
     else if (a === 'start') $('newRoundBtn').click();
     else if (a === 'demo') $('demoBtn').click();
     else if (a === 'soundToggle') $('hdrMute').click();
-    else if (a && a.type === 'soundVolume' && ['music','sfx'].includes(a.kind)) { const f = $(a.kind === 'music' ? 'musicVol' : 'sfxVol'); f.value = a.value; f.dispatchEvent(new Event('input', {bubbles:true})); }
-    else if (a && a.type === 'soundVolume' && a.kind === 'mod') { const f = sw('modVol'); if (f) { f.value = Math.round(a.value * 100); f.dispatchEvent(new Event('input', {bubbles:true})); f.dispatchEvent(new Event('change', {bubbles:true})); } }
-    else if (a === 'modMute') { const f = sw('modMute'); if (f) { f.checked = !f.checked; f.dispatchEvent(new Event('change', { bubbles: true })); } }
+    else if (a && (a.type === 'soundVolume' || a.type === 'soundMute')) { const k = { music: 'm', sfx: 's', mod: 'mod' }[a.kind]; if (a.type === 'soundMute') window.__ton.stumm(k); else window.__ton.set(k, a.value); }
     else if (a === 'serverToggle') { if (window.__voiceServerState === 'on' || window.__voiceServerState === 'starting') $('voiceSrvStop').click(); else $('voiceSrvStart').click(); }
     else if (a === 'serverAuto') { const f = sw('voiceServerAuto'); if (f) { f.checked = !f.checked; f.dispatchEvent(new Event('change', { bubbles: true })); } }
     else if (a && a.type === 'duration' && [180, 300, 480].includes(a.seconds)) { setRoundFields(a.seconds); saveOpts(); }
@@ -1927,7 +1955,7 @@ if ($('cvEditT')) {
   };
   window.__ovAct = ovAct; if (api.onOverlayAct) api.onOverlayAct(ovAct);
   let last = '';
-  setInterval(() => { const b = sw('botsOn'); const music = +$('musicVol').value || 0, sfx = +$('sfxVol').value || 0; const st = { bots: !!(b && b.checked), music, sfx, mod: (+(sw('modVol') || {}).value || 0) / 100, modMute: !!(sw('modMute') && sw('modMute').checked), soundOn: !!(music || sfx), server: window.__voiceServerState || 'off', serverAuto: !!sw('voiceServerAuto')?.checked }, j = JSON.stringify(st); if (j !== last) { last = j; $('eBots').classList.toggle('on', st.bots); $('eBots').title = st.bots ? 'Die Bots sind an. Klick: aus' : 'Die Bots sind aus. Klick: an'; try { api.overlayStates(st); } catch (e) { /* optional */ } } }, 500);
+  setInterval(() => { const b = sw('botsOn'); const music = +$('musicVol').value || 0, sfx = +$('sfxVol').value || 0; const st = { bots: !!(b && b.checked), music, sfx, mod: window.__ton.mod(), soundOn: !window.__ton.still(), server: window.__voiceServerState || 'off', serverAuto: !!sw('voiceServerAuto')?.checked }, j = JSON.stringify(st); if (j !== last) { last = j; $('eBots').classList.toggle('on', st.bots); $('eBots').title = st.bots ? 'Die Bots sind an. Klick: aus' : 'Die Bots sind aus. Klick: an'; try { api.overlayStates(st); } catch (e) { /* optional */ } } }, 500);
 }
 
 {

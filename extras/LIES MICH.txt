@@ -10,4 +10,4 @@ eigene          eigene Bilder, die ab und zu durchs Bild fliegen
 _originale      die Originale von Bildern, die das Programm verkleinert hat
 _sonstiges      Dateien, die das Spiel nicht kennt (hierher sortiert)
 
-Am einfachsten änderst du alles im Einstellungsfenster (Tab Aussehen, Bilder-Editor). Löschst du eine mitgelieferte Datei, legt das Programm beim nächsten Start das Original wieder an (Ausnahme: gelöschte Formwolken bleiben gelöscht).
+Am einfachsten änderst du alles im Einstellungsfenster (590 in die Suche tippen: Bilder-Editor). Löschst du eine mitgelieferte Datei, legt das Programm beim nächsten Start das Original wieder an (Ausnahme: gelöschte Formwolken bleiben gelöscht).
